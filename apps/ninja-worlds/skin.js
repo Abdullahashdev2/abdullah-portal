@@ -61,6 +61,7 @@ export class Skin {
     let bones = skinned ? this.findBones(skinned.skeleton.bones) : null;
     if (!bones || !bones.upperArmL || !bones.thighL) bones = this.autoRig(model); // ما فيه هيكل مفهوم = نبني واحد
     if (!bones) return false;
+    if (bones._rigid) { this.map = null; this.autoRigged = true; return true; }
     this.bindLife(bones); this.autoRigged = !skinned || bones._auto; return true;
   }
   findBones(list) {
@@ -91,16 +92,33 @@ export class Skin {
     const inv = new THREE.Matrix4().copy(model.matrixWorld).invert(), geos = meshes.map((m) => { const g = m.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); return g; });
     const box = new THREE.Box3(); geos.forEach((g) => { g.computeBoundingBox(); box.union(g.boundingBox); });
     const H = box.max.y - box.min.y, y0 = box.min.y, cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2, Y = (f) => y0 + f * H;
+    // 🩻 قراءة الجسم شريحة شريحة (مثل الأشعة): وين تنفصل الرجلين، وين تنفصل اليدين عن الجذع، وين أضيق نقطة (الرقبة)
+    const NS = 64, slices = Array.from({ length: NS }, () => []), vv = new THREE.Vector3();
+    for (const g of geos) { const p = g.attributes.position, st = Math.max(1, Math.floor(p.count / 40000)); for (let i = 0; i < p.count; i += st) { vv.fromBufferAttribute(p, i); const k = Math.min(NS - 1, Math.floor((vv.y - y0) / H * NS)); slices[k].push(vv.x); } }
+    const clus = (xs) => { if (!xs.length) return []; const bin = 0.012 * H, mn = Math.min(...xs), nb = Math.ceil((Math.max(...xs) - mn) / bin) + 1, occ = new Uint8Array(nb); for (const x of xs) occ[Math.floor((x - mn) / bin)] = 1;
+      const out = []; let s0 = -1, gap = 0; for (let i = 0; i <= nb; i++) { if (i < nb && occ[i]) { if (s0 < 0) s0 = i; gap = 0; } else if (s0 >= 0) { gap++; if (gap > 2 || i === nb) { const e = i - gap; out.push([mn + s0 * bin, mn + (e + 1) * bin]); s0 = -1; gap = 0; } } } return out; };
+    const C = slices.map(clus), sy = (k) => y0 + (k + 0.5) / NS * H;
+    let crotch = -1; for (let k = 2; k < NS * 0.7; k++) { if (C[k].length >= 2 && C[k + 1] && C[k + 1].length < 2 && C[k - 1].length >= 2) { crotch = k; break; } }
+    let armpit = -1; for (let k = NS - 4; k > Math.max(crotch, 4); k--) if (C[k].length >= 3) { armpit = k; break; }
+    const standing = H / Math.max(box.max.x - box.min.x, box.max.z - box.min.z) > 1.15;
+    this.rigid = !standing; if (!standing) return this.rigidBones(model); // جالس/منحني: نحرّكه كقطعة وحدة بحيوية (أضمن من عظام بمكان غلط)
+
     // وين اليدين؟ أبعد نقاط يمين ويسار بين الصدر والورك (T-pose / A-pose / يدين نازلة)
     let hl = null, hr = null; const v = new THREE.Vector3();
     for (const g of geos) { const p = g.attributes.position; for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p, i); if (v.y < Y(0.35) || v.y > Y(0.86)) continue; if (!hl || v.x > hl.x) hl = v.clone(); if (!hr || v.x < hr.x) hr = v.clone(); } }
     const span = Math.max(Math.abs(hl.x - cx), Math.abs(hr.x - cx)), armsOut = span > 0.24 * H;
-    const shY = Y(0.81), shX = 0.11 * H;
-    const handL = armsOut ? new THREE.Vector3(cx + (hl.x - cx) * 0.93, hl.y, cz) : new THREE.Vector3(cx + 0.16 * H, Y(0.5), cz);
-    const handR = armsOut ? new THREE.Vector3(cx + (hr.x - cx) * 0.93, hr.y, cz) : new THREE.Vector3(cx - 0.16 * H, Y(0.5), cz);
-    const P = { hips: [cx, Y(0.53), cz], spine: [cx, Y(0.62), cz], chest: [cx, Y(0.72), cz], neck: [cx, Y(0.83), cz], head: [cx, Y(0.88), cz], top: [cx, Y(1.0), cz],
+    const hipF = crotch > 0 ? (crotch + 1) / NS : 0.5, apF = armpit > 0 ? (armpit + 0.5) / NS : 0.75;
+    let neckF = Math.min(0.92, apF + 0.1), minW = 1e9; for (let k = Math.ceil(apF * NS) + 1; k < NS - 2; k++) { const c0 = C[k].sort((a2, b2) => Math.abs((a2[0] + a2[1]) / 2 - cx) - Math.abs((b2[0] + b2[1]) / 2 - cx))[0]; if (!c0) continue; const w = c0[1] - c0[0]; if (w < minW) { minW = w; neckF = (k + 0.5) / NS; } }
+    const tor = (C[Math.max(0, armpit)] || []).find((c2) => c2[0] < cx && c2[1] > cx), shY = Y(Math.min(neckF - 0.03, apF + 0.04)), shX = tor ? Math.max(0.06 * H, (tor[1] - tor[0]) / 2 * 0.9) : 0.11 * H;
+    this.dbg = { hipF: +hipF.toFixed(2), apF: +apF.toFixed(2), neckF: +neckF.toFixed(2), crotch, armpit };
+    let lowL = null, lowR = null; if (!armsOut && armpit > 0) for (let k = armpit; k > 0; k--) { const cs = C[k]; if (cs.length < 3) break; const l = cs[cs.length - 1], r = cs[0]; lowL = [(l[0] + l[1]) / 2, sy(k)]; lowR = [(r[0] + r[1]) / 2, sy(k)]; }
+    const handL = armsOut ? new THREE.Vector3(cx + (hl.x - cx) * 0.93, hl.y, cz) : lowL ? new THREE.Vector3(lowL[0], lowL[1], cz) : new THREE.Vector3(cx + 0.16 * H, Y(0.5), cz);
+    const handR = armsOut ? new THREE.Vector3(cx + (hr.x - cx) * 0.93, hr.y, cz) : lowR ? new THREE.Vector3(lowR[0], lowR[1], cz) : new THREE.Vector3(cx - 0.16 * H, Y(0.5), cz);
+    const lc = crotch > 0 ? C[Math.max(0, crotch - 2)] : null, legX = lc && lc.length >= 2 ? Math.abs((lc[lc.length - 1][0] + lc[lc.length - 1][1]) / 2 - cx) : 0.055 * H;
+    const kneeF = hipF * 0.52, chestF = hipF + (neckF - hipF) * 0.62, spineF = hipF + (neckF - hipF) * 0.3, headF = neckF + (1 - neckF) * 0.25;
+    const P = { hips: [cx, Y(hipF + 0.02), cz], spine: [cx, Y(spineF), cz], chest: [cx, Y(chestF), cz], neck: [cx, Y(neckF), cz], head: [cx, Y(headF), cz], top: [cx, Y(1.0), cz],
       upperArmL: [cx + shX, shY, cz], upperArmR: [cx - shX, shY, cz], handL: handL.toArray(), handR: handR.toArray(),
-      thighL: [cx + 0.055 * H, Y(0.5), cz], thighR: [cx - 0.055 * H, Y(0.5), cz], shinL: [cx + 0.055 * H, Y(0.27), cz], shinR: [cx - 0.055 * H, Y(0.27), cz], footL: [cx + 0.055 * H, Y(0.05), cz], footR: [cx - 0.055 * H, Y(0.05), cz] };
+      thighL: [cx + legX, Y(hipF - 0.01), cz], thighR: [cx - legX, Y(hipF - 0.01), cz], shinL: [cx + legX, Y(kneeF), cz], shinR: [cx - legX, Y(kneeF), cz], footL: [cx + legX, Y(0.06), cz], footR: [cx - legX, Y(0.06), cz] };
     for (const sd of ['L', 'R']) { const a = new THREE.Vector3(...P['upperArm' + sd]), h = new THREE.Vector3(...P['hand' + sd]); P['foreArm' + sd] = a.clone().lerp(h, 0.5).toArray(); P['toe' + sd] = [P['foot' + sd][0], Y(0.0), cz + 0.08 * H]; P['finger' + sd] = h.clone().add(h.clone().sub(a).setY(0).normalize().multiplyScalar(0.06 * H)).toArray(); }
     const tree = { hips: null, spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', top: 'head', upperArmL: 'chest', foreArmL: 'upperArmL', handL: 'foreArmL', fingerL: 'handL', upperArmR: 'chest', foreArmR: 'upperArmR', handR: 'foreArmR', fingerR: 'handR',
       thighL: 'hips', shinL: 'thighL', footL: 'shinL', toeL: 'footL', thighR: 'hips', shinR: 'thighR', footR: 'shinR', toeR: 'footR' };
@@ -129,6 +147,7 @@ export class Skin {
     });
     const out = {}; for (const k of names) out[k] = B[k]; out._auto = true; return out;
   }
+  rigidBones(model) { this.rigidModel = model; return { _rigid: true }; }
   bindLife(bones) {
     const h = this.hero, root = h.root, rq = new THREE.Quaternion();
     // نصفّر النينجا على الوضع الأساسي عشان نحسب «فرق الدوران» للجذع والراس
@@ -149,12 +168,26 @@ export class Skin {
     if (bones.handR && h.sword.parent === this.swordHome) { bones.handR.add(h.sword); const ws = new THREE.Vector3(); bones.handR.getWorldScale(ws); h.sword.scale.setScalar(0.9 / Math.max(1e-4, ws.x)); h.sword.position.set(0, 0, 0); h.sword.rotation.set(Math.PI / 2, 0, 0); }
   }
   lifeUpdate() {
+    if (this.rigid) return this.rigidUpdate();
     const M = this.map, h = this.hero, root = h.root; if (!M) return; root.updateMatrixWorld(true);
     const rq = root.getWorldQuaternion(new THREE.Quaternion()), rqi = rq.clone().invert(), lq = (o) => o.getWorldQuaternion(new THREE.Quaternion()).premultiply(rqi);
     const setRootQ = (b, q) => { const pq = b.parent ? lq(b.parent) : new THREE.Quaternion(); b.quaternion.copy(pq.invert().multiply(q)); b.updateMatrixWorld(true); };
     for (const r of M.rot) { const d = lq(r.o).multiply(r.oq.clone().invert()); setRootQ(r.b, d.multiply(r.bq)); } // نفس فرق دوران الجذع/الراس
     const pa = new THREE.Vector3(), pc = new THREE.Vector3(), q = new THREE.Quaternion();
     for (const L of M.limb) { root.worldToLocal(L.oa.getWorldPosition(pa)); root.worldToLocal(L.oc.getWorldPosition(pc)); const now = pc.sub(pa).normalize(); q.setFromUnitVectors(L.bd, now); setRootQ(L.b, q.multiply(L.bq)); }
+  }
+  /* شخصية بوضعية ثابتة (جالسة/منحنية): نحرّكها كقطعة وحدة بحيوية — تنط، تميل مع الركض، تلف بالضربة، تتنفس */
+  rigidUpdate() {
+    const w = this.wrap, P = this.player; if (!w || !P) return; const t = performance.now() / 1000, hs = Math.hypot(P.vel.x, P.vel.z), st = P.state;
+    let y = Math.sin(t * 2.2) * 0.012, rx = 0, rz = 0, ry = 0, sq = 1 + Math.sin(t * 2.2) * 0.015;
+    if (st === 'ground' && hs > 0.5) { const ph = t * (6 + hs); y = Math.abs(Math.sin(ph)) * 0.09 * Math.min(1, hs / 5); rx = 0.18 * Math.min(1, hs / 7); rz = Math.sin(ph) * 0.07; }
+    else if (st === 'air') { rx = P.vel.y > 0 ? -0.15 : 0.12; sq = P.vel.y > 0 ? 1.08 : 0.97; }
+    else if (st === 'attack' || st === 'slam' || st === 'charge') { const k = (P.atkK || 0); ry = Math.sin(k * Math.PI) * (P.combo % 2 ? 0.7 : -0.7); rx = 0.15; }
+    else if (st === 'spin') ry = (P.st.spT / 0.55) * Math.PI * 4;
+    else if (st === 'roll') rx = (P.st.rT / 0.46) * Math.PI * 2;
+    else if (st === 'hurt') rx = -0.3;
+    else if (st === 'hang' || st === 'climb' || st === 'wallup') rx = -0.1;
+    w.position.y += (y - w.position.y) * 0.4; w.rotation.x += (rx - w.rotation.x) * 0.25; w.rotation.z += (rz - w.rotation.z) * 0.25; w.rotation.y = ry; w.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
   }
   play(name, fade = 0.18, restart = false) {
     const order = { walk: ['walk', 'run', 'idle'], run: ['run', 'walk', 'idle'], jump: ['jump', 'fall', 'idle'], fall: ['fall', 'jump', 'idle'], attack: ['attack', 'idle'], spin: ['spin', 'attack', 'idle'], roll: ['roll', 'jump', 'idle'], swim: ['swim', 'walk', 'idle'], climb: ['climb', 'idle'], hurt: ['hurt', 'idle'], idle: ['idle'] }[name] || ['idle'];
@@ -167,7 +200,7 @@ export class Skin {
     this.cur = a; this.curName = key;
   }
   update(dt, P) {
-    if (this.mode === 'life') return this.lifeUpdate();
+    if (this.mode === 'life') { this.player = P; return this.lifeUpdate(); }
     if (!this.mixer) return;
     const hs = Math.hypot(P.vel.x, P.vel.z), st = P.state;
     let want = 'idle', restart = false;
