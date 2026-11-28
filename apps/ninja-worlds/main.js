@@ -80,7 +80,8 @@ const QL = [
   { name: 'أسرع', dpr: 0.8, bloom: false, msaa: 0, shadow: 0, soft: false, lights: false },
 ];
 let qMode = 'auto', qLevel = LOW ? 2 : 1, qChanged = 0, qBlock = {}, fpsAvg = 60, ftAcc = 0, ftN = 0;
-try { const m = localStorage.getItem('nw_q'); if (m != null && m !== 'auto') { qMode = +m; qLevel = +m; } } catch (e) {}
+let dynS = 1, dynUp = 0; // ⚡ الوضع الفائق: دقة متغيّرة (مثل ببجي وكول أوف ديوتي)
+try { const m = localStorage.getItem('nw_q'); if (m === 'ultra' || m == null) { qMode = 'ultra'; qLevel = LOW ? 2 : 1; } else if (m !== 'auto') { qMode = +m; qLevel = +m; } } catch (e) {}
 let RESUME = null; try { if (localStorage.getItem('nw_safe') === '1') { localStorage.removeItem('nw_safe'); if (qMode === 'auto') qLevel = Math.max(qLevel, 3); RESUME = localStorage.getItem('nw_resume'); localStorage.removeItem('nw_resume'); } } catch (e) {}
 function applyLite() {
   document.body.classList.toggle('lite', LITE);
@@ -95,7 +96,7 @@ function applyLite() {
 function applyQuality(i) {
   if (LITE) { liteLvl = Math.max(0, Math.min(LITE_W.length - 1, i)); applyLite(); qChanged = performance.now(); resize(); return; }
   qLevel = Math.max(0, Math.min(QL.length - 1, i)); const q = QL[qLevel];
-  renderer.setPixelRatio(STREAM_MODE ? (q.dpr >= 1.6 ? 1.5 : q.dpr >= 1.3 ? 1.2 : 1) : Math.min(devicePixelRatio, q.dpr)); HQ = q.bloom; bloomSamples = q.msaa;
+  renderer.setPixelRatio(STREAM_MODE ? (q.dpr >= 1.6 ? 1.5 : q.dpr >= 1.3 ? 1.2 : 1) : Math.min(devicePixelRatio, q.dpr) * (qMode === 'ultra' ? dynS : 1)); HQ = q.bloom; bloomSamples = q.msaa;
   const wantShadow = q.shadow > 0;
   if (sun.castShadow !== wantShadow || (wantShadow && sun.shadow.mapSize.x !== q.shadow) || renderer.shadowMap.type !== (q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap)) {
     sun.castShadow = wantShadow; if (wantShadow) sun.shadow.mapSize.set(q.shadow, q.shadow);
@@ -106,11 +107,18 @@ function applyQuality(i) {
   if (level) { level.useLights = q.lights; level.group.traverse((o) => { if (o.isPointLight) o.visible = q.lights; }); }
   qChanged = performance.now(); resize(); qLabel();
 }
-function qLabel() { const t = document.getElementById('pTVmode'); if (t) t.textContent = LITE ? `📺 وضع التلفزيون: شغّال (${LITE_W[liteLvl]}p${lock30 ? ' · ٣٠ إطار' : ''}) ▾` : '📺 وضع التلفزيون (للشاشات الضعيفة): طافي ▾'; const b = document.getElementById('pHQ'); if (LITE && b) { b.textContent = `🎮 ${Math.round(fpsAvg)} إطار`; return; } if (b) b.textContent = `🎮 الجودة: ${qMode === 'auto' ? 'تلقائي (' + QL[qLevel].name + ')' : QL[qLevel].name} · ${Math.round(fpsAvg)} إطار ▾`; }
+function qLabel() { const t = document.getElementById('pTVmode'); if (t) t.textContent = LITE ? `📺 وضع التلفزيون: شغّال (${LITE_W[liteLvl]}p${lock30 ? ' · ٣٠ إطار' : ''}) ▾` : '📺 وضع التلفزيون (للشاشات الضعيفة): طافي ▾'; const b = document.getElementById('pHQ'); if (LITE && b) { b.textContent = `🎮 ${Math.round(fpsAvg)} إطار`; return; } if (b && qMode === 'ultra') { b.textContent = `⚡ الجودة: فائق · دقة ${Math.round(dynS * 100)}٪ · ${Math.round(fpsAvg)} إطار ▾`; return; } if (b) b.textContent = `🎮 الجودة: ${qMode === 'auto' ? 'تلقائي (' + QL[qLevel].name + ')' : QL[qLevel].name} · ${Math.round(fpsAvg)} إطار ▾`; }
+/* ⚡ الوضع الفائق: نحافظ على ٦٠ إطار بأعلى دقة ممكنة — إذا الجوال تعب ننزّل الدقة شوي بدون ما تحس، وإذا ارتاح نرفعها */
+function ultraTick() {
+  const since = performance.now() - qChanged, q = QL[qLevel], setDyn = (v) => { dynS = Math.max(0.55, Math.min(1, v)); renderer.setPixelRatio(Math.min(devicePixelRatio, q.dpr) * dynS); resize(); qLabel(); };
+  if (fpsAvg < 52) { dynUp = 0; if (dynS > 0.56) setDyn(dynS - (fpsAvg < 40 ? 0.12 : 0.06)); else if (qLevel < QL.length - 1 && since > 2000) { dynS = 0.85; applyQuality(qLevel + 1); } }
+  else if (fpsAvg > 58.5) { dynUp += 0.6; if (dynUp > 2.4 && dynS < 1) { dynUp = 0; setDyn(dynS + 0.05); } else if (dynS >= 1 && qLevel > 0 && dynUp > 12 && since > 12000) { dynUp = 0; dynS = 0.8; applyQuality(qLevel - 1); } }
+}
 function qTick(dt) {
   ftAcc += dt; ftN++;
-  if (ftAcc < 1.2) return;
+  if (ftAcc < (qMode === 'ultra' ? 0.6 : 1.2)) return;
   fpsAvg = ftN / ftAcc; ftAcc = 0; ftN = 0;
+  if (qMode === 'ultra') { if (started && !paused && !document.hidden && !LITE) ultraTick(); return; }
   if (qMode !== 'auto' || !started || paused || document.hidden) return;
   const since = performance.now() - qChanged;
   if (LITE) {
@@ -610,7 +618,7 @@ $('#pBtnTheme').onclick = () => dropdown($('#pBtnTheme'), THEMES, BTHEME, (v) =>
   BTHEME = v; save();
 });
 $('#pBtnStyle').onclick = () => dropdown($('#pBtnStyle'), [['classic', 'كلاسيكي (أيقونة + وصف)'], ['sym', 'رموز ✕ ○ □ △ (تصميمنا)'], ['symlab', 'رموز + وصف صغير']], BSTYLE, (v) => { BSTYLE = v; try { localStorage.setItem('nw_bstyle', v); } catch (e) {} applyBStyle(); say(v === 'classic' ? '🎮 رجعت الأزرار الكلاسيكية' : '🎮 ✕ قفز • □ ضرب • ○ تدحرج • △ تفاعل — والأزرار تتغير حسب الموقف بنفس الرمز'); });
-$('#pHQ').onclick = () => dropdown($('#pHQ'), [['auto', 'تلقائي (حسب جوالك)'], ...QL.map((q, i) => [i, q.name])], qMode, (v) => { qMode = v; try { localStorage.setItem('nw_q', String(qMode)); } catch (e) {} applyQuality(qMode === 'auto' ? (LOW ? 2 : 1) : qMode); });
+$('#pHQ').onclick = () => dropdown($('#pHQ'), [['ultra', '⚡ فائق: أعلى دقة بدون تعليق (مُوصى)'], ['auto', 'تلقائي (حسب جوالك)'], ...QL.map((q, i) => [i, q.name])], qMode, (v) => { qMode = v; dynS = 1; if (v === 'ultra') { try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} } try { localStorage.setItem('nw_q', String(qMode)); } catch (e) {} applyQuality(qMode === 'auto' || qMode === 'ultra' ? (LOW ? 2 : 1) : qMode); });
 $('#pUpg').onclick = () => { renderShop(); $('#upgList').classList.toggle('on'); };
 $('#startBtn').onclick = () => {
   if (STREAM) { let pc = null; try { pc = window.parent.__padAudio; } catch (e) {} sfx.init(pc || undefined, true); } else sfx.init(); started = true; $('#title').classList.add('off'); setTimeout(() => $('#title').remove(), 900);
