@@ -24,6 +24,8 @@ export class Skin {
   }
   set(model, animations) {
     this.clear();
+    // الشخصية معها سلاحها؟ (اسم القطعة/الخامة فيه sword/katana…) = ما نضيف سيف اللعبة
+    this.ownWeapon = false; model.traverse((o) => { const nm = (o.name || '') + ' ' + ((o.material && o.material.name) || ''); if (/sword|katana|blade|weapon|سيف/i.test(nm)) this.ownWeapon = true; }); this.hero.noSword = this.ownWeapon;
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model), h = Math.max(0.01, box.max.y - box.min.y), s = 1.78 / h;
     const wrap = new THREE.Group(), inner = new THREE.Group(); wrap.add(inner); inner.add(model);
@@ -40,7 +42,8 @@ export class Skin {
     this.mode = 'clips'; this.map = null;
     if (!good) { const ok = this.rigLife(model); if (ok) { this.mode = 'life'; this.mixer = null; } }
     // put the sword in the right hand if the rig has one
-    let hand = null; model.traverse((o) => { if (!hand && o.isBone && /right.?hand|hand.?r(\b|_)|r_?hand/i.test(o.name)) hand = o; });
+    let hand = null; if (!this.ownWeapon) model.traverse((o) => { if (!hand && o.isBone && /right.?hand|hand.?r(\b|_)|r_?hand/i.test(o.name)) hand = o; });
+
     if (hand) {
       hand.add(this.hero.sword); hand.updateMatrixWorld(true);
       const ws = new THREE.Vector3(); hand.getWorldScale(ws); this.hero.sword.scale.setScalar(1 / Math.max(1e-4, ws.x) * 0.9);
@@ -52,7 +55,7 @@ export class Skin {
     if (!this.wrap) return;
     if (this.hero.sword.parent !== this.swordHome) { this.swordHome.add(this.hero.sword); this.hero.sword.scale.setScalar(1); this.hero.sword.position.set(0, -0.02, 0.02); this.hero.sword.rotation.set(0, 0, 0); }
     this.wrap.removeFromParent(); this.wrap.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-    this.wrap = null; this.mixer = null; this.clips = {}; this.mode = null; this.map = null; this.cur = null; this.curName = ''; this.hero.body.visible = true;
+    this.wrap = null; this.mixer = null; this.clips = {}; this.mode = null; this.map = null; this.hero.noSword = false; this.ownWeapon = false; this.cur = null; this.curName = ''; this.hero.body.visible = true;
   }
   /* ---------- ✨ النفخ بالحياة ---------- */
   rigLife(model) {
@@ -165,7 +168,7 @@ export class Skin {
     const depth = (o) => { let n = 0; for (let p = o.parent; p; p = p.parent) n++; return n; }; map.limb.sort((x, y) => depth(x.b) - depth(y.b));
     applyPose(h, save); Object.assign(h.cur, save); this.map = map; this.rqi = rqi;
     if (h.sword.parent !== this.swordHome && !bones.handR) { this.swordHome.add(h.sword); }
-    if (bones.handR && h.sword.parent === this.swordHome) { bones.handR.add(h.sword); const ws = new THREE.Vector3(); bones.handR.getWorldScale(ws); h.sword.scale.setScalar(0.9 / Math.max(1e-4, ws.x)); h.sword.position.set(0, 0, 0); h.sword.rotation.set(Math.PI / 2, 0, 0); }
+    if (bones.handR && h.sword.parent === this.swordHome && !this.ownWeapon) { bones.handR.add(h.sword); const ws = new THREE.Vector3(); bones.handR.getWorldScale(ws); h.sword.scale.setScalar(0.9 / Math.max(1e-4, ws.x)); h.sword.position.set(0, 0, 0); h.sword.rotation.set(Math.PI / 2, 0, 0); }
   }
   lifeUpdate() {
     if (this.rigid) return this.rigidUpdate();

@@ -530,6 +530,6 @@ export class Player {
     if (this.state === 'swim') h.root.position.y += 0.9 * Math.sin(this.rootTilt);
     h.root.rotation.x = this.rootTilt; h.root.rotation.y += this.state === 'spin' ? (this.st.spT / 0.55) * Math.PI * 4 : this.state === 'charge' && (this.st.cN === 2 || this.st.cN === 99) ? (this.st.cT / this.st.cD) * Math.PI * 4 : 0;
     h.root.visible = !(this.inv > 0 && this.hp > 0 && this.state !== 'roll' && Math.floor(this.t * 16) % 2 === 0 && this.inv < 1.15);
-    h.sword.visible = !this.carry && !h.spy;
+    h.sword.visible = !this.carry && !h.spy && !h.noSword;
   }
 }

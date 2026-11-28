@@ -35,6 +35,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "glb-weapon",
+      date: "2026-11-28",
+      app: "ninja-worlds",
+      title: "🗡️ شخصيتك بسلاحها",
+      items: [
+        "🗡️ إذا شخصيتك معها سيف أو سلاح خاص، اللعبة ما تضيف سيفها فوقه",
+        "🦴 الملفات اللي فيها هيكل بأسماء Mixamo تتحرك مباشرة بدون تخمين",
+      ],
+    },
+    {
       id: "glb-life-2",
       date: "2026-11-28",
       app: "ninja-worlds",
@@ -803,7 +813,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "8.4.1",
+      version: "8.4.2",
       leaderboard: { unit: "💎" },
     },
     {
