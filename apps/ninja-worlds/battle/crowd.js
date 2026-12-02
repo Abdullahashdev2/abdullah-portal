@@ -14,9 +14,9 @@ export class Crowd {
   /* opts: { max, camps:[{x,z,team}], goals:[{x,z}], reserve:[ally, enemy], ui } */
   setup(o) {
     this.clear(); this.on = true; const N = this.n = o.max || 200;
-    this.launch = 0; this.camps = o.camps; this.goals = o.goals; this.obst = o.obst || []; this.pens = o.pens || []; this.reserve = o.reserve.slice(); this.total = o.reserve.slice(); this.ko = 0; this.combo = 0; this.comboT = 0; this.windups = 0;
+    this.morale = [50, 50]; this.launch = 0; this.baseCamps = o.camps.slice(); this.camps = o.camps; this.goals = o.goals; this.obst = o.obst || []; this.pens = o.pens || []; this.reserve = o.reserve.slice(); this.total = o.reserve.slice(); this.ko = 0; this.combo = 0; this.comboT = 0; this.windups = 0;
     const F = (k) => new Float32Array(N), I = (k) => new Int16Array(N);
-    Object.assign(this, { rt: F(), x: F(), z: F(), y: F(), vx: F(), vy: F(), vz: F(), yaw: F(), hp: F(), t: F(), cd: F(), ph: F(), spin: F(), team: I(), st: I(), tgt: I(), lod: I() });
+    Object.assign(this, { sc: F(), role: I(), home: I(), rt: F(), x: F(), z: F(), y: F(), vx: F(), vy: F(), vz: F(), yaw: F(), hp: F(), t: F(), cd: F(), ph: F(), spin: F(), team: I(), st: I(), tgt: I(), lod: I() });
     const g = this.group = new THREE.Group(); g.userData.dyn = true; this.scene.add(g);
     const M = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
     const mk = (geo, mat, colored) => { const im = new THREE.InstancedMesh(geo, mat, N); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; if (colored) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); g.add(im); return im; };
@@ -54,6 +54,7 @@ export class Crowd {
     const camps = this.camps.filter((c) => c.team === tm), c = camps[Math.floor(Math.random() * camps.length)] || { x: 0, z: 0 };
     const a = Math.random() * PI * 2, r = initial ? Math.random() * (c.r || 30) : Math.random() * 8;
     this.x[i] = c.x + Math.cos(a) * r; this.z[i] = c.z + Math.sin(a) * r; this.y[i] = 0; this.vx[i] = this.vy[i] = this.vz[i] = 0;
+    this.role[i] = 0; this.sc[i] = 1; this.home[i] = -1;
     this.yaw[i] = tm ? PI : 0; this.hp[i] = tm ? 2 : 3; this.st[i] = ST.MARCH; this.t[i] = 0; this.cd[i] = Math.random() * 2; this.ph[i] = Math.random() * 10; this.tgt[i] = -1; this.spin[i] = 0;
     this.tint(i);
   }
@@ -79,9 +80,17 @@ export class Crowd {
       const k = 0.7 + knock * 0.75;
       this.st[i] = ST.FLY; this.t[i] = 0; const up = this.launch > 0; this.vx[i] = (dx / l) * (up ? k * 0.25 : k); this.vz[i] = (dz / l) * (up ? k * 0.25 : k); this.vy[i] = up ? this.launch : 3.5 + knock * 0.35; this.spin[i] = (Math.random() - 0.5) * 14;
       this.g.fx.emit(hp, { color: 0xff3b2f, count: 10, speed: 4, life: 0.45, size: 0.26, grav: 6 });
-      this.ko++; this.addCombo(); if (this.g.onCrowdKO) this.g.onCrowdKO(this.ko);
+      this.ko++; this.addCombo(); if (this.g.onCrowdKO) this.g.onCrowdKO(this.ko, this.x[i], this.z[i]); if (this.role[i] === 1 && this.onKeeperDown) { this.role[i] = 0; this.onKeeperDown(this.home[i], i); }
     } else { this.st[i] = ST.STAGGER; this.t[i] = 0; this.vx[i] = (dx / l) * knock * 0.6; this.vz[i] = (dz / l) * knock * 0.6; this.addCombo(); }
     return true;
+  }
+  /* 🛡️ حارس البوابة: أكبر وأقوى ولابس ذهبي، ما يطلع من قاعدته */
+  spawnKeeper(b, x, z) {
+    let i = -1, far = -1; for (let j = 0; j < this.n; j++) { if (this.team[j] !== 1 || this.role[j]) continue; const d = this.alive(j) ? Math.hypot(this.x[j] - x, this.z[j] - z) : 1e6; if (d > far) { far = d; i = j; } }
+    if (i < 0) return -1; this.st[i] = ST.MARCH; this.t[i] = 0; this.x[i] = x; this.z[i] = z; this.y[i] = 0; this.hp[i] = 16; this.role[i] = 1; this.home[i] = b; this.sc[i] = 1.4; this.tgt[i] = -1; this.cd[i] = 1;
+    const c = this._c; c.setHex(0xd4a017); this.parts.torso.setColorAt(i, c); this.parts.armL.setColorAt(i, c); this.parts.armR.setColorAt(i, c); c.setHex(0x7c5a05); this.parts.skirt.setColorAt(i, c); c.setHex(0xffd166); this.parts.flag.setColorAt(i, c);
+    for (const k of ['torso', 'skirt', 'armL', 'armR', 'flag']) this.parts[k].instanceColor.needsUpdate = true;
+    this.g.fx.emit(this._v.set(x, 1.5, z), { color: 0xffd166, count: 40, speed: 6, up: 4, life: 0.8, size: 0.4, grav: 2 }); return i;
   }
   addCombo() { this.combo++; this.comboT = 2.2; this._hudDirty = true; this.g.onCrowdHit && this.g.onCrowdHit(); }
   hitArc(p, yaw, range, cosMin, dmg, knock) {
@@ -122,7 +131,11 @@ export class Crowd {
         else { let best = -1, bd = 11; this.near(this.x[i], this.z[i], 11, (j) => { if (this.team[j] === tm || !this.alive(j)) return; const d = Math.hypot(this.x[j] - this.x[i], this.z[j] - this.z[i]); if (d < bd) { bd = d; best = j; } }); this.tgt[i] = best >= 0 ? best : -3; }
       }
       let tx, tz, ring = 1.4;
-      if (this.tgt[i] === -2) { tx = px; tz = pz; ring = 1.7 + (i % 5) * 0.28; }
+      const hb = this.role[i] === 1 && this.bases ? this.bases[this.home[i]] : null;
+      if (hb && Math.hypot(this.x[i] - hb.x, this.z[i] - hb.z) > 11 && this.tgt[i] !== -2) this.tgt[i] = -4; // الحارس يرجع لقاعدته
+      if (tm === 1 && this.role[i] === 0 && this.morale[1] < 25 && far < 100) { const ax = this.x[i] - px, az = this.z[i] - pz, al = Math.hypot(ax, az) || 1; this.yaw[i] = Math.atan2(ax, az); this.st[i] = ST.MARCH; this.x[i] += ax / al * 3.8 * dtx; this.z[i] += az / al * 3.8 * dtx; continue; } // المعنويات منهارة = يهربون منك
+      if (this.tgt[i] === -4 && hb) { tx = hb.x; tz = hb.z; ring = 4; }
+      else if (this.tgt[i] === -2) { tx = px; tz = pz; ring = 1.7 + (i % 5) * 0.28; }
       else if (this.tgt[i] >= 0 && this.alive(this.tgt[i])) { tx = this.x[this.tgt[i]]; tz = this.z[this.tgt[i]]; }
       else { const gl = this.goals[tm]; tx = gl.x + Math.sin(i * 2.4) * 22; tz = gl.z + Math.cos(i * 1.7) * 12; ring = 3; this.tgt[i] = -3; }
       // داخل المعسكر والهدف برّا؟ يطلع من البوابة أول (والعكس)
@@ -135,7 +148,7 @@ export class Crowd {
         if (this.t[i] > 0.62) {
           this.st[i] = ST.FIGHT; this.t[i] = 0; this.cd[i] = 2.2 + Math.random() * 2.2;
           if (this.tgt[i] === -2 && d < 2.6 && pl.hp > 0 && pl.state !== 'roll') { if (Math.random() < 0.5) pl.damage(1, this._v.set(this.x[i], 0, this.z[i])); else this.g.fx.emit(this._v.set((this.x[i] + px) / 2, 1.2, (this.z[i] + pz) / 2), { color: 0xffe08a, count: 6, speed: 5, life: 0.2, size: 0.14, grav: 3 }); }
-          else if (this.tgt[i] >= 0 && d < 2.2 && Math.random() < 0.3) { const j = this.tgt[i]; if (--this.hp[j] <= 0) { this.st[j] = ST.FLY; this.t[j] = 0; this.vx[j] = dx / d * 2; this.vz[j] = dz / d * 2; this.vy[j] = 3; this.spin[j] = 3; } }
+          else if (this.tgt[i] >= 0 && d < 2.2 && Math.random() < 0.15 + 0.3 * (this.morale[tm] / 100)) { const j = this.tgt[i]; if (--this.hp[j] <= 0) { this.st[j] = ST.FLY; this.t[j] = 0; this.vx[j] = dx / d * 2; this.vz[j] = dz / d * 2; this.vy[j] = 3; this.spin[j] = 3; } }
         }
         continue;
       }
@@ -160,7 +173,7 @@ export class Crowd {
   render(t, cam) {
     if (!this.on) return;
     const P = this.parts, m = this._m, p = this._p, q = this._q, e = this._e, s = this._s, cx = cam.position.x, cz = cam.position.z;
-    const set = (im, i, ox, oy, oz, rx, ry, rz) => { e.set(rx, ry, rz); q.setFromEuler(e); p.compose(this._v.set(ox, oy, oz), q, s); im.setMatrixAt(i, p.premultiply(m)); };
+    const one = this._one || (this._one = new V(1, 1, 1)), set = (im, i, ox, oy, oz, rx, ry, rz) => { e.set(rx, ry, rz); q.setFromEuler(e); p.compose(this._v.set(ox, oy, oz), q, one); im.setMatrixAt(i, p.premultiply(m)); };
     for (let i = 0; i < this.n; i++) {
       const st = this.st[i], dead = st === ST.DEAD;
       if (dead && this.t[i] < -1e8) { m.makeScale(0, 0, 0); for (const k in P) P[k].setMatrixAt(i, m); continue; }
@@ -168,7 +181,7 @@ export class Crowd {
       if (far > 32400 && (i + this.frame) % 3) continue; // بعيد جداً: نحدّث رسمه أقل
       const sink = dead ? Math.max(0, this.t[i] - 3) * 0.6 : 0;
       e.set(dead ? -PI / 2 : st === ST.FLY ? -this.t[i] * 5 : st === ST.STAGGER ? -0.35 : 0, this.yaw[i] + (st === ST.FLY ? this.t[i] * this.spin[i] : 0), 0); q.setFromEuler(e);
-      m.compose(this._v.set(this.x[i], this.y[i] + (dead ? 0.2 : 0) - sink, this.z[i]), q, s);
+      m.compose(this._v.set(this.x[i], this.y[i] + (dead ? 0.2 : 0) - sink, this.z[i]), q, s.setScalar(this.sc[i] || 1));
       const mv = st === ST.MARCH ? 1 : 0, w = Math.sin(t * 9 + this.ph[i]) * 0.6 * mv, bob = Math.abs(Math.cos(t * 9 + this.ph[i])) * 0.05 * mv;
       if (bob) m.multiply(p.makeTranslation(0, bob, 0));
       P.torso.setMatrixAt(i, m); P.skirt.setMatrixAt(i, m); P.head.setMatrixAt(i, m); P.hat.setMatrixAt(i, m); P.flag.setMatrixAt(i, m);

@@ -974,10 +974,14 @@ export function w12(K, L, S) {
   // الجيشان: ٢٠٠ مرسوم — والمنطقي: ٤٠٠ لنا و١٠٠٠ للعدو
   L.battle = { max: 200, allyShare: 0.35, reserve: [400, 1000],
     camps: [{ x: 0, z: -125, r: 26, team: 0 }, { x: -40, z: -100, r: 16, team: 0 }, { x: 40, z: -100, r: 16, team: 0 }, { x: 0, z: 125, r: 26, team: 1 }, { x: -95, z: 95, r: 18, team: 1 }, { x: 95, z: 95, r: 18, team: 1 }],
-    goals: [{ x: 0, z: 125 }, { x: 0, z: -125 }], obst, pens };
+    goals: [{ x: 0, z: 125 }, { x: 0, z: -125 }], obst, pens,
+    bases: [{ x: -70, z: -62, r: 12, team: 0, name: 'قاعدة البئر' }, { x: 70, z: -62, r: 12, team: 0, name: 'قاعدة الجسر' }, { x: 0, z: -72, r: 12, team: 0, name: 'قاعدة المعبد' },
+      { x: -65, z: 52, r: 12, team: 1, name: 'قاعدة الصخرة' }, { x: 65, z: 52, r: 12, team: 1, name: 'قاعدة الساكورا' }, { x: 0, z: 60, r: 12, team: 1, name: 'قاعدة البرج', need: 12 }] };
+  // سياج واطي حول كل قاعدة (ثابت = يندمج)
+  for (const b of L.battle.bases) { const g = new THREE.Group(); g.userData.batchable = true; L.add(g); for (let k = 0; k < 22; k++) { if (k % 11 === 0) continue; const a = k / 22 * Math.PI * 2, p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.4, 5), woodM); p.position.set(b.x + Math.cos(a) * (b.r + 0.6), 0.7, b.z + Math.sin(a) * (b.r + 0.6)); p.castShadow = true; g.add(p); } }
   K.checkpoint(0, 0, -100, 0);
   K.portal({ x: 0, y: 0, z: -127, rot: 0, to: 'hub', label: 'رجوع لساحة البوابات 🌀', color: 0xffd166 });
-  K.trigger({ x: 0, z: -100, r: 6, text: '⚔️ ميدان الألف سيف! جيشنا الأزرق يتقدّم شمال… ألف جندي أحمر ينتظرونكم. اضرب، طيّرهم، وشوف كم تقدر تقتل! (هذي المرحلة ١ — القواعد والقادة جايين)' });
+  K.trigger({ x: 0, z: -100, r: 6, text: '⚔️ ميدان الألف سيف! ٣ قواعد للعدو 🟥: ادخلها واقتل جنودها لين يطلع حارس البوابة الذهبي، اهزمه وتصير القاعدة لنا 🚩. وانتبه: العدو يهجم على قواعدنا 🟦 كل شوي' });
   return cfg;
 }
 
