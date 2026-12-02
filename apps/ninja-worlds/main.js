@@ -12,6 +12,7 @@ import { Cars } from './cars.js';
 import { Crowd } from './battle/crowd.js';
 import { BattleCombat } from './battle/combat.js';
 import { Bases } from './battle/bases.js';
+import { Officers } from './battle/officers.js';
 import { Net } from './net.js';
 import { icon } from './icons.js';
 import { remote, openTV, closeTV, sendTV, attachPortal } from './tv.js';
@@ -191,6 +192,7 @@ const G = {
   onFall: () => respawn('fall'),
   onDeath: () => respawn('death'),
   onCrowdHit: () => G.charge && G.charge.addRage(0.9),
+  onBattleLost: () => { banner('💀 سقط القائد', 'نعيد المعركة…'); setTimeout(() => goWorld(cfg.id, null), 4500); },
   onCrowdKO: (n, x, z) => { if (x !== undefined && G.bases) G.bases.onKO(x, z); if (n % 10 === 0) addCoins(2, player.pos); if (n % 40 === 0 && player.hp < player.maxHp) { player.hp++; hudUpdate(); say('❤️ ' + n + ' قتيل! رجع لك قلب'); } if (n === 100 || n === 250 || n === 500 || n === 1000) { banner('⚔️ ' + n + ' قتيل!', n >= 1000 ? 'أسطورة الميدان' : 'الجيش يهابك'); sfx.win(); } },
   onEnemyKilled: (e) => { G.hitstop(0.08); addCoins(e.boss ? 150 : e.big ? 20 : e.archer ? 8 : e.guard ? 6 : 5, e.pos); if (Math.random() < (player.hp <= 1 ? 0.45 : 0.18)) enemies.dropHeart(e.pos); },
   dropItem: (forced) => dropItem(forced),
@@ -260,7 +262,7 @@ hero = buildHero('ninja'); scene.add(hero.root);
 const blob = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(0.55, 'rgba(0,0,0,.25)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.userData.dyn = true; scene.add(m); return m; })();
 let blobY = 0;
-player = new Player(G, hero); enemies = new Enemies(G); cars = new Cars(G); G.crowd = new Crowd(G, scene); G.charge = new BattleCombat(G); G.bases = new Bases(G, scene);
+player = new Player(G, hero); enemies = new Enemies(G); cars = new Cars(G); G.crowd = new Crowd(G, scene); G.charge = new BattleCombat(G); G.bases = new Bases(G, scene); G.officers = new Officers(G, scene);
 skin = null; scarf = new Scarf(scene, 0xdc2626); trail = new Trail(scene, 0x9be7ff);
 
 /* ---------------- worlds ---------------- */
@@ -304,7 +306,7 @@ function loadWorld(id, from) {
   level.emit = (p, o) => sparks.emit(p, o); level.alarms = 0;
   level.onCrumble = (b) => { sfx.crumble(); dust.emit(b.center.clone(), { color: 0xc4b5fd, count: 20, speed: 3, life: 0.8, size: 0.5, grav: 3, spread: 1.5 }); };
   enemies.cullR = cfg.ship ? (matchMedia('(pointer: coarse)').matches ? 42 : 55) : 0; for (const d of level.enemyDefs) if (!d.group) enemies.spawn(d);
-  G.bases.clear(); if (level.battle) { G.crowd.setup({ ...level.battle, ui: $('#battleHud') }); $('#battleHud').classList.add('on'); G.charge.reset($('#rageBar')); if (level.battle.bases) G.bases.setup(level.battle.bases, G.crowd, $('#moraleHud')); }
+  G.bases.clear(); G.officers.clear(); if (level.battle) { G.crowd.setup({ ...level.battle, ui: $('#battleHud') }); $('#battleHud').classList.add('on'); G.charge.reset($('#rageBar')); if (level.battle.bases) G.bases.setup(level.battle.bases, G.crowd, $('#moraleHud')); G.officers.setup(G.crowd, $('#offHud')); }
   $('#moraleHud').classList.toggle('on', !!(level.battle && level.battle.bases));
   $('#rageBar').classList.toggle('on', !!level.battle); document.body.classList.toggle('battle', !!level.battle);
   for (const it of level.items) it.origin = it.home.clone();
@@ -1202,7 +1204,7 @@ function simulate(dt) {
     else player.update(STEP, inp);
     if (cars.list.length) cars.update(STEP, player, inp);
     enemies.update(STEP, player);
-    if (G.crowd.on) { G.crowd.update(STEP, player); G.charge.update(STEP, player); G.bases.update(STEP, player); }
+    if (G.crowd.on) { G.crowd.update(STEP, player); G.charge.update(STEP, player); G.bases.update(STEP, player); G.officers.update(STEP, player); }
     inp.jumpP = inp.atkP = inp.rollP = inp.actP = inp.spP = inp.proneP = inp.throwP = false; acc -= STEP; n++;
   }
   if (n === 14) acc = 0;
@@ -1247,7 +1249,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 /* ---------------- debug / test hooks ---------------- */
-window.__G = { scene, renderer, sfx, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get camera() { return camera; },
+window.__G = { scene, renderer, sfx, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get camera() { return camera; },
   get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id) => loadWorld(id, null), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },

@@ -73,15 +73,16 @@ export class Crowd {
     if (this.team[i] === 0 || this.st[i] === ST.DEAD) return false;
     if (this.st[i] === ST.FLY) { // 🤹 ضربة وهو بالهوا = يرتفع زيادة (جَغل) وتكمل السلسلة
       if (this.y[i] < 0.35) return false; this.vy[i] = Math.max(this.vy[i], 3.5 + this.launch * 0.35); this.vx[i] *= 0.4; this.vz[i] *= 0.4; this.addCombo(); this.g.onCrowdHit && this.g.onCrowdHit(); return true; }
+    if (this.role[i] >= 2 && this.onOfficerHit && !this.onOfficerHit(i, dmg >= 2 || this.launch > 0)) return false; // صد
     this.hp[i] -= dmg; const dx = this.x[i] - from.x, dz = this.z[i] - from.z, l = Math.hypot(dx, dz) || 1;
     const hp = this._v.set(this.x[i], 1.2, this.z[i]);
     this.g.fx.emit(hp, { color: 0xffffff, count: 6, speed: 6, life: 0.2, size: 0.16, grav: 4 });
-    if (this.hp[i] <= 0 || this.launch > 0) { // الرفع للهوا يطيّره حتى لو باقي فيه نفَس
+    if (this.hp[i] <= 0 || (this.launch > 0 && this.role[i] < 2)) { // الرفع للهوا يطيّره حتى لو باقي فيه نفَس
       const k = 0.7 + knock * 0.75;
       this.st[i] = ST.FLY; this.t[i] = 0; const up = this.launch > 0; this.vx[i] = (dx / l) * (up ? k * 0.25 : k); this.vz[i] = (dz / l) * (up ? k * 0.25 : k); this.vy[i] = up ? this.launch : 3.5 + knock * 0.35; this.spin[i] = (Math.random() - 0.5) * 14;
       this.g.fx.emit(hp, { color: 0xff3b2f, count: 10, speed: 4, life: 0.45, size: 0.26, grav: 6 });
-      this.ko++; this.addCombo(); if (this.g.onCrowdKO) this.g.onCrowdKO(this.ko, this.x[i], this.z[i]); if (this.role[i] === 1 && this.onKeeperDown) { this.role[i] = 0; this.onKeeperDown(this.home[i], i); }
-    } else { this.st[i] = ST.STAGGER; this.t[i] = 0; this.vx[i] = (dx / l) * knock * 0.6; this.vz[i] = (dz / l) * knock * 0.6; this.addCombo(); }
+      this.ko++; this.addCombo(); if (this.g.onCrowdKO) this.g.onCrowdKO(this.ko, this.x[i], this.z[i]); if (this.role[i] === 1 && this.onKeeperDown) { this.role[i] = 0; this.onKeeperDown(this.home[i], i); } if (this.role[i] >= 2 && this.onOfficerDown) { this.onOfficerDown(i); this.role[i] = 0; }
+    } else if (this.role[i] >= 2 && dmg < 2) { this.addCombo(); } else { this.st[i] = ST.STAGGER; this.t[i] = 0; this.vx[i] = (dx / l) * knock * 0.6; this.vz[i] = (dz / l) * knock * 0.6; this.addCombo(); }
     return true;
   }
   /* 🛡️ حارس البوابة: أكبر وأقوى ولابس ذهبي، ما يطلع من قاعدته */
@@ -148,11 +149,11 @@ export class Crowd {
         if (this.t[i] > 0.62) {
           this.st[i] = ST.FIGHT; this.t[i] = 0; this.cd[i] = 2.2 + Math.random() * 2.2;
           if (this.tgt[i] === -2 && d < 2.6 && pl.hp > 0 && pl.state !== 'roll') { if (Math.random() < 0.5) pl.damage(1, this._v.set(this.x[i], 0, this.z[i])); else this.g.fx.emit(this._v.set((this.x[i] + px) / 2, 1.2, (this.z[i] + pz) / 2), { color: 0xffe08a, count: 6, speed: 5, life: 0.2, size: 0.14, grav: 3 }); }
-          else if (this.tgt[i] >= 0 && d < 2.2 && Math.random() < 0.15 + 0.3 * (this.morale[tm] / 100)) { const j = this.tgt[i]; if (--this.hp[j] <= 0) { this.st[j] = ST.FLY; this.t[j] = 0; this.vx[j] = dx / d * 2; this.vz[j] = dz / d * 2; this.vy[j] = 3; this.spin[j] = 3; } }
+          else if (this.tgt[i] >= 0 && d < 2.2 && Math.random() < 0.15 + 0.3 * (this.morale[tm] / 100)) { const j = this.tgt[i]; if (--this.hp[j] <= 0) { if (this.role[j] >= 2 && this.onOfficerDown) { this.onOfficerDown(j); this.role[j] = 0; } this.st[j] = ST.FLY; this.t[j] = 0; this.vx[j] = dx / d * 2; this.vz[j] = dz / d * 2; this.vy[j] = 3; this.spin[j] = 3; } }
         }
         continue;
       }
-      if (d > ring) { this.st[i] = ST.MARCH; const sp = (this.tgt[i] === -3 ? 2.4 : 3.6) * (1 + (i % 7) * 0.04); this.x[i] += (dx / d) * sp * dtx; this.z[i] += (dz / d) * sp * dtx; }
+      if (d > ring) { this.st[i] = ST.MARCH; const sp = (this.tgt[i] === -3 ? 2.4 : 3.6) * (1 + (i % 7) * 0.04) * (this.sc[i] > 1.5 ? 0.6 : 1); this.x[i] += (dx / d) * sp * dtx; this.z[i] += (dz / d) * sp * dtx; }
       else {
         this.st[i] = ST.FIGHT;
         if (this.cd[i] <= 0) {
