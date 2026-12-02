@@ -31,6 +31,7 @@ function persist() {
 
 /* ---------------- renderer / scene ---------------- */
 const canvas = $('#gl');
+var GRADE; const DEF_GRADE = { sat: 1.1, con: 1.05, tint: [1, 1, 1] };
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 const LOW = /Android|iPhone|iPad/i.test(navigator.userAgent) && Math.min(screen.width, screen.height) < 500;
 renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 1.3 : 1.6));
@@ -145,8 +146,8 @@ function makePost() {
     bright.toneMapped = false;
     const blur = mk('uniform sampler2D tex;uniform vec2 dir;varying vec2 vUv;void main(){vec3 c=texture2D(tex,vUv).rgb*.227;c+=texture2D(tex,vUv+dir*1.385).rgb*.316;c+=texture2D(tex,vUv-dir*1.385).rgb*.316;c+=texture2D(tex,vUv+dir*3.23).rgb*.07;c+=texture2D(tex,vUv-dir*3.23).rgb*.07;gl_FragColor=vec4(c,1.);}', { tex: { value: null }, dir: { value: new THREE.Vector2() } });
     blur.toneMapped = false;
-    const comp = mk('uniform sampler2D tex,b0,b1,b2,b3;uniform float k;varying vec2 vUv;void main(){vec3 c=texture2D(tex,vUv).rgb+k*(texture2D(b0,vUv).rgb*.5+texture2D(b1,vUv).rgb*.4+texture2D(b2,vUv).rgb*.35+texture2D(b3,vUv).rgb*.3);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
-      { tex: { value: rt.texture }, b0: { value: lv[0][0].texture }, b1: { value: lv[1][0].texture }, b2: { value: lv[2][0].texture }, b3: { value: lv[3][0].texture }, k: { value: 0.9 } });
+    const comp = mk('uniform sampler2D tex,b0,b1,b2,b3;uniform float k,sat,con;uniform vec3 tint;varying vec2 vUv;void main(){vec3 c=texture2D(tex,vUv).rgb+k*(texture2D(b0,vUv).rgb*.5+texture2D(b1,vUv).rgb*.4+texture2D(b2,vUv).rgb*.35+texture2D(b3,vUv).rgb*.3);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=(c-.18)*con+.18;c*=tint;gl_FragColor=vec4(max(c,0.),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+      { tex: { value: rt.texture }, b0: { value: lv[0][0].texture }, b1: { value: lv[1][0].texture }, b2: { value: lv[2][0].texture }, b3: { value: lv[3][0].texture }, k: { value: 0.9 }, sat: { value: (GRADE || DEF_GRADE).sat }, con: { value: (GRADE || DEF_GRADE).con }, tint: { value: new THREE.Color(...(GRADE || DEF_GRADE).tint) } });
     const qs = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; qs.add(quad);
     post = { rt, lv, bright, blur, comp, qs, quad, qc: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
   } catch (e) { post = null; }
@@ -254,6 +255,10 @@ function buy(key) {
   persist(); hudUpdate(); renderShop(); sfx.win(); say('🎁 اشتريت: ' + it.name);
 }
 hero = buildHero('ninja'); scene.add(hero.root);
+/* 🌑 ظل ناعم تحت القدمين: البطل «واقف» على الأرض مو طاير */
+const blob = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(0.55, 'rgba(0,0,0,.25)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.userData.dyn = true; scene.add(m); return m; })();
+let blobY = 0;
 player = new Player(G, hero); enemies = new Enemies(G); cars = new Cars(G); G.crowd = new Crowd(G, scene); G.charge = new BattleCombat(G);
 skin = null; scarf = new Scarf(scene, 0xdc2626); trail = new Trail(scene, 0x9be7ff);
 
@@ -266,6 +271,22 @@ function applyAtmo(c) {
   sun.color.set(c.sun[0]); sun.intensity = c.sun[1]; hemi.color.set(c.hemi[0]); hemi.groundColor.set(c.hemi[1]); hemi.intensity = c.hemi[2];
   const es = new THREE.Scene(), s2 = new Sky(); s2.scale.setScalar(1000); for (const k in u) if (s2.material.uniforms[k]) s2.material.uniforms[k].value = u[k].value.clone ? u[k].value.clone() : u[k].value;
   es.add(s2); if (envRT) envRT.dispose(); envRT = pmrem.fromScene(es, 0.02); scene.environment = LITE ? null : envRT.texture; if (LITE) { sky.visible = false; scene.background = new THREE.Color(c.fog[0]); } s2.geometry.dispose(); s2.material.dispose();
+}
+/* 🎬 تدريج الألوان السينمائي لكل عالم: تشبّع، تباين، لون مزاج + ظل أطراف الشاشة */
+const GRADES = {
+  hub: { sat: 1.12, con: 1.06, tint: [1.03, 1.0, 0.95], mood: 'rgba(255,190,120,.10)', vig: .38 }, w1: { sat: 1.1, con: 1.08, tint: [1.05, 0.99, 0.9], mood: 'rgba(255,170,80,.12)', vig: .45 },
+  w2: { sat: 1.15, con: 1.04, tint: [0.97, 1.0, 1.05], mood: 'rgba(140,200,255,.10)', vig: .3 }, w3: { sat: 1.12, con: 1.08, tint: [1.05, 1.0, 0.9], mood: 'rgba(255,160,60,.08)', vig: .4 },
+  w4: { sat: 1.1, con: 1.05, tint: [0.9, 1.0, 1.06], mood: 'rgba(40,180,200,.14)', vig: .5 }, w5: { sat: 0.95, con: 1.1, tint: [0.9, 0.95, 1.1], mood: 'rgba(60,80,200,.14)', vig: .55 },
+  w6: { sat: 1.18, con: 1.1, tint: [1.1, 0.95, 0.85], mood: 'rgba(255,80,20,.14)', vig: .5 }, w7: { sat: 0.88, con: 1.1, tint: [0.93, 1.0, 1.04], mood: 'rgba(60,120,140,.14)', vig: .5 },
+  w8: { sat: 1.25, con: 1.08, tint: [1.04, 0.96, 1.06], mood: 'rgba(220,60,200,.06)', vig: .45 }, w9: { sat: 1.15, con: 1.06, tint: [1.08, 0.98, 0.9], mood: 'rgba(255,130,90,.14)', vig: .4 },
+  w10: { sat: 1.18, con: 1.04, tint: [0.92, 1.02, 1.05], mood: 'rgba(40,200,190,.12)', vig: .45 }, w11: { sat: 0.92, con: 1.06, tint: [0.95, 1.0, 1.08], mood: 'rgba(170,210,255,.12)', vig: .35 },
+  w12: { sat: 1.1, con: 1.08, tint: [1.03, 0.99, 0.95], mood: 'rgba(200,90,50,.05)', vig: .45 },
+};
+var GRADE = GRADES.hub;
+function applyGrade(id) {
+  GRADE = GRADES[id] || GRADES.hub; const v = document.getElementById('grade');
+  if (v) { v.style.setProperty('--mood', GRADE.mood); v.style.setProperty('--vig', GRADE.vig); }
+  if (post && post.comp) { post.comp.uniforms.sat.value = GRADE.sat; post.comp.uniforms.con.value = GRADE.con; post.comp.uniforms.tint.value.setRGB(...GRADE.tint); }
 }
 let checkpoint = null, cfg = null, radioPaused = false;
 function loadWorld(id, from) {
@@ -285,7 +306,7 @@ function loadWorld(id, from) {
   if (level.battle) { G.crowd.setup({ ...level.battle, ui: $('#battleHud') }); $('#battleHud').classList.add('on'); G.charge.reset($('#rageBar')); }
   $('#rageBar').classList.toggle('on', !!level.battle); document.body.classList.toggle('battle', !!level.battle);
   for (const it of level.items) it.origin = it.home.clone();
-  applyAtmo(cfg);
+  applyAtmo(cfg); applyGrade(cfg.id);
   if (level.npcDef) { const d = level.npcDef; npc = buildHero('calm'); npc.root.position.set(d.x, d.y, d.z); npc.root.rotation.y = d.yaw; scene.add(npc.root); npc.line = 0; }
   checkpoint = level.checkpoints[0] ? { pos: level.checkpoints[0].pos, yaw: level.checkpoints[0].yaw } : null;
   computeUpg(); if (cfg.battle) player.maxHp += 3; player.spawn(cfg.spawn.pos, cfg.spawn.yaw); player.hp = player.maxHp; breath = maxBreath(); normalFog = scene.fog; player.carry = null;
@@ -955,9 +976,9 @@ function updateCamera(dt) {
   if (tNow - cam.lastManual > 2 || roof) cam.pitch += (restP - cam.pitch) * Math.min(1, dt * (roof ? 2.5 : 0.8));
   cam.want = player.driving ? (innerWidth < innerHeight ? 11 : 9.5) : innerWidth < innerHeight ? 7.6 : 6.4; if (cam.hugK) cam.want += (((player.hug && player.hug.peek > 0.3) ? 2.6 : 4.2) - cam.want) * cam.hugK;
   const dir = new V(-Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch));
-  ray.set(cam.target, dir); ray.far = cam.want + 0.4;
-  const hits = ray.intersectObjects(level.camMeshes, false);
-  let want = cam.want; if (hits.length) want = Math.max(1.3, hits[0].distance - 0.35);
+  // 📷 ٣ أشعة (وسط + يمين + يسار) عشان الكاميرا ما تدخل في زوايا الجدران والصناديق
+  let want = cam.want; const side = new V(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)).multiplyScalar(0.32);
+  for (const o of [0, 1, -1]) { const from = o ? cam.target.clone().addScaledVector(side, o) : cam.target; ray.set(from, dir); ray.far = cam.want + 0.4; const hits = ray.intersectObjects(level.camMeshes, false); if (hits.length) want = Math.min(want, Math.max(1.3, hits[0].distance - (o ? 0.5 : 0.35))); }
   cam.dist += (want - cam.dist) * (1 - Math.exp(-dt * (want < cam.dist ? 25 : 4)));
   camera.position.copy(cam.target).addScaledVector(dir, cam.dist);
   if (shakeAmt > 0) { camera.position.x += (Math.random() - 0.5) * shakeAmt; camera.position.y += (Math.random() - 0.5) * shakeAmt; shakeAmt = Math.max(0, shakeAmt - dt * 1.6); }
@@ -1209,6 +1230,7 @@ function frame(now) {
   sparks.update(dt); dust.update(dt); motes.update(dt);
   updateCamera(dt); applySwell(dt);
   if (remote.on && (tvSendT -= dt) <= 0) { tvSendT = 0.35; sendTV({ hp: player.hp, max: player.maxHp, sh: $('#shards').textContent, sp: !!G.upg.spin }); }
+  { if (player.onGround) blobY = player.pos.y; const hgt = Math.max(0, player.pos.y - blobY), k = Math.max(0, 1 - hgt / 4); blob.visible = k > 0.05 && !player.driving && player.state !== 'swim' && !player.inLocker; blob.position.set(player.pos.x, blobY + 0.03, player.pos.z); blob.scale.setScalar((player.prone ? 1.6 : 1) * (0.7 + 0.3 * k)); blob.material.opacity = k; }
   sun.position.copy(player.pos).addScaledVector(lightDir, 60); sun.target.position.copy(player.pos);
   sky.position.copy(camera.position);
   if (LITE && lock30) { skipFrame = !skipFrame; if (skipFrame) return; }
