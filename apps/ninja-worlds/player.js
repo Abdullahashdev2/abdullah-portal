@@ -170,7 +170,7 @@ export class Player {
   locomotion(dt, inp) {
     const { v, m } = this.moveInput(inp);
     this.onBeam = this.onGround && this.ground && this.ground.beam;
-    const max = this.prone ? 1.35 : this.carry ? C.carry : this.holding ? 1.5 : this.dragging ? 2.6 : this.aiming ? 2.4 : this.onBeam ? C.beam : C.run;
+    const max = this.prone ? 1.35 : this.carry ? C.carry : this.holding ? 1.5 : this.dragging ? 2.6 : this.aiming ? 2.4 : this.onBeam ? C.beam : C.run * (this.g.mods && this.g.mods.speed || 1);
     this.airLock = Math.max(0, (this.airLock || 0) - dt);
     if (this.onGround) this.airLock = 0;
     if (this.airLock <= 0) this.steer(dt, v.clone().multiplyScalar(max), this.onGround ? C.accel : C.airAccel);
@@ -182,7 +182,7 @@ export class Player {
       this.jumpBuf = 0; this.coyote = 0;
       const w = this.nearWall(R + 0.45);
       if (w && !this.carry) { const into = Math.max(this.fwd.dot(w.n) * -1, m > 0.2 ? v.clone().normalize().dot(w.n) * -1 : -1); if (into > 0.6) return this.startWallUp(w); }
-      this.vel.y = C.jump * (this.carry ? 0.85 : 1); this.onGround = false; this.ground = null; this.g.sfx.jump(); this.g.dust(this.pos, 8);
+      this.vel.y = C.jump * (this.carry ? 0.85 : 1) * (this.g.mods && this.g.mods.jump || 1); this.onGround = false; this.ground = null; this.g.sfx.jump(); this.g.dust(this.pos, 8);
     }
     if (!this.onGround && !this.carry) {
       const w = this.nearWall();

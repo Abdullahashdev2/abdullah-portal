@@ -13,6 +13,7 @@ import { Crowd } from './battle/crowd.js';
 import { BattleCombat } from './battle/combat.js';
 import { Bases } from './battle/bases.js';
 import { OtherSide } from './otherside.js';
+import { CHARS, charOf, applyChar } from './characters.js';
 import { Officers } from './battle/officers.js';
 import { Net } from './net.js';
 import { Weather, WEATHERS, TIMES } from './weather.js';
@@ -31,7 +32,7 @@ function persist() {
   const n = SAVE.shards.length, w = Object.keys(SAVE.done).filter((k) => SAVE.done[k]).length;
   try { window.Game && Game.save('ninja-worlds', { ...SAVE, score: n, scores: { 'ninja-worlds': n }, summary: `🌍 ${w} عوالم • 💎 ${n} • 🪙 ${SAVE.coins || 0}` }); } catch (e) {}
 }
-(async () => { try { const c = window.Game && (await Game.load('ninja-worlds')); if (c && c.shards && c.shards.length > SAVE.shards.length) { SAVE = { ...SAVE, ...c }; hudUpdate(); } } catch (e) {} })();
+(async () => { try { const c = window.Game && (await Game.load('ninja-worlds')); if (c && c.shards && c.shards.length > SAVE.shards.length) { SAVE = { ...SAVE, ...c }; hudUpdate(); if (hero) { applyChar(hero, SAVE.char); computeUpg(); charLabel(); } } } catch (e) {} })();
 
 /* ---------------- renderer / scene ---------------- */
 const canvas = $('#gl');
@@ -190,7 +191,8 @@ const G = {
   fx: { emit: (p, o) => sparks.emit(p, o) },
   shake: (a) => { shakeAmt = Math.max(shakeAmt, a); if (a > 0.25 && navigator.vibrate) try { navigator.vibrate(30); } catch (e) {} },
   hitstop: (t) => { stopT = Math.max(stopT, t); },
-  get sightMul() { return weather.sightMul; },
+  get sightMul() { return weather.sightMul * (G.mods.sight || 1); },
+  mods: {},
   dust: (p, n) => dust.emit(new V(p.x, p.y + 0.1, p.z), { color: 0xd9c8aa, count: n, speed: 2.2, life: 0.6, size: 0.55, grav: -0.8, drag: 3, spread: 0.5, up: 0.4 }),
   flashHurt: () => { if (cfg && cfg.battle) G.charge.addRage(6); sendTV({ vib: [70, 40, 70] }); const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   hud: () => hudUpdate(),
@@ -242,8 +244,9 @@ SAVE.upg = Object.assign({ hearts: 0, dmg: 0, spin: 0, dash: 0, bolt: 0, darts: 
 const BASE_HP = 3;
 function computeUpg() {
   const u = SAVE.upg;
-  Object.assign(G.upg, { spin: u.spin > 0, fire: u.dmg > 0, dash: u.dash > 0, fastSpin: u.bolt > 0, dmg: u.dmg, hearts: u.hearts, darts: u.darts });
-  if (player) { player.maxHp = BASE_HP + u.hearts; player.hp = Math.min(player.hp, player.maxHp); }
+  G.mods = charOf(SAVE.char).mods;
+  Object.assign(G.upg, { spin: u.spin > 0, fire: u.dmg > 0, dash: u.dash > 0, fastSpin: u.bolt > 0, dmg: u.dmg + (G.mods.dmg || 0), hearts: u.hearts, darts: u.darts });
+  if (player) { player.maxHp = Math.max(1, BASE_HP + u.hearts + (G.mods.hp || 0)); player.hp = Math.min(player.hp, player.maxHp); }
   if (trail) trail.c.setHex(G.upg.fastSpin ? 0x7df9ff : G.upg.fire ? 0xffa040 : 0x9be7ff);
   if (hero) hero.sword.traverse((o) => { if (o.material && o.material.color && o.geometry && o.geometry.parameters && o.geometry.parameters.depth > 0.8) { o.material.emissive && o.material.emissive.setHex(G.upg.fastSpin ? 0x0891b2 : G.upg.fire ? 0xc2410c : 0x000000); if (o.material.emissive) o.material.emissiveIntensity = 0.8; } });
   const sp = document.getElementById('spBtn'); if (sp) sp.dataset.v = ''; // يتحدّث كل فريم حسب الأداة/الدوّامة
@@ -269,7 +272,7 @@ function buy(key) {
   SAVE.coins -= price; SAVE.upg[key] = lv + 1; computeUpg(); if (key === 'hearts') player.hp = Math.min(player.maxHp, player.hp + 1);
   persist(); hudUpdate(); renderShop(); sfx.win(); say('🎁 اشتريت: ' + it.name);
 }
-hero = buildHero('ninja'); scene.add(hero.root);
+hero = buildHero('ninja'); scene.add(hero.root); applyChar(hero, SAVE.char);
 /* 🌑 ظل ناعم تحت القدمين: البطل «واقف» على الأرض مو طاير */
 const blob = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(0.55, 'rgba(0,0,0,.25)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.userData.dyn = true; scene.add(m); return m; })();
@@ -659,6 +662,9 @@ $('#pBtnTheme').onclick = () => dropdown($('#pBtnTheme'), THEMES, BTHEME, (v) =>
   BTHEME = v; save();
 });
 $('#pBtnStyle').onclick = () => dropdown($('#pBtnStyle'), [['classic', 'كلاسيكي (أيقونة + وصف)'], ['sym', 'رموز ✕ ○ □ △ (تصميمنا)'], ['symlab', 'رموز + وصف صغير']], BSTYLE, (v) => { BSTYLE = v; try { localStorage.setItem('nw_bstyle', v); } catch (e) {} applyBStyle(); say(v === 'classic' ? '🎮 رجعت الأزرار الكلاسيكية' : '🎮 ✕ قفز • □ ضرب • ○ تدحرج • △ تفاعل — والأزرار تتغير حسب الموقف بنفس الرمز'); });
+$('#pChar').onclick = () => dropdown($('#pChar'), CHAR_OPTS(), charOf(SAVE.char).id, pickChar);
+if ($('#titleChar')) $('#titleChar').onclick = (ev) => { ev.stopPropagation(); dropdown($('#titleChar'), CHAR_OPTS(), charOf(SAVE.char).id, pickChar); };
+charLabel();
 $('#pWx').onclick = () => dropdown($('#pWx'), WEATHERS, weather.wx, (v) => { weather.wx = v; weather.save(); applyWeather(); say('🌦️ ' + WEATHERS.find((w) => w[0] === v)[1] + (v === 'rain' || v === 'storm' ? ' — المطر يغطي صوت خطواتك' : v === 'fog' ? ' — الضباب يقصّر نظر الحراس' : '')); });
 $('#pTod').onclick = () => dropdown($('#pTod'), TIMES, weather.tod, (v) => { weather.tod = v; weather.save(); applyWeather(); });
 wxLabel();
@@ -840,7 +846,7 @@ const keys = {}, prev = {};
 const vin = { jump: 0, atk: 0, roll: 0, act: 0, sp: 0, aim: 0 }, held = { jump: false, roll: false };
 const virt = { mx: 0, my: 0 }; // joystick
 const cam = { yaw: 0, pitch: 0.32, dist: 6.4, want: 6.4, target: new V(), lastManual: -9, dx: 0, dy: 0 };
-const stealth = new Stealth({ onCaptainDown: (e, how) => captainDown(e, how), setDisguise: (on) => setDisguise(hero, on), pauseFor: (v) => { if (v) { if (!paused) { paused = true; radioPaused = true; } } else if (radioPaused) { paused = false; radioPaused = false; } }, camera, cam, scene, sfx, sparks, say: (t) => say(t), wxNoise: () => (weather.custom && weather.wx !== 'auto' ? weather.noiseMul : 0.75), shake: (a) => G.shake(a), onSpotted: (e) => G.onSpotted(e), addCoins: (n, at) => addCoins(n, at), level: () => level, upg: () => G.upg, get player() { return player; }, get enemies() { return enemies; }, get hero() { return hero; } });
+const stealth = new Stealth({ onCaptainDown: (e, how) => captainDown(e, how), setDisguise: (on) => setDisguise(hero, on), pauseFor: (v) => { if (v) { if (!paused) { paused = true; radioPaused = true; } } else if (radioPaused) { paused = false; radioPaused = false; } }, camera, cam, scene, sfx, sparks, say: (t) => say(t), mods: () => G.mods, wxNoise: () => (weather.custom && weather.wx !== 'auto' ? weather.noiseMul : 0.75), shake: (a) => G.shake(a), onSpotted: (e) => G.onSpotted(e), addCoins: (n, at) => addCoins(n, at), level: () => level, upg: () => G.upg, get player() { return player; }, get enemies() { return enemies; }, get hero() { return hero; } });
 let stormT = 4, flash = 0;
 addEventListener('keydown', (e) => {
   /* TV remote / keyboard menu navigation: arrows move, OK/Enter selects, Back returns */
@@ -1051,11 +1057,16 @@ function applySwell(dt) {
   const k = stealth.aiming ? 0.35 : player.inLocker ? 0.5 : 1;
   camera.rotateZ(roll * k); camera.rotateX(pitch * k * 0.6);
 }
+let regenT = 0;
+function charLabel() { const b = $('#pChar'), c = charOf(SAVE.char); if (b) b.textContent = '🧑‍🤝‍🧑 الشخصية: ' + c.em + ' ' + c.name + ' ▾'; const t = $('#titleChar'); if (t) t.textContent = c.em + ' شخصيتك: ' + c.name + ' (غيّر ▾)'; }
+function pickChar(v) { SAVE.char = v; persist(); const c = applyChar(hero, v); computeUpg(); player.hp = Math.min(player.hp, player.maxHp); hudUpdate(); charLabel(); say(c.em + ' صرت «' + c.name + '» — ' + c.perk); sendTV && sendTV({ vib: [20, 30, 20] }); }
+const CHAR_OPTS = () => CHARS.map((c) => [c.id, c.em + ' ' + c.name + ' — ' + c.perk]);
 function riftHint() { const r = G.other.nearRift && G.other.nearRift(player.pos); if (r && !level._riftTip) { level._riftTip = true; say('🌀 شق غريب يلمع… اضغط ✋ (E) عشان تدخله'); } }
 function worldLogic(dt) {
   waveLogic(dt); captainLogic();
   const p = player.pos;
   stealth.update(dt); wallSense(dt); G.other.update(dt, player); riftHint();
+  if (G.mods.regen && player.hp > 0 && player.hp < player.maxHp && (regenT += dt) >= G.mods.regen) { regenT = 0; player.hp++; hudUpdate(); sparks.emit(player.pos.clone().add(new V(0, 1.2, 0)), { color: 0xfde68a, count: 20, speed: 2, up: 2, life: 0.7, size: 0.3, grav: -1 }); say('🧘 الراهب تأمّل… رجع لك قلب ❤️'); }
   // automatic sliding doors (locked ones need the right keycard)
   for (const D of level.doors || []) {
     const dp = Math.hypot(D.pos.x - p.x, D.pos.z - p.z), near = dp < 2.4 && Math.abs(D.pos.y - p.y) < 2;
@@ -1271,7 +1282,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 /* ---------------- debug / test hooks ---------------- */
-window.__G = { scene, renderer, sfx, get other() { return G.other; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
+window.__G = { scene, renderer, sfx, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
   get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id) => loadWorld(id, null), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },

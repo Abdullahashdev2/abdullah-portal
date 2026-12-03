@@ -77,7 +77,7 @@ export class OtherSide {
     if (!this.on) return;
     const el = document.getElementById('sanity');
     // 🧠 الثبات
-    this.sanity -= dt * 1.4; if (el) { el.classList.add('on'); el.innerHTML = `🧠 الثبات <i style="--w:${Math.max(0, this.sanity) | 0}%"></i>`; }
+    this.sanity -= dt * 1.4 * ((this.g.mods && this.g.mods.sanity) || 1); if (el) { el.classList.add('on'); el.innerHTML = `🧠 الثبات <i style="--w:${Math.max(0, this.sanity) | 0}%"></i>`; }
     if (this.sanity <= 0) { this.g.say('😵 ثباتك خلص… السفينة سحبتك لعالمك غصب'); P.damage && P.damage(1, P.pos.clone().add(new V(0.1, 0, 0))); return this.exit(true); }
     // 🧩 الشظايا
     for (const m of this.mems) { if (m.got) continue; m.m.rotation.y += dt * 2; m.m.position.y += Math.sin(t * 2 + m.i) * 0.004;
@@ -99,7 +99,7 @@ export class OtherSide {
       const to = gh.st === 'chase' ? c : gh.tgt, vx = to.x - gh.pos.x, vz = to.z - gh.pos.z, vl = Math.hypot(vx, vz) || 1, sp = gh.st === 'chase' ? 3.3 : 1.3;
       gh.pos.x += vx / vl * sp * dt; gh.pos.z += vz / vl * sp * dt; gh.pos.y += (c.y - gh.pos.y) * dt * 2;
       gh.g.position.set(gh.pos.x, gh.pos.y + Math.sin(t * 2 + gh.i) * 0.15, gh.pos.z); gh.g.rotation.y = Math.atan2(vx, vz); gh.M.opacity = 0.22 + 0.15 * Math.sin(t * 5 + gh.i) + (gh.st === 'chase' ? 0.15 : 0);
-      if (d < 1.1) { this.sanity -= 32; gh.place = true; this.g.shake(0.5); this.g.flashScreen && this.g.flashScreen('#000000'); this.g.sfx.tone && this.g.sfx.tone(90, 30, 0.8, 'sawtooth', 0.2); this.g.say('👻 هائم لمسك! ثباتك ينهار'); }
+      if (d < 1.1) { this.sanity -= 32 * ((this.g.mods && this.g.mods.sanity) || 1); gh.place = true; this.g.shake(0.5); this.g.flashScreen && this.g.flashScreen('#000000'); this.g.sfx.tone && this.g.sfx.tone(90, 30, 0.8, 'sawtooth', 0.2); this.g.say('👻 هائم لمسك! ثباتك ينهار'); }
     }
     // ❤️ نبض القلب لما يقربون
     if (nearest < 9 && (this._beat = (this._beat || 0) - dt) <= 0) { this._beat = 0.35 + nearest / 12; this.g.sfx.tone && this.g.sfx.tone(60, 40, 0.12, 'sine', 0.25); }
