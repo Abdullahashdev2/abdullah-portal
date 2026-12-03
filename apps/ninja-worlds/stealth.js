@@ -354,7 +354,7 @@ export class Stealth {
     const P = this.c.player, hs = Math.hypot(P.vel.x, P.vel.z), air = !P.onGround;
     let r = P.prone || P.state === 'hug' || P.state === 'hang' || P.inLocker ? 0 : hs > 5.2 ? 7 : hs > 3 ? 3.5 : hs > 0.6 ? 1.2 : 0;
     if (this.wasAir && !air && P.vel.y < -6) { r = Math.max(r, 6); this.noiseT = 0; } // نزلة قوية من قفزة
-    this.wasAir = air; r *= 0.75; // صوت المطر يغطي ربع ضجيجك
+    this.wasAir = air; r *= this.c.wxNoise ? this.c.wxNoise() : 0.75; // صوت المطر يغطي ربع ضجيجك
     this.noiseLv += (r - this.noiseLv) * Math.min(1, dt * 6);
     if ((this.noiseT -= dt) <= 0 && r >= 2) { this.noiseT = 0.6; this.c.enemies.noise(P.pos.clone(), r); }
     const el = document.getElementById('noiseM'); if (el) { const lv = Math.round(this.noiseLv / 7 * 5); if (el.dataset.lv !== String(lv)) { el.dataset.lv = lv; el.innerHTML = '👣 ' + [0, 1, 2, 3, 4].map((i) => '<i class="' + (i < lv ? 'on' : '') + '"></i>').join('') + (lv >= 4 ? ' <b>عالي!</b>' : lv === 0 ? ' <span>صامت</span>' : ''); } }

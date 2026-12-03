@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>النينجا المعصوب: بوابات العوالم</title>
+<title>عالم العوالم</title>
 <style>
 :root{--glass:rgba(12,14,30,.55);--line:rgba(255,255,255,.16);--gold:#ffd166;--cyan:#7dd3fc}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -67,6 +67,7 @@ body.m-hang.m-pull #atkBtn{display:grid!important;animation:pullGlow 1s infinite
 #noiseM{display:none;position:fixed;z-index:6;left:12px;top:calc(232px + env(safe-area-inset-top));font-size:13px;font-weight:700;color:#e5e7eb;background:#0009;border-radius:999px;padding:3px 10px;align-items:center;gap:3px;pointer-events:none}body.shipmode #noiseM{display:flex}#noiseM i{display:inline-block;width:6px;height:12px;border-radius:2px;background:#334155}#noiseM i.on{background:#facc15}#noiseM i.on:nth-child(n+4){background:#ef4444}#noiseM b{color:#f87171}#noiseM span{color:#86efac}
 #coopBody{font-size:14px;line-height:1.7;margin:6px 0;text-align:center}#coopBody .code{font-size:40px;font-weight:900;color:#ffd166;letter-spacing:10px}#coopReq{position:fixed;z-index:40;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);display:none}#coopReq.on{display:block}#coopReq .card2{background:linear-gradient(135deg,#0f172a,#1e1b4b);border:2px solid #38bdf8;border-radius:16px;padding:10px 14px;box-shadow:0 10px 30px #000a}#coopReq h3{margin:0 0 8px;font-size:15px}#coopReq button{font:inherit;font-weight:800;border-radius:10px;border:0;padding:8px 16px}#coopYes{background:#22c55e;color:#04110a}#coopNo{background:#334155;color:#fff}#coopPill{position:fixed;z-index:7;right:12px;top:calc(60px + env(safe-area-inset-top));display:none;background:rgba(2,132,199,.85);color:#fff;font-weight:800;font-size:12.5px;border-radius:999px;padding:4px 12px;pointer-events:none}#coopPill.on{display:block}
 #grade{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(0,0,0,var(--vig,.4)) 100%),linear-gradient(var(--mood,transparent),var(--mood,transparent));mix-blend-mode:normal}body.tvmode #grade,body.lite #grade{display:none}
+#sanity{position:fixed;z-index:6;left:50%;transform:translateX(-50%);top:calc(56px + env(safe-area-inset-top));display:none;align-items:center;gap:6px;pointer-events:none;background:#1a0510cc;border:1px solid #ff336655;border-radius:12px;padding:4px 10px;font-size:12px;font-weight:800;color:#ffd1dc}#sanity.on{display:flex}#sanity i{width:min(30vw,170px);height:8px;border-radius:9px;background:linear-gradient(90deg,#ff3366 var(--w),#3b1020 var(--w))}#osFlash{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0}#osFlash.on{animation:osf .9s ease-out}@keyframes osf{0%{opacity:.85}100%{opacity:0}}body.otherside #grade{animation:osPulse 3s ease-in-out infinite}@keyframes osPulse{50%{filter:brightness(1.25)}}
 #moraleHud{position:fixed;z-index:6;left:50%;transform:translateX(-50%);top:calc(56px + env(safe-area-inset-top));width:min(34vw,240px);display:none;pointer-events:none;background:#0008;border-radius:12px;padding:4px 8px}#moraleHud.on{display:block}#moraleHud .mrow{display:flex;align-items:center;gap:6px;font-size:11px}#moraleHud .mrow i{flex:1;height:7px;border-radius:9px;background:linear-gradient(90deg,var(--c) var(--w),#334155 var(--w))}#moraleHud .mb{font-size:11.5px;font-weight:800;color:#f1f5f9;text-align:center;margin-top:2px}
 #offHud{position:fixed;z-index:6;left:50%;transform:translateX(-50%);top:calc(104px + env(safe-area-inset-top));width:min(40vw,300px);display:none;pointer-events:none}#offHud.on{display:block}#offHud .ob{background:#000a;border:1px solid #ef444488;border-radius:10px;padding:2px 8px;margin-bottom:3px;font-size:11.5px;font-weight:800;color:#fff}#offHud .ob.al{border-color:#3b82f688}#offHud .ob i{display:block;height:6px;border-radius:6px;margin-top:2px;background:linear-gradient(90deg,#ef4444 var(--w),#334155 var(--w))}#offHud .ob.al i{background:linear-gradient(90deg,#3b82f6 var(--w),#334155 var(--w))}#offCard{position:fixed;z-index:9;right:12px;top:calc(124px + env(safe-area-inset-top));display:flex;gap:8px;align-items:center;max-width:min(42vw,280px);background:linear-gradient(120deg,#1e1b4b,#0f172a);border:2px solid #ffd166;border-radius:16px;padding:6px 10px;transform:translateX(130%);transition:transform .35s;pointer-events:none}#offCard.on{transform:none}#offCard>b{font-size:26px}#offCard i{font-style:normal;font-size:11px;color:#fbbf24}#offCard h4{margin:0;font-size:16px;color:#fff}#offCard p{margin:1px 0;font-size:11.5px;color:#e5e7eb}#offCard small{font-size:10.5px;color:#86efac;line-height:1.35;display:block}
 #timer{position:fixed;z-index:6;top:calc(70px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:30px;font-weight:900;color:#ffd166;text-shadow:0 0 18px #ff7a00,0 3px 6px #000;display:none}#timer.on{display:block}
@@ -209,8 +210,8 @@ body:not(.shipmode) #phase{left:12px!important}
 <canvas id="gl"></canvas>
 
 <div id="title">
-  <div class="k">بوابات العوالم</div>
-  <h1>النينجا المعصوب</h1>
+  <div class="k">النينجا البطل • السفينة • الساموراي</div>
+  <h1>🌌 عالم العوالم</h1>
   <p>الظلال أطفأت البوابات وبعثرت الرونات بين العوالم. اركض على الجدران، تسلّق الحواف، امشِ على الممرات الضيقة، وحارب الظلال — وحرّر عالم بعد عالم.</p>
   <button id="startBtn">ابدأ ▶</button>
   <button id="titleTV">📺 العب على الشاشة الكبيرة والجوال يد تحكم</button>
@@ -233,7 +234,7 @@ body:not(.shipmode) #phase{left:12px!important}
 <div id="banner"><div id="bSub"></div><div id="bName"></div></div>
 <div id="toast"><div class="av">🧘</div><div><b>البطل الهادئ</b><div id="toastText"></div></div><button id="toastX" aria-label="إغلاق">✕</button></div>
 <div id="prompt"></div>
-<div id="timer"></div><div id="grade"></div><div id="battleHud"></div><div id="moraleHud"></div><div id="offHud"></div><div id="offCard"></div><div id="rageBar"></div><div id="noiseM"></div>
+<div id="timer"></div><div id="grade"></div><div id="battleHud"></div><div id="moraleHud"></div><div id="offHud"></div><div id="offCard"></div><div id="rageBar"></div><div id="noiseM"></div><div id="sanity"></div><div id="osFlash"></div>
 <div id="breath"><div id="breathFill"></div></div>
 <div id="bossbar">🌋 عملاق الحمم<div class="bar"><div id="bossFill"></div></div></div>
 <div id="uw"></div>
@@ -284,6 +285,8 @@ body:not(.shipmode) #phase{left:12px!important}
   <input type="file" id="skinFile" accept=".glb,model/gltf-binary" hidden>
   <button id="pMirror">🪞 وضع المرآة (لما تبث شاشة الجوال للتلفزيون): طافي</button>
   <button id="pTVmode">📺 وضع التلفزيون</button>
+  <button id="pWx">🌦️ الطقس ▾</button>
+  <button id="pTod">🕒 الوقت ▾</button>
   <button id="pBtnTheme">🎨 ثيم الأزرار: تلقائي ▾</button>
   <button id="pBtnStyle">🎮 شكل الأزرار: كلاسيكي ▾</button>
   <button id="pHQ">🎮 الجودة: تلقائي</button>
@@ -343,7 +346,7 @@ body:not(.shipmode) #phase{left:12px!important}
 <div class="sheet" id="prog"><div class="card"><h2 style="margin:0 0 6px">📊 تقدّمك</h2><div id="progTotal"></div><div id="progList"></div><button id="progClose">رجوع</button></div></div>
 <div id="installSheet"><div class="card2"><h3>📲 ثبّت النينجا كتطبيق</h3><div id="installSteps"></div><button id="installGo">تمام 👍</button></div></div>
 <div id="loader" class="on boot"><canvas id="ldArt"></canvas><div class="ldShade"></div>
-  <div class="ldBox"><div class="ldKick" id="ldSub">بوابات العوالم</div><div class="ldTitle" id="ldTitle">🥷 النينجا المعصوب</div><div class="ldTease" id="ldTease">جاري تجهيز اللعبة…</div>
+  <div class="ldBox"><div class="ldKick" id="ldSub">عالم العوالم</div><div class="ldTitle" id="ldTitle">🌌 عالم العوالم</div><div class="ldTease" id="ldTease">جاري تجهيز اللعبة…</div>
   <div class="ldBar"><i id="ldFill"></i></div><div class="ldRow"><span class="ldSpin"></span><span id="ldPct">تحميل…</span></div></div>
   <div class="ldTip" id="ldTip">💡 نصيحة: الجدار المضيء بالرونات تقدر تركض عليه.</div></div>
 

@@ -12,8 +12,10 @@ import { Cars } from './cars.js';
 import { Crowd } from './battle/crowd.js';
 import { BattleCombat } from './battle/combat.js';
 import { Bases } from './battle/bases.js';
+import { OtherSide } from './otherside.js';
 import { Officers } from './battle/officers.js';
 import { Net } from './net.js';
+import { Weather, WEATHERS, TIMES } from './weather.js';
 import { icon } from './icons.js';
 import { remote, openTV, closeTV, sendTV, attachPortal } from './tv.js';
 import { Skin, saveSkinFile, loadSkinFile, clearSkinFile } from './skin.js';
@@ -171,6 +173,8 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 const sparks = new Particles(900, true), dust = new Particles(400, false), motes = new Particles(500, true);
 scene.add(sparks.points, dust.points, motes.points);
 const sfx = new Sound();
+const weather = new Weather(scene); let effCfg = null;
+const ambFor = () => weather.custom && weather.wx !== 'auto' ? weather.amb(AMB[cfg.id] || 'breeze') : (AMB[cfg.id] || 'breeze');
 const SURF = { hub: 'conc', w1: 'conc', w2: 'grass', w3: 'snow', w4: 'conc', w5: 'conc', w6: 'conc', w7: 'metal', w8: 'conc', w9: 'conc', w10: 'wood', w11: 'snow', w12: 'grass' };
 const AMB = { hub: 'breeze', w1: 'breeze', w2: 'wind', w3: 'wind', w4: 'breeze', w5: 'night', w6: 'fire', w7: 'storm', w8: 'city', w9: 'wind', w10: 'breeze', w11: 'wind', w12: 'wind' };
 const ROOM = { w5: 0.2, w7: 0.12, w1: 0.12 };
@@ -186,6 +190,7 @@ const G = {
   fx: { emit: (p, o) => sparks.emit(p, o) },
   shake: (a) => { shakeAmt = Math.max(shakeAmt, a); if (a > 0.25 && navigator.vibrate) try { navigator.vibrate(30); } catch (e) {} },
   hitstop: (t) => { stopT = Math.max(stopT, t); },
+  get sightMul() { return weather.sightMul; },
   dust: (p, n) => dust.emit(new V(p.x, p.y + 0.1, p.z), { color: 0xd9c8aa, count: n, speed: 2.2, life: 0.6, size: 0.55, grav: -0.8, drag: 3, spread: 0.5, up: 0.4 }),
   flashHurt: () => { if (cfg && cfg.battle) G.charge.addRage(6); sendTV({ vib: [70, 40, 70] }); const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   hud: () => hudUpdate(),
@@ -207,6 +212,13 @@ const G = {
   onHeard: (e) => { if (Math.random() < 0.7) sfx.speak(['مين هناك؟', 'سمعت شي…', 'وش هالصوت؟', 'فيه أحد؟'][Math.floor(Math.random() * 4)], { pitch: 0.7, vol: Math.max(0.25, 1 - e.pos.distanceTo(player.pos) / 30) }); },
   onEdgeHang: () => { if (!level._edgeTip) { level._edgeTip = true; say('🧗 متعلّق برّا السفينة — الحراس ما يشوفونك! تحرّك يمين/يسار على طول الحافة، واقفز (أو ادفع للجدار) عشان تطلع.'); } },
   say: (t) => say(t),
+  persist: () => persist(), addCoins: (n, at) => addCoins(n, at), noiseLv: () => stealth.noiseLv || 0,
+  flashScreen: (c) => { const f = $('#osFlash'); if (!f) return; f.style.background = c; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
+  setOther: (on) => { // 🌀 أجواء الجانب الآخر: ضباب أحمر غامق، بدون شمس، ألوان ميتة
+    if (on) { const c = { ...effCfg, sky: { ...effCfg.sky, elev: -6, turb: 18 }, fog: [0x2a0c18, 0.032], sun: [0xa04050, 0.5], hemi: [0x6a2a44, 0x120408, 0.9], storm: true, night: true }; applyAtmo(c); otherCfg = c; GRADE = OTHER_GRADE; const v = $('#grade'); if (v) { v.style.setProperty('--mood', OTHER_GRADE.mood); v.style.setProperty('--vig', OTHER_GRADE.vig); } if (post && post.comp) { post.comp.uniforms.sat.value = OTHER_GRADE.sat; post.comp.uniforms.con.value = OTHER_GRADE.con; post.comp.uniforms.tint.value.setRGB(...OTHER_GRADE.tint); } if (level.rainMesh) level.rainMesh.visible = false; }
+    else { otherCfg = null; applyAtmo(effCfg); applyGrade(cfg.id); nativeWx(); sfx.amb(ambFor()); }
+    document.body.classList.toggle('otherside', on);
+  },
   onCaptainDown: (e, how) => captainDown(e, how),
   disguised: () => stealth.disguisedInfo(),
   onSpotted: (e, search) => { sfx.tone(980, 980, 0.18, 'square', 0.08); if (Math.random() < 0.55) sfx.voice(['look_out', 'target_engaged', 'watch_my_back'][Math.floor(Math.random() * 3)], e.pos); else sfx.speak(['وقف! مين أنت؟!', 'هناك! شفته!', 'دخيل!'][Math.floor(Math.random() * 3)], { pitch: 0.7 }); stealth.spotted(e, search); },
@@ -262,7 +274,7 @@ hero = buildHero('ninja'); scene.add(hero.root);
 const blob = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(0.55, 'rgba(0,0,0,.25)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.userData.dyn = true; scene.add(m); return m; })();
 let blobY = 0;
-player = new Player(G, hero); enemies = new Enemies(G); cars = new Cars(G); G.crowd = new Crowd(G, scene); G.charge = new BattleCombat(G); G.bases = new Bases(G, scene); G.officers = new Officers(G, scene);
+player = new Player(G, hero); enemies = new Enemies(G); cars = new Cars(G); G.crowd = new Crowd(G, scene); G.charge = new BattleCombat(G); G.bases = new Bases(G, scene); G.officers = new Officers(G, scene); G.other = new OtherSide(G, scene);
 skin = null; scarf = new Scarf(scene, 0xdc2626); trail = new Trail(scene, 0x9be7ff);
 
 /* ---------------- worlds ---------------- */
@@ -285,7 +297,7 @@ const GRADES = {
   w10: { sat: 1.18, con: 1.04, tint: [0.92, 1.02, 1.05], mood: 'rgba(40,200,190,.12)', vig: .45 }, w11: { sat: 0.92, con: 1.06, tint: [0.95, 1.0, 1.08], mood: 'rgba(170,210,255,.12)', vig: .35 },
   w12: { sat: 1.1, con: 1.08, tint: [1.03, 0.99, 0.95], mood: 'rgba(200,90,50,.05)', vig: .45 },
 };
-var GRADE = GRADES.hub;
+var GRADE = GRADES.hub; const OTHER_GRADE = { sat: 0.55, con: 1.18, tint: [1.12, 0.86, 0.92], mood: 'rgba(120,10,40,.22)', vig: .75 }; let otherCfg = null;
 function applyGrade(id) {
   GRADE = GRADES[id] || GRADES.hub; const v = document.getElementById('grade');
   if (v) { v.style.setProperty('--mood', GRADE.mood); v.style.setProperty('--vig', GRADE.vig); }
@@ -299,7 +311,7 @@ function loadWorld(id, from) {
   level.say = (t) => say(t); level.sfx = (n) => sfx[n] && sfx[n](); level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {};
   const K = makeKit(level); cfg = level.cfg = WORLDS[id](K, level, SAVE);
   // السفينة أثقل عالم: على الجوال نبدأ فيها بجودة «متوسطة» (بدون bloom وMSAA) والتلقائي يرفعها لو الجوال قدر
-  sfx.ear = camera; sfx.surface = SURF[cfg.id] || 'conc'; sfx.room = ROOM[cfg.id] || 0; if (sfx.ctx) { sfx.amb(AMB[cfg.id] || 'breeze'); }
+  sfx.ear = camera; sfx.surface = SURF[cfg.id] || 'conc'; sfx.room = ROOM[cfg.id] || 0; if (sfx.ctx) { sfx.amb(ambFor()); }
   setSpy(hero, !!(cfg.ship || cfg.city || cfg.outfit), cfg.outfit || (cfg.city ? 'street' : 'spy')); player.spy = !!cfg.ship; hero.sword.visible = !(cfg.ship || cfg.city || cfg.outfit === 'diver');
   for (const d of level.carDefs || []) cars.spawn(d); // في السفينة: بدلة تجسس وقتال بالأيدي
   if (cfg.ship && matchMedia('(pointer: coarse)').matches && qMode === 'auto' && !LITE && qLevel < 2) applyQuality(2);
@@ -310,7 +322,7 @@ function loadWorld(id, from) {
   $('#moraleHud').classList.toggle('on', !!(level.battle && level.battle.bases));
   $('#rageBar').classList.toggle('on', !!level.battle); document.body.classList.toggle('battle', !!level.battle);
   for (const it of level.items) it.origin = it.home.clone();
-  applyAtmo(cfg); applyGrade(cfg.id);
+  effCfg = weather.eff(cfg); applyAtmo(effCfg); applyGrade(cfg.id); nativeWx(); G.other.setup(level, SAVE); document.body.classList.remove('otherside');
   if (level.npcDef) { const d = level.npcDef; npc = buildHero('calm'); npc.root.position.set(d.x, d.y, d.z); npc.root.rotation.y = d.yaw; scene.add(npc.root); npc.line = 0; }
   checkpoint = level.checkpoints[0] ? { pos: level.checkpoints[0].pos, yaw: level.checkpoints[0].yaw } : null;
   computeUpg(); if (cfg.battle) player.maxHp += 3; player.spawn(cfg.spawn.pos, cfg.spawn.yaw); player.hp = player.maxHp; breath = maxBreath(); normalFog = scene.fog; player.carry = null;
@@ -340,6 +352,10 @@ function updateDrawDist(dt) {
   if (!drawList.length || (drawT -= dt) > 0) return; drawT = 0.25; const c = camera.position;
   for (const it of drawList) { const v = it.p.distanceToSquared(c) < it.R * it.R; if (it.o.visible !== v) it.o.visible = v; }
 }
+/* 🌦️ نطبّق الطقس/الوقت على العالم الحالي (بدون إعادة تحميل) */
+function nativeWx() { const off = weather.custom && weather.wx !== 'auto'; if (level.snowMesh) level.snowMesh.visible = !off; if (level.rainMesh && off) level.rainMesh.visible = false; }
+function applyWeather() { effCfg = weather.eff(cfg); applyAtmo(effCfg); normalFog = scene.fog; tuneEnv(); nativeWx(); if (sfx.ctx) sfx.amb(ambFor()); wxLabel(); }
+function wxLabel() { const a = $('#pWx'), b = $('#pTod'); if (a) a.textContent = '🌦️ الطقس: ' + WEATHERS.find((w) => w[0] === weather.wx)[1] + ' ▾'; if (b) b.textContent = '🕒 الوقت: ' + TIMES.find((w) => w[0] === weather.tod)[1] + ' ▾'; }
 function spawnGroup(g) { if (level.spawned[g]) return; level.spawned[g] = true; for (const d of level.enemyDefs) if (d.group === g) enemies.spawn(d, true); tuneEnv(); }
 function tuneEnv() { const k = (cfg && cfg.env) ?? 0.35; scene.traverse((o) => { if (o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = k; }); }
 
@@ -381,7 +397,7 @@ function streamDraw() {
   // menus (title / pause / done) drawn as a panel with the focused button highlighted
   const menu = activeMenu();
   if (menu) {
-    const title = menu.id === 'title', bs = menuButtons(menu), head = title ? 'النينجا المعصوب' : (menu.querySelector('h2') || {}).textContent || '';
+    const title = menu.id === 'title', bs = menuButtons(menu), head = title ? 'عالم العوالم' : (menu.querySelector('h2') || {}).textContent || '';
     g.fillStyle = title ? 'rgba(5,5,15,.55)' : 'rgba(3,4,12,.66)'; g.fillRect(0, 0, W, H);
     const bw = 560 * s, bh = (140 + bs.length * 62) * s, bx = (W - bw) / 2, by = Math.max(20 * s, (H - bh) / 2);
     g.fillStyle = 'rgba(20,26,51,.95)'; rr(g, bx, by, bw, bh, 26 * s); g.fill();
@@ -596,7 +612,7 @@ applyMirror();
 $('#pMirror').onclick = () => dropdown($('#pMirror'), [[false, 'طافي'], [true, 'شغّال (أزرار شفافة للبث)']], MIRROR, (v) => { if (v === MIRROR) return; MIRROR = v; try { localStorage.setItem('nw_mirror', MIRROR ? '1' : '0'); } catch (e) {} applyMirror(); if (MIRROR) say('🪞 وضع المرآة: الأزرار صارت شفافة عشان الصورة تطلع نظيفة على التلفزيون — اللعبة بأعلى جودة الجوال'); });
 $('#pTVmode').onclick = () => dropdown($('#pTVmode'), [[false, 'طافي (عادي)'], [true, 'شغّال (للشاشات الضعيفة)']], LITE, (v) => { if (v === LITE) return; LITE = v; try { localStorage.setItem('nw_tv', LITE ? '1' : '0'); } catch (e) {} if (LITE) applyQuality(1); else location.reload(); });
 const openBig = () => { sfx.init(); try { if (window.parent !== window && window.parent.PortalCast) { window.parent.PortalCast.open(); return; } } catch (e) {} openTV(tvHooks); };
-const ninjaLayout = () => ({ title: 'النينجا المعصوب', stick: true, look: true, pause: true, buttons: [{ id: 'jump', label: stealth.aiming ? '🫁 احبس نفسك (مطوّل)' : player && player.hullEdge && player.hullEdge() ? '🧗 تعلّق برّا' : '🦘 قفز' }, { id: 'atk', label: stealth.aiming ? '🎯 أطلق' : stealth.holding ? '😵 اخنق' : player && player.spy ? '👊 ضرب' : '⚔️ ضرب' }, { id: 'roll', label: '🌀 تدحرج' }, { id: 'act', label: stealth.aiming ? '🔁 سلاح' : stealth.holding ? '🌊 ارمِ' : player && player.state === 'hug' ? '🤜 طق' : '✋ شيل' }].concat(cfg && cfg.ship ? [{ id: 'aim', label: stealth.aiming ? '❌ إلغاء التصويب' : '🔫 مسدس' }] : []).concat(stealth.aiming ? [{ id: 'zin', label: '🔍＋' }, { id: 'zout', label: '🔍－' }] : []).concat(stealth.gadgetLabel() ? [{ id: 'sp', label: stealth.gadgetLabel() }] : G.upg.spin ? [{ id: 'sp', label: '✴️ دوّامة' }] : []) });
+const ninjaLayout = () => ({ title: 'عالم العوالم', stick: true, look: true, pause: true, buttons: [{ id: 'jump', label: stealth.aiming ? '🫁 احبس نفسك (مطوّل)' : player && player.hullEdge && player.hullEdge() ? '🧗 تعلّق برّا' : '🦘 قفز' }, { id: 'atk', label: stealth.aiming ? '🎯 أطلق' : stealth.holding ? '😵 اخنق' : player && player.spy ? '👊 ضرب' : '⚔️ ضرب' }, { id: 'roll', label: '🌀 تدحرج' }, { id: 'act', label: stealth.aiming ? '🔁 سلاح' : stealth.holding ? '🌊 ارمِ' : player && player.state === 'hug' ? '🤜 طق' : '✋ شيل' }].concat(cfg && cfg.ship ? [{ id: 'aim', label: stealth.aiming ? '❌ إلغاء التصويب' : '🔫 مسدس' }] : []).concat(stealth.aiming ? [{ id: 'zin', label: '🔍＋' }, { id: 'zout', label: '🔍－' }] : []).concat(stealth.gadgetLabel() ? [{ id: 'sp', label: stealth.gadgetLabel() }] : G.upg.spin ? [{ id: 'sp', label: '✴️ دوّامة' }] : []) });
 // 🎮 يد التحكم بالجوال تاخذ نفس أيقونات وألوان أزرار اللعبة بالضبط
 const padLayout = () => { const L2 = ninjaLayout(); for (const b of L2.buttons) { const el = document.getElementById(b.id + 'Btn'), h = touchCache[b.id + 'Btn'];
   if (el && h) { const sv = h.match(/<svg[\s\S]*<\/svg>/), sm = h.match(/<small>([\s\S]*?)<\/small>/); if (sv) b.svg = sv[0]; if (sm) b.name = sm[1]; const cs = getComputedStyle(el); b.c = cs.getPropertyValue('--c').trim(); b.br = cs.borderRadius; b.off = el.classList.contains('off'); } }
@@ -643,11 +659,14 @@ $('#pBtnTheme').onclick = () => dropdown($('#pBtnTheme'), THEMES, BTHEME, (v) =>
   BTHEME = v; save();
 });
 $('#pBtnStyle').onclick = () => dropdown($('#pBtnStyle'), [['classic', 'كلاسيكي (أيقونة + وصف)'], ['sym', 'رموز ✕ ○ □ △ (تصميمنا)'], ['symlab', 'رموز + وصف صغير']], BSTYLE, (v) => { BSTYLE = v; try { localStorage.setItem('nw_bstyle', v); } catch (e) {} applyBStyle(); say(v === 'classic' ? '🎮 رجعت الأزرار الكلاسيكية' : '🎮 ✕ قفز • □ ضرب • ○ تدحرج • △ تفاعل — والأزرار تتغير حسب الموقف بنفس الرمز'); });
+$('#pWx').onclick = () => dropdown($('#pWx'), WEATHERS, weather.wx, (v) => { weather.wx = v; weather.save(); applyWeather(); say('🌦️ ' + WEATHERS.find((w) => w[0] === v)[1] + (v === 'rain' || v === 'storm' ? ' — المطر يغطي صوت خطواتك' : v === 'fog' ? ' — الضباب يقصّر نظر الحراس' : '')); });
+$('#pTod').onclick = () => dropdown($('#pTod'), TIMES, weather.tod, (v) => { weather.tod = v; weather.save(); applyWeather(); });
+wxLabel();
 $('#pHQ').onclick = () => dropdown($('#pHQ'), [['ultra', '⚡ فائق: أعلى دقة بدون تعليق (مُوصى)'], ['auto', 'تلقائي (حسب جوالك)'], ...QL.map((q, i) => [i, q.name])], qMode, (v) => { qMode = v; dynS = 1; if (v === 'ultra') { try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} } try { localStorage.setItem('nw_q', String(qMode)); } catch (e) {} applyQuality(qMode === 'auto' || qMode === 'ultra' ? (LOW ? 2 : 1) : qMode); });
 $('#pUpg').onclick = () => { renderShop(); $('#upgList').classList.toggle('on'); };
 $('#startBtn').onclick = () => {
   if (STREAM) { let pc = null; try { pc = window.parent.__padAudio; } catch (e) {} sfx.init(pc || undefined, true); } else sfx.init(); started = true; $('#title').classList.add('off'); setTimeout(() => $('#title').remove(), 900);
-  sfx.music(cfg.music); sfx.ear = camera; sfx.amb(AMB[cfg.id] || 'breeze'); $('#hudWrap').classList.add('on'); if (TOUCH && !remote.on) $('#touch').classList.add('on');
+  sfx.music(cfg.music); sfx.ear = camera; sfx.amb(ambFor()); $('#hudWrap').classList.add('on'); if (TOUCH && !remote.on) $('#touch').classList.add('on');
   try { if (TOUCH && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
   if (RESUME && RESUME !== worldId) { const r = RESUME; RESUME = null; setTimeout(() => goWorld(r, null), 300); }
   setTimeout(() => { const t = level.triggers.find((t) => !t.fired && Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z) < t.r); if (t) { t.fired = true; say(t.text); } }, 900);
@@ -754,6 +773,7 @@ function makeSenseMark() {
   s.scale.set(1.6, 2.6, 1); s.renderOrder = 999; s.userData.k = 0; s.visible = false; return s;
 }
 function interact() {
+  if (G.other.tryRift(player)) return;
   if (cfg && cfg.battle) { G.charge.tryRage(player); return; }
   if (cfg && cfg.city) {
     if (player.driving) { cars.exit(player); sfx.tone(140, 90, 0.2, 'triangle', 0.08); return; }
@@ -820,7 +840,7 @@ const keys = {}, prev = {};
 const vin = { jump: 0, atk: 0, roll: 0, act: 0, sp: 0, aim: 0 }, held = { jump: false, roll: false };
 const virt = { mx: 0, my: 0 }; // joystick
 const cam = { yaw: 0, pitch: 0.32, dist: 6.4, want: 6.4, target: new V(), lastManual: -9, dx: 0, dy: 0 };
-const stealth = new Stealth({ onCaptainDown: (e, how) => captainDown(e, how), setDisguise: (on) => setDisguise(hero, on), pauseFor: (v) => { if (v) { if (!paused) { paused = true; radioPaused = true; } } else if (radioPaused) { paused = false; radioPaused = false; } }, camera, cam, scene, sfx, sparks, say: (t) => say(t), shake: (a) => G.shake(a), onSpotted: (e) => G.onSpotted(e), addCoins: (n, at) => addCoins(n, at), level: () => level, upg: () => G.upg, get player() { return player; }, get enemies() { return enemies; }, get hero() { return hero; } });
+const stealth = new Stealth({ onCaptainDown: (e, how) => captainDown(e, how), setDisguise: (on) => setDisguise(hero, on), pauseFor: (v) => { if (v) { if (!paused) { paused = true; radioPaused = true; } } else if (radioPaused) { paused = false; radioPaused = false; } }, camera, cam, scene, sfx, sparks, say: (t) => say(t), wxNoise: () => (weather.custom && weather.wx !== 'auto' ? weather.noiseMul : 0.75), shake: (a) => G.shake(a), onSpotted: (e) => G.onSpotted(e), addCoins: (n, at) => addCoins(n, at), level: () => level, upg: () => G.upg, get player() { return player; }, get enemies() { return enemies; }, get hero() { return hero; } });
 let stormT = 4, flash = 0;
 addEventListener('keydown', (e) => {
   /* TV remote / keyboard menu navigation: arrows move, OK/Enter selects, Back returns */
@@ -1031,10 +1051,11 @@ function applySwell(dt) {
   const k = stealth.aiming ? 0.35 : player.inLocker ? 0.5 : 1;
   camera.rotateZ(roll * k); camera.rotateX(pitch * k * 0.6);
 }
+function riftHint() { const r = G.other.nearRift && G.other.nearRift(player.pos); if (r && !level._riftTip) { level._riftTip = true; say('🌀 شق غريب يلمع… اضغط ✋ (E) عشان تدخله'); } }
 function worldLogic(dt) {
   waveLogic(dt); captainLogic();
   const p = player.pos;
-  stealth.update(dt); wallSense(dt);
+  stealth.update(dt); wallSense(dt); G.other.update(dt, player); riftHint();
   // automatic sliding doors (locked ones need the right keycard)
   for (const D of level.doors || []) {
     const dp = Math.hypot(D.pos.x - p.x, D.pos.z - p.z), near = dp < 2.4 && Math.abs(D.pos.y - p.y) < 2;
@@ -1051,9 +1072,9 @@ function worldLogic(dt) {
   // keycards
   for (const C of level.cards || []) if (!C.taken && C.pos.distanceTo(new V(p.x, p.y + 0.8, p.z)) < 1.3) { C.taken = true; C.g.removeFromParent(); level.keys[C.name] = true; sfx.keycard(); say('🗝️ أخذت «' + C.name + '»'); }
   if (level.snowMesh) level.snowMesh.position.set(p.x, p.y - 4, p.z);
-  if (cfg.storm) { stormT -= dt; if (stormT < 0) { stormT = 6 + Math.random() * 9; flash = 1; setTimeout(() => sfx.thunder(), 400 + Math.random() * 900); }
-    flash = Math.max(0, flash - dt * 5); hemi.intensity = cfg.hemi[2] * (1 + 4 * flash * (flash > 0.6 || flash < 0.35 ? 1 : 0.3));
-    if (level.rainMesh) { level.rainMesh.position.set(p.x, p.y - 4, p.z); level.rainMesh.visible = !cam.roof && !underRoof(); } }
+  const AC = otherCfg || effCfg; if (AC && AC.storm) { stormT -= dt; if (stormT < 0) { stormT = 6 + Math.random() * 9; flash = 1; setTimeout(() => sfx.thunder(), 400 + Math.random() * 900); }
+    flash = Math.max(0, flash - dt * 5); hemi.intensity = AC.hemi[2] * (1 + 4 * flash * (flash > 0.6 || flash < 0.35 ? 1 : 0.3));
+    if (level.rainMesh) { level.rainMesh.position.set(p.x, p.y - 4, p.z); level.rainMesh.visible = !weather.custom && !otherCfg && !cam.roof && !underRoof(); } }
   // checkpoints
   for (const c of level.checkpoints) if (!c.on && Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < 1.8 && Math.abs(c.pos.y - p.y) < 2) {
     level.checkpoints.forEach((o) => (o.cur = false)); c.on = true; c.cur = true; checkpoint = { pos: c.pos.clone(), yaw: c.yaw };
@@ -1240,8 +1261,9 @@ function frame(now) {
   if (LITE && lock30) { skipFrame = !skipFrame; if (skipFrame) return; }
   // underwater look
   const cw = G.waterAt(camera.position), uw = !!(cw && camera.position.y < cw.y1);
-  scene.fog = uw ? waterFog : normalFog; $('#uw').classList.toggle('on', uw); if (sfx.ctx && uw !== sfx._uw) { sfx._uw = uw; sfx.amb(uw ? 'dive' : (AMB[cfg.id] || 'breeze')); }
+  scene.fog = uw ? waterFog : normalFog; $('#uw').classList.toggle('on', uw); if (sfx.ctx && uw !== sfx._uw) { sfx._uw = uw; sfx.amb(uw ? 'dive' : ambFor()); }
   if (G.crowd.on) G.crowd.render(tNow, camera);
+  weather.update(dt, camera, cam.roof);
   updateDrawDist(dt);
   renderFrame();
   if (STREAM && now - streamLast >= 1000 / streamFps - 4) { streamLast = now; streamDraw(); }
@@ -1249,7 +1271,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 /* ---------------- debug / test hooks ---------------- */
-window.__G = { scene, renderer, sfx, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get camera() { return camera; },
+window.__G = { scene, renderer, sfx, get other() { return G.other; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
   get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id) => loadWorld(id, null), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },

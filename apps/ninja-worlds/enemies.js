@@ -117,6 +117,7 @@ export class Enemies {
   }
   hitRadius(p, r, dmg, knock) { let n = 0; for (const e of this.list) { if (!e.alive) continue; if (Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < r + (e.boss ? 2 : e.big ? 0.6 : 0) && Math.abs(e.pos.y - p.y) < 2.5) if (this.hurt(e, dmg, p, knock)) n++; } if (this.g.crowd && this.g.crowd.on) n += this.g.crowd.hitRadius(p, r, dmg, knock); return n; }
   update(dt, plMain) {
+    if (this.frozen) return; // 🌀 اللاعب بالجانب الآخر: الحراس بعالمهم
     const attackers = this.list.filter((e) => e.st === 'windup' || e.st === 'strike').length, P2 = this.pl2 && this.pl2.active ? this.pl2 : null;
     for (const e of this.list) {
       e.t += dt; e.cd -= dt;
@@ -248,7 +249,7 @@ export class Enemies {
     const hug = pl.state === 'hug' && pl.hug, flat = hug && !pl.hug.peek && pl.hug.still > 0.3;
     const prone = pl.prone, still = prone && Math.hypot(pl.vel.x, pl.vel.z) < 0.3;
     if (e.sniper) { if (d > 24 || Math.abs(dy) > 16 || (dx * Math.sin(e.yaw) + dz * Math.cos(e.yaw)) / (d || 1) < 0.965 || (pl.prone && d > 9)) return 0; }
-    const range = hidden ? 2.4 : e.sniper ? 24 : (e.captain ? 19 : e.ship ? 11 : 9) * (flat ? 0.6 : hug ? 0.8 : 1) * (still ? 0.45 : prone ? 0.6 : 1); // منبطح = أصعب تنشاف // ملزوق بالجدار وساكن = أصعب تنشاف
+    const range = (this.g.sightMul || 1) * (hidden ? 2.4 : e.sniper ? 24 : (e.captain ? 19 : e.ship ? 11 : 9)) * (flat ? 0.6 : hug ? 0.8 : 1) * (still ? 0.45 : prone ? 0.6 : 1); // منبطح = أصعب تنشاف // ملزوق بالجدار وساكن = أصعب تنشاف
     if (d < 1.3 && Math.abs(dy) < 1.6) return 2;
     if (d > range || Math.abs(dy) > (e.sniper ? 16 : 3.5)) return 0;
     if (!e.sniper && (dx * Math.sin(e.yaw) + dz * Math.cos(e.yaw)) / (d || 1) < 0.8) return 0;
