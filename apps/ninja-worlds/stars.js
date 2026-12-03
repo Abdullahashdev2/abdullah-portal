@@ -1,0 +1,15 @@
+// ⭐ نجوم الإتقان (المرحلة ٤٢): كل عالم ٣ نجوم — تخلّصه، تحل لغزه، وتنجح بتحدّيه. النجوم هي اللي تفتح الأبطال، مو العملات.
+const PUZZLES = { w1: 'حل «لغز الأختام» 🧩' }; // العوالم اللي فيها غرفة ألغاز (الباقي: اجمع كل الشظايا)
+const CHALLENGE = {
+  w5: ['noalarm', 'خلّصه بدون ولا إنذار 🚨'], w7: ['noalarm', 'خلّصها بدون ولا إنذار 🚨'],
+  w12: ['ko', 'اهزم ٣٠٠ جندي ⚔️'], w9: ['nohit', 'خلّصه بدون ما تنضرب ❤️'],
+};
+export const NO_STARS = ['hub'];
+export function starDefs(id) {
+  return [['finish', 'خلّص العالم 🏁'], PUZZLES[id] ? ['puzzle', PUZZLES[id]] : ['shards', 'اجمع كل الشظايا 💎'], CHALLENGE[id] || ['nohit', 'خلّصه بدون ما تنضرب ❤️']];
+}
+export function starsOf(S, id) { return (S.stars && S.stars[id]) || [false, false, false]; }
+export function starTotal(S) { let n = 0; for (const k in S.stars || {}) n += S.stars[k].filter(Boolean).length; return n; }
+export function starIcons(S, id) { return starsOf(S, id).map((b) => (b ? '★' : '☆')).join(''); }
+// 🔓 الأبطال يفتحون بالنجوم
+export const HERO_NEED = { masoub: 0, knight: 0, samurai: 0, zil: 2, reem: 4, nova: 6, barb: 8, mage: 10 };

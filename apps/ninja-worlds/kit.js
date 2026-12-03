@@ -353,7 +353,7 @@ export function makeKit(L) {
     }));
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.32, 48), um); disc.position.y = 1.7; g.add(disc);
     const gl = glowSprite(color, 5, active ? 0.6 : 0.1); gl.position.y = 1.7; g.add(gl);
-    const lab = textSprite(label, { scale: 0.85, glow: '#' + new THREE.Color(color).getHexString() }); lab.position.y = 3.75; g.add(lab);
+    const lab = textSprite(label + (L.starsOf && to && to !== 'hub' && active ? '  ' + L.starsOf(to) : ''), { scale: 0.85, glow: '#' + new THREE.Color(color).getHexString() }); lab.position.y = 3.75; g.add(lab);
     const P = { pos: new V(x, y, z), to, active, locked, um, gl, label: lab, color };
     P.setActive = (v) => { P.active = v; um.uniforms.on.value = v ? 1 : 0; gl.material.opacity = v ? 0.6 : 0.1; };
     L.portals.push(P);
@@ -683,6 +683,48 @@ export function makeKit(L) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.12), own(new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.6 }))); b.position.set(x, y + 1.3, z); b.rotation.y = rot; L.add(b);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.14), own(new THREE.MeshBasicMaterial({ color: 0x22d3ee }))); scr.position.set(x + Math.sin(rot) * 0.07, y + 1.5, z + Math.cos(rot) * 0.07); scr.rotation.y = rot; L.add(scr); scr.userData.dyn = true;
     const KP = { pos: new V(x, y, z), front: new V(x + Math.sin(rot) * 0.9, y, z + Math.cos(rot) * 0.9), code: String(code), label, open: false, scr, onOpen }; L.keypads.push(KP); return KP;
+  };
+  /* ---------- 🧩 الألغاز ونجوم الإتقان ---------- */
+  K.usable = (u) => { (L.usables = L.usables || []).push(u); return u; }; // شي تضغط عليه ✋: { pos, r, label, use }
+  const symTex = (sym) => { // رسم الرمز على حجر (شمس، قمر، نجمة، نار، موجة، ورقة)
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#3b3346'; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = '#8b7fa0'; g.lineWidth = 6; g.strokeRect(6, 6, 116, 116); g.translate(64, 64); g.lineCap = 'round';
+    const col = { sun: '#fbbf24', moon: '#bfdbfe', star: '#fef9c3', fire: '#fb923c', wave: '#38bdf8', leaf: '#4ade80' }[sym] || '#fff'; g.fillStyle = g.strokeStyle = col;
+    if (sym === 'sun') { g.beginPath(); g.arc(0, 0, 20, 0, 7); g.fill(); g.lineWidth = 6; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo(Math.cos(a) * 29, Math.sin(a) * 29); g.lineTo(Math.cos(a) * 42, Math.sin(a) * 42); g.stroke(); } }
+    if (sym === 'moon') { g.beginPath(); g.arc(0, 0, 36, 0, 7); g.fill(); g.fillStyle = '#3b3346'; g.beginPath(); g.arc(16, -10, 32, 0, 7); g.fill(); }
+    if (sym === 'star') { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 17 : 42; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); }
+    if (sym === 'fire') { g.beginPath(); g.moveTo(0, -44); g.bezierCurveTo(34, -8, 30, 38, 0, 40); g.bezierCurveTo(-30, 38, -34, -8, 0, -44); g.fill(); g.fillStyle = '#fde047'; g.beginPath(); g.moveTo(0, -6); g.bezierCurveTo(14, 10, 12, 34, 0, 34); g.bezierCurveTo(-12, 34, -14, 10, 0, -6); g.fill(); }
+    if (sym === 'wave') { g.lineWidth = 8; for (const y of [-16, 4, 24]) { g.beginPath(); for (let x = -40; x <= 40; x += 4) g.lineTo(x, y + Math.sin(x / 8) * 7); g.stroke(); } }
+    if (sym === 'leaf') { g.beginPath(); g.ellipse(0, 0, 18, 40, 0.6, 0, 7); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  };
+  K.seal = ({ x, y, z, rot = 0, sym, name, onUse }) => { // ختم حجري برمز: تضغطه ✋ ويضوي
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; L.add(g); g.userData.dyn = true;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.7, 0.6), mat('dark')); base.position.y = 0.85; base.castShadow = true; g.add(base);
+    const tex = symTex(sym), face = own(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0x000000, roughness: 0.7 }));
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.78), face); plate.position.set(0, 1.15, 0.31); g.add(plate);
+    const gl = glowSprite(0xfde68a, 1.8, 0); gl.position.set(0, 1.15, 0.5); g.add(gl);
+    const lab = textSprite(name, { size: 34, scale: 0.36, glow: '#fde68a' }); lab.position.set(0, 2.15, 0); g.add(lab);
+    const S = { sym, g, lit: false, front: new V(x + Math.sin(rot) * 1.0, y, z + Math.cos(rot) * 1.0),
+      light(on) { S.lit = on; face.emissive.setHex(on ? 0xffffff : 0x000000); face.emissiveIntensity = on ? 1.1 : 0; gl.material.opacity = on ? 0.9 : 0; } };
+    K.usable({ pos: S.front, r: 1.3, label: 'اضغط الختم 🧩', use: () => onUse && onUse(S) });
+    return S;
+  };
+  K.cage = ({ x, y, z, r = 1.2, h = 2.6 }) => { // قفص قضبان (يصد الحركة) ينزل في الأرض لما ينحل اللغز
+    const b = K.wall({ x, y: y + h, z, w: r * 2, h, d: r * 2, ledge: false }); b.mesh.material = own(new THREE.MeshBasicMaterial({ visible: false })); b.mesh.castShadow = false;
+    const g = new THREE.Group(); g.position.set(x, y, z); L.add(g); g.userData.dyn = true; const m = mat('metal');
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, bar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, h, 6), m); bar.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); g.add(bar); }
+    const top = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 6, 28), m); top.rotation.x = Math.PI / 2; top.position.y = h; g.add(top);
+    let sink = -1; L.anim.push((dt) => { if (sink >= 0 && sink < 1) { sink = Math.min(1, sink + dt * 0.6); g.position.y = y - sink * (h + 0.1); if (sink >= 1) g.visible = false; } });
+    return { open(instant) { b.active = false; if (instant) { sink = 1; g.position.y = y - h - 0.1; g.visible = false; } else sink = 0; } };
+  };
+  K.puzzleStar = ({ x, y, z, id, got }) => { // ⭐ نجمة اللغز: تلمسها وتاخذها
+    const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.2 : 0.48; if (i) sh.lineTo(Math.cos(a) * r, Math.sin(a) * r); else sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 }), own(new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.25 })));
+    m.geometry.center(); m.position.set(x, y + 1.3, z); L.add(m); m.userData.dyn = true; const gl = glowSprite(0xfde047, 3, 0.8); m.add(gl);
+    const P = { id, m, pos: new V(x, y + 1.3, z), got: !!got }; m.visible = !got; (L.puzzleStars = L.puzzleStars || []).push(P);
+    L.anim.push((dt, t) => { m.rotation.y += dt * 1.8; m.position.y = y + 1.3 + Math.sin(t * 2) * 0.12; });
+    return P;
   };
   K.note = ({ x, y, z, text, title = 'ورقة' }) => { // ورقة/لوح مكتوب — اقرأه
     L.notes = L.notes || [];

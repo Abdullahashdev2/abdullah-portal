@@ -75,6 +75,18 @@ export function w1(K, L, S) {
   K.tree({ x: 4.6, y: 0, z: 2.5, s: 0.9 });
   sh(1, 5, 0.8, 12.5); sh(8, 0, 0.8, -1.4);
   K.trigger({ x: 0, z: 0, r: 3, text: 'المكتبة القديمة سقطت في يد الظلال 🌑 — وصّلني لبوابتها الكبيرة! تحرّك واقفز بين الصخور.' });
+  // 🧩 قاعة الأختام (نجمة اللغز): ٤ أختام لازم تنضغط بالترتيب — والترتيب لغز مكتوب على لوح في ساحة القتال
+  K.plat({ x: -12, y: 0, z: 6, w: 10, d: 12, h: 1.2, m: 'marble', rockDepth: 7 });
+  K.column({ x: -16.4, y: 0, z: 0.6, h: 5 }); K.column({ x: -16.4, y: 0, z: 11.4, h: 5, broken: true }); K.banner({ x: -16.4, y: 5.3, z: 0.05, color: 0x6d28d9 });
+  const pz = { order: ['sun', 'star', 'moon', 'fire'], seq: [], solved: !!(S.stars && S.stars.w1 && S.stars.w1[1]) };
+  const cage = K.cage({ x: -11.2, y: 0, z: 6, r: 1.1, h: 2.6 }); K.puzzleStar({ x: -11.2, y: 0, z: 6, id: 'w1-seals', got: pz.solved });
+  const seals = [['moon', 'القمر', 2.2], ['fire', 'النار', 4.7], ['sun', 'الشمس', 7.3], ['star', 'النجمة', 9.8]].map(([sym, name, z]) => K.seal({ x: -16, y: 0, z, rot: Math.PI / 2, sym, name, onUse: (sl) => {
+    if (pz.solved || sl.lit || pz.busy) return; sl.light(true); pz.seq.push(sl.sym); L.sfx('click'); const i = pz.seq.length - 1;
+    if (pz.seq[i] !== pz.order[i]) { pz.busy = true; L.shake(0.25); L.say('❌ الأختام انطفت… الترتيب غلط. ارجع للوح القديم وفكّر فيه زين 🤔'); setTimeout(() => { seals.forEach((x) => x.light(false)); pz.seq = []; pz.busy = false; }, 900); return; }
+    if (pz.seq.length === 4) { pz.solved = true; cage.open(); L.shake(0.4); L.sfx('gate'); L.say('✨ حلّيتها! الشمس صحت، والنجمة طلعت قبل القمر، والنار اشتعلت آخر شي… القفص نزل — خذ النجمة ⭐'); }
+  } }));
+  if (pz.solved) { cage.open(true); seals.forEach((x) => x.light(true)); }
+  K.trigger({ x: -12, z: 6, r: 3.5, text: '🧩 قاعة الأختام: ٤ أختام تحرس نجمة… لازم تنضغط ✋ بترتيب معيّن. الترتيب مكتوب على لوح قديم في مكان ثاني من المكتبة 👀' });
   // B — stepping stones
   K.plat({ x: 0, y: 0, z: 19, w: 6, d: 6 });
   K.plat({ x: 3.7, y: 3.8, z: 19, w: 1.4, d: 1.4, h: 6, rock: false, m: 'dark' }); sh(3, 3.7, 4.5, 19);
@@ -87,6 +99,7 @@ export function w1(K, L, S) {
   K.checkpoint(5.5, 1.6, 43, 0);
   K.column({ x: -7, y: 1.6, z: 45, h: 5 }); K.column({ x: 7, y: 1.6, z: 57, h: 5, broken: true }); K.brazier({ x: 6.5, y: 1.6, z: 47, light: true }); K.brazier({ x: -6.5, y: 1.6, z: 53 });
   K.trigger({ x: 0, z: 44, y: 1.6, r: 3.5, text: '⚔️ ظلال! اضرب بالسيف — ٣ ضربات ورا بعض = كومبو. عيونها تحمرّ قبل الهجمة: تدحرج 🌀 وقتها!' });
+  K.note({ x: -6.2, y: 1.6, z: 57.5, title: 'لوح قديم', text: '«أربعة أختام تحرس نجمة المكتبة… الشمس تصحى أول وحدة. والنجمة تطلع قبل القمر. والنار ما تشتعل إلا بعد ما ينام الكل.» (قاعة الأختام عند البداية، يسار)' });
   const yz = zone(0, 50, 16, 18, 1.6);
   K.enemy({ x: -3, y: 1.6, z: 52, zone: yz }); K.enemy({ x: 3, y: 1.6, z: 54, zone: yz });
   sh(10, 7, 2.3, 42);

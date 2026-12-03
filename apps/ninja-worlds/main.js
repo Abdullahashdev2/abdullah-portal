@@ -14,6 +14,7 @@ import { BattleCombat } from './battle/combat.js';
 import { Bases } from './battle/bases.js';
 import { OtherSide } from './otherside.js';
 import { CHARS, charOf, applyChar, GEAR } from './characters.js';
+import { starDefs, starsOf, starTotal, starIcons, HERO_NEED, NO_STARS } from './stars.js';
 import { Officers } from './battle/officers.js';
 import { Net } from './net.js';
 import { Weather, WEATHERS, TIMES } from './weather.js';
@@ -25,14 +26,14 @@ const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 
 /* ---------------- save ---------------- */
 const SKEY = 'ninja_worlds_v1';
-let SAVE = { done: {}, shards: [], falls: 0, best: {} };
+let SAVE = { done: {}, shards: [], falls: 0, best: {}, stars: {} };
 try { Object.assign(SAVE, JSON.parse(localStorage.getItem(SKEY)) || {}); } catch (e) {}
 function persist() {
   try { localStorage.setItem(SKEY, JSON.stringify(SAVE)); } catch (e) {}
   const n = SAVE.shards.length, w = Object.keys(SAVE.done).filter((k) => SAVE.done[k]).length;
   try { window.Game && Game.save('ninja-worlds', { ...SAVE, score: n, scores: { 'ninja-worlds': n }, summary: `🌍 ${w} عوالم • 💎 ${n} • 🪙 ${SAVE.coins || 0}` }); } catch (e) {}
 }
-(async () => { try { const c = window.Game && (await Game.load('ninja-worlds')); if (c && c.shards && c.shards.length > SAVE.shards.length) { SAVE = { ...SAVE, ...c }; hudUpdate(); if (hero) { applyChar(hero, SAVE.char); wearHero(charOf(SAVE.char)); computeUpg(); charLabel(); } } } catch (e) {} })();
+(async () => { try { const c = window.Game && (await Game.load('ninja-worlds')); if (c && c.shards && c.shards.length > SAVE.shards.length) { SAVE = { ...SAVE, ...c }; migrateStars(); hudUpdate(); if (hero) { applyChar(hero, SAVE.char); wearHero(charOf(SAVE.char)); computeUpg(); charLabel(); } } } catch (e) {} })();
 
 /* ---------------- renderer / scene ---------------- */
 const canvas = $('#gl');
@@ -194,7 +195,7 @@ const G = {
   get sightMul() { return weather.sightMul * (G.mods.sight || 1); },
   mods: {},
   dust: (p, n) => dust.emit(new V(p.x, p.y + 0.1, p.z), { color: 0xd9c8aa, count: n, speed: 2.2, life: 0.6, size: 0.55, grav: -0.8, drag: 3, spread: 0.5, up: 0.4 }),
-  flashHurt: () => { if (cfg && cfg.battle) G.charge.addRage(6); sendTV({ vib: [70, 40, 70] }); const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
+  flashHurt: () => { if (level) level.hits = (level.hits || 0) + 1; if (cfg && cfg.battle) G.charge.addRage(6); sendTV({ vib: [70, 40, 70] }); const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   hud: () => hudUpdate(),
   onFall: () => respawn('fall'),
   onDeath: () => respawn('death'),
@@ -312,7 +313,7 @@ function loadWorld(id, from) {
   if (npc) { npc.root.removeFromParent(); npc = null; }
   level = new Level(scene); worldId = id; SAVE._from = from; $('#timer').classList.remove('on');
   level.say = (t) => say(t); level.sfx = (n) => sfx[n] && sfx[n](); level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {};
-  const K = makeKit(level); cfg = level.cfg = WORLDS[id](K, level, SAVE);
+  const K = makeKit(level); level.starsOf = (to) => starIcons(SAVE, to); level.hits = 0; level.onStar = (k) => giveStar(id, k); cfg = level.cfg = WORLDS[id](K, level, SAVE);
   // السفينة أثقل عالم: على الجوال نبدأ فيها بجودة «متوسطة» (بدون bloom وMSAA) والتلقائي يرفعها لو الجوال قدر
   sfx.ear = camera; sfx.surface = SURF[cfg.id] || 'conc'; sfx.room = ROOM[cfg.id] || 0; if (sfx.ctx) { sfx.amb(ambFor()); }
   setSpy(hero, !!(cfg.ship || cfg.city || cfg.outfit), cfg.outfit || (cfg.city ? 'street' : 'spy')); player.spy = !!cfg.ship; hero.sword.visible = !(cfg.ship || cfg.city || cfg.outfit === 'diver');
@@ -411,10 +412,24 @@ function streamDraw() {
 }
 $('#toastX').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); $('#toast').classList.remove('on'); toastT = 0; });
 function say(text) { $('#toastText').textContent = text; $('#toast').classList.add('on'); toastT = Math.min(11, 3.5 + text.length * 0.055); }
+/* ⭐ نجوم الإتقان */
+function migrateStars() { SAVE.stars = SAVE.stars || {}; for (const id in SAVE.done || {}) if (SAVE.done[id] && !NO_STARS.includes(id)) { const a = SAVE.stars[id] = starsOf(SAVE, id).slice(); a[0] = true; } }
+function giveStar(id, k) {
+  if (!id || NO_STARS.includes(id)) return; const a = SAVE.stars[id] = starsOf(SAVE, id).slice(); if (a[k]) return; a[k] = true; persist(); hudUpdate();
+  const d = starDefs(id)[k], tot = starTotal(SAVE); banner('⭐ نجمة جديدة!', d[1] + ' — صار عندك ' + tot + ' ⭐'); sfx.win && sfx.win(); sendTV({ vib: [30, 40, 30, 40, 60] });
+  sparks.emit(player.pos.clone().add(new V(0, 1.5, 0)), { color: 0xfde047, count: 70, speed: 6, up: 4, life: 1, size: 0.35, grav: 2 });
+  const un = CHARS.filter((c) => HERO_NEED[c.id] && HERO_NEED[c.id] === tot); if (un.length) setTimeout(() => say('🔓 بطل جديد انفتح: ' + un.map((c) => c.em + ' ' + c.name).join('، ') + ' — اختاره من الإيقاف ⏸️'), 3600);
+}
+function checkShardStar() { if (cfg && cfg.shardTotal && starDefs(cfg.id)[1][0] === 'shards' && SAVE.shards.filter((x) => x.startsWith(cfg.id + '-')).length >= cfg.shardTotal) giveStar(cfg.id, 1); }
+function finishStars() {
+  giveStar(cfg.id, 0); checkShardStar(); const [kind] = starDefs(cfg.id)[2];
+  if ((kind === 'nohit' && !level.hits) || (kind === 'noalarm' && !level.alarms) || (kind === 'ko' && G.crowd && G.crowd.ko >= 300)) giveStar(cfg.id, 2);
+}
+migrateStars();
 function banner(name, sub) { bannerShowT = 3.4; $('#bName').textContent = name; $('#bSub').textContent = sub || ''; const b = $('#banner'); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
 function hudUpdate() {
   if (!player) return;
-  $('#coins').textContent = '🪙 ' + (SAVE.coins || 0);
+  $('#coins').textContent = '⭐ ' + starTotal(SAVE);
   $('#hearts').innerHTML = Array.from({ length: player.maxHp }, (_, i) => `<span class="${i < player.hp ? 'h on' : 'h'}">❤</span>`).join('');
   if (!cfg) return;
   if (cfg.shardTotal) { const n = SAVE.shards.filter((s) => s.startsWith(cfg.id + '-')).length; $('#shards').textContent = `💎 ${n}/${cfg.shardTotal}`; }
@@ -440,6 +455,7 @@ function showDone() {
   $('#doneStats').innerHTML = `<div><b>💎 ${n}/${cfg.shardTotal}</b><span>شظايا</span></div><div><b>⏱️ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</b><span>الوقت</span></div><div><b>🪂 ${worldFalls}</b><span>سقطات</span></div>`;
   $('#doneMsg').textContent = cfg.id === 'w6' ? '🏆 خلّصت العوالم الستة كلها — أنت بطل بوابات العوالم! ارجع جمّع اللي فاتك 💎' : n < cfg.shardTotal ? 'باقي شظايا مخبّية — تقدر ترجع لهالعالم وتدوّرها 👀' : 'جمعت كل الشظايا! أسطورة 🌟';
   if (BONUS[cfg.id] && !SAVE.shards.includes(BONUS[cfg.id].id)) $('#doneMsg').textContent = BONUS[cfg.id].hint + ' — ارجع وجرّب 💪';
+  $('#doneStars').innerHTML = ''; if (!NO_STARS.includes(cfg.id)) { const a = starsOf(SAVE, cfg.id); $('#doneStars').innerHTML = starDefs(cfg.id).map((d, k) => `<div class="${a[k] ? 'on' : ''}"><b>${a[k] ? '⭐' : '☆'}</b><span>${d[1]}</span></div>`).join(''); const miss = starDefs(cfg.id).find((d, k) => !a[k]); if (miss) $('#doneMsg').textContent = '☆ باقي نجمة: ' + miss[1] + ' — ارجع وجرّب 💪'; else $('#doneMsg').textContent = '🌟 أخذت النجوم الثلاث! أتقنت هالعالم'; }
   $('#done').classList.add('on'); paused = true;
 }
 $('#doneBtn').onclick = () => { $('#done').classList.remove('on'); paused = false; goWorld('hub', cfg.id); };
@@ -718,7 +734,7 @@ function touchLabels() {
   const P = player.pos, near = (q, r) => q && Math.hypot(q.x - P.x, q.z - P.z) < r && Math.abs(q.y - P.y) < 1.4;
   const actOK = player.driving || aim || hold || player.state === 'hug' || !!player.carry || player.inLocker || !!stealth.dragging
     || (cfg && cfg.city && !!cars.nearest(P, 3.3)) || !!nearItem()
-    || (level.panels || []).some((x) => !x.done && near(x.front, 1.5)) || (level.keypads || []).some((x) => !x.open && near(x.front, 1.4)) || (level.notes || []).some((x) => x.pos.distanceTo(P) < 1.8)
+    || (level.panels || []).some((x) => !x.done && near(x.front, 1.5)) || (level.keypads || []).some((x) => !x.open && near(x.front, 1.4)) || (level.notes || []).some((x) => x.pos.distanceTo(P) < 1.8) || !!nearUsable()
     || (stealth.on && (enemies.list.some((x) => x.ship && x.alive && x.st === 'sleep' && !x.hidden && x.pos.distanceTo(P) < 1.8) || !!(stealth.nearLocker && stealth.nearLocker(1.4))));
   const ammoOK = !stealth.on || stealth.ammo.pistol > 0 || stealth.ammo.sniper > 0;
   setOff('actBtn', !actOK || (hang && !player.driving)); setOff('aimBtn', !aim && !ammoOK); setOff('rollBtn', hang && !player.driving && !swim);
@@ -801,6 +817,7 @@ function interact() {
     return;
   }
   for (const KP of level.keypads || []) if (!KP.open && Math.hypot(KP.front.x - player.pos.x, KP.front.z - player.pos.z) < 1.4 && Math.abs(KP.pos.y - player.pos.y) < 1.2) { openKeypad(KP); return; }
+  for (const U of level.usables || []) if (!U.off && Math.hypot(U.pos.x - player.pos.x, U.pos.z - player.pos.z) < U.r && Math.abs(U.pos.y - player.pos.y) < 1.4) { U.use(); return; }
   for (const N of level.notes || []) if (N.pos.distanceTo(player.pos) < 1.8) { N.read = true; sfx.S('cloth', 0.4, { rate: 1.6 }); say('📄 ' + N.title + ': ' + N.text); return; }
   if (player.state === 'hug' && player.hug && !stealth.dragging) { knockWall(); return; }
   if (stealth.interact()) return;
@@ -833,7 +850,7 @@ function respawn(why) {
   setTimeout(() => {
     player.spawn(checkpoint.pos.clone().add(new V(0, 0.05, 0)), checkpoint.yaw); player.inv = 1; breath = maxBreath();
     for (const e of enemies.list) if (e.boss && e.alive && e.hp < e.maxHp) { e.hp = e.maxHp; e.pos.set(e.def.x, e.def.y, e.def.z); e.st = 'idle'; setTimeout(() => say('🌋 العملاق رجع لقوته كاملة! هالمرة لا تطيح 😤'), 600); }
-    if (why === 'death') { player.hp = player.maxHp; const lost = Math.floor((SAVE.coins || 0) * 0.2); if (lost) addCoins(-lost); say(lost ? `💀 طحت! خسرت ${lost} 🪙 ورجعت لآخر نقطة — ركّز أكثر.` : '💀 طحت! رجعت لآخر نقطة.'); }
+    if (why === 'death') { player.hp = player.maxHp; say('💀 طحت! رجعت لآخر نقطة' + (starDefs(cfg.id)[2][0] === 'nohit' && !starsOf(SAVE, cfg.id)[2] ? ' — نجمة «بدون ما تنضرب» تحتاج محاولة ثانية 💪' : '.')); }
     else if (why === 'fall' && worldFalls % 4 === 3) say('السقوط جزء من التدريب 🥷 — خذ نفس وجرّب مرة ثانية.');
     cam.yaw = checkpoint.yaw; scarf.init = false; hudUpdate();
     setTimeout(() => { f.classList.remove('on'); fading = false; }, 120);
@@ -1066,13 +1083,15 @@ async function wearHero(c) { // 🦸 نلبس البطل ثلاثي الأبعا
   try { const g = await loadHeroGLB(c.glb.file); if (tok !== heroTok || customSkin) return; skin.set(g.scene, g.anims, { cached: true, ownWeapon: true, gear: GEAR, keep: c.glb.keep, clips: c.glb.clips, attacks: c.glb.attacks, h: c.glb.h }); }
   catch (e) { console.warn(e); say('⚠️ ما قدرت أحمّل شكل «' + c.name + '» — النت ضعيف؟ بنكمل بالشكل العادي'); }
 }
-function pickChar(v) { if (customSkin) { customSkin = false; clearSkinFile(); $('#pSkinOff').hidden = true; skin.clear(); } SAVE.char = v; persist(); const c = applyChar(hero, v); wearHero(c); computeUpg(); player.hp = Math.min(player.hp, player.maxHp); hudUpdate(); charLabel(); say(c.em + ' صرت «' + c.name + '» — ' + c.perk); sendTV && sendTV({ vib: [20, 30, 20] }); }
-const CHAR_OPTS = () => CHARS.map((c) => [c.id, c.em + ' ' + c.name + ' — ' + c.perk]);
+function pickChar(v) { const need = HERO_NEED[v] || 0; if (starTotal(SAVE) < need) { say('🔒 «' + charOf(v).name + '» يحتاج ' + need + ' ⭐ — عندك ' + starTotal(SAVE) + '. اجمع نجوم من العوالم: خلّصها، وحل ألغازها، ونجح بتحدّياتها'); return; } if (customSkin) { customSkin = false; clearSkinFile(); $('#pSkinOff').hidden = true; skin.clear(); } SAVE.char = v; persist(); const c = applyChar(hero, v); wearHero(c); computeUpg(); player.hp = Math.min(player.hp, player.maxHp); hudUpdate(); charLabel(); say(c.em + ' صرت «' + c.name + '» — ' + c.perk); sendTV && sendTV({ vib: [20, 30, 20] }); }
+const CHAR_OPTS = () => CHARS.map((c) => { const need = HERO_NEED[c.id] || 0, lock = starTotal(SAVE) < need; return [c.id, (lock ? '🔒 ' : c.em + ' ') + c.name + (lock ? ' — يحتاج ' + need + ' ⭐ (عندك ' + starTotal(SAVE) + ')' : ' — ' + c.perk)]; });
+function nearUsable() { const P = player.pos; return (level.usables || []).find((U) => !U.off && Math.hypot(U.pos.x - P.x, U.pos.z - P.z) < U.r && Math.abs(U.pos.y - P.y) < 1.4); }
+function starPickups() { for (const S of level.puzzleStars || []) if (!S.got && S.pos.distanceTo(player.pos.clone().setY(player.pos.y + 1)) < 1.4) { S.got = true; S.m.visible = false; giveStar(cfg.id, 1); } }
 function riftHint() { const r = G.other.nearRift && G.other.nearRift(player.pos); if (r && !level._riftTip) { level._riftTip = true; say('🌀 شق غريب يلمع… اضغط ✋ (E) عشان تدخله'); } }
 function worldLogic(dt) {
   waveLogic(dt); captainLogic();
   const p = player.pos;
-  stealth.update(dt); wallSense(dt); G.other.update(dt, player); riftHint();
+  stealth.update(dt); wallSense(dt); G.other.update(dt, player); riftHint(); starPickups();
   if (G.mods.regen && player.hp > 0 && player.hp < player.maxHp && (regenT += dt) >= G.mods.regen) { regenT = 0; player.hp++; hudUpdate(); sparks.emit(player.pos.clone().add(new V(0, 1.2, 0)), { color: 0xfde68a, count: 20, speed: 2, up: 2, life: 0.7, size: 0.3, grav: -1 }); say('🧘 الراهب تأمّل… رجع لك قلب ❤️'); }
   // automatic sliding doors (locked ones need the right keycard)
   for (const D of level.doors || []) {
@@ -1101,7 +1120,7 @@ function worldLogic(dt) {
   }
   // shards
   for (const s of level.shards) if (!s.taken && Math.hypot(s.g.position.x - p.x, s.g.position.z - p.z) < (player.driving ? 2.6 : 1.1) && Math.abs(s.g.position.y - (p.y + 0.9)) < (player.driving ? 2.4 : 1.3)) {
-    s.taken = true; s.g.removeFromParent(); const before = SAVE.shards.length; if (!SAVE.shards.includes(s.id)) SAVE.shards.push(s.id); persist(); sfx.shard(); sendTV({ vib: [20, 30, 20] }); unlockCheck(before);
+    s.taken = true; s.g.removeFromParent(); const before = SAVE.shards.length; if (!SAVE.shards.includes(s.id)) SAVE.shards.push(s.id); persist(); sfx.shard(); sendTV({ vib: [20, 30, 20] }); unlockCheck(before); checkShardStar();
     sparks.emit(s.g.position, { color: 0xffd166, count: 36, speed: 5, life: 0.7, size: 0.3 }); hudUpdate();
     const n = SAVE.shards.filter((x) => x.startsWith(cfg.id + '-')).length; if (n === cfg.shardTotal) say('جمعت كل شظايا هالعالم! 💎🌟');
   }
@@ -1178,6 +1197,7 @@ function worldLogic(dt) {
   else if (stealth.on && !stealth.aiming && player.hullEdge && player.hullEdge()) label = 'اقفز 🦘 = تعلّق برّا السفينة وتختفي 🧗';
   else if (player.state === 'hang' && player.edgeHang) label = 'متعلّق برّا 🧗 — تحرّك يمين/يسار • اقفز = اطلع';
   else if ((level.keypads || []).some((KP) => !KP.open && Math.hypot(KP.front.x - p.x, KP.front.z - p.z) < 1.4 && Math.abs(KP.pos.y - p.y) < 1.2)) label = 'ادخل الرقم السري 🔢';
+  else if (nearUsable()) label = nearUsable().label;
   else if ((level.notes || []).some((N) => N.pos.distanceTo(p) < 1.8)) label = 'اقرأ الورقة 📄';
   else if (player.state === 'hug' && !player.carry) label = player.hug && player.hug.peek > 0.5 ? 'طق 🤜 (أنت تطل 👀)' : 'طق على الجدار 🤜';
   else if (player.carry) label = nearPed() ? 'ضع ✨' : 'نزّل';
@@ -1194,7 +1214,7 @@ function enterPortal(P) {
   if (P.to === 'hub') {
     if (cfg.ship && level.complete && !level.alarms) { addCoins(150); if (!SAVE.shards.includes('w7-10')) SAVE.shards.push('w7-10'); say('👻 شبح السفينة! ما انكشفت ولا مرة: +١٥٠ 🪙 وشظية الشبح 💎'); }
     if (cfg.id === 'w5' && !level.alarms && !SAVE.shards.includes('w5-10')) { const b = SAVE.shards.length; SAVE.shards.push('w5-10'); unlockCheck(b); say('🥷 تسلّلت بدون ولا إنذار! جايزة: شظية الظل 💎'); }
-    const first = !SAVE.done[cfg.id]; if (level.complete) addCoins(first ? 100 : 25); SAVE.done[cfg.id] = true; const sec = Math.round((performance.now() - startTime) / 1000);
+    const first = !SAVE.done[cfg.id]; if (level.complete) { addCoins(first ? 100 : 25); finishStars(); } SAVE.done[cfg.id] = true; const sec = Math.round((performance.now() - startTime) / 1000);
     if (!SAVE.best[cfg.id] || sec < SAVE.best[cfg.id]) SAVE.best[cfg.id] = sec; persist();
     if (level.complete) { fading = true; setTimeout(() => { fading = false; showDone(); }, 300); return; }
     goWorld('hub', cfg.id); return;
