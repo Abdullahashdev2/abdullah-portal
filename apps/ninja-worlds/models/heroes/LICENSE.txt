@@ -1,0 +1,3 @@
+KayKit : Adventurers Character Pack (1.0) — by Kay Lousberg (www.kaylousberg.com)
+License: Creative Commons Zero (CC0) — http://creativecommons.org/publicdomain/zero/1.0/
+Files were trimmed (shared animation file, quantized meshes) for the web.

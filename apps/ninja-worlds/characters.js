@@ -1,18 +1,23 @@
 // 🧑‍🤝‍🧑 اختيار الشخصيات (المرحلة ٣٧): ٦ أبطال، لكل واحد شكل وقدرة تختلف — نفس الهيكل والحركات، ولبس وملامح وقدرة غير
 import * as THREE from 'three';
 // mods: speed سرعة الركض، jump القفز، hp قلوب زيادة، dmg ضرر، noise ضجيج الخطوات، sight كم بسرعة يلاحظك الحارس، regen قلب كل كم ثانية، sanity سرعة نقص الثبات بالجانب الآخر
+const KK = { idle: 'Idle', walk: 'Walking_A', run: 'Running_A', jump: 'Jump_Start', fall: 'Jump_Idle', roll: 'Dodge_Forward', hurt: 'Hit_A', spin: '2H_Melee_Attack_Spin', prone: 'Lie_Idle', cheer: 'Cheer', interact: 'Interact', climb: 'Jump_Idle' };
+export const GEAR = ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword', '1H_Axe_Offhand', 'Barbarian_Round_Shield', '1H_Axe', '2H_Axe', 'Mug', 'Spellbook', 'Spellbook_open', '1H_Wand', '2H_Staff', 'Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable'];
+const hero3d = (file, keep, attacks) => ({ file, keep, attacks, clips: KK });
 export const CHARS = [
   { id: 'masoub', name: 'المعصوب', em: '🥷', perk: 'متوازن بكل شي', col: { suit: 0x1c2442, suit2: 0x10162a, trim: 0x60a5fa, trimE: 0x1d4ed8, red: 0xdc2626, skin: 0xf2c9a8, hair: 0xf8fafc }, mods: {} },
-  { id: 'zil', name: 'ظِل', em: '🌑', perk: 'خطواته نص الصوت، بس أبطأ شوي', col: { suit: 0x16171c, suit2: 0x0a0b0e, trim: 0x6b7280, trimE: 0x111827, red: 0x312e81, skin: 0xc9a184, hair: 0x0b0b0f }, mods: { noise: 0.5, speed: 0.94 }, acc: 'hood' },
-  { id: 'reem', name: 'ريم', em: '🏹', perk: 'أسرع ركض وأعلى قفزة، بس قلب أقل', col: { suit: 0x14532d, suit2: 0x0b2e1a, trim: 0xfbbf24, trimE: 0x92400e, red: 0xb45309, skin: 0xe8b996, hair: 0x3b2314 }, mods: { speed: 1.15, jump: 1.1, hp: -1 }, acc: 'pony' },
-  { id: 'samurai', name: 'الساموراي', em: '⚔️', perk: 'قلبين زيادة وضربة أقوى، بس ثقيل وصوته عالي', col: { suit: 0x7f1d1d, suit2: 0x2a0d0d, trim: 0xe0b44a, trimE: 0x3a2400, red: 0x111827, skin: 0xe0b08c, hair: 0x111114 }, mods: { hp: 2, dmg: 1, speed: 0.92, noise: 1.25 }, acc: 'kabuto' },
+  { id: 'knight', name: 'الفارس', em: '🛡️', perk: 'درع وسيف: قلبين زيادة، بس ثقيل وصوته عالي', glb: { ...hero3d('knight', ['1H_Sword', 'Round_Shield'], ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Chop', '1H_Melee_Attack_Stab']), h: 1.85 }, mods: { hp: 2, speed: 0.92, noise: 1.25 } },
+  { id: 'zil', name: 'ظِل', em: '🌑', perk: 'خنجرين وقلنسوة: خطواته نص الصوت، بس أبطأ شوي', glb: hero3d('rogue_hooded', ['Knife', 'Knife_Offhand'], ['Dualwield_Melee_Attack_Slice', 'Dualwield_Melee_Attack_Chop', 'Unarmed_Melee_Attack_Kick']), mods: { noise: 0.5, speed: 0.94 } },
+  { id: 'reem', name: 'ريم', em: '🏹', perk: 'أسرع ركض وأعلى قفزة، بس قلب أقل', glb: hero3d('rogue', ['Knife', '1H_Crossbow'], ['1H_Melee_Attack_Stab', '1H_Melee_Attack_Slice_Diagonal', 'Unarmed_Melee_Attack_Kick']), mods: { speed: 1.15, jump: 1.1, hp: -1 } },
+  { id: 'barb', name: 'الجبّار', em: '🪓', perk: 'فأس ضخمة: أقوى ضربة وقلب زيادة، بس أبطأ وأعلى صوت', glb: hero3d('barbarian', ['2H_Axe'], ['2H_Melee_Attack_Chop', '2H_Melee_Attack_Slice', '2H_Melee_Attack_Spin']), mods: { dmg: 2, hp: 1, speed: 0.9, noise: 1.3 } },
+  { id: 'mage', name: 'الحكيم', em: '🧙', perk: 'عصا سحرية: يرجع له قلب كل ٣٠ ثانية، وثباته أقوى بالجانب الآخر', glb: { ...hero3d('mage', ['2H_Staff'], ['Spellcast_Shoot', '2H_Melee_Attack_Chop', '2H_Melee_Attack_Slice']), h: 2.05 }, mods: { regen: 30, sanity: 0.55 } },
+  { id: 'samurai', name: 'الساموراي', em: '⚔️', perk: 'خوذة بقرون: ضربة أقوى وقلب زيادة', col: { suit: 0x7f1d1d, suit2: 0x2a0d0d, trim: 0xe0b44a, trimE: 0x3a2400, red: 0x111827, skin: 0xe0b08c, hair: 0x111114 }, mods: { hp: 1, dmg: 1, speed: 0.96 }, acc: 'kabuto' },
   { id: 'nova', name: 'نوفا', em: '🤖', perk: 'بدلة تمويه: الحراس يلاحظونها أبطأ', col: { suit: 0x1e293b, suit2: 0x0f172a, trim: 0x22d3ee, trimE: 0x0891b2, red: 0xa855f7, skin: 0xf0c4a4, hair: 0xe879f9 }, mods: { sight: 0.75 }, acc: 'visor' },
-  { id: 'monk', name: 'الراهب', em: '🧘', perk: 'يرجع له قلب كل ٣٠ ثانية، وثباته أقوى بالجانب الآخر', col: { suit: 0xc2410c, suit2: 0x7c2d12, trim: 0xfde68a, trimE: 0x78350f, red: 0x92400e, skin: 0xd9a57e, hair: 0xd9a57e }, mods: { regen: 30, sanity: 0.55, dmg: -0.5 }, acc: 'beads' },
 ];
-export const charOf = (id) => CHARS.find((c) => c.id === id) || CHARS[0];
+export const charOf = (id) => CHARS.find((c) => c.id === ({ monk: 'mage' }[id] || id)) || CHARS[0];
 
 export function applyChar(h, id) {
-  const c = charOf(id), m = h.mats, k = c.col;
+  const c = charOf(id), m = h.mats, k = c.col || CHARS[0].col;
   const set = { suit: [k.suit, 0, 0], suit2: [k.suit2, 0, 0], trim: [k.trim, k.trimE, 0.6], red: [k.red, 0, 0] };
   for (const n in set) { const [col, e, ei] = set[n]; m[n].color.setHex(col); m[n].emissive.setHex(e); m[n].emissiveIntensity = ei;
     if (h.spyOrig && h.spyOrig[n]) Object.assign(h.spyOrig[n], { c: col, e, ei }); } // لما تطلع من بدلة التجسس ترجع ألوان الشخصية

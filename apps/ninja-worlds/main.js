@@ -13,13 +13,13 @@ import { Crowd } from './battle/crowd.js';
 import { BattleCombat } from './battle/combat.js';
 import { Bases } from './battle/bases.js';
 import { OtherSide } from './otherside.js';
-import { CHARS, charOf, applyChar } from './characters.js';
+import { CHARS, charOf, applyChar, GEAR } from './characters.js';
 import { Officers } from './battle/officers.js';
 import { Net } from './net.js';
 import { Weather, WEATHERS, TIMES } from './weather.js';
 import { icon } from './icons.js';
 import { remote, openTV, closeTV, sendTV, attachPortal } from './tv.js';
-import { Skin, saveSkinFile, loadSkinFile, clearSkinFile } from './skin.js';
+import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadHeroGLB } from './skin.js';
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
@@ -32,7 +32,7 @@ function persist() {
   const n = SAVE.shards.length, w = Object.keys(SAVE.done).filter((k) => SAVE.done[k]).length;
   try { window.Game && Game.save('ninja-worlds', { ...SAVE, score: n, scores: { 'ninja-worlds': n }, summary: `🌍 ${w} عوالم • 💎 ${n} • 🪙 ${SAVE.coins || 0}` }); } catch (e) {}
 }
-(async () => { try { const c = window.Game && (await Game.load('ninja-worlds')); if (c && c.shards && c.shards.length > SAVE.shards.length) { SAVE = { ...SAVE, ...c }; hudUpdate(); if (hero) { applyChar(hero, SAVE.char); computeUpg(); charLabel(); } } } catch (e) {} })();
+(async () => { try { const c = window.Game && (await Game.load('ninja-worlds')); if (c && c.shards && c.shards.length > SAVE.shards.length) { SAVE = { ...SAVE, ...c }; hudUpdate(); if (hero) { applyChar(hero, SAVE.char); wearHero(charOf(SAVE.char)); computeUpg(); charLabel(); } } } catch (e) {} })();
 
 /* ---------------- renderer / scene ---------------- */
 const canvas = $('#gl');
@@ -639,10 +639,10 @@ $('#skinFile').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   if (f.size > 60 * 1024 * 1024) return say('⚠️ الملف كبير مرة (أكثر من ٦٠ ميقا).');
   const buf = await f.arrayBuffer(); togglePause(false);
-  if (await applySkin(buf, true)) saveSkinFile(buf).catch(() => {});
+  heroTok++; customSkin = true; if (await applySkin(buf, true)) saveSkinFile(buf).catch(() => {});
 };
-$('#pSkinOff').onclick = () => { skin.clear(); clearSkinFile(); $('#pSkinOff').hidden = true; togglePause(false); say('↩️ رجع النينجا المعصوب الأصلي.'); };
-loadSkinFile().then((buf) => { if (buf) applySkin(buf, false); });
+$('#pSkinOff').onclick = () => { skin.clear(); clearSkinFile(); customSkin = false; wearHero(charOf(SAVE.char)); $('#pSkinOff').hidden = true; togglePause(false); say('↩️ رجع النينجا المعصوب الأصلي.'); };
+loadSkinFile().then((buf) => { if (buf) { customSkin = true; applySkin(buf, false); } else wearHero(charOf(SAVE.char)); });
 /* ▾ قائمة منسدلة: تضغط الإعداد تنفتح كل الخيارات تحته وتختار مباشرة (بدل الضغط المتكرر) */
 function dropdown(btn, opts, cur, pick) {
   const open = btn.nextElementSibling && btn.nextElementSibling.classList.contains('dd');
@@ -1059,7 +1059,14 @@ function applySwell(dt) {
 }
 let regenT = 0;
 function charLabel() { const b = $('#pChar'), c = charOf(SAVE.char); if (b) b.textContent = '🧑‍🤝‍🧑 الشخصية: ' + c.em + ' ' + c.name + ' ▾'; const t = $('#titleChar'); if (t) t.textContent = c.em + ' شخصيتك: ' + c.name + ' (غيّر ▾)'; }
-function pickChar(v) { SAVE.char = v; persist(); const c = applyChar(hero, v); computeUpg(); player.hp = Math.min(player.hp, player.maxHp); hudUpdate(); charLabel(); say(c.em + ' صرت «' + c.name + '» — ' + c.perk); sendTV && sendTV({ vib: [20, 30, 20] }); }
+let customSkin = false, heroTok = 0;
+async function wearHero(c) { // 🦸 نلبس البطل ثلاثي الأبعاد الجاهز، أو نرجع للنينجا المرسوم
+  const tok = ++heroTok; if (customSkin) return;
+  if (!c.glb) { if (skin.active) skin.clear(); return; }
+  try { const g = await loadHeroGLB(c.glb.file); if (tok !== heroTok || customSkin) return; skin.set(g.scene, g.anims, { cached: true, ownWeapon: true, gear: GEAR, keep: c.glb.keep, clips: c.glb.clips, attacks: c.glb.attacks, h: c.glb.h }); }
+  catch (e) { console.warn(e); say('⚠️ ما قدرت أحمّل شكل «' + c.name + '» — النت ضعيف؟ بنكمل بالشكل العادي'); }
+}
+function pickChar(v) { if (customSkin) { customSkin = false; clearSkinFile(); $('#pSkinOff').hidden = true; skin.clear(); } SAVE.char = v; persist(); const c = applyChar(hero, v); wearHero(c); computeUpg(); player.hp = Math.min(player.hp, player.maxHp); hudUpdate(); charLabel(); say(c.em + ' صرت «' + c.name + '» — ' + c.perk); sendTV && sendTV({ vib: [20, 30, 20] }); }
 const CHAR_OPTS = () => CHARS.map((c) => [c.id, c.em + ' ' + c.name + ' — ' + c.perk]);
 function riftHint() { const r = G.other.nearRift && G.other.nearRift(player.pos); if (r && !level._riftTip) { level._riftTip = true; say('🌀 شق غريب يلمع… اضغط ✋ (E) عشان تدخله'); } }
 function worldLogic(dt) {

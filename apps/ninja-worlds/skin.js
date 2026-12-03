@@ -1,6 +1,7 @@
 // Custom 3D character: load a rigged .glb (Meshy / Tripo / Mixamo…) and drive its animation clips from the player state
 import * as THREE from 'three';
 import { GLTFLoader } from 'gltf';
+import { clone as skClone } from '../saeq-albatal/lib/utils/SkeletonUtils.js';
 import { BASE, applyPose } from './hero.js';
 
 const PICK = {
@@ -14,6 +15,15 @@ export async function saveSkinFile(buf) { const db = await idb(); return new Pro
 export async function loadSkinFile() { try { const db = await idb(); return await new Promise((res) => { const t = db.transaction(STORE, 'readonly'); const r = t.objectStore(STORE).get('hero'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } }
 export async function clearSkinFile() { try { const db = await idb(); const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete('hero'); } catch (e) {} }
 
+let ANIMS = null; const HERO_CACHE = {};
+// 🦸 أبطال جاهزين (KayKit Adventurers — CC0): ملف لكل شخصية + ملف حركات مشترك
+export async function loadHeroGLB(file) {
+  const L = new GLTFLoader();
+  if (!ANIMS) ANIMS = L.loadAsync('models/heroes/anims.glb').then((g) => g.animations);
+  if (!HERO_CACHE[file]) HERO_CACHE[file] = L.loadAsync('models/heroes/' + file + '.glb');
+  const [g, anims] = await Promise.all([HERO_CACHE[file], ANIMS]);
+  return { scene: skClone(g.scene), anims };
+}
 export class Skin {
   constructor(hero) { this.hero = hero; this.wrap = null; this.mixer = null; this.clips = {}; this.cur = null; this.curName = ''; this.atkKey = ''; this.swordHome = hero.sword.parent; }
   get active() { return !!this.wrap; }
@@ -22,12 +32,13 @@ export class Skin {
     this.set(gltf.scene, gltf.animations || []);
     return this.mode === 'clips' ? Object.keys(this.clips) : [];
   }
-  set(model, animations) {
-    this.clear();
+  set(model, animations, opt = {}) {
+    this.clear(); this.opt = opt;
+    if (opt.keep) { const kill = []; model.traverse((o) => { if (opt.gear && opt.gear.includes(o.name) && !opt.keep.includes(o.name)) kill.push(o); }); kill.forEach((o) => o.removeFromParent()); }
     // الشخصية معها سلاحها؟ (اسم القطعة/الخامة فيه sword/katana…) = ما نضيف سيف اللعبة
-    this.ownWeapon = false; model.traverse((o) => { const nm = (o.name || '') + ' ' + ((o.material && o.material.name) || ''); if (/sword|katana|blade|weapon|سيف/i.test(nm)) this.ownWeapon = true; }); this.hero.noSword = this.ownWeapon;
+    this.ownWeapon = false; model.traverse((o) => { const nm = (o.name || '') + ' ' + ((o.material && o.material.name) || ''); if (/sword|katana|blade|weapon|سيف/i.test(nm)) this.ownWeapon = true; }); if (opt.ownWeapon != null) this.ownWeapon = opt.ownWeapon; this.hero.noSword = this.ownWeapon;
     model.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(model), h = Math.max(0.01, box.max.y - box.min.y), s = 1.78 / h;
+    const box = new THREE.Box3().setFromObject(model), h = Math.max(0.01, box.max.y - box.min.y), s = (opt.h || 1.78) / h;
     const wrap = new THREE.Group(), inner = new THREE.Group(); wrap.add(inner); inner.add(model);
     inner.scale.setScalar(s); inner.position.set(-(box.min.x + box.max.x) / 2 * s, -box.min.y * s, -(box.min.z + box.max.z) / 2 * s);
     model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (o.material && 'envMapIntensity' in o.material) o.material.envMapIntensity = 0.6; } });
@@ -36,6 +47,8 @@ export class Skin {
     this.mixer = new THREE.AnimationMixer(model); this.clips = {};
     const all = animations.map((c) => { c = c.clone(); c.tracks = c.tracks.filter((t) => !(/\.position$/.test(t.name) && /hips|root|pelvis|armature/i.test(t.name))); return c; });
     for (const [k, re] of Object.entries(PICK)) { const c = all.find((a) => re.test(a.name)); if (c) this.clips[k] = c; }
+    if (opt.clips) for (const [k, n] of Object.entries(opt.clips)) { const c = all.find((a) => a.name === n); if (c) this.clips[k] = c; }
+    this.atkSet = (opt.attacks || []).map((n) => all.find((a) => a.name === n)).filter(Boolean);
     const good = ['walk', 'run'].some((k) => this.clips[k]);
     if (!this.clips.idle && all[0]) this.clips.idle = all[0];
     // ✨ «النفخ بالحياة»: إذا الملف ما فيه حركات كافية — نحرّكه بنفس حركات النينجا (نكتشف العظام، أو نبني هيكل تلقائياً لو ما فيه)
@@ -54,8 +67,8 @@ export class Skin {
   clear() {
     if (!this.wrap) return;
     if (this.hero.sword.parent !== this.swordHome) { this.swordHome.add(this.hero.sword); this.hero.sword.scale.setScalar(1); this.hero.sword.position.set(0, -0.02, 0.02); this.hero.sword.rotation.set(0, 0, 0); }
-    this.wrap.removeFromParent(); this.wrap.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-    this.wrap = null; this.mixer = null; this.clips = {}; this.mode = null; this.map = null; this.hero.noSword = false; this.ownWeapon = false; this.cur = null; this.curName = ''; this.hero.body.visible = true;
+    this.wrap.removeFromParent(); if (!(this.opt && this.opt.cached)) this.wrap.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    this.wrap = null; this.mixer = null; this.atkSet = null; this.opt = null; this.clips = {}; this.mode = null; this.map = null; this.hero.noSword = false; this.ownWeapon = false; this.cur = null; this.curName = ''; this.hero.body.visible = true;
   }
   /* ---------- ✨ النفخ بالحياة ---------- */
   rigLife(model) {
@@ -193,11 +206,11 @@ export class Skin {
     w.position.y += (y - w.position.y) * 0.4; w.rotation.x += (rx - w.rotation.x) * 0.25; w.rotation.z += (rz - w.rotation.z) * 0.25; w.rotation.y = ry; w.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
   }
   play(name, fade = 0.18, restart = false) {
-    const order = { walk: ['walk', 'run', 'idle'], run: ['run', 'walk', 'idle'], jump: ['jump', 'fall', 'idle'], fall: ['fall', 'jump', 'idle'], attack: ['attack', 'idle'], spin: ['spin', 'attack', 'idle'], roll: ['roll', 'jump', 'idle'], swim: ['swim', 'walk', 'idle'], climb: ['climb', 'idle'], hurt: ['hurt', 'idle'], idle: ['idle'] }[name] || ['idle'];
+    const order = { walk: ['walk', 'run', 'idle'], run: ['run', 'walk', 'idle'], jump: ['jump', 'fall', 'idle'], fall: ['fall', 'jump', 'idle'], attack: ['attack', 'idle'], spin: ['spin', 'attack', 'idle'], roll: ['roll', 'jump', 'idle'], swim: ['swim', 'walk', 'idle'], climb: ['climb', 'idle'], hurt: ['hurt', 'idle'], prone: ['prone', 'idle'], cheer: ['cheer', 'idle'], interact: ['interact', 'idle'], idle: ['idle'] }[name] || ['idle'];
     const key = order.find((k) => this.clips[k]); if (!key || !this.mixer) return;
     if (key === this.curName && !restart) return;
     const a = this.mixer.clipAction(this.clips[key]);
-    const once = key === 'attack' || key === 'roll' || key === 'hurt' || key === 'spin' || (key === 'jump' && name !== 'swim');
+    const once = key === 'cheer' || key === 'interact' || key === 'attack' || key === 'roll' || key === 'hurt' || key === 'spin' || (key === 'jump' && name !== 'swim');
     a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once; a.reset().play();
     if (this.cur && this.cur !== a) this.cur.crossFadeTo(a, fade, false); else a.fadeIn(fade);
     this.cur = a; this.curName = key;
@@ -207,12 +220,13 @@ export class Skin {
     if (!this.mixer) return;
     const hs = Math.hypot(P.vel.x, P.vel.z), st = P.state;
     let want = 'idle', restart = false;
-    if (st === 'ground') want = hs > 4.2 ? 'run' : hs > 0.6 ? 'walk' : 'idle';
+    if (P.prone) want = 'prone';
+    else if (st === 'ground') want = hs > 4.2 ? 'run' : hs > 0.6 ? 'walk' : 'idle';
     else if (st === 'air') want = P.vel.y > 0 ? 'jump' : 'fall';
     else if (st === 'wallrun') want = 'run';
     else if (st === 'wallup' || st === 'hang' || st === 'climb' || st === 'swing') want = 'climb';
     else if (st === 'roll') want = 'roll';
-    else if (st === 'attack' || st === 'slam') { want = 'attack'; const k = P.combo + ':' + Math.round(P.st.aT > 0.05 ? 1 : 0); if (P.st.aT < 0.05 && this.atkKey !== P.combo + '@' + P.t.toFixed(1)) { restart = true; this.atkKey = P.combo + '@' + P.t.toFixed(1); } }
+    else if (st === 'attack' || st === 'slam') { want = 'attack'; const k = P.combo + ':' + Math.round(P.st.aT > 0.05 ? 1 : 0); if (P.st.aT < 0.05 && this.atkKey !== P.combo + '@' + P.t.toFixed(1)) { restart = true; this.atkKey = P.combo + '@' + P.t.toFixed(1); if (this.atkSet && this.atkSet.length) this.clips.attack = this.atkSet[(P.combo || 0) % this.atkSet.length]; } }
     else if (st === 'spin') want = 'spin';
     else if (st === 'swim') want = 'swim';
     else if (st === 'hurt') want = 'hurt';
