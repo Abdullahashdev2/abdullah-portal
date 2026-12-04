@@ -20,6 +20,7 @@ import { Net } from './net.js';
 import { Weather, WEATHERS, TIMES } from './weather.js';
 import { icon } from './icons.js';
 import { remote, openTV, closeTV, sendTV, attachPortal } from './tv.js';
+import { joyDown, joyMove, joyUp, openEditor, initControlSheet, editing } from './controls.js';
 import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadRealHero, attachWorld, aimBone } from './skin.js';
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -545,7 +546,7 @@ function togglePause(v) { if (!started || $('#done').classList.contains('on')) r
 /* ---------- console-style menu navigation (phone controller / gamepad): stick moves, jump selects, roll goes back ---------- */
 let navIdx = 0, navCool = 0;
 function activeMenu() {
-  for (const s of ['#keypad', '#volSheet', '#prog', '#radio', '#tv', '#done', '#pause']) { const e = $(s); if (e && e.classList.contains('on')) return e; }
+  for (const s of ['#keypad', '#volSheet', '#ctlSheet', '#prog', '#radio', '#tv', '#done', '#pause']) { const e = $(s); if (e && e.classList.contains('on')) return e; }
   const t = document.getElementById('title'); if (t && !t.classList.contains('off')) return t;
   return null;
 }
@@ -557,7 +558,7 @@ function menuNav(dir) {
   bs[navIdx].classList.add('navfocus'); try { bs[navIdx].scrollIntoView({ block: 'nearest' }); } catch (e) {}
 }
 function menuSelect() { const m = activeMenu(); if (!m) return; const bs = menuButtons(m); const b = bs[Math.min(navIdx, bs.length - 1)]; if (b) { b.click(); setTimeout(() => { if (activeMenu()) menuNav(0); }, 60); } }
-function menuBack() { if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
+function menuBack() { if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
 let gpPrev = {};
 function menuPoll(dt) {
   navCool = Math.max(0, navCool - dt);
@@ -602,6 +603,11 @@ function coopUI(st, x, n) {
 $('#pVol').onclick = () => { document.querySelectorAll('#volSheet input').forEach((r) => { r.value = sfx.vol[r.dataset.k]; }); $('#volSheet').classList.add('on'); };
 document.querySelectorAll('#volSheet input').forEach((r) => { r.addEventListener('input', () => sfx.setVol(r.dataset.k, +r.value)); r.addEventListener('pointerdown', (e) => e.stopPropagation()); });
 $('#volClose').onclick = () => $('#volSheet').classList.remove('on');
+// 🎮 التحكم والشاشة: ثيمات + حجم الأزرار + العصا + محرّر الأماكن
+$('#pCtl').onclick = () => $('#ctlSheet').classList.add('on');
+$('#ctlClose').onclick = () => $('#ctlSheet').classList.remove('on');
+$('#ctlEdit').onclick = () => { $('#ctlSheet').classList.remove('on'); $('#pause').classList.remove('on'); if (TOUCH && !remote.on) $('#touch').classList.add('on'); openEditor((saved) => { $('#pause').classList.add('on'); if (!TOUCH) $('#touch').classList.remove('on'); say(saved ? '✅ انحفظ ترتيبك — كل شي بمكانه اللي اخترته' : '↩️ ما تغيّر شي'); }); };
+initControlSheet({ dropdown: (...a) => dropdown(...a), say: (t) => say(t) });
 $('#volTest').onclick = () => { sfx.init(); sfx.S('punch_h', 0.8); sfx.S('nf_gem', 0.6, { delay: 0.35 }); sfx.voice('look_out', null, 1); sfx.speak('مين هناك؟', { pitch: 0.7 }); };
 $('#pProg').onclick = () => openProgress(); $('#progClose').onclick = () => $('#prog').classList.remove('on');
 $('#pHelp').onclick = () => $('#help').classList.toggle('on');
@@ -668,8 +674,8 @@ function dropdown(btn, opts, cur, pick) {
   opts.forEach(([v, label]) => { const o = document.createElement('button'); o.textContent = (v === cur ? '✓ ' : '') + label; if (v === cur) o.className = 'cur'; o.onclick = (ev) => { ev.stopPropagation(); d.remove(); btn.classList.remove('ddOpen'); pick(v); sfx.click && sfx.click(); }; d.appendChild(o); });
   btn.after(d); const m = activeMenu(); if (m) { const bs = menuButtons(m); navIdx = Math.max(0, bs.indexOf(d.querySelector('.cur') || d.firstChild)); menuNav(0); }
 }
-const THEMES = [['auto', 'تلقائي (حسب العالم)'], ['royal', 'ذهبي ملكي'], ['crimson', 'ساموراي أحمر'], ['neon', 'نيون'], ['ice', 'جليدي'], ['mono', 'أبيض وأسود'], ['custom', '🎨 لوني الخاص…']];
-let BTHEME = 'auto', BMINE = '#ffd166'; try { BTHEME = localStorage.getItem('nw_btheme') || 'auto'; BMINE = localStorage.getItem('nw_bmine') || BMINE; } catch (e) {}
+const THEMES = [['glass', '✨ زجاج فاخر'], ['gold', '👑 أسود وذهبي'], ['sakura', '🌸 ساكورا'], ['auto', 'تلقائي (حسب العالم)'], ['royal', 'ذهبي ملكي'], ['crimson', 'ساموراي أحمر'], ['neon', 'نيون'], ['ice', 'جليدي'], ['mono', 'أبيض وأسود'], ['custom', '🎨 لوني الخاص…']];
+let BTHEME = 'glass', BMINE = '#ffd166'; try { BTHEME = localStorage.getItem('nw_btheme') || 'glass'; BMINE = localStorage.getItem('nw_bmine') || BMINE; } catch (e) {}
 function applyBTheme() { const c = document.body.classList; THEMES.forEach(([k]) => c.toggle('th-' + k, k === BTHEME && k !== 'auto')); const h = BMINE.replace('#', ''); document.body.style.setProperty('--mine', [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16)).join(',')); const b = $('#pBtnTheme'); if (b) b.textContent = '🎨 ثيم الأزرار: ' + (THEMES.find((t) => t[0] === BTHEME) || THEMES[0])[1].replace('…', '') + ' ▾'; }
 applyBTheme();
 $('#pBtnTheme').onclick = () => dropdown($('#pBtnTheme'), THEMES, BTHEME, (v) => {
@@ -924,17 +930,16 @@ addEventListener('wheel', (e) => { if (!stealth.aiming) return; e.preventDefault
   const tap = (el, fn) => el && el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
   tap(zi, () => stealth.zoomStep(1)); tap(zo, () => stealth.zoomStep(-1));
   if (zb) { const on = (v) => (e) => { e.preventDefault(); e.stopPropagation(); stealth.touchBreath = v; zb.classList.toggle('held', v); }; zb.addEventListener('pointerdown', on(true)); ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => zb.addEventListener(t, on(false))); } }
-let joy = null, look = null;
+let look = null; // 🕹️ العصا نفسها بـ controls.js (عائمة/ثابتة/تلحق، حجم، حساسية…)
 function touchDown(e) {
-  if (!started) return;
-  if (e.clientX < innerWidth * 0.45 && !joy) { joy = { id: e.pointerId, x: e.clientX, y: e.clientY }; const j = $('#joy'); j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px'; j.classList.add('on'); $('#knob').style.transform = 'translate(-50%,-50%)'; }
-  else if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  if (!started || editing()) return;
+  if (!joyDown(e) && !look) look = { id: e.pointerId, x: e.clientX, y: e.clientY };
 }
 function touchMove(e) {
-  if (joy && e.pointerId === joy.id) { let dx = e.clientX - joy.x, dy = e.clientY - joy.y; const l = Math.hypot(dx, dy), m = 58; if (l > m) { dx = (dx / l) * m; dy = (dy / l) * m; } virt.mx = dx / m; virt.my = -dy / m; $('#knob').style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; }
-  else if (look && e.pointerId === look.id) { cam.dx += (e.clientX - look.x) * 1.4; cam.dy += (e.clientY - look.y) * 1.4; look.x = e.clientX; look.y = e.clientY; }
+  if (joyMove(e, virt)) return;
+  if (look && e.pointerId === look.id) { cam.dx += (e.clientX - look.x) * 1.4; cam.dy += (e.clientY - look.y) * 1.4; look.x = e.clientX; look.y = e.clientY; }
 }
-function touchUp(e) { if (joy && e.pointerId === joy.id) { joy = null; virt.mx = virt.my = 0; $('#joy').classList.remove('on'); } if (look && e.pointerId === look.id) look = null; }
+function touchUp(e) { joyUp(e, virt); if (look && e.pointerId === look.id) look = null; }
 document.querySelectorAll('[data-btn]').forEach((b) => {
   const k = b.dataset.btn;
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) {} vin[k]++; held[k] = true; b.classList.add('down'); });

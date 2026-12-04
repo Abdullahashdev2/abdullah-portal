@@ -205,6 +205,49 @@ body.th-custom .btns button{--c:var(--mine)!important}
 @media (max-aspect-ratio:1/1){#toast{top:calc(62px + env(safe-area-inset-top))!important;left:10px!important;width:calc(100vw - 20px)!important}}
 #phase{top:calc(70px + env(safe-area-inset-top))!important;left:154px!important;transform:none!important;font-size:16px!important;background:rgba(0,0,0,.55);border-radius:999px;padding:2px 12px}
 body:not(.shipmode) #phase{left:12px!important}
+
+/* ===== 🎮 التحكم والشاشة (controls.js) ===== */
+.ctlH{margin:14px 0 4px;font-size:15px;color:#ffd166;text-align:right}
+.lyHide{visibility:hidden!important}.lyO{opacity:var(--lo)!important}
+body.lyEdit .lyHide{visibility:visible!important;opacity:.3!important}
+body.lyEdit #touch{display:block!important}body.lyEdit .btns button{display:grid!important;opacity:1!important;filter:none!important}
+body.lyEdit #battleHud,body.lyEdit #moraleHud,body.lyEdit #offHud,body.lyEdit #rageBar,body.lyEdit #radar,body.lyEdit #noiseM,body.lyEdit #bossbar,body.lyEdit #timer,body.lyEdit #phase,body.lyEdit #ammo,body.lyEdit #breath,body.lyEdit #sanity,body.lyEdit #zoomBtns{display:flex!important;opacity:1!important;visibility:visible}
+body.lyEdit [data-ly]{outline:2px dashed rgba(255,209,102,.75);outline-offset:3px}body.lyEdit .lySel{outline:3px solid #ffd166!important;outline-offset:4px;box-shadow:0 0 0 6px rgba(255,209,102,.18)}
+body.lyEdit [data-ly]:empty{min-width:90px;min-height:26px;background:rgba(15,23,42,.75);border-radius:10px}
+body.lyEdit [data-ly]:empty::before{content:attr(data-lyl);display:block;font:700 11px system-ui;color:#ffd166;padding:6px 10px;white-space:nowrap}
+body.lyEdit #joy{outline:2px dashed rgba(255,209,102,.75);outline-offset:4px;opacity:1!important}body.lyEdit #toast{display:none}
+#lyEd{position:fixed;inset:0;z-index:60;background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 1px,transparent 1px 32px),repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,transparent 1px 32px),rgba(2,6,23,.28);touch-action:none}
+#lyEd .lyBar{position:absolute;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);width:min(620px,94vw);background:linear-gradient(180deg,rgba(20,26,51,.96),rgba(13,16,36,.96));border:1px solid rgba(255,209,102,.5);border-radius:18px;padding:8px 10px;box-shadow:0 12px 40px #000a;text-align:center}
+#lyEd.low .lyBar{top:auto;bottom:calc(8px + env(safe-area-inset-bottom))}
+#lyEd .lyBar b{display:block;font-size:13px;color:#fef3c7;margin-bottom:6px}
+#lyEd .lyRow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:5px}
+#lyEd .lyRow button{flex:0 0 auto;min-width:0;width:auto;margin:0;padding:7px 11px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#fff;font:700 13px system-ui}
+#lyEd .lyRow button.ok{background:linear-gradient(180deg,#ffd166,#f59e0b);color:#1f1300;border-color:#ffd166}
+/* 🕹️ العصا: حجم/وضوح/أشكال */
+#joy{scale:var(--js,1)}#joy.on{opacity:var(--ja,1)}
+body.joy-fixed #joy{opacity:calc(var(--ja,1) * .55)}body.joy-fixed #joy.on{opacity:var(--ja,1)}body.joy-fixed:not(.started) #joy{}
+#joy.sprint{box-shadow:0 0 34px rgba(255,209,102,.9),inset 0 0 26px rgba(255,209,102,.4)!important;border-color:#ffd166!important}
+body.joy-glass #joy{border:2px solid transparent;background:radial-gradient(circle,rgba(255,255,255,.08),rgba(15,23,42,.35)) padding-box,conic-gradient(from 200deg,#fff8,#7dd3fc,#c084fc,#fff8) border-box;box-shadow:0 10px 30px #0006,inset 0 2px 10px #fff3}
+body.joy-glass #knob{background:radial-gradient(circle at 35% 30%,#fff,#e0f2fe 30%,rgba(148,163,184,.55) 75%);border:1px solid #fff;box-shadow:0 6px 16px #0007,inset 0 -4px 8px rgba(0,0,0,.18)}
+body.joy-gold #joy{border-color:rgba(255,209,102,.8);background:radial-gradient(circle,rgba(255,209,102,.12) 0 30%,transparent 31%),repeating-conic-gradient(rgba(255,209,102,.35) 0 2deg,transparent 2deg 30deg),radial-gradient(circle,rgba(20,12,0,.45),rgba(20,12,0,.2));box-shadow:0 0 24px rgba(255,170,0,.35)}
+body.joy-gold #knob{background:radial-gradient(circle at 40% 35%,#fff7d6,#ffd166 40%,#b45309 85%);border-color:#fde68a;box-shadow:0 0 18px rgba(255,190,60,.8)}
+body.joy-fire #joy{border-color:rgba(248,113,113,.7);background:radial-gradient(circle,rgba(239,68,68,.14),rgba(40,5,5,.4));box-shadow:0 0 26px rgba(239,68,68,.45)}
+body.joy-fire #knob{background:radial-gradient(circle at 40% 35%,#fff1e6,#fb923c 40%,#b91c1c 85%);border-color:#fecaca;box-shadow:0 0 20px rgba(249,115,22,.9)}
+body.joy-neon #joy{border:2px solid #22d3ee;background:radial-gradient(circle,rgba(34,211,238,.1),rgba(2,6,23,.45));box-shadow:0 0 18px #22d3ee,inset 0 0 18px rgba(236,72,153,.35)}
+body.joy-neon #knob{background:radial-gradient(circle at 40% 35%,#fdf4ff,#ec4899 55%,#831843);border-color:#f9a8d4;box-shadow:0 0 20px #ec4899}
+body.joy-min #joy{border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.18);box-shadow:none}body.joy-min #knob{background:rgba(255,255,255,.75);border:none;box-shadow:0 2px 6px #0006}
+/* ✨ ثيمات فاخرة للأزرار */
+body.th-glass .btns button{border:2px solid transparent!important;background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.26),rgba(255,255,255,.06) 42%,rgba(10,14,30,.55) 78%) padding-box,conic-gradient(from 210deg,rgba(255,255,255,.85),rgba(var(--c),.95),rgba(255,255,255,.25),rgba(var(--c),.95),rgba(255,255,255,.85)) border-box!important;box-shadow:0 10px 24px rgba(0,0,0,.45),0 0 18px rgba(var(--c),.28),inset 0 1px 0 rgba(255,255,255,.5)!important}
+body.th-glass .btns button::before{inset:3px;border:none;background:linear-gradient(180deg,rgba(255,255,255,.32),transparent 46%);border-radius:inherit}
+body.th-glass .btns button small{background:linear-gradient(180deg,rgba(30,41,59,.92),rgba(2,6,23,.92));border:1px solid rgba(var(--c),.6);box-shadow:0 2px 8px #0008}
+body.th-glass #jumpBtn{--c:94,234,212!important}body.th-glass #atkBtn{--c:255,209,102!important}body.th-glass #rollBtn{--c:192,132,252!important}body.th-glass #actBtn{--c:134,239,172!important}body.th-glass #aimBtn{--c:125,211,252!important}body.th-glass #spBtn{--c:244,114,182!important}
+body.th-gold .btns button{--c:255,209,102!important;border:2px solid transparent!important;background:radial-gradient(circle at 50% 30%,rgba(255,236,170,.16),rgba(12,9,2,.86) 70%) padding-box,linear-gradient(145deg,#fff1b8,#d4a017 40%,#7a5200 60%,#ffd166) border-box!important;box-shadow:0 8px 22px #000b,0 0 14px rgba(255,190,60,.35)!important}
+body.th-gold .btns button .ic,body.th-gold .btns button .sym{filter:drop-shadow(0 0 6px rgba(255,200,80,.9))}body.th-gold .btns button small{color:#fde68a;border-color:#b8860b;background:#120d02e6}
+body.th-sakura .btns button{--c:249,168,212!important;border:2px solid rgba(251,207,232,.9)!important;background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.3),rgba(244,114,182,.22) 45%,rgba(60,10,40,.6) 80%)!important;box-shadow:0 8px 20px #0008,0 0 16px rgba(244,114,182,.4)!important}
+body.th-sakura .btns button small{background:rgba(80,7,36,.85);border-color:#f9a8d4;color:#fff}
+/* 🧹 الساموراي: الأشرطة صارت جنب، والنص فاضي للعب */
+#moraleHud{left:calc(12px + env(safe-area-inset-left))!important;transform:none!important;top:calc(88px + env(safe-area-inset-top))!important;width:min(26vw,210px)!important;padding:3px 7px!important}
+#offHud{left:calc(12px + env(safe-area-inset-left))!important;transform:none!important;top:calc(136px + env(safe-area-inset-top))!important;width:min(26vw,210px)!important}#offHud .ob{font-size:10.5px!important;padding:1px 6px!important}#offHud .ob i{height:4px!important}
 </style>
 <script type="importmap">{"imports":{"three":"../saeq-albatal/lib/three.module.min.js","sky":"../saeq-albatal/lib/Sky.js","gltf":"../saeq-albatal/lib/loaders/GLTFLoader.js"}}</script>
 </head>
@@ -291,8 +334,7 @@ body:not(.shipmode) #phase{left:12px!important}
   <button id="pChar">🧑‍🤝‍🧑 الشخصية ▾</button>
   <button id="pWx">🌦️ الطقس ▾</button>
   <button id="pTod">🕒 الوقت ▾</button>
-  <button id="pBtnTheme">🎨 ثيم الأزرار: تلقائي ▾</button>
-  <button id="pBtnStyle">🎮 شكل الأزرار: كلاسيكي ▾</button>
+  <button id="pCtl">🎮 التحكم والشاشة (رتّب الأزرار، العصا، الثيم)</button>
   <button id="pHQ">🎮 الجودة: تلقائي</button>
   <button id="pVol">🎚️ ضبط الأصوات</button>
   <button id="pCoop">👥 العب مع صديق</button>
@@ -332,6 +374,25 @@ body:not(.shipmode) #phase{left:12px!important}
 <div class="sheet" id="keypad"><div class="card"><h2 id="kpTitle" style="margin:0 0 8px">🔢</h2><div id="kpDisp">_ _ _ _</div>
   <div class="kpGrid"><button data-d="1">1</button><button data-d="2">2</button><button data-d="3">3</button><button data-d="4">4</button><button data-d="5">5</button><button data-d="6">6</button><button data-d="7">7</button><button data-d="8">8</button><button data-d="9">9</button><button data-d="c">⌫</button><button data-d="0">0</button><button data-d="x">✖</button></div>
   <div style="font-size:12px;opacity:.75;margin-top:6px">💡 الأرقام مكتوبة على أوراق 📄 موزّعة في السفينة</div></div></div>
+<div class="sheet" id="ctlSheet"><div class="card"><h2 style="margin:0 0 10px">🎮 التحكم والشاشة</h2>
+  <button class="main" id="ctlEdit">✋ رتّب الشاشة: حرّك وكبّر وخبّي أي زر أو عدّاد</button>
+  <h3 class="ctlH">🎨 الأزرار</h3>
+  <button id="pBtnTheme">🎨 ثيم الأزرار: تلقائي ▾</button>
+  <button id="pBtnStyle">🎮 شكل الأزرار: كلاسيكي ▾</button>
+  <button id="ctlBsz">📏 حجم الأزرار ▾</button>
+  <button id="ctlBop">👻 وضوح الأزرار ▾</button>
+  <h3 class="ctlH">🕹️ عصا الحركة</h3>
+  <button id="ctlJmode">🕹️ نوع العصا ▾</button>
+  <button id="ctlJsize">📐 حجم العصا ▾</button>
+  <button id="ctlJsens">⚡ الحساسية ▾</button>
+  <button id="ctlJdead">🎯 المنطقة الميتة ▾</button>
+  <button id="ctlJrun">🏃 ركض بدفعة للآخر ▾</button>
+  <button id="ctlJlook">🎨 شكل العصا ▾</button>
+  <button id="ctlJalpha">👁️ وضوح العصا ▾</button>
+  <button id="ctlJarea">↔️ منطقة لمس العصا ▾</button>
+  <button id="ctlJvib">📳 اهتزاز ▾</button>
+  <button id="ctlReset">↺ رجّع كل شي للأصل</button>
+  <button id="ctlClose">تمام ✓</button></div></div>
 <div class="sheet" id="volSheet"><div class="card"><h2 style="margin:0 0 10px">🎚️ ضبط الأصوات</h2>
   <label class="vrow"><span>🔊 الكل</span><input type="range" min="0" max="1.2" step="0.05" data-k="master"></label>
   <label class="vrow"><span>🎵 الموسيقى</span><input type="range" min="0" max="1" step="0.05" data-k="music"></label>
