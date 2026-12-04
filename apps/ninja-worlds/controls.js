@@ -17,7 +17,9 @@ export const ITEMS = [
 export const JDEF = { mode: 'float', size: 1, sens: 1, dead: 0.08, look: 'sky', alpha: 1, run: false, vib: true, area: 0.45, hx: 0.15, hy: 0.7 };
 export const J = Object.assign({}, JDEF, LS('nw_joy') || {});
 let L = LS('nw_layout') || {}; // { '#id': {x, y, s, o, h} }
-export const G = Object.assign({ bsz: 1, bop: 1, cam: 0.85, head: 1, body: 1 }, LS('nw_btns') || {});
+export const G = Object.assign({ bsz: 1, bop: 1, cam: 1, head: 1, body: 1 }, LS('nw_btns') || {});
+// ↺ مرة وحدة: نرجّع الكاميرا والحجم للأصل (نسخ قديمة حفظت «قريبة» بدون ما يختارها اللاعب، فصارت الحركة تبان سريعة)
+if (!G.v2) { G.cam = 1; G.head = 1; G.body = 1; G.v2 = 1; LS('nw_btns', G); }
 
 const els = () => ITEMS.map(([s, n]) => [s, n, $(s)]).filter((x) => x[2]);
 const inBtns = (el) => !!(el && el.closest && el.closest('.btns'));
@@ -129,7 +131,7 @@ export function initControlSheet({ dropdown, say }) {
   const save = () => { LS('nw_joy', J); LS('nw_btns', G); applyLayout(); label(); };
   const OPT = {
     ctlBsz: ['📏 حجم الأزرار', () => G.bsz, (v) => (G.bsz = v), [[0.85, 'صغير'], [1, 'عادي'], [1.15, 'كبير'], [1.3, 'ضخم']]],
-    ctlCam: ['🎥 قرب الكاميرا (حجم الشخصيات)', () => G.cam, (v) => (G.cam = v), [[0.6, 'قريبة جداً (الشخصيات كبار)'], [0.72, 'قريبة'], [0.85, 'متوسطة (الأساسي)'], [1, 'بعيدة (مثل قبل)'], [1.2, 'بعيدة جداً']]],
+    ctlCam: ['🎥 قرب الكاميرا (حجم الشخصيات)', () => G.cam, (v) => (G.cam = v), [[0.6, 'قريبة جداً (الشخصيات كبار)'], [0.72, 'قريبة'], [0.85, 'متوسطة'], [1, 'عادية (الأصلية)'], [1.2, 'بعيدة']]],
     ctlBody: ['📏 حجم البطل', () => G.body, (v) => (G.body = v), [[0.85, 'أصغر'], [1, 'طبيعي'], [1.12, 'أكبر شوي'], [1.25, 'كبير'], [1.4, 'عملاق']]],
     ctlHead: ['🙂 حجم راس البطل', () => G.head, (v) => (G.head = v), [[1, 'طبيعي'], [1.1, 'أكبر شوي'], [1.2, 'كبير'], [1.32, 'كبير حيل']]],
     ctlBop: ['👻 وضوح الأزرار', () => G.bop, (v) => (G.bop = v), [[1, '١٠٠٪'], [0.8, '٨٠٪'], [0.6, '٦٠٪'], [0.4, '٤٠٪']]],
@@ -145,6 +147,6 @@ export function initControlSheet({ dropdown, say }) {
   };
   const label = () => { for (const [id, [t, g, , o]] of Object.entries(OPT)) { const b = document.getElementById(id); if (!b) continue; const c = o.find((x) => x[0] === g()); b.textContent = t + ': ' + (c ? c[1] : '') + ' ▾'; } };
   for (const [id, [, g, s, o]] of Object.entries(OPT)) { const b = document.getElementById(id); if (b) b.onclick = () => dropdown(b, o, g(), (v) => { s(v); save(); }); }
-  const r = $('#ctlReset'); if (r) r.onclick = () => { Object.assign(J, JDEF); Object.assign(G, { bsz: 1, bop: 1, cam: 0.85, head: 1, body: 1 }); L = {}; LS('nw_layout', L); save(); say && say('↺ رجعت الأزرار والعصا لوضعها الأصلي'); };
+  const r = $('#ctlReset'); if (r) r.onclick = () => { Object.assign(J, JDEF); Object.assign(G, { bsz: 1, bop: 1, cam: 1, head: 1, body: 1 }); L = {}; LS('nw_layout', L); save(); say && say('↺ رجعت الأزرار والعصا لوضعها الأصلي'); };
   label(); applyLayout();
 }
