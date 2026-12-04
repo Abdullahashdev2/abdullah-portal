@@ -191,7 +191,7 @@ export class Enemies {
       }
       }
       e.anim = anim;
-      const z = e.zone; e.pos.x = Math.max(z.x0, Math.min(z.x1, e.pos.x)); e.pos.z = Math.max(z.z0, Math.min(z.z1, e.pos.z));
+      this.bound(e);
       // separation
       for (const o of this.list) { if (o === e || !o.alive || o.st === 'sleep' || o.st === 'dragged' || e.st === 'dragged' || o.st === 'held' || e.st === 'held') continue; const sx = e.pos.x - o.pos.x, sz = e.pos.z - o.pos.z, sd = Math.hypot(sx, sz), md = (e.boss || o.boss) ? 4 : (e.big || o.big) ? 2 : 1.2; if (sd < md && sd > 1e-3) { e.pos.x += (sx / sd) * (md - sd) * 0.5; e.pos.z += (sz / sd) * (md - sd) * 0.5; } }
       const pr = e.boss ? 2.4 : e.m.human ? 0.52 : 0.75; if (e.alive && e.st !== 'sleep' && e.st !== 'dragged' && e.st !== 'held' && d < pr && Math.abs(dy) < 1.5) { if (e.boss) { pl.pos.x += (dx / (d || 1)) * (pr - d); pl.pos.z += (dz / (d || 1)) * (pr - d); } else { e.pos.x -= (dx / (d || 1)) * (pr - d); e.pos.z -= (dz / (d || 1)) * (pr - d); } }
@@ -356,6 +356,26 @@ export class Enemies {
       return anim;
     }
     return null;
+  }
+  /* 🧱 حدود حقيقية: الجدران تصدّ (ما يدخل فيها)، ويقدر يوصل لحافة المكان لين ما تحته أرض — بدل خط وهمي قبل الحافة بمترين */
+  bound(e) {
+    const z = e.zone, p = e.pos, st = e.st, clampZ = () => { p.x = Math.max(z.x0, Math.min(z.x1, p.x)); p.z = Math.max(z.z0, Math.min(z.z1, p.z)); };
+    if (st === 'held' || st === 'dragged' || st === 'thrown' || st === 'dying' || st === 'rise' || e.boss) return clampZ();
+    const L = this.g.level, r = e.big ? 0.75 : e.m.human ? 0.3 : 0.42, M = 2.2;
+    if (!e._nb || --e._nbT <= 0 || Math.abs(p.x - e._nbX) + Math.abs(p.z - e._nbZ) > 3) { e._nbT = 40; e._nbX = p.x; e._nbZ = p.z;
+      e._nb = (L.boxes || []).filter((b) => b.max.x > p.x - 9 && b.min.x < p.x + 9 && b.max.z > p.z - 9 && b.min.z < p.z + 9 && b.max.y > p.y - 1.2 && b.min.y < p.y + 2.4); }
+    const inset = r * 0.5, sup = (x, zz) => e._nb.some((b) => b.active !== false && Math.abs(b.max.y - p.y) < 0.35 && x > b.min.x + inset && x < b.max.x - inset && zz > b.min.z + inset && zz < b.max.z - inset);
+    if (e._sup === undefined) e._sup = sup(p.x, p.z); // يطفو/يسبح؟ نخليه على حدوده القديمة
+    if (!e._sup) return clampZ();
+    const ox = Math.max(z.x0, Math.min(z.x1, p.x)), oz = Math.max(z.z0, Math.min(z.z1, p.z));
+    if (ox !== p.x || oz !== p.z) { const ex = Math.max(z.x0 - M, Math.min(z.x1 + M, p.x)), ez = Math.max(z.z0 - M, Math.min(z.z1 + M, p.z)); let k = 1; for (; k > 0; k -= 0.1) if (sup(ox + (ex - ox) * k, oz + (ez - oz) * k)) break; k = Math.max(0, k); p.x = ox + (ex - ox) * k; p.z = oz + (ez - oz) * k; } // لين آخر نقطة تحتها أرض
+    for (const b of e._nb) { // الجدار/الصندوق اللي بطوله يصدّه
+      if (b.active === false || b.max.y <= p.y + 0.4 || b.min.y >= p.y + 1.7) continue;
+      const cx = Math.max(b.min.x, Math.min(b.max.x, p.x)), cz = Math.max(b.min.z, Math.min(b.max.z, p.z)), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; }
+      else { const o = [p.x - b.min.x, b.max.x - p.x, p.z - b.min.z, b.max.z - p.z], i = o.indexOf(Math.min(...o)); if (i === 0) p.x = b.min.x - r; else if (i === 1) p.x = b.max.x + r; else if (i === 2) p.z = b.min.z - r; else p.z = b.max.z + r; }
+    }
   }
   // 🧍 الشكل الواقعي (المرحلة ٤٧): ينحمّل مرة وحدة لكل شكل، وينلبس لما يجهز
   dress(e, i) {

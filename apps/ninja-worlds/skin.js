@@ -16,6 +16,12 @@ export async function loadSkinFile() { try { const db = await idb(); return awai
 export async function clearSkinFile() { try { const db = await idb(); const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete('hero'); } catch (e) {} }
 
 const CACHE = {}; let REAL_ANIMS = null;
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _v6 = new THREE.Vector3(), _v7 = new THREE.Vector3(), _v8 = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _p0 = new THREE.Vector3();
+function aimBone(bone, cur, want, w) { // ندوّر العظمة عشان ابنها (اللي حالياً عند cur) يروح عند want
+  const p = bone.getWorldPosition(_p0), f = cur.clone().sub(p).normalize(), t = want.clone().sub(p).normalize();
+  _q1.setFromUnitVectors(f, t); bone.getWorldQuaternion(_q2); _q1.multiply(_q2); bone.parent.getWorldQuaternion(_q3).invert(); _q3.multiply(_q1);
+  bone.quaternion.slerp(_q3, Math.min(1, w)); bone.updateMatrixWorld(true);
+}
 const getGLB = (url) => (CACHE[url] = CACHE[url] || new GLTFLoader().loadAsync(url));
 // 🧍 أبطال واقعيين (Quaternius Universal — CC0): نركّب البطل من قطع (راس + لبس + شعر) على هيكل واحد، وحركات مشتركة
 export async function loadRealHero(def) {
@@ -73,6 +79,9 @@ export class Skin {
     inner.scale.setScalar(s); inner.position.set(-(box.min.x + box.max.x) / 2 * s, -box.min.y * s, -(box.min.z + box.max.z) / 2 * s);
     model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (o.material && 'envMapIntensity' in o.material) o.material.envMapIntensity = 0.6; } });
     this.hero.root.add(wrap); this.wrap = wrap; this.hero.body.visible = false;
+    // 🤲 عظام الذراعين للـIK (الكفوف توصل للحافة/الرقبة فعلاً)
+    this.inner = inner; this.innerY = inner.position.y; this.lift = 0; this.ikW = 0; const bn = {}; model.traverse((o) => { if (o.isBone) bn[o.name] = o; });
+    this.arm = {}; for (const [k, sfx] of [['L', 'l'], ['R', 'r']]) { const a = bn['upperarm_' + sfx], b = bn['lowerarm_' + sfx], c = bn['hand_' + sfx]; if (a && b && c) this.arm[k] = [a, b, c]; }
     // animations (root motion stripped so the controller stays in charge of movement)
     this.mixer = new THREE.AnimationMixer(model); this.clips = {};
     const all = animations.map((c) => { c = c.clone();
@@ -97,6 +106,17 @@ export class Skin {
       this.hero.sword.position.set(0, 0, 0); const gq = gripQuat(model, hand, new THREE.Vector3(0, 0, 1)); if (gq) this.hero.sword.quaternion.copy(gq); else this.hero.sword.rotation.set(Math.PI / 2, 0, 0);
     }
     if (this.mode === 'clips') this.play('idle', 0);
+  }
+  /* 🤲 IK بذراعين (كتف + كوع): اليد توصل للنقطة بالضبط، والكوع يطلع لجهة pole */
+  ik(side, T, w = 1, pole) {
+    const B = this.arm && this.arm[side]; if (!B || w <= 0.001) return 0; const [a, b, c] = B;
+    a.updateWorldMatrix(true, true);
+    const A = a.getWorldPosition(_v1), Bp = b.getWorldPosition(_v2), C = c.getWorldPosition(_v3), l1 = A.distanceTo(Bp), l2 = Bp.distanceTo(C);
+    const d = _v4.copy(T).sub(A); let D = d.length(); const max = (l1 + l2) * 0.998, short = Math.max(0, D - max); if (D > max) { d.setLength(max); D = max; }
+    const dir = _v5.copy(d).normalize(), ang = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * Math.max(1e-4, D)))));
+    const pl = _v6.copy(pole || Bp).sub(A); pl.addScaledVector(dir, -pl.dot(dir)); if (pl.lengthSq() < 1e-8) pl.set(0, -1, 0).addScaledVector(dir, -dir.y); pl.normalize();
+    const E = _v7.copy(A).addScaledVector(dir, Math.cos(ang) * l1).addScaledVector(pl, Math.sin(ang) * l1), tgt = _v8.copy(A).add(d);
+    aimBone(a, Bp, E, w); aimBone(b, c.getWorldPosition(_v3), tgt, w); return short;
   }
   clear() {
     if (!this.wrap) return;
@@ -250,6 +270,7 @@ export class Skin {
     this.cur = a; this.curName = key;
   }
   update(dt, P) {
+    this.player = P;
     if (this.mode === 'life') { this.player = P; return this.lifeUpdate(); }
     if (!this.mixer) return;
     const hs = Math.hypot(P.vel.x, P.vel.z), st = P.state;
@@ -260,7 +281,9 @@ export class Skin {
     else if (st === 'ground') want = hs > 4.2 ? 'run' : hs > 0.6 ? 'walk' : 'idle';
     else if (st === 'air') want = P.vel.y > 0 ? 'jump' : 'fall';
     else if (st === 'wallrun') want = 'run';
-    else if (st === 'wallup' || st === 'hang' || st === 'climb' || st === 'swing') want = 'climb';
+    else if (st === 'wallup') want = 'climb';
+    else if (st === 'hang' || st === 'swing') want = 'fall';
+    else if (st === 'climb') want = (P.st.cT || 0) < 0.45 ? 'fall' : (this.clips.prone ? 'prone' : 'idle');
     else if (st === 'roll') want = 'roll';
     else if (st === 'attack' || st === 'slam') { want = 'attack'; const k = P.combo + ':' + Math.round(P.st.aT > 0.05 ? 1 : 0); if (P.st.aT < 0.05 && this.atkKey !== P.combo + '@' + P.t.toFixed(1)) { restart = true; this.atkKey = P.combo + '@' + P.t.toFixed(1); if (this.atkSet && this.atkSet.length) this.clips.attack = this.atkSet[(P.combo || 0) % this.atkSet.length]; } }
     else if (st === 'spin') want = 'spin';
@@ -269,6 +292,40 @@ export class Skin {
     this.play(want, 0.16, restart);
     if (this.cur && (this.curName === 'run' || this.curName === 'walk')) this.cur.timeScale = Math.max(0.6, Math.min(1.6, hs / (this.curName === 'run' ? 7 : 3)));
     else if (this.cur) this.cur.timeScale = 1;
+    if (this.cur && (st === 'hang' || st === 'swing')) this.cur.timeScale = 0.35; // رجول مرتخية بهدوء
     this.mixer.update(dt);
+    this.grip(dt, P);
   }
+  /* 🧗 الكفوف على الحافة/العمود: وقت التعلّق والطلوع اليدين ماسكة الحافة نفسها (مو بالهوا)، ولو قصرت الذراع نرفع الجسم شوي */
+  grip(dt, P) {
+    const st = P.state; let on = 0, TL = null, TR = null, poleOut = 0.45;
+    if ((st === 'hang' || st === 'climb') && P.hang && P.hang.b) {
+      const b = P.hang.b, n = P.hang.n, top = b.max.y, tx = -n.z, tz = n.x; // tangent على الحافة
+      const ex = n.x ? (n.x > 0 ? b.max.x - 0.07 : b.min.x + 0.07) : P.pos.x, ez = n.z ? (n.z > 0 ? b.max.z - 0.07 : b.min.z + 0.07) : P.pos.z; // الرسغ فوق الحافة شوي (الأصابع لافّة عليها)
+      const k = st === 'climb' ? Math.min(1, P.st.cT || 0) : 0; on = st === 'hang' ? 1 : Math.max(0, 1 - Math.max(0, k - 0.8) / 0.2);
+      if (!this._gp || st === 'hang') this._gp = { x: n.x ? ex : P.pos.x, z: n.z ? ez : P.pos.z }; // وقت الطلوع اليدين ثابتة مكانها
+      const gx = this._gp.x, gz = this._gp.z;
+      TL = _v4.set(gx - tx * 0.2, top + 0.05, gz - tz * 0.2).clone(); TR = _v4.set(gx + tx * 0.2, top + 0.05, gz + tz * 0.2).clone();
+      // اليسار/اليمين حسب اتجاه وجه اللاعب
+      const fy = P.yaw, rx = -Math.cos(fy), rz = Math.sin(fy); if ((TR.x - TL.x) * rx + (TR.z - TL.z) * rz < 0) { const t = TL; TL = TR; TR = t; }
+    } else if (st === 'swing' && P.bar) {
+      const bp = P.bar.p, ax = P.bar.axis === 'x' ? 1 : 0, az = 1 - ax; on = 1; poleOut = 0.3;
+      const cx = ax ? P.pos.x : bp.x, cz = az ? P.pos.z : bp.z;
+      TL = new THREE.Vector3(cx - ax * 0.18, bp.y, cz - az * 0.18); TR = new THREE.Vector3(cx + ax * 0.18, bp.y, cz + az * 0.18);
+      const fy = P.yaw, rx = -Math.cos(fy), rz = Math.sin(fy); if ((TR.x - TL.x) * rx + (TR.z - TL.z) * rz < 0) { const t = TL; TL = TR; TR = t; }
+    } else this._gp = null;
+    this.ikW += (on - this.ikW) * Math.min(1, dt * 14);
+    // ارفع الجسم إذا الذراع ما توصل (الموديل أقصر من النينجا القديم)
+    let wantLift = 0;
+    if (this.ikW > 0.02 && TL && this.arm.L) { const A = this.arm.L[0].getWorldPosition(_v1), [a, b, c] = this.arm.L, len = a.getWorldPosition(_v2).distanceTo(b.getWorldPosition(_v3)) + b.getWorldPosition(_v2).distanceTo(c.getWorldPosition(_v3));
+      wantLift = TL.y > A.y ? Math.max(0, Math.min(0.5, this.lift + A.distanceTo(TL) - len * 0.985)) * this.ikW : 0; } // نكمّل على الرفع الحالي (ما نوقف بالنص)
+    this.lift += (wantLift - this.lift) * Math.min(1, dt * 12); if (this.inner) { this.inner.position.y = this.innerY + this.lift / Math.max(1e-4, this.wrap.scale.y || 1); this.wrap.updateMatrixWorld(true); }
+    if (this.ikW > 0.02 && TL) { const up = new THREE.Vector3(0, -0.3, 0), f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+      for (const [sd, T] of [['L', TL], ['R', TR]]) { const B = this.arm[sd]; if (!B) continue; const sh = B[0].getWorldPosition(new THREE.Vector3()), out = T.clone().sub(sh); out.y = 0;
+        const side = new THREE.Vector3(f.z, 0, -f.x).multiplyScalar(sd === 'L' ? 1 : -1); const pole = sh.clone().addScaledVector(side, poleOut).addScaledVector(f, -0.35).add(up);
+        this.ik(sd, T, this.ikW, pole); } }
+  }
+  // 🤲 من برّا (مسكة الحارس / اللكمة): IK لذراع وحدة
+  reach(side, T, w) { if (!this.arm || !this.arm[side]) return; const B = this.arm[side], sh = B[0].getWorldPosition(new THREE.Vector3()); const f = new THREE.Vector3(Math.sin(this.player ? this.player.yaw : 0), 0, Math.cos(this.player ? this.player.yaw : 0));
+    const pole = sh.clone().add(new THREE.Vector3(0, -0.4, 0)).addScaledVector(new THREE.Vector3(f.z, 0, -f.x), side === 'L' ? 0.3 : -0.3); this.ik(side, T, w, pole); }
 }

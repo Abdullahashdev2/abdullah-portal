@@ -1241,17 +1241,19 @@ let last = performance.now(), acc = 0, manual = false, tvSendT = 0; const STEP =
 /* 🤲 الكفوف توصل فعلاً: المسكة على رقبة الحارس، واللكمة على وجهه */
 const _hA = new V(), _hB = new V(), _hF = new V();
 function handIK() {
+  const sk = skin && skin.active ? skin : null, bone = (e, k) => (e.m.rb && e.m.rb[k]) || e.m.h[k]; // الحارس الواقعي: نمسك عظامه هو
+  const IK = (side, T, w) => { armIK(hero, side, T, w); if (sk) sk.reach(side, T, w); };
   const e = stealth.holding;
-  if (e && e.m && e.m.h) { e.m.g.updateMatrixWorld(true); const nk = e.m.h.neck.getWorldPosition(_hA), f = _hF.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)), r = _hB.set(f.z, 0, -f.x);
-    armIK(hero, 'R', nk.clone().addScaledVector(f, 0.1).addScaledVector(r, -0.06).add(new V(0, 0.02, 0)), 1); // ذراع تلف الرقبة من قدّام
-    armIK(hero, 'L', nk.clone().addScaledVector(f, -0.12).addScaledVector(r, 0.1).add(new V(0, 0.1, 0)), 1); return; } // والثانية تضغط على راسه من ورا
+  if (e && e.m && e.m.h) { e.m.g.updateMatrixWorld(true); const nk = bone(e, 'neck').getWorldPosition(_hA).clone(), f = _hF.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)), r = _hB.set(f.z, 0, -f.x);
+    IK('R', nk.clone().addScaledVector(f, 0.1).addScaledVector(r, -0.06).add(new V(0, 0.02, 0)), 1); // ذراع تلف الرقبة من قدّام
+    IK('L', nk.clone().addScaledVector(f, -0.12).addScaledVector(r, 0.1).add(new V(0, 0.1, 0)), 1); return; } // والثانية تضغط على راسه من ورا
   if (player.pullT > 0 && player.pullE && player.pullE.m) { // اليد تمسك رجل الحارس وتسحبه
-    player.pullT -= 1 / 60; const pe = player.pullE; pe.m.g.updateMatrixWorld(true); armIK(hero, 'R', pe.m.h.ftL.getWorldPosition(_hA), Math.min(1, player.pullT * 3)); }
+    player.pullT -= 1 / 60; const pe = player.pullE; pe.m.g.updateMatrixWorld(true); IK('R', bone(pe, 'ftL').getWorldPosition(_hA).clone(), Math.min(1, player.pullT * 3)); }
   const T = player.st && player.st.tgt;
   if (player.state === 'attack' && player.spy && T && T.m && T.m.h && player.combo < 3) {
     const k = player.atkK || 0, w = k < 0.38 ? Math.max(0, (k - 0.08) / 0.3) : Math.max(0, 1 - (k - 0.5) / 0.4); // تمد القبضة وتوصل للوجه بلحظة الضربة
-    T.m.g.updateMatrixWorld(true); const hd = T.m.h.head.getWorldPosition(_hA);
-    armIK(hero, player.combo === 2 ? 'L' : 'R', hd, w); // القبضة تروح للوجه نفسه
+    T.m.g.updateMatrixWorld(true); const hd = bone(T, 'head').getWorldPosition(_hA).clone();
+    IK(player.combo === 2 ? 'L' : 'R', hd, w); // القبضة تروح للوجه نفسه
   }
 }
 function simulate(dt) {
@@ -1286,8 +1288,9 @@ function frame(now) {
     // title: slow orbit around the plaza
     tNow += dt; cam.yaw += dt * 0.08; level.update(dt, player);
   }
-  menuPoll(dt); player.animate(dt); handIK(); animateNpc(dt);
-  if (skin && skin.active) skin.update(dt, player); scarf.mesh.visible = !(skin && skin.active) && !hero.spy;
+  menuPoll(dt); player.animate(dt); animateNpc(dt);
+  if (skin && skin.active) skin.update(dt, player);
+  handIK(); // بعد حركات الموديل: الكفوف توصل للرقبة/الوجه فعلاً scarf.mesh.visible = !(skin && skin.active) && !hero.spy;
   if (stealth.aiming || player.inLocker) { hero.root.visible = false; scarf.mesh.visible = false; trail.mesh.visible = false; }
   if (player.driving) { hero.root.visible = false; scarf.mesh.visible = false; trail.mesh.visible = false; }
   hero.root.updateMatrixWorld(true);
@@ -1319,5 +1322,5 @@ window.__G = { scene, renderer, sfx, cam, get save() { return SAVE; }, get other
   virt: (v) => { __virt = v; },
   manual: (v) => { manual = v; },
   // run the simulation deterministically for `sec` seconds (or until fn() is true); returns true if fn fired
-  sim: (sec, fn) => { for (let t = 0; t < sec; t += 1 / 60) { simulate(1 / 60); player.animate(1 / 60); if (skin && skin.active) skin.update(1 / 60, player); if (fn && fn()) return true; } return !fn; }, press: (k) => { vin[k]++; }, start: () => $('#startBtn').click(), setCamYaw: (y) => { cam.yaw = y; cam.lastManual = tNow + 999; },
+  sim: (sec, fn) => { for (let t = 0; t < sec; t += 1 / 60) { simulate(1 / 60); player.animate(1 / 60); if (skin && skin.active) skin.update(1 / 60, player); handIK(); if (fn && fn()) return true; } return !fn; }, press: (k) => { vin[k]++; }, start: () => $('#startBtn').click(), setCamYaw: (y) => { cam.yaw = y; cam.lastManual = tNow + 999; },
 };

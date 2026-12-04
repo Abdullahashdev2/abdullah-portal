@@ -279,9 +279,10 @@ export class Player {
     this.state = 'climb'; this.st.cT = 0; this.st.from = this.pos.clone(); this.st.to = dest; this.g.sfx.grab();
   }
   climbUpd(dt) {
-    this.st.cT += dt / 0.5; const k = clamp(this.st.cT, 0, 1), f = this.st.from, to = this.st.to;
-    const ky = easeOut(k / 0.6), kh = clamp((k - 0.5) / 0.5, 0, 1);
-    this.pos.y = f.y + (to.y - f.y) * ky; this.pos.x = f.x + (to.x - f.x) * kh; this.pos.z = f.z + (to.z - f.z) * kh;
+    // 🧗 طلوع حقيقي: سحبة لين الصدر عند الحافة (اليدين ماسكة)، بعدها تعتلي وتدخل فوق
+    this.st.cT += dt / 0.62; const k = clamp(this.st.cT, 0, 1), f = this.st.from, to = this.st.to, mid = to.y - 0.95;
+    const y = k < 0.42 ? f.y + (mid - f.y) * easeOut(k / 0.42) : mid + (to.y - mid) * easeOut(clamp((k - 0.42) / 0.38, 0, 1)), kh = clamp((k - 0.5) / 0.5, 0, 1);
+    this.pos.y = Math.max(f.y, y); this.pos.x = f.x + (to.x - f.x) * kh; this.pos.z = f.z + (to.z - f.z) * kh;
     if (k >= 1) { this.pos.copy(to); this.state = 'ground'; this.onGround = true; this.ground = this.hang.b; this.vel.set(0, 0, 0); }
   }
   /* ---------- roll ---------- */

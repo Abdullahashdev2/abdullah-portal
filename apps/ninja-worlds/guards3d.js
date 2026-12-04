@@ -85,6 +85,7 @@ export function dressGuard(e, kit, opt = {}) {
     vest.scale.set(k, k, k * 0.72); attachWorld(model, 'spine_03', vest, new V(0, -0.04 * k, 0.015 * k)); vest.castShadow = true;
   }
   inner.add(model); inner.scale.setScalar(kit.s); inner.position.copy(kit.off);
+  m.rb = {}; model.traverse((o) => { if (o.isBone) { if (o.name === 'neck_01') m.rb.neck = o; if (o.name === 'Head') m.rb.head = o; if (o.name === 'foot_l') m.rb.ftL = o; } }); // عظام حقيقية: المسكة على رقبته هو
   m.g.add(wrap); m.real = wrap;
   // الهيكل القديم يختفي (يبقى يشتغل من ورا)، وأيقونات ! ? والكشاف تبقى
   m.h.root.traverse((o) => { if (o.isMesh) o.visible = false; }); m.small = null;
