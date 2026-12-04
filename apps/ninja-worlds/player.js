@@ -173,7 +173,7 @@ export class Player {
   locomotion(dt, inp) {
     const { v, m } = this.moveInput(inp);
     this.onBeam = this.onGround && this.ground && this.ground.beam;
-    const max = this.prone ? 1.35 : this.carry ? C.carry : this.holding ? 1.5 : this.dragging ? 2.0 : this.aiming ? 2.4 : this.onBeam ? C.beam : C.run * (this.g.mods && this.g.mods.speed || 1) * (this.g.cheat && this.g.cheat.speed || 1); // السرعة الأصلية، و«برق» يسرّعها
+    const max = this.prone ? 1.35 : this.carry ? C.carry : this.holding ? 1.5 : this.dragging ? 2.0 : this.aiming ? 2.4 : this.onBeam ? C.beam : (this.onGround && !(this.g.cheat && this.g.cheat.speed > 1) ? C.run * (this.g.spdMul || 1) : C.run) * (this.g.mods && this.g.mods.speed || 1) * (this.g.cheat && this.g.cheat.speed || 1); // 🏃 سرعة الجري من الإعدادات (الأساسي ٥ م/ث)، وبالهوا نفس مدى القفزة الأصلي، و«برق» يسرّعها
     this.airLock = Math.max(0, (this.airLock || 0) - dt);
     if (this.onGround) this.airLock = 0;
     if (this.airLock <= 0) this.steer(dt, v.clone().multiplyScalar(max), this.onGround ? C.accel : C.airAccel);

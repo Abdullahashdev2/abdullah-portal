@@ -198,6 +198,7 @@ const G = {
   hitstop: (t) => { stopT = Math.max(stopT, t); },
   get sightMul() { return weather.sightMul * (G.mods.sight || 1) * (CHEAT.on ? 1.5 : 1); },
   get cheat() { return CHEAT; },
+  get spdMul() { return VIS.spd || 0.7; },
   mods: {},
   dust: (p, n) => dust.emit(new V(p.x, p.y + 0.1, p.z), { color: 0xd9c8aa, count: n, speed: 2.2, life: 0.6, size: 0.55, grav: -0.8, drag: 3, spread: 0.5, up: 0.4 }),
   flashHurt: () => { if (level) level.hits = (level.hits || 0) + 1; if (cfg && cfg.battle) G.charge.addRage(6); sendTV({ vib: [70, 40, 70] }); const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },

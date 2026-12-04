@@ -35,6 +35,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "worlds-hero-speed",
+      date: "2026-12-04",
+      app: "ninja-worlds",
+      title: "🏃 «عالم العوالم»: سرعة البطل صارت طبيعية وتختارها بنفسك",
+      items: [
+        "البطل صار يجري بسرعة إنسان طبيعية (٥ م/ث بدل ٧٫٢)",
+        "وقّف اللعبة ← «🎮 التحكم والشاشة» ← «🏃 سرعة البطل»: هادية، طبيعية، سريعة شوي، سريعة (القديمة)",
+        "القفزات نفس طولها، فما راح تعلق بأي مكان",
+        "السرعة الخيالية بس بكلمة «برق»",
+      ],
+    },
+    {
       id: "worlds-original-feel",
       date: "2026-12-04",
       app: "ninja-worlds",
@@ -1104,7 +1116,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "10.8",
+      version: "10.9",
       leaderboard: { unit: "💎" },
     },
     {
