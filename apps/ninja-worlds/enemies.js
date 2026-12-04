@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { glowSprite, textSprite } from './fx.js';
 import { buildSoldier, blendPose, BASE } from './hero.js';
+import { loadLook, dressGuard, poseGuard } from './guards3d.js';
 const V = THREE.Vector3;
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
@@ -83,6 +84,7 @@ export class Enemies {
       if (def.heavy) px.scale.setScalar(1.12); px.visible = false; m.g.add(px); m.proxy = px; }
     if (m.human) { m.small = []; m.g.updateMatrixWorld(true); const keep = new Set([m.cone, m.laser, ...(m.icons ? Object.values(m.icons) : [])]);
       m.g.traverse((o) => { if (!o.isMesh || keep.has(o) || !o.geometry) return; o.geometry.computeBoundingSphere(); const s = new THREE.Vector3(); o.getWorldScale(s); if (o.geometry.boundingSphere.radius * s.x < 0.075) m.small.push(o); }); }
+    if (m.human && !this.g.oldGuards) this.dress(e, this.list.length);
     this.list.push(e); return e;
   }
   alive(group) { return this.list.filter((e) => e.alive && (!group || e.group === group)).length; }
@@ -131,7 +133,7 @@ export class Enemies {
         e.m.g.visible = vis;
         // 🔍 تفاصيل حسب المسافة: الأحزمة والجيوب والقطع الصغيرة تختفي من بعيد (العين ما تفرّقها)
         if (vis && e.m.small) { const lod = d > 15 && !pl.aiming; if (e._lod !== lod) { e._lod = lod; for (const o of e.m.small) o.visible = !lod; } }
-        if (vis && e.m.proxy) { const far2 = d > 22 && !pl.aiming && e.alive && !['sleep', 'dragged', 'held', 'thrown', 'drowsy'].includes(e.st); if (e._far !== far2) { e._far = far2; e.m.proxy.visible = far2; e.m.h.root.visible = !far2; } } }
+        if (vis && e.m.proxy) { const far2 = d > 22 && !pl.aiming && e.alive && !['sleep', 'dragged', 'held', 'thrown', 'drowsy'].includes(e.st); if (e._far !== far2) { e._far = far2; e.m.proxy.visible = far2; (e.m.real || e.m.h.root).visible = !far2; } } }
       if (this.cullR) { const sh = d < 15; if (e._sh !== sh) { e._sh = sh; e.m.g.traverse((o) => { if (o.isMesh && o !== e.m.cone) o.castShadow = sh; }); } } // ظل الجنود البعيدين ما يبين — نوفّره
       const seen = d < 15 && Math.abs(dy) < 2.6 && pl.hp > 0, toYaw = Math.atan2(dx, dz);
       // knockback + zone clamp
@@ -211,7 +213,7 @@ export class Enemies {
       const flare = e.st === 'windup' ? 1.6 + Math.sin(e.t * 40) * 0.4 : 0.6;
       m.eyes.forEach((s) => s.scale.setScalar(flare));
       if (m.cone) { m.cone.visible = e.alive && !e.alert && !lying && e.st !== 'drowsy'; m.cone.material.color.setRGB(1, 0.88 - e.sus * 0.7, 0.54 - e.sus * 0.5); m.cone.material.opacity = 0.045 + e.sus * 0.1; }
-      if (m.human) { m.inner.rotation.x = 0; m.inner.position.y = 0; this.humanPose(e, anim, dt); }
+      if (m.human) { m.inner.rotation.x = 0; m.inner.position.y = 0; this.humanPose(e, anim, dt); if (m.rig && m.g.visible && !e._far) poseGuard(e, anim, dt, this.g.level); }
       e.flash = Math.max(0, e.flash - dt); if (m.human) { m.bodyM.emissive.setHex(e.flash > 0 ? 0x777777 : 0x000000); m.bodyM.emissiveIntensity = 1; } else m.bodyM.emissive.setHex(e.flash > 0 ? 0xffffff : e.big ? 0x6b0f0f : 0x3b0d66); m.bodyM.emissiveIntensity = e.flash > 0 ? 1.2 : e.st === 'windup' ? 1.0 : 0.55;
     }
     this.list = this.list.filter((e) => !e.gone);
@@ -354,6 +356,12 @@ export class Enemies {
       return anim;
     }
     return null;
+  }
+  // 🧍 الشكل الواقعي (المرحلة ٤٧): ينحمّل مرة وحدة لكل شكل، وينلبس لما يجهز
+  dress(e, i) {
+    const look = e.captain ? 'captain' : ['olive', 'navy', 'hood'][i % 3];
+    loadLook(look).then((kit) => { if (!this.list.includes(e) || e.m.real) return; dressGuard(e, kit, { heavy: e.heavy, fold: i % 4 === 1 });
+      if (this.g.liteify) this.g.liteify(e.m.real); if (e._far) e.m.real.visible = false; }).catch((err) => console.warn('guard look', err));
   }
   humanPose(e, anim, dt) {
     const h = e.m.h, P = { ...BASE }, t = e.t, walking = anim === 'walk';

@@ -35,6 +35,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "worlds-real-guards",
+      date: "2026-12-04",
+      app: "ninja-worlds",
+      title: "🧍 «عالم العوالم»: حراس السفينة صاروا واقعيين",
+      items: [
+        "بحّارة وحراس بطول إنسان بنفس مستوى الأبطال: زيتي، كحلي بلحية، بقلنسوة، ومدرّع بخوذة",
+        "حركات حقيقية: يمشون، يهرولون، يصوّبون بالمسدس، ويطيحون لما تنوّمهم",
+        "وأخف من قبل: كل حارس قطعة وحدة، والبعيد شكل مبسّط",
+      ],
+    },
+    {
       id: "worlds-puzzles-43c",
       date: "2026-12-04",
       app: "ninja-worlds",
@@ -977,7 +988,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "9.7",
+      version: "9.8",
       leaderboard: { unit: "💎" },
     },
     {
