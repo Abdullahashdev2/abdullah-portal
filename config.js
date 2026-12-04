@@ -35,6 +35,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "worlds-char-size",
+      date: "2026-12-04",
+      app: "ninja-worlds",
+      title: "🔎 «عالم العوالم»: الشخصيات أكبر + تقدر تكبّر راس البطل",
+      items: [
+        "الكاميرا صارت أقرب، فالشخصيات تبان أكبر بالشاشة",
+        "وقّف اللعبة ← «🎮 التحكم والشاشة» ← «🎥 قرب الكاميرا»: من قريبة جداً لبعيدة جداً",
+        "«🙂 حجم راس البطل»: طبيعي، أكبر شوي، كبير، كبير حيل",
+      ],
+    },
+    {
       id: "worlds-controls-layout",
       date: "2026-12-04",
       app: "ninja-worlds",
@@ -1046,7 +1057,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "10.3",
+      version: "10.4",
       leaderboard: { unit: "💎" },
     },
     {

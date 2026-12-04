@@ -20,7 +20,7 @@ import { Net } from './net.js';
 import { Weather, WEATHERS, TIMES } from './weather.js';
 import { icon } from './icons.js';
 import { remote, openTV, closeTV, sendTV, attachPortal } from './tv.js';
-import { joyDown, joyMove, joyUp, openEditor, initControlSheet, editing } from './controls.js';
+import { joyDown, joyMove, joyUp, openEditor, initControlSheet, editing, G as VIS } from './controls.js';
 import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadRealHero, attachWorld, aimBone } from './skin.js';
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -1026,7 +1026,7 @@ function updateCamera(dt) {
   ray.set(cam.target, new V(0, 1, 0)); ray.far = 3.2; const roof = ray.intersectObjects(level.camMeshes, false).length > 0;
   const restP = roof ? 0.1 : 0.32; cam.roof = roof;
   if (tNow - cam.lastManual > 2 || roof) cam.pitch += (restP - cam.pitch) * Math.min(1, dt * (roof ? 2.5 : 0.8));
-  cam.want = player.driving ? (innerWidth < innerHeight ? 11 : 9.5) : innerWidth < innerHeight ? 7.6 : 6.4; if (cam.hugK) cam.want += (((player.hug && player.hug.peek > 0.3) ? 2.6 : 4.2) - cam.want) * cam.hugK;
+  cam.want = player.driving ? (innerWidth < innerHeight ? 11 : 9.5) : innerWidth < innerHeight ? 7.6 : 6.4; if (!player.driving) cam.want *= VIS.cam; if (cam.hugK) cam.want += (((player.hug && player.hug.peek > 0.3) ? 2.6 : 4.2) - cam.want) * cam.hugK;
   const dir = new V(-Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch));
   // 📷 ٣ أشعة (وسط + يمين + يسار) عشان الكاميرا ما تدخل في زوايا الجدران والصناديق
   let want = cam.want; const side = new V(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)).multiplyScalar(0.32);
@@ -1306,7 +1306,7 @@ function frame(now) {
     tNow += dt; cam.yaw += dt * 0.08; level.update(dt, player);
   }
   menuPoll(dt); player.animate(dt); animateNpc(dt);
-  if (skin && skin.active) skin.update(dt, player);
+  if (skin && skin.active) { skin.headS = VIS.head; skin.update(dt, player); }
   handIK(); // بعد حركات الموديل: الكفوف توصل للرقبة/الوجه فعلاً scarf.mesh.visible = !(skin && skin.active) && !hero.spy;
   if (stealth.aiming || player.inLocker) { hero.root.visible = false; scarf.mesh.visible = false; trail.mesh.visible = false; }
   if (player.driving) { hero.root.visible = false; scarf.mesh.visible = false; trail.mesh.visible = false; }

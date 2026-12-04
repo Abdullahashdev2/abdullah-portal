@@ -48,6 +48,10 @@
 
 ![قبل](img/fixes/hud_before.webp) ![بعد](img/fixes/hud_after.webp) ![المحرر](img/fixes/layout_editor.webp) ![القائمة](img/fixes/controls_sheet.webp)
 
+**🔎 10.4 (من طلبك: الشخصيات صغار والراس صغير):** الكاميرا أقرب افتراضياً، وخيار «🎥 قرب الكاميرا» (٥ مستويات) و«🙂 حجم راس البطل» (لين ١.٣٢ مرة) بقائمة التحكم.
+
+![قبل وبعد](img/fixes/size_before_after.webp)
+
 | قبل: منطوي وهو يمشي | بعد: منتصب | بعد: من الجنب |
 |---|---|---|
 | ![](img/fixes/fold_before.webp) | ![](img/fixes/fold_after.webp) | ![](img/fixes/fold_after2.webp) |

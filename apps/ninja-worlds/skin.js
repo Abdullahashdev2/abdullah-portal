@@ -311,6 +311,7 @@ export class Skin {
     else this.touch.forEach((b, i) => b.quaternion.copy(this.saved[i]));
     this.mixer.update(dt);
     this.touch.forEach((b, i) => this.saved[i].copy(b.quaternion));
+    if (this.bn.Head) { const h = this.headS || 1; if (this.bn.Head.scale.x !== h) this.bn.Head.scale.setScalar(h); } // 🙂 حجم الراس من الإعدادات
     this.wrap.updateMatrixWorld(true);
     this.layer(dt, P);
     this.grip(dt, P);
