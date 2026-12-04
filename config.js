@@ -35,6 +35,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "worlds-puzzles-43b",
+      date: "2026-12-04",
+      app: "ninja-worlds",
+      title: "🧩 «عالم العوالم»: ٣ ألغاز ثانية",
+      items: [
+        "📦 الأعماق الزرقاء: لغز الصناديق، ادفعها على اللوحين (وفيه رافعة إعادة)",
+        "⏱️ قلب البركان: لغز الحمم السريعة، ٤ ألواح بـ٧ ثواني",
+        "🚩 قمم الثلج: لغز الأعلام، عدّ الأعلام واكتشف الرقم السري",
+        "صار فيه ٧ ألغاز بـ٧ عوالم ⭐",
+      ],
+    },
+    {
       id: "worlds-puzzles-43",
       date: "2026-12-04",
       app: "ninja-worlds",
@@ -954,7 +966,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "9.5",
+      version: "9.6",
       leaderboard: { unit: "💎" },
     },
     {

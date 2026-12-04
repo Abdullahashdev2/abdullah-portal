@@ -312,7 +312,7 @@ function loadWorld(id, from) {
   if (level) level.dispose(); enemies.clear(); G.crowd.clear(); $('#battleHud').classList.remove('on'); if (cars) cars.clear(); if (player) player.driving = null; sparks.clear(); dust.clear(); motes.clear();
   if (npc) { npc.root.removeFromParent(); npc = null; }
   level = new Level(scene); worldId = id; SAVE._from = from; $('#timer').classList.remove('on');
-  level.say = (t) => say(t); level.sfx = (n) => sfx[n] && sfx[n](); level.tone = (f, d = 0.5, w = 0) => sfx.tone(f, f * 0.995, d, 'sine', 0.18, w); level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {};
+  level.player = player; level.say = (t) => say(t); level.sfx = (n) => sfx[n] && sfx[n](); level.tone = (f, d = 0.5, w = 0) => sfx.tone(f, f * 0.995, d, 'sine', 0.18, w); level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {};
   const K = makeKit(level); level.starsOf = (to) => starIcons(SAVE, to); level.hits = 0; level.onStar = (k) => giveStar(id, k); cfg = level.cfg = WORLDS[id](K, level, SAVE);
   // السفينة أثقل عالم: على الجوال نبدأ فيها بجودة «متوسطة» (بدون bloom وMSAA) والتلقائي يرفعها لو الجوال قدر
   sfx.ear = camera; sfx.surface = SURF[cfg.id] || 'conc'; sfx.room = ROOM[cfg.id] || 0; if (sfx.ctx) { sfx.amb(ambFor()); }

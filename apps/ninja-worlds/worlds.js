@@ -335,6 +335,25 @@ export function w4(K, L, S) {
   K.plat({ x: 0, y: 0.5, z: 2, w: 14, d: 10, h: 1.5, rockDepth: 6 });
   K.checkpoint(-4, 0.5, -1, 0).on = true;
   K.palm({ x: -5.5, y: 0.5, z: 4.5 }); K.palm({ x: 5.4, y: 0.5, z: -1.5, s: 1.1 });
+  // 🧩 لغز الصناديق: ادفع ✋ الصندوقين على اللوحين المضيئين — الصندوق ينزلق خانة وحدة بعكس مكانك، وإذا علق ارجع بالرافعة
+  K.plat({ x: -12, y: 0.5, z: 1.5, w: 10, d: 10, h: 1.5, rockDepth: 6 });
+  { const Y = 0.5, solved = !!(S.stars && S.stars.w4 && S.stars.w4[1]), COL = [-15.5, -14, -12.5, -11, -9.5], ROW = [-2.5, -1, 0.5, 2, 3.5], START = [[1, 1], [3, 2]], PL = [[0, 3], [4, 3]];
+    const cage = K.cage({ x: -12.5, y: Y, z: 5.4, r: 0.9, h: 2.4 }); K.puzzleStar({ x: -12.5, y: Y, z: 5.4, id: 'w4-crates', got: solved });
+    const pm = PL.map(([c, r]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.65, 0.08, 20), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.8 })); m.position.set(COL[c], Y + 0.04, ROW[r]); m.userData.dyn = true; L.add(m); return m; });
+    let done = solved; const crates = START.map(([c, r]) => { const b = K.wall({ x: COL[c], y: Y + 1.1, z: ROW[r], w: 1.1, d: 1.1, h: 1.1, m: 'wood' }); b.mesh.userData.dyn = true; return { b, c, r, u: null }; });
+    const at = (c, r) => crates.find((k) => k.c === c && k.r === r);
+    const place = (k, slide) => { const to = new V(COL[k.c], Y + 1.1, ROW[k.r]); if (slide) { k.b.slide = { from: k.b.center.clone(), to, dur: 0.3, k: 0, go: true }; if (!L.dyn.includes(k.b)) L.dyn.push(k.b); } k.u.pos.set(to.x, Y, to.z); };
+    const check = () => { const on = PL.map(([c, r]) => !!at(c, r)); pm.forEach((m, i) => m.material.emissiveIntensity = on[i] ? 2.5 : 0.8);
+      if (!done && on.every(Boolean)) { done = true; setTimeout(() => { cage.open(); L.shake(0.4); L.sfx('gate'); L.say('✨ الصندوقين على اللوحين! القفص نزل — خذ النجمة ⭐'); }, 350); } };
+    crates.forEach((k) => { k.u = K.usable({ pos: new V(COL[k.c], Y, ROW[k.r]), r: 1.6, label: 'ادفع الصندوق 📦', use: () => {
+      if (done) return; const P = L.player.pos, dx = k.u.pos.x - P.x, dz = k.u.pos.z - P.z; let dc = 0, dr = 0;
+      if (Math.abs(dx) > Math.abs(dz)) dc = dx > 0 ? 1 : -1; else dr = dz > 0 ? 1 : -1;
+      const nc = k.c + dc, nr = k.r + dr; if (nc < 0 || nc >= COL.length || nr < 0 || nr >= ROW.length || at(nc, nr)) { L.sfx('knock'); L.say('🚫 الصندوق ما يتحرك لهناك'); return; }
+      k.c = nc; k.r = nr; place(k, true); L.sfx('knock'); check(); } }); });
+    const lever = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.9, 0.15), new THREE.MeshStandardMaterial({ color: 0xef4444 })); lever.position.set(-16.3, Y + 0.45, 5.6); lever.rotation.z = 0.4; lever.userData.dyn = true; L.add(lever);
+    K.usable({ pos: new V(-16.3, Y, 5.6), r: 1.3, label: 'رافعة الإعادة 🔄', use: () => { if (done) return; crates.forEach((k, i) => { [k.c, k.r] = START[i]; place(k, true); }); lever.rotation.z *= -1; L.say('🔄 الصناديق رجعت لمكانها'); check(); } });
+    if (solved) { crates.forEach((k, i) => { [k.c, k.r] = PL[i]; const to = new V(COL[k.c], Y + 1.1, ROW[k.r]); k.b.delta.subVectors(to, k.b.center); k.b.center.copy(to); k.b.min.add(k.b.delta); k.b.max.add(k.b.delta); k.b.mesh.position.add(k.b.delta); k.u.pos.set(to.x, Y, to.z); }); cage.open(true); check(); }
+    K.trigger({ x: -12, z: 1, y: Y, r: 3.5, text: '🧩 لغز الصناديق: وقف جنب الصندوق واضغط ✋ يندفع خانة لقدّام. ودّ الصندوقين فوق اللوحين الزرق. إذا علق صندوق بالزاوية، الرافعة الحمرا ترجعهم 🔄' }); }
   sh(10, 0, 1.3, -2.2);
   K.trigger({ x: 0, z: 1, y: 0.5, r: 3, text: '🌊 الأعماق الزرقاء! بالماء: قفز = تطلع، تدحرج 🌀 = تغطس. راقب شريط الهوا 🫧 — والفقاعات تعطيك هوا.' });
   K.water({ x0: -14, x1: 14, z0: 7, z1: 92, y0: -14, y1: 0 });
@@ -453,6 +472,20 @@ export function w6(K, L, S) {
   K.lava({ y: -2 });
   K.plat({ x: 0, y: 0, z: 2, w: 12, d: 10, h: 3, m: 'dark' });
   K.checkpoint(-4, 0, -1, 0).on = true; sh(1, 0, 0.8, -2.4);
+  // 🧩 لغز الحمم السريعة: ٤ ألواح بالزوايا — دوس عليها كلها قبل ما يخلص الوقت (٧ ثواني) والينابيع بالنص تعطّلك
+  K.plat({ x: -13.5, y: 0, z: 2, w: 15, d: 12, h: 3, m: 'dark' });
+  { const solved = !!(S.stars && S.stars.w6 && S.stars.w6[1]), T = 7;
+    const cage = K.cage({ x: -13.5, y: 0, z: 2, r: 1.0, h: 2.6 }); K.puzzleStar({ x: -13.5, y: 0, z: 2, id: 'w6-plates', got: solved });
+    const pl = [[-19, -2.6], [-8, -2.6], [-19, 6.6], [-8, 6.6]].map(([x, z]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.8, 0.1, 20), new THREE.MeshStandardMaterial({ color: 0x7c2d12, emissive: 0xf97316, emissiveIntensity: 0.2 })); m.position.set(x, 0.05, z); m.userData.dyn = true; L.add(m); return { m, x, z, on: false }; });
+    K.geyser({ x: -13.5, y: 0, z: -2.6, period: 2.4, phase: 0 }); K.geyser({ x: -13.5, y: 0, z: 6.6, period: 2.4, phase: 1.2 });
+    let done = solved, t = -1, lastSay = 0;
+    const reset = () => { pl.forEach((p) => { p.on = false; p.m.material.emissiveIntensity = 0.2; }); t = -1; };
+    L.anim.push((dt) => { if (done || !L.player) return; const P = L.player.pos;
+      for (const p of pl) if (!p.on && Math.hypot(P.x - p.x, P.z - p.z) < 0.9 && Math.abs(P.y) < 0.6) { p.on = true; p.m.material.emissiveIntensity = 2.6; L.tone && L.tone(440 + pl.filter((q) => q.on).length * 110, 0.25); if (t < 0) { t = T; L.say('⏱️ يالله! ' + T + ' ثواني للألواح الباقية!'); } }
+      if (pl.every((p) => p.on)) { done = true; cage.open(); L.shake(0.4); L.sfx('gate'); L.say('✨ أسرع من الحمم! القفص نزل — خذ النجمة ⭐'); return; }
+      if (t >= 0) { t -= dt; if (t < 0) { reset(); L.shake(0.2); L.say('⌛ خلص الوقت… الألواح انطفت. فكّر بأقصر طريق وجرّب مرة ثانية 🏃'); } } });
+    if (solved) { pl.forEach((p) => { p.on = true; p.m.material.emissiveIntensity = 2.6; }); cage.open(true); }
+    K.trigger({ x: -12, z: 2, r: 3.5, text: '🧩 لغز الحمم السريعة: ٤ ألواح بالزوايا. أول ما تدوس واحد يبدأ العد — ٧ ثواني لكلهم! انتبه للينابيع بالنص 🔥' }); }
   K.trigger({ x: 0, z: 0, r: 3, text: '🌋 قلب البركان — الحمم = رجوع لآخر نقطة! الصخور السوداء تغرق لما توقف عليها، فلا توقف!' });
   [[0, 11], [2.5, 16.2], [-1.5, 21.4]].forEach(([x, z]) => K.plat({ x, y: 0, z, w: 3, d: 3, h: 1, m: 'dark', sink: { rate: 0.8, depth: 4 }, rockDepth: 1.5 }));
   sh(2, 2.5, 0.9, 16.2);
@@ -930,6 +963,20 @@ export function w11(K, L, S) {
   K.plat({ x: 0, y: 0, z: 0, w: 20, d: 20, h: 2, m: snowM, rockDepth: 12 });
   K.trigger({ x: 0, z: 0, r: 5, text: '🏔️ قمم الثلج: اطلع للقمة فوق العاصفة! الحواف تتمسّك فيها، والجليد الأزرق يزلّق 🧊. وانتبه من وحوش الثلج ❄️👹' });
   K.checkpoint(0, 0, 3, 0);
+  // 🧩 لغز الأعلام: قفل بأربع أرقام — الكود مخبّى بعدد الأعلام من كل لون (لاحظ زين!)
+  K.plat({ x: -16, y: 0, z: 0, w: 12, d: 14, h: 2, m: snowM, rockDepth: 8 });
+  { const solved = !!(S.stars && S.stars.w11 && S.stars.w11[1]);
+    const cage = K.cage({ x: -17.5, y: 0, z: 4, r: 1.0, h: 2.6 }); K.puzzleStar({ x: -17.5, y: 0, z: 4, id: 'w11-flags', got: solved });
+    const poleM = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 }), cols = { r: 0xdc2626, b: 0x2563eb, y: 0xfacc15, g: 0x16a34a }, fm = {};
+    for (const k in cols) fm[k] = new THREE.MeshStandardMaterial({ color: cols[k], side: THREE.DoubleSide, roughness: 0.8 });
+    const flag = (x, z, c, h = 2.6) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, h, 6), poleM); p.position.set(x, h / 2, z); p.castShadow = true; L.add(p);
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), fm[c]); f.position.set(x + 0.42, h - 0.3, z); f.rotation.y = 0.3; L.add(f); };
+    // ٣ حمر، ١ أزرق، ٢ صفر، ٤ خضر — بعضها بعيد شوي
+    [[-21, -5, 'r'], [-12, 6, 'r'], [7, -8, 'r'], [-19, -1, 'b'], [-13, -5, 'y'], [-21.2, 5.5, 'y'], [-15, 6.3, 'g'], [-11, -6, 'g'], [-8, 8, 'g'], [8, 8, 'g']].forEach(([x, z, c]) => flag(x, z, c));
+    const kp = K.keypad({ x: -16, y: 0, z: -6.4, rot: 0, code: '3124', label: 'قفل القفص', onOpen: () => { cage.open(); L.shake(0.4); L.sfx('gate'); L.say('✨ عيونك حادّة! القفل انفتح والقفص نزل — خذ النجمة ⭐'); } });
+    if (solved) { kp.open = true; cage.open(true); }
+    K.note({ x: -14, y: 0, z: -4.5, title: 'ورقة متجمّدة', text: 'نسيت الرقم؟ عدّ الأعلام حولك: كم علم أحمر، بعدين كم أزرق، بعدين كم أصفر، بعدين كم أخضر. وانتبه… مو كلها جنب القفص 👀' });
+    K.trigger({ x: -16, z: 0, r: 4, text: '🧩 لغز الأعلام: القفص عليه قفل ٤ أرقام 🔢. الجواب حولك بالثلج… اقرأ الورقة 📄' }); }
   // درب صاعد حلزوني حول الجبل
   let x = 0, y = 0, z = 12, n = 0; const steps = [];
   for (let i = 0; i < 48; i++) {
