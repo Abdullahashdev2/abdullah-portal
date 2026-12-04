@@ -162,7 +162,7 @@ export class Enemies {
             if (e.cd <= 0 && d < 16) { e.st = 'windup'; e.t = 0; this.g.sfx.enemyAtk(); }
           } else if (seen) {
             e.yaw += angDiff(e.yaw, toYaw) * Math.min(1, dt * 6);
-            if (d > e.reach * 0.85) { const sp = e.speed * (d > 6 ? 1 : 0.85); e.pos.x += (dx / d) * sp * dt; e.pos.z += (dz / d) * sp * dt; anim = 'walk'; }
+            if (d > e.reach * 0.85) { const sp = e.speed * (d > 6 ? 1 : 0.85) * (this.g.cheat && this.g.cheat.on ? 1.35 : 1); e.pos.x += (dx / d) * sp * dt; e.pos.z += (dz / d) * sp * dt; anim = 'walk'; }
             else if (e.cd <= 0 && attackers < 2 && Math.abs(dy) < 1.6) { e.st = 'windup'; e.t = 0; this.g.sfx.enemyAtk(); }
           } else { e.yaw += Math.sin(e.t * 0.5) * dt * 0.3; }
           break;

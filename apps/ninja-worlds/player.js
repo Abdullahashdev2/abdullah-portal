@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { blendPose, BASE } from './hero.js';
 const V = THREE.Vector3;
 export const R = 0.32, RF = 0.2, H = 1.75, STEP = 0.38;
-export const C = { run: 7.2, accel: 46, airAccel: 18, grav: 28, jump: 10.4, beam: 3.0, carry: 5.0, wr: 7.6, wrTime: 1.4, wrGrav: 0.15, wu: 7.2, wuTime: 0.55 };
+export const C = { jog: 5.4, run: 7.2, accel: 46, airAccel: 18, grav: 28, jump: 10.4, beam: 3.0, carry: 5.0, wr: 7.6, wrTime: 1.4, wrGrav: 0.15, wu: 7.2, wuTime: 0.55 };
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const easeOut = (k) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
@@ -170,7 +170,7 @@ export class Player {
   locomotion(dt, inp) {
     const { v, m } = this.moveInput(inp);
     this.onBeam = this.onGround && this.ground && this.ground.beam;
-    const max = this.prone ? 1.35 : this.carry ? C.carry : this.holding ? 1.5 : this.dragging ? 2.0 : this.aiming ? 2.4 : this.onBeam ? C.beam : C.run * (this.g.mods && this.g.mods.speed || 1);
+    const max = this.prone ? 1.35 : this.carry ? C.carry : this.holding ? 1.5 : this.dragging ? 2.0 : this.aiming ? 2.4 : this.onBeam ? C.beam : (this.onGround ? C.jog : C.run) * (this.g.mods && this.g.mods.speed || 1) * (this.g.cheat && this.g.cheat.speed || 1); // جري طبيعي على الأرض، وبالهوا نفس مدى القفزة القديم
     this.airLock = Math.max(0, (this.airLock || 0) - dt);
     if (this.onGround) this.airLock = 0;
     if (this.airLock <= 0) this.steer(dt, v.clone().multiplyScalar(max), this.onGround ? C.accel : C.airAccel);
@@ -431,7 +431,7 @@ export class Player {
   }
   damage(n, from) {
     if (this.inv > 0 || this.state === 'climb' || this.hp <= 0) return false;
-    this.hp -= n; this.inv = 1.2; if (this.carry) this.g.dropItem(true);
+    this.hp -= n * (this.g.cheat && this.g.cheat.on ? 2 : 1); this.inv = 1.2; // 😈 الغشّاش ينضرب ضعف if (this.carry) this.g.dropItem(true);
     const dx = this.pos.x - from.x, dz = this.pos.z - from.z, l = Math.hypot(dx, dz) || 1;
     this.vel.set((dx / l) * 7, 5, (dz / l) * 7); this.state = 'hurt'; this.st.hurtT = 0.35; this.onGround = false; this.ground = null;
     this.g.sfx.hurt(); this.g.shake(0.3); this.g.flashHurt(); this.g.hud();

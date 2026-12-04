@@ -248,6 +248,7 @@ body.th-sakura .btns button small{background:rgba(80,7,36,.85);border-color:#f9a
 /* 🧹 الساموراي: الأشرطة صارت جنب، والنص فاضي للعب */
 #moraleHud{left:calc(12px + env(safe-area-inset-left))!important;transform:none!important;top:calc(88px + env(safe-area-inset-top))!important;width:min(26vw,210px)!important;padding:3px 7px!important}
 #offHud{left:calc(12px + env(safe-area-inset-left))!important;transform:none!important;top:calc(136px + env(safe-area-inset-top))!important;width:min(26vw,210px)!important}#offHud .ob{font-size:10.5px!important;padding:1px 6px!important}#offHud .ob i{height:4px!important}
+#cheatBadge{position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));display:none;pointer-events:none;background:linear-gradient(90deg,#7f1d1d,#b91c1c);color:#fff;font-weight:800;font-size:12px;padding:3px 12px;border-radius:99px;border:1px solid #fca5a5;box-shadow:0 0 14px #ef4444aa}body.cheat #cheatBadge{display:block}body.cheat #hud{filter:drop-shadow(0 0 6px #ef444488)}
 </style>
 <script type="importmap">{"imports":{"three":"../saeq-albatal/lib/three.module.min.js","sky":"../saeq-albatal/lib/Sky.js","gltf":"../saeq-albatal/lib/loaders/GLTFLoader.js"}}</script>
 </head>
@@ -334,6 +335,7 @@ body.th-sakura .btns button small{background:rgba(80,7,36,.85);border-color:#f9a
   <button id="pChar">🧑‍🤝‍🧑 الشخصية ▾</button>
   <button id="pWx">🌦️ الطقس ▾</button>
   <button id="pTod">🕒 الوقت ▾</button>
+  <button id="pCode">🔑 كلمة سر</button>
   <button id="pCtl">🎮 التحكم والشاشة (رتّب الأزرار، العصا، الثيم)</button>
   <button id="pHQ">🎮 الجودة: تلقائي</button>
   <button id="pVol">🎚️ ضبط الأصوات</button>
@@ -374,6 +376,14 @@ body.th-sakura .btns button small{background:rgba(80,7,36,.85);border-color:#f9a
 <div class="sheet" id="keypad"><div class="card"><h2 id="kpTitle" style="margin:0 0 8px">🔢</h2><div id="kpDisp">_ _ _ _</div>
   <div class="kpGrid"><button data-d="1">1</button><button data-d="2">2</button><button data-d="3">3</button><button data-d="4">4</button><button data-d="5">5</button><button data-d="6">6</button><button data-d="7">7</button><button data-d="8">8</button><button data-d="9">9</button><button data-d="c">⌫</button><button data-d="0">0</button><button data-d="x">✖</button></div>
   <div style="font-size:12px;opacity:.75;margin-top:6px">💡 الأرقام مكتوبة على أوراق 📄 موزّعة في السفينة</div></div></div>
+<div class="sheet" id="codeSheet"><div class="card"><h2 style="margin:0 0 6px">🔑 كلمة سر</h2>
+  <p style="margin:0 0 10px;font-size:13px;opacity:.85">تفتح أوضاع خاصة لهالجلسة بس، وأول ما تطلع وترجع يرجع كل شي طبيعي.<br>⚠️ إذا غشّيت: العالم يصير «صعوبة فائقة» 😈 والنجوم ما تنحسب.</p>
+  <input id="codeIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="اكتب الكلمة هنا" style="width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid #ffd166;background:#0f172a;color:#fff;text-align:center">
+  <div id="codeMsg" style="min-height:22px;margin:8px 0;font-size:14px;text-align:center"></div>
+  <button id="codeOk">✓ جرّب الكلمة</button>
+  <button id="codeOff">↺ رجّع اللعبة طبيعية (بدون غش)</button>
+  <button id="codeClose">رجوع</button></div></div>
+<div id="cheatBadge">😈 صعوبة فائقة</div>
 <div class="sheet" id="ctlSheet"><div class="card"><h2 style="margin:0 0 10px">🎮 التحكم والشاشة</h2>
   <button class="main" id="ctlEdit">✋ رتّب الشاشة: حرّك وكبّر وخبّي أي زر أو عدّاد</button>
   <h3 class="ctlH">🎨 الأزرار</h3>

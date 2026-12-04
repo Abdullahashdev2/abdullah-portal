@@ -27,6 +27,8 @@ const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 
 /* ---------------- save ---------------- */
 const SKEY = 'ninja_worlds_v1';
+// 🔑 كلمات السر: للجلسة بس — ما تنحفظ أبداً، فأي دخول جديد يرجع اللعبة طبيعية
+const CHEAT = { on: false, speed: 1, used: [] };
 let SAVE = { done: {}, shards: [], falls: 0, best: {}, stars: {} };
 try { Object.assign(SAVE, JSON.parse(localStorage.getItem(SKEY)) || {}); } catch (e) {}
 function persist() {
@@ -193,7 +195,8 @@ const G = {
   fx: { emit: (p, o) => sparks.emit(p, o) },
   shake: (a) => { shakeAmt = Math.max(shakeAmt, a); if (a > 0.25 && navigator.vibrate) try { navigator.vibrate(30); } catch (e) {} },
   hitstop: (t) => { stopT = Math.max(stopT, t); },
-  get sightMul() { return weather.sightMul * (G.mods.sight || 1); },
+  get sightMul() { return weather.sightMul * (G.mods.sight || 1) * (CHEAT.on ? 1.5 : 1); },
+  get cheat() { return CHEAT; },
   mods: {},
   dust: (p, n) => dust.emit(new V(p.x, p.y + 0.1, p.z), { color: 0xd9c8aa, count: n, speed: 2.2, life: 0.6, size: 0.55, grav: -0.8, drag: 3, spread: 0.5, up: 0.4 }),
   flashHurt: () => { if (level) level.hits = (level.hits || 0) + 1; if (cfg && cfg.battle) G.charge.addRage(6); sendTV({ vib: [70, 40, 70] }); const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
@@ -416,7 +419,7 @@ function say(text) { $('#toastText').textContent = text; $('#toast').classList.a
 /* ⭐ نجوم الإتقان */
 function migrateStars() { SAVE.stars = SAVE.stars || {}; for (const id in SAVE.done || {}) if (SAVE.done[id] && !NO_STARS.includes(id)) { const a = SAVE.stars[id] = starsOf(SAVE, id).slice(); a[0] = true; } }
 function giveStar(id, k) {
-  if (!id || NO_STARS.includes(id)) return; const a = SAVE.stars[id] = starsOf(SAVE, id).slice(); if (a[k]) return; a[k] = true; persist(); hudUpdate();
+  if (!id || NO_STARS.includes(id)) return; if (CHEAT.on) { say('😈 النجوم ما تنحسب وأنت غاش — رجّع اللعبة طبيعية من «🔑 كلمة سر»'); return; } const a = SAVE.stars[id] = starsOf(SAVE, id).slice(); if (a[k]) return; a[k] = true; persist(); hudUpdate();
   const d = starDefs(id)[k], tot = starTotal(SAVE); banner('⭐ نجمة جديدة!', d[1] + ' — صار عندك ' + tot + ' ⭐'); sfx.win && sfx.win(); sendTV({ vib: [30, 40, 30, 40, 60] });
   sparks.emit(player.pos.clone().add(new V(0, 1.5, 0)), { color: 0xfde047, count: 70, speed: 6, up: 4, life: 1, size: 0.35, grav: 2 });
   const un = CHARS.filter((c) => HERO_NEED[c.id] && HERO_NEED[c.id] === tot); if (un.length) setTimeout(() => say('🔓 بطل جديد انفتح: ' + un.map((c) => c.em + ' ' + c.name).join('، ') + ' — اختاره من الإيقاف ⏸️'), 3600);
@@ -546,7 +549,7 @@ function togglePause(v) { if (!started || $('#done').classList.contains('on')) r
 /* ---------- console-style menu navigation (phone controller / gamepad): stick moves, jump selects, roll goes back ---------- */
 let navIdx = 0, navCool = 0;
 function activeMenu() {
-  for (const s of ['#keypad', '#volSheet', '#ctlSheet', '#prog', '#radio', '#tv', '#done', '#pause']) { const e = $(s); if (e && e.classList.contains('on')) return e; }
+  for (const s of ['#keypad', '#volSheet', '#codeSheet', '#ctlSheet', '#prog', '#radio', '#tv', '#done', '#pause']) { const e = $(s); if (e && e.classList.contains('on')) return e; }
   const t = document.getElementById('title'); if (t && !t.classList.contains('off')) return t;
   return null;
 }
@@ -558,7 +561,7 @@ function menuNav(dir) {
   bs[navIdx].classList.add('navfocus'); try { bs[navIdx].scrollIntoView({ block: 'nearest' }); } catch (e) {}
 }
 function menuSelect() { const m = activeMenu(); if (!m) return; const bs = menuButtons(m); const b = bs[Math.min(navIdx, bs.length - 1)]; if (b) { b.click(); setTimeout(() => { if (activeMenu()) menuNav(0); }, 60); } }
-function menuBack() { if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
+function menuBack() { if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
 let gpPrev = {};
 function menuPoll(dt) {
   navCool = Math.max(0, navCool - dt);
@@ -605,6 +608,21 @@ document.querySelectorAll('#volSheet input').forEach((r) => { r.addEventListener
 $('#volClose').onclick = () => $('#volSheet').classList.remove('on');
 // 🎮 التحكم والشاشة: ثيمات + حجم الأزرار + العصا + محرّر الأماكن
 $('#pCtl').onclick = () => $('#ctlSheet').classList.add('on');
+{ // 🔑 كلمات السر
+  const CODES = {
+    'برق': ['⚡ وضع البرق: سرعة خيالية!', () => { CHEAT.speed = 1.7; }],
+    'flash': ['⚡ وضع البرق: سرعة خيالية!', () => { CHEAT.speed = 1.7; }],
+  };
+  const msg = (t, c) => { const m = $('#codeMsg'); m.textContent = t; m.style.color = c; };
+  const off = () => { CHEAT.on = false; CHEAT.speed = 1; CHEAT.used = []; document.body.classList.remove('cheat'); };
+  const tryCode = () => { const v = $('#codeIn').value.trim().toLowerCase().replace(/[\u064B-\u0652]/g, ''); const c = CODES[v];
+    if (!c) { msg('❌ كلمة سر غلط', '#fca5a5'); return; }
+    c[1](); CHEAT.on = true; if (!CHEAT.used.includes(v)) CHEAT.used.push(v); document.body.classList.add('cheat'); msg(c[0] + ' — والعالم صار أصعب 😈', '#fde68a'); $('#codeIn').value = ''; say(c[0] + ' 😈 صعوبة فائقة: الأعداء أسرع ويشوفون أبعد وضربتهم ضعف'); };
+  $('#pCode').onclick = () => { msg(CHEAT.on ? '😈 مفعّل الحين: ' + CHEAT.used.join('، ') : '', '#fde68a'); $('#codeSheet').classList.add('on'); };
+  $('#codeOk').onclick = tryCode; $('#codeClose').onclick = () => $('#codeSheet').classList.remove('on');
+  $('#codeOff').onclick = () => { off(); msg('✅ رجعت اللعبة طبيعية', '#86efac'); say('✅ رجعت اللعبة طبيعية'); };
+  const ci = $('#codeIn'); for (const ev of ['keydown', 'keyup', 'keypress']) ci.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Enter') tryCode(); });
+}
 $('#ctlClose').onclick = () => $('#ctlSheet').classList.remove('on');
 $('#ctlEdit').onclick = () => { $('#ctlSheet').classList.remove('on'); $('#pause').classList.remove('on'); if (TOUCH && !remote.on) $('#touch').classList.add('on'); openEditor((saved) => { $('#pause').classList.add('on'); if (!TOUCH) $('#touch').classList.remove('on'); say(saved ? '✅ انحفظ ترتيبك — كل شي بمكانه اللي اخترته' : '↩️ ما تغيّر شي'); }); };
 initControlSheet({ dropdown: (...a) => dropdown(...a), say: (t) => say(t) });
