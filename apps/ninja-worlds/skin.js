@@ -15,14 +15,44 @@ export async function saveSkinFile(buf) { const db = await idb(); return new Pro
 export async function loadSkinFile() { try { const db = await idb(); return await new Promise((res) => { const t = db.transaction(STORE, 'readonly'); const r = t.objectStore(STORE).get('hero'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } }
 export async function clearSkinFile() { try { const db = await idb(); const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete('hero'); } catch (e) {} }
 
-let ANIMS = null; const HERO_CACHE = {};
-// 🦸 أبطال جاهزين (KayKit Adventurers — CC0): ملف لكل شخصية + ملف حركات مشترك
-export async function loadHeroGLB(file) {
-  const L = new GLTFLoader();
-  if (!ANIMS) ANIMS = L.loadAsync('models/heroes/anims.glb').then((g) => g.animations);
-  if (!HERO_CACHE[file]) HERO_CACHE[file] = L.loadAsync('models/heroes/' + file + '.glb');
-  const [g, anims] = await Promise.all([HERO_CACHE[file], ANIMS]);
-  return { scene: skClone(g.scene), anims };
+const CACHE = {}; let REAL_ANIMS = null;
+const getGLB = (url) => (CACHE[url] = CACHE[url] || new GLTFLoader().loadAsync(url));
+// 🧍 أبطال واقعيين (Quaternius Universal — CC0): نركّب البطل من قطع (راس + لبس + شعر) على هيكل واحد، وحركات مشتركة
+export async function loadRealHero(def) {
+  const D = 'models/real/';
+  if (!REAL_ANIMS) REAL_ANIMS = Promise.all([getGLB(D + 'anim_ual1.glb'), getGLB(D + 'anim_ual2.glb')]).then((a) => a.flatMap((g) => g.animations));
+  const [base, ...parts] = await Promise.all([def.base, ...(def.parts || [])].map((f) => getGLB(D + f + '.glb')));
+  const scene = skClone(base.scene); let host = null; scene.traverse((o) => { if (!host && o.isSkinnedMesh) host = o; });
+  const bones = {}; host.skeleton.bones.forEach((b) => (bones[b.name] = b));
+  for (const P of parts) { const ps = skClone(P.scene), list = []; ps.traverse((o) => o.isSkinnedMesh && list.push(o));
+    for (const m of list) { m.bind(new THREE.Skeleton(m.skeleton.bones.map((b) => bones[b.name] || b), m.skeleton.boneInverses), m.bindMatrix); host.parent.add(m); } }
+  // 🎨 تلوين: بدلة كاملة (نينجا) أو لون للقطع
+  scene.traverse((o) => { if (!o.isMesh) return; o.material = o.material.clone(); const mn = o.material.name || '';
+    if (def.suit && /Superhero|Mannequin|M_Main/i.test(mn)) { o.material.map = null; o.material.color.setHex(def.suit); o.material.roughness = 0.55; o.material.metalness = 0.15; }
+    if (def.glow && /Joints/i.test(mn)) { o.material.emissive = new THREE.Color(def.glow); o.material.emissiveIntensity = 1.4; }
+    for (const [re, col, keepMap] of def.dye || []) if (new RegExp(re, 'i').test(mn)) { if (keepMap === false) o.material.map = null; o.material.color.setHex(col); }
+    if (def.hide && new RegExp(def.hide, 'i').test(o.name)) o.visible = false;
+    if (def.hideBrows && /Eyebrow|Face\.001/i.test(o.name)) o.visible = false; });
+  return { scene, anims: await REAL_ANIMS };
+}
+// نلصق قطعة (عصابة، سلاح…) على عظمة بمقياس صحيح مهما كان مقياس الهيكل
+// نلصق قطعة بمكان ثابت وقت وضعية الراحة (مثلاً عصابة أفقية على الجبهة) — وتتبع العظمة بعدها
+export function attachWorld(root, name, obj, off) {
+  let bone = null; root.traverse((o) => { if (!bone && o.isBone && o.name === name) bone = o; }); if (!bone) return null;
+  root.updateMatrixWorld(true); const p = new THREE.Vector3(); bone.getWorldPosition(p); obj.position.copy(p).add(off); root.add(obj); obj.updateMatrixWorld(true); bone.attach(obj); return bone;
+}
+// 🗡️ اتجاه مسكة السيف من أصابع اليد: من الخنصر للسبابة (يطلع من جهة الإبهام) — يشتغل لأي هيكل فيه أصابع
+export function gripQuat(root, hand, axis) {
+  const side = /_l$|left|\.l$/i.test(hand.name) ? 'l' : 'r'; let a = null, b = null;
+  root.traverse((o) => { if (o.isBone && new RegExp('^index_01_' + side + '$', 'i').test(o.name)) a = o; if (o.isBone && new RegExp('^pinky_01_' + side + '$', 'i').test(o.name)) b = o; });
+  if (!a || !b) return null; root.updateMatrixWorld(true);
+  const pa = new THREE.Vector3(), pb = new THREE.Vector3(); a.getWorldPosition(pa); b.getWorldPosition(pb); const dir = pb.sub(pa).normalize();
+  const hq = new THREE.Quaternion(); hand.getWorldQuaternion(hq); dir.applyQuaternion(hq.invert());
+  return new THREE.Quaternion().setFromUnitVectors(axis, dir);
+}
+export function attachToBone(root, name, obj) {
+  let bone = null; root.traverse((o) => { if (!bone && o.isBone && o.name === name) bone = o; }); if (!bone) return null;
+  root.updateMatrixWorld(true); const ws = new THREE.Vector3(); bone.getWorldScale(ws); obj.scale.multiplyScalar(1 / Math.max(1e-4, ws.x)); bone.add(obj); return bone;
 }
 export class Skin {
   constructor(hero) { this.hero = hero; this.wrap = null; this.mixer = null; this.clips = {}; this.cur = null; this.curName = ''; this.atkKey = ''; this.swordHome = hero.sword.parent; }
@@ -45,7 +75,11 @@ export class Skin {
     this.hero.root.add(wrap); this.wrap = wrap; this.hero.body.visible = false;
     // animations (root motion stripped so the controller stays in charge of movement)
     this.mixer = new THREE.AnimationMixer(model); this.clips = {};
-    const all = animations.map((c) => { c = c.clone(); c.tracks = c.tracks.filter((t) => !(/\.position$/.test(t.name) && /hips|root|pelvis|armature/i.test(t.name))); return c; });
+    const all = animations.map((c) => { c = c.clone();
+      // نشيل حركة الجسم الأفقية (اللاعب هو اللي يتحكم بالمشي)، بس نخلي ارتفاع الحوض عشان القرفصة والنزول يطلعون صح
+      c.tracks = c.tracks.filter((t) => !(/\.position$/.test(t.name) && /^(root|armature)\b|\b(root|armature)\.position$/i.test(t.name))).map((t) => {
+        if (/\.position$/.test(t.name) && /hips|pelvis/i.test(t.name)) { t = t.clone(); const v = t.values; for (let k = 0; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; } } return t; });
+      return c; });
     for (const [k, re] of Object.entries(PICK)) { const c = all.find((a) => re.test(a.name)); if (c) this.clips[k] = c; }
     if (opt.clips) for (const [k, n] of Object.entries(opt.clips)) { const c = all.find((a) => a.name === n); if (c) this.clips[k] = c; }
     this.atkSet = (opt.attacks || []).map((n) => all.find((a) => a.name === n)).filter(Boolean);
@@ -60,7 +94,7 @@ export class Skin {
     if (hand) {
       hand.add(this.hero.sword); hand.updateMatrixWorld(true);
       const ws = new THREE.Vector3(); hand.getWorldScale(ws); this.hero.sword.scale.setScalar(1 / Math.max(1e-4, ws.x) * 0.9);
-      this.hero.sword.position.set(0, 0, 0); this.hero.sword.rotation.set(Math.PI / 2, 0, 0);
+      this.hero.sword.position.set(0, 0, 0); const gq = gripQuat(model, hand, new THREE.Vector3(0, 0, 1)); if (gq) this.hero.sword.quaternion.copy(gq); else this.hero.sword.rotation.set(Math.PI / 2, 0, 0);
     }
     if (this.mode === 'clips') this.play('idle', 0);
   }
@@ -206,7 +240,7 @@ export class Skin {
     w.position.y += (y - w.position.y) * 0.4; w.rotation.x += (rx - w.rotation.x) * 0.25; w.rotation.z += (rz - w.rotation.z) * 0.25; w.rotation.y = ry; w.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
   }
   play(name, fade = 0.18, restart = false) {
-    const order = { walk: ['walk', 'run', 'idle'], run: ['run', 'walk', 'idle'], jump: ['jump', 'fall', 'idle'], fall: ['fall', 'jump', 'idle'], attack: ['attack', 'idle'], spin: ['spin', 'attack', 'idle'], roll: ['roll', 'jump', 'idle'], swim: ['swim', 'walk', 'idle'], climb: ['climb', 'idle'], hurt: ['hurt', 'idle'], prone: ['prone', 'idle'], cheer: ['cheer', 'idle'], interact: ['interact', 'idle'], idle: ['idle'] }[name] || ['idle'];
+    const order = { walk: ['walk', 'run', 'idle'], run: ['run', 'walk', 'idle'], jump: ['jump', 'fall', 'idle'], fall: ['fall', 'jump', 'idle'], attack: ['attack', 'idle'], spin: ['spin', 'attack', 'idle'], roll: ['roll', 'jump', 'idle'], swim: ['swim', 'walk', 'idle'], climb: ['climb', 'idle'], hurt: ['hurt', 'idle'], prone: ['prone', 'idle'], crawl: ['crawl', 'prone', 'walk'], aim: ['aim', 'idle'], carry: ['carry', 'walk'], cheer: ['cheer', 'idle'], interact: ['interact', 'idle'], idle: ['idle'] }[name] || ['idle'];
     const key = order.find((k) => this.clips[k]); if (!key || !this.mixer) return;
     if (key === this.curName && !restart) return;
     const a = this.mixer.clipAction(this.clips[key]);
@@ -220,7 +254,9 @@ export class Skin {
     if (!this.mixer) return;
     const hs = Math.hypot(P.vel.x, P.vel.z), st = P.state;
     let want = 'idle', restart = false;
-    if (P.prone) want = 'prone';
+    if (P.prone) want = hs > 0.4 ? 'crawl' : 'prone';
+    else if (P.aiming && this.clips.aim) want = 'aim';
+    else if (P.carry && st === 'ground' && hs > 0.6 && this.clips.carry) want = 'carry';
     else if (st === 'ground') want = hs > 4.2 ? 'run' : hs > 0.6 ? 'walk' : 'idle';
     else if (st === 'air') want = P.vel.y > 0 ? 'jump' : 'fall';
     else if (st === 'wallrun') want = 'run';

@@ -12,4 +12,4 @@ export function starsOf(S, id) { return (S.stars && S.stars[id]) || [false, fals
 export function starTotal(S) { let n = 0; for (const k in S.stars || {}) n += S.stars[k].filter(Boolean).length; return n; }
 export function starIcons(S, id) { return starsOf(S, id).map((b) => (b ? '★' : '☆')).join(''); }
 // 🔓 الأبطال يفتحون بالنجوم
-export const HERO_NEED = { masoub: 0, knight: 0, samurai: 0, zil: 2, reem: 4, nova: 6, barb: 8, mage: 10 };
+export const HERO_NEED = { masoub: 0, layla: 0, classic: 0, samurai: 0, saif: 2, zil: 3, reem: 4, nova: 6, salma: 8 };

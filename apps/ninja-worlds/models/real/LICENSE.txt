@@ -1,0 +1,3 @@
+Quaternius — Universal Base Characters, Modular Character Outfits, Universal Animation Library (https://quaternius.com)
+License: Creative Commons Zero (CC0 1.0) — https://creativecommons.org/publicdomain/zero/1.0/
+Files were trimmed for the web (WebP textures at 512px, quantized meshes, head-only extraction, selected animation clips).

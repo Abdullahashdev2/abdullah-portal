@@ -1,23 +1,28 @@
 // 🧑‍🤝‍🧑 اختيار الشخصيات (المرحلة ٣٧): ٦ أبطال، لكل واحد شكل وقدرة تختلف — نفس الهيكل والحركات، ولبس وملامح وقدرة غير
 import * as THREE from 'three';
 // mods: speed سرعة الركض، jump القفز، hp قلوب زيادة، dmg ضرر، noise ضجيج الخطوات، sight كم بسرعة يلاحظك الحارس، regen قلب كل كم ثانية، sanity سرعة نقص الثبات بالجانب الآخر
-const KK = { idle: 'Idle', walk: 'Walking_A', run: 'Running_A', jump: 'Jump_Start', fall: 'Jump_Idle', roll: 'Dodge_Forward', hurt: 'Hit_A', spin: '2H_Melee_Attack_Spin', prone: 'Lie_Idle', cheer: 'Cheer', interact: 'Interact', climb: 'Jump_Idle' };
-export const GEAR = ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '1H_Sword', '2H_Sword', '1H_Axe_Offhand', 'Barbarian_Round_Shield', '1H_Axe', '2H_Axe', 'Mug', 'Spellbook', 'Spellbook_open', '1H_Wand', '2H_Staff', 'Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable'];
-const hero3d = (file, keep, attacks) => ({ file, keep, attacks, clips: KK });
+// 🧍 حركات واقعية (Quaternius Universal Animation Library)
+const UA = { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Sprint_Loop', jump: 'Jump_Start', fall: 'Jump_Loop', roll: 'Roll', hurt: 'Hit_Chest', spin: 'Melee_Hook', prone: 'Crouch_Idle_Loop', crawl: 'Crouch_Fwd_Loop',
+  cheer: 'Yes', interact: 'Interact', climb: 'ClimbUp_1m_RM', swim: 'Swim_Fwd_Loop', aim: 'Pistol_Aim_Neutral', carry: 'Walk_Carry_Loop' };
+const SWORD = ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'];
+const real = (o) => ({ clips: UA, attacks: SWORD, h: 1.8, ...o });
+export const GEAR = [];
+const NINJA_COL = { suit: 0x1c2442, suit2: 0x10162a, trim: 0x60a5fa, trimE: 0x1d4ed8, red: 0xdc2626, skin: 0xf2c9a8, hair: 0xf8fafc };
 export const CHARS = [
-  { id: 'masoub', name: 'المعصوب', em: '🥷', perk: 'متوازن بكل شي', col: { suit: 0x1c2442, suit2: 0x10162a, trim: 0x60a5fa, trimE: 0x1d4ed8, red: 0xdc2626, skin: 0xf2c9a8, hair: 0xf8fafc }, mods: {} },
-  { id: 'knight', name: 'الفارس', em: '🛡️', perk: 'درع وسيف: قلبين زيادة، بس ثقيل وصوته عالي', glb: { ...hero3d('knight', ['1H_Sword', 'Round_Shield'], ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Chop', '1H_Melee_Attack_Stab']), h: 1.85 }, mods: { hp: 2, speed: 0.92, noise: 1.25 } },
-  { id: 'zil', name: 'ظِل', em: '🌑', perk: 'خنجرين وقلنسوة: خطواته نص الصوت، بس أبطأ شوي', glb: hero3d('rogue_hooded', ['Knife', 'Knife_Offhand'], ['Dualwield_Melee_Attack_Slice', 'Dualwield_Melee_Attack_Chop', 'Unarmed_Melee_Attack_Kick']), mods: { noise: 0.5, speed: 0.94 } },
-  { id: 'reem', name: 'ريم', em: '🏹', perk: 'أسرع ركض وأعلى قفزة، بس قلب أقل', glb: hero3d('rogue', ['Knife', '1H_Crossbow'], ['1H_Melee_Attack_Stab', '1H_Melee_Attack_Slice_Diagonal', 'Unarmed_Melee_Attack_Kick']), mods: { speed: 1.15, jump: 1.1, hp: -1 } },
-  { id: 'barb', name: 'الجبّار', em: '🪓', perk: 'فأس ضخمة: أقوى ضربة وقلب زيادة، بس أبطأ وأعلى صوت', glb: hero3d('barbarian', ['2H_Axe'], ['2H_Melee_Attack_Chop', '2H_Melee_Attack_Slice', '2H_Melee_Attack_Spin']), mods: { dmg: 2, hp: 1, speed: 0.9, noise: 1.3 } },
-  { id: 'mage', name: 'الحكيم', em: '🧙', perk: 'عصا سحرية: يرجع له قلب كل ٣٠ ثانية، وثباته أقوى بالجانب الآخر', glb: { ...hero3d('mage', ['2H_Staff'], ['Spellcast_Shoot', '2H_Melee_Attack_Chop', '2H_Melee_Attack_Slice']), h: 2.05 }, mods: { regen: 30, sanity: 0.55 } },
+  { id: 'masoub', name: 'المعصوب', em: '🥷', perk: 'نينجا بلبس قتالي وقناع وعصابة حمرا — متوازن بكل شي', real: real({ base: 'head_m', parts: ['ranger_m'], hide: 'Hood', dye: [['Ranger', 0x7080a0], ['Regular_Male|Superhero', 0x1c2438, false]], band: 0xdc2626 }), mods: {} },
+  { id: 'layla', name: 'ليلى', em: '🗡️', perk: 'نينجا خفيفة: أسرع شوي وخطواتها أهدأ', real: real({ base: 'head_f', parts: ['ranger_f'], hide: 'Hood', dye: [['Ranger', 0x9a80b0], ['Regular_Female|Superhero', 0x2a1838, false]], band: 0x14b8a6, h: 1.72 }), mods: { speed: 1.06, noise: 0.8 } },
+  { id: 'saif', name: 'سيف', em: '🛡️', perk: 'مغامر قوي: قلبين زيادة، بس أثقل', real: real({ base: 'head_m', parts: ['peasant_m', 'hair_beard', 'hair_parted'], dye: [['Hair', 0x3b2a1e]] }), mods: { hp: 2, speed: 0.94, noise: 1.15 } },
+  { id: 'zil', name: 'ظِل', em: '🌑', perk: 'الحارس المقنّع: خطواته نص الصوت', real: real({ base: 'head_m', parts: ['ranger_m'] }), mods: { noise: 0.5, speed: 0.96 } },
+  { id: 'reem', name: 'ريم', em: '🏹', perk: 'الرحّالة: أسرع ركض وأعلى قفزة، بس قلب أقل', real: real({ base: 'head_f', parts: ['ranger_f', 'hair_long'], hide: 'Hood', dye: [['Hair', 0x5a2e1a]], h: 1.72 }), mods: { speed: 1.15, jump: 1.1, hp: -1 } },
+  { id: 'nova', name: 'نوفا', em: '🤖', perk: 'روبوت تمويه: الحراس يلاحظونها أبطأ', real: real({ base: 'mannequin', suit: 0x334155, glow: 0x22d3ee, h: 1.75 }), mods: { sight: 0.75 } },
+  { id: 'salma', name: 'سلمى', em: '🌿', perk: 'المعالجة: يرجع لها قلب كل ٣٠ ثانية، وثباتها أقوى بالجانب الآخر', real: real({ base: 'head_f', parts: ['peasant_f', 'hair_buns'], dye: [['Hair', 0x1c1410]], h: 1.72 }), mods: { regen: 30, sanity: 0.55 } },
+  { id: 'classic', name: 'المعصوب الكلاسيكي', em: '✨', perk: 'شكل اللعبة الأصلي', col: NINJA_COL, mods: {} },
   { id: 'samurai', name: 'الساموراي', em: '⚔️', perk: 'خوذة بقرون: ضربة أقوى وقلب زيادة', col: { suit: 0x7f1d1d, suit2: 0x2a0d0d, trim: 0xe0b44a, trimE: 0x3a2400, red: 0x111827, skin: 0xe0b08c, hair: 0x111114 }, mods: { hp: 1, dmg: 1, speed: 0.96 }, acc: 'kabuto' },
-  { id: 'nova', name: 'نوفا', em: '🤖', perk: 'بدلة تمويه: الحراس يلاحظونها أبطأ', col: { suit: 0x1e293b, suit2: 0x0f172a, trim: 0x22d3ee, trimE: 0x0891b2, red: 0xa855f7, skin: 0xf0c4a4, hair: 0xe879f9 }, mods: { sight: 0.75 }, acc: 'visor' },
 ];
-export const charOf = (id) => CHARS.find((c) => c.id === ({ monk: 'mage' }[id] || id)) || CHARS[0];
+export const charOf = (id) => CHARS.find((c) => c.id === ({ monk: 'salma', mage: 'salma', knight: 'saif', barb: 'saif' }[id] || id)) || CHARS[0];
 
 export function applyChar(h, id) {
-  const c = charOf(id), m = h.mats, k = c.col || CHARS[0].col;
+  const c = charOf(id), m = h.mats, k = c.col || NINJA_COL;
   const set = { suit: [k.suit, 0, 0], suit2: [k.suit2, 0, 0], trim: [k.trim, k.trimE, 0.6], red: [k.red, 0, 0] };
   for (const n in set) { const [col, e, ei] = set[n]; m[n].color.setHex(col); m[n].emissive.setHex(e); m[n].emissiveIntensity = ei;
     if (h.spyOrig && h.spyOrig[n]) Object.assign(h.spyOrig[n], { c: col, e, ei }); } // لما تطلع من بدلة التجسس ترجع ألوان الشخصية

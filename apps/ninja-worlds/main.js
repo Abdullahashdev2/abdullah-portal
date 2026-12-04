@@ -20,7 +20,7 @@ import { Net } from './net.js';
 import { Weather, WEATHERS, TIMES } from './weather.js';
 import { icon } from './icons.js';
 import { remote, openTV, closeTV, sendTV, attachPortal } from './tv.js';
-import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadHeroGLB } from './skin.js';
+import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadRealHero, attachWorld } from './skin.js';
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
@@ -1079,9 +1079,13 @@ function charLabel() { const b = $('#pChar'), c = charOf(SAVE.char); if (b) b.te
 let customSkin = false, heroTok = 0;
 async function wearHero(c) { // 🦸 نلبس البطل ثلاثي الأبعاد الجاهز، أو نرجع للنينجا المرسوم
   const tok = ++heroTok; if (customSkin) return;
-  if (!c.glb) { if (skin.active) skin.clear(); return; }
-  try { const g = await loadHeroGLB(c.glb.file); if (tok !== heroTok || customSkin) return; skin.set(g.scene, g.anims, { cached: true, ownWeapon: true, gear: GEAR, keep: c.glb.keep, clips: c.glb.clips, attacks: c.glb.attacks, h: c.glb.h }); }
-  catch (e) { console.warn(e); say('⚠️ ما قدرت أحمّل شكل «' + c.name + '» — النت ضعيف؟ بنكمل بالشكل العادي'); }
+  if (!c.real) { if (skin.active) skin.clear(); return; }
+  try { const g = await loadRealHero(c.real); if (tok !== heroTok || customSkin) return;
+    if (c.real.band) { const M = new THREE.MeshStandardMaterial({ color: c.real.band, roughness: 0.6, side: THREE.DoubleSide }), band = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.013, 6, 24), M); band.rotation.x = Math.PI / 2; band.scale.set(1, 1.15, 1);
+      for (const k of [-1, 1]) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 0.24), M); t.rotation.set(-0.45, 0, k * 0.22); attachWorld(g.scene, 'Head', t, new THREE.Vector3(k * 0.022, 0.03, -0.1)); } // ذيول العصابة ورا الراس
+      attachWorld(g.scene, 'Head', band, new THREE.Vector3(0, 0.135, 0.012)); }
+    skin.set(g.scene, g.anims, { cached: true, ownWeapon: false, clips: c.real.clips, attacks: c.real.attacks, h: c.real.h });
+  } catch (e) { console.warn(e); say('⚠️ ما قدرت أحمّل شكل «' + c.name + '» — النت ضعيف؟ بنكمل بالشكل الكلاسيكي'); }
 }
 function pickChar(v) { const need = HERO_NEED[v] || 0; if (starTotal(SAVE) < need) { say('🔒 «' + charOf(v).name + '» يحتاج ' + need + ' ⭐ — عندك ' + starTotal(SAVE) + '. اجمع نجوم من العوالم: خلّصها، وحل ألغازها، ونجح بتحدّياتها'); return; } if (customSkin) { customSkin = false; clearSkinFile(); $('#pSkinOff').hidden = true; skin.clear(); } SAVE.char = v; persist(); const c = applyChar(hero, v); wearHero(c); computeUpg(); player.hp = Math.min(player.hp, player.maxHp); hudUpdate(); charLabel(); say(c.em + ' صرت «' + c.name + '» — ' + c.perk); sendTV && sendTV({ vib: [20, 30, 20] }); }
 const CHAR_OPTS = () => CHARS.map((c) => { const need = HERO_NEED[c.id] || 0, lock = starTotal(SAVE) < need; return [c.id, (lock ? '🔒 ' : c.em + ' ') + c.name + (lock ? ' — يحتاج ' + need + ' ⭐ (عندك ' + starTotal(SAVE) + ')' : ' — ' + c.perk)]; });
@@ -1309,11 +1313,11 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 /* ---------------- debug / test hooks ---------------- */
-window.__G = { scene, renderer, sfx, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
+window.__G = { scene, renderer, sfx, cam, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
   get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id) => loadWorld(id, null), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },
   manual: (v) => { manual = v; },
   // run the simulation deterministically for `sec` seconds (or until fn() is true); returns true if fn fired
-  sim: (sec, fn) => { for (let t = 0; t < sec; t += 1 / 60) { simulate(1 / 60); player.animate(1 / 60); if (fn && fn()) return true; } return !fn; }, press: (k) => { vin[k]++; }, start: () => $('#startBtn').click(), setCamYaw: (y) => { cam.yaw = y; cam.lastManual = tNow + 999; },
+  sim: (sec, fn) => { for (let t = 0; t < sec; t += 1 / 60) { simulate(1 / 60); player.animate(1 / 60); if (skin && skin.active) skin.update(1 / 60, player); if (fn && fn()) return true; } return !fn; }, press: (k) => { vin[k]++; }, start: () => $('#startBtn').click(), setCamYaw: (y) => { cam.yaw = y; cam.lastManual = tNow + 999; },
 };
