@@ -35,6 +35,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "worlds-posture-fix",
+      date: "2026-12-04",
+      app: "ninja-worlds",
+      title: "🧍 «عالم العوالم»: إصلاح انحناء الجسم وقت المشي",
+      items: [
+        "البطل والحراس يمشون منتصبين مثل الإنسان (قبل كان الجسم ينطوي لتحت مع المشي)",
+        "ما تقدر تمشي من خلال الشخصية اللي بساحة البوابات",
+        "فحص جديد يشتغل قبل كل نشر: يتأكد إن البطل والحراس منتصبين باللعب الحقيقي، والكفوف على الحافة",
+      ],
+    },
+    {
       id: "worlds-body-motion",
       date: "2026-12-04",
       app: "ninja-worlds",
@@ -1023,7 +1034,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "10.1",
+      version: "10.2",
       leaderboard: { unit: "💎" },
     },
     {

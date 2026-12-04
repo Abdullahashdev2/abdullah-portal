@@ -90,7 +90,7 @@ export class Skin {
     this.hero.root.add(wrap); this.wrap = wrap; this.hero.body.visible = false;
     // 🤲 عظام الذراعين للـIK (الكفوف توصل للحافة/الرقبة فعلاً)
     this.inner = inner; this.innerY = inner.position.y; this.lift = 0; this.ikW = 0; const bn = {}; model.traverse((o) => { if (o.isBone) bn[o.name] = o; });
-    this.bn = {}; for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'middle_01_l', 'middle_01_r']) this.bn[n] = bn[n] || null; this.ly = { hy: null, py: 0, yr: 0, lean: { x: 0, v: 0 }, bank: { x: 0, v: 0 }, pv: new THREE.Vector3(), pw: { x: 0, v: 0 }, pz: { x: 0, v: 0 }, sv: 0, lp: null, wasHang: false, t: 0 }; this.hh = null;
+    this.touch = null; this.bn = {}; for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'middle_01_l', 'middle_01_r']) this.bn[n] = bn[n] || null; this.ly = { hy: null, py: 0, yr: 0, lean: { x: 0, v: 0 }, bank: { x: 0, v: 0 }, pv: new THREE.Vector3(), pw: { x: 0, v: 0 }, pz: { x: 0, v: 0 }, sv: 0, lp: null, wasHang: false, t: 0 }; this.hh = null;
     this.arm = {}; for (const [k, sfx] of [['L', 'l'], ['R', 'r']]) { const a = bn['upperarm_' + sfx], b = bn['lowerarm_' + sfx], c = bn['hand_' + sfx]; if (a && b && c) this.arm[k] = [a, b, c]; }
     // animations (root motion stripped so the controller stays in charge of movement)
     this.mixer = new THREE.AnimationMixer(model); this.clips = {};
@@ -306,7 +306,11 @@ export class Skin {
     else if (this.cur) this.cur.timeScale = 1;
     if (this.cur && st === 'swing') this.cur.timeScale = 0.35; // رجول مرتخية بهدوء
     if (this.cur && P.dragging && this.curName === 'crawl') this.cur.timeScale = -Math.max(0.6, Math.min(1.4, hs / 1.3)); // خطوات لورا
+    // ⚠️ المكسر ما يعيد كتابة العظمة إذا قيمة الكليب ما تغيّرت — فنرجّع وضعية الكليب قبل التحديث، وإلا تتراكم الطبقات وينطوي الجسم
+    if (!this.touch) { this.touch = [...Object.values(this.bn || {}), ...Object.values(this.arm || {}).flat()].filter(Boolean); this.saved = this.touch.map((b) => b.quaternion.clone()); }
+    else this.touch.forEach((b, i) => b.quaternion.copy(this.saved[i]));
     this.mixer.update(dt);
+    this.touch.forEach((b, i) => this.saved[i].copy(b.quaternion));
     this.wrap.updateMatrixWorld(true);
     this.layer(dt, P);
     this.grip(dt, P);
@@ -319,7 +323,7 @@ export class Skin {
     const yr = dA(L.py, P.yaw) / dt; L.py = P.yaw; L.yr += (Math.max(-12, Math.min(12, yr)) - L.yr) * Math.min(1, dt * 10);
     const av = _lv.copy(P.vel).sub(L.pv).divideScalar(dt); L.pv.copy(P.vel); const aF = on ? av.x * f.x + av.z * f.z : 0;
     if (L.hy == null || !on) L.hy = P.yaw; else { L.hy += dA(L.hy, P.yaw) * Math.min(1, dt * 8); const tw = dA(L.hy, P.yaw); if (Math.abs(tw) > 0.6) L.hy = P.yaw - Math.sign(tw) * 0.6; }
-    spr(L.lean, on ? Math.max(-0.22, Math.min(0.3, aF * 0.028 + hs * 0.011)) : 0, 90, 11, dt);
+    spr(L.lean, on ? Math.max(-0.22, Math.min(0.25, aF * 0.025)) : 0, 90, 11, dt);
     spr(L.bank, on ? Math.max(-0.2, Math.min(0.2, -L.yr * hs * 0.01)) : 0, 70, 12, dt);
     const tw = dA(L.hy, P.yaw); // الحوض متأخّر عن الصدر
     if (Math.abs(tw) > 1e-3) { rotW(B.pelvis, _lu, -tw); rotW(B.spine_01, _lu, tw * 0.3); rotW(B.spine_02, _lu, tw * 0.35); rotW(B.spine_03, _lu, tw * 0.35); }

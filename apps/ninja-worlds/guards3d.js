@@ -119,9 +119,11 @@ export function poseGuard(e, anim, dt, L) {
     if (ONCE[name] && !loopOnce) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(THREE.LoopRepeat, Infinity);
     a.fadeIn(name === 'Hit_Chest' ? 0.06 : 0.22).play(); if (R.cur) R.cur.fadeOut(0.22); R.cur = a; R.name = name;
   }
-  R.cur.timeScale = ts; R.mixer.update(dt);
+  const B = e.m.rb, T = B ? [B.pel, B.sp, B.s2, B.s3].filter(Boolean) : []; // نرجّع وضعية الكليب (المكسر ما يكتب القيمة إذا ما تغيّرت)
+  if (R.sv) T.forEach((b, i) => b.quaternion.copy(R.sv[i])); else R.sv = T.map((b) => b.quaternion.clone());
+  R.cur.timeScale = ts; R.mixer.update(dt); T.forEach((b, i) => R.sv[i].copy(b.quaternion));
   // 🧬 الصدر يلف أول، والحوض يلحقه (مو الجسم كله قطعة وحدة)
-  const B = e.m.rb; if (B && B.pel && B.s2 && B.s3 && dt > 0 && !['sleep', 'dragged', 'dying', 'held', 'thrown'].includes(e.st)) {
+  if (B && B.pel && B.s2 && B.s3 && dt > 0 && !['sleep', 'dragged', 'dying', 'held', 'thrown'].includes(e.st)) {
     if (R.hy == null) R.hy = e.yaw; R.hy += dA(R.hy, e.yaw) * Math.min(1, dt * 7); let tw = dA(R.hy, e.yaw); if (Math.abs(tw) > 0.6) { R.hy = e.yaw - Math.sign(tw) * 0.6; tw = Math.sign(tw) * 0.6; }
     if (Math.abs(tw) > 0.01) { e.m.g.updateMatrixWorld(true); rotW(B.pel, UP, -tw); rotW(B.sp, UP, tw * 0.3); rotW(B.s2, UP, tw * 0.35); rotW(B.s3, UP, tw * 0.35); }
   } else R.hy = e.yaw;

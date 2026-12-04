@@ -1233,6 +1233,7 @@ function animateNpc(dt) {
   const P = { ...BASE, shLx: 0.85, shLz: -0.25, elL: 1.95, shRx: 0.85, shRz: -0.25, elR: 1.95, chestX: Math.sin(tNow * 1.8) * 0.03, knL: 0.08, knR: 0.08, thLz: 0.1, thRz: 0.1 };
   const d = new V().subVectors(player.pos, npc.root.position); const want = Math.atan2(d.x, d.z);
   if (d.length() < 7) npc.root.rotation.y += angDiff(npc.root.rotation.y, want) * Math.min(1, dt * 2);
+  d.y = 0; const dl = d.length(); if (dl < 0.62 && Math.abs(player.pos.y - npc.root.position.y) < 1.6) { if (dl < 1e-3) d.set(0, 0, 1); player.pos.addScaledVector(d.normalize(), 0.62 - dl); } // ما نمشي من خلاله
   blendPose(npc, P, dt, 6);
 }
 
