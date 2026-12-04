@@ -1,6 +1,7 @@
 // 🌀 «الجانب الآخر» لسفينة العاصفة (المرحلة ٣٦): شقوق تنقلك لنسخة غارقة مظلمة من السفينة — فيها «الهائمون» وشظايا ذاكرة تحكي لغز الساعة ٣:١٧
 import * as THREE from 'three';
 import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
+import { loadLook, ghostModel } from './guards3d.js';
 const V = THREE.Vector3;
 const LORE = [
   '٢٠ مارس ١٩٩٦… البوصلة صارت تدور على نفسها، وكل ساعات السفينة وقفت على ٣:١٧.',
@@ -54,11 +55,19 @@ export class OtherSide {
     const hole = new THREE.MeshBasicMaterial({ color: 0x000000 }); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), hole); e.position.set(s * 0.07, 2.12, 0.17); g.add(e); } // بدون عيون — بس فراغ
     this.dark.add(g); return { g, M, pos: new V(), tgt: new V(), st: 'wander', t: Math.random() * 10, i, place: true };
   }
-  clear() { if (this.on) this.exit(true); if (this.group) this.group.removeFromParent(); this.group = null; this.rifts = []; this.mems = []; this.ghosts = []; this.on = false; }
+  // 🧍 الهائمون الواقعيين: ينحمّلون أول مرة تدخل الجانب الآخر بس (عشان ما يثقلون السفينة)
+  dressGhosts() {
+    if (this._dressing) return; this._dressing = true; const ghosts = this.ghosts;
+    ghosts.forEach((gh, i) => loadLook(['navy', 'woman', 'olive'][i % 3]).then((kit) => {
+      if (this.ghosts !== ghosts || gh.real) return; const R = ghostModel(kit, [0x6d9bff, 0x8f88ff, 0x5cc8ff][i % 3]);
+      gh.g.children.forEach((c) => (c.visible = false)); gh.g.add(R.wrap); gh.real = R; }).catch((err) => console.warn('ghost', err)));
+  }
+  clear() { if (this.on) this.exit(true); if (this.group) this.group.removeFromParent(); this.group = null; this._dressing = false; this.rifts = []; this.mems = []; this.ghosts = []; this.on = false; }
   nearRift(p) { return (this.rifts || []).find((r) => Math.hypot(r.pos.x - p.x, r.pos.z - p.z) < 1.8 && Math.abs(r.pos.y - p.y) < 1.5); }
   tryRift(P) { const r = this.nearRift(P.pos); if (!r || this.cool > 0) return false; this.on ? this.exit() : this.enter(); this.cool = 1.2; return true; }
   /* ---------- الانتقال ---------- */
   enter() {
+    this.dressGhosts();
     const G = this.g; this.on = true; this.sanity = 100; this.dark.visible = true; G.enemies.frozen = true; for (const e of G.enemies.list) e.m.g.visible = false;
     for (const gh of this.ghosts) gh.place = true;
     G.setOther(true); G.flashScreen && G.flashScreen('#3b0a5a'); G.sfx.amb && G.sfx.amb('scary', 0.5); G.sfx.tone && (G.sfx.tone(80, 40, 1.2, 'sine', 0.3), G.sfx.tone(160, 60, 0.8, 'sawtooth', 0.08));
@@ -99,6 +108,8 @@ export class OtherSide {
       const to = gh.st === 'chase' ? c : gh.tgt, vx = to.x - gh.pos.x, vz = to.z - gh.pos.z, vl = Math.hypot(vx, vz) || 1, sp = gh.st === 'chase' ? 3.3 : 1.3;
       gh.pos.x += vx / vl * sp * dt; gh.pos.z += vz / vl * sp * dt; gh.pos.y += (c.y - gh.pos.y) * dt * 2;
       gh.g.position.set(gh.pos.x, gh.pos.y + Math.sin(t * 2 + gh.i) * 0.15, gh.pos.z); gh.g.rotation.y = Math.atan2(vx, vz); gh.M.opacity = 0.22 + 0.15 * Math.sin(t * 5 + gh.i) + (gh.st === 'chase' ? 0.15 : 0);
+      if (gh.real) { const R = gh.real; gh.g.position.y = gh.pos.y + 0.12 + Math.sin(t * 1.3 + gh.i) * 0.06; R.play(gh.st === 'chase' ? 'Push_Loop' : 'Walk_Loop', gh.st === 'chase' ? 1.15 : 0.75);
+        const op = 0.34 + 0.12 * Math.sin(t * 4 + gh.i * 2) + (gh.st === 'chase' ? 0.14 : 0); for (const m of R.mats) m.opacity = op; R.mixer.update(dt); }
       if (d < 1.1) { this.sanity -= 32 * ((this.g.mods && this.g.mods.sanity) || 1); gh.place = true; this.g.shake(0.5); this.g.flashScreen && this.g.flashScreen('#000000'); this.g.sfx.tone && this.g.sfx.tone(90, 30, 0.8, 'sawtooth', 0.2); this.g.say('👻 هائم لمسك! ثباتك ينهار'); }
     }
     // ❤️ نبض القلب لما يقربون

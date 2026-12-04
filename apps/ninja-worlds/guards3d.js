@@ -12,6 +12,7 @@ export const GUARD_LOOKS = {
   olive: { base: 'head_m', parts: ['ranger_m', 'hair_buzzed'], hide: 'Hood', dye: [['Ranger', 0xb4c09e], ['Hair', 0x2a1e14]] },
   navy: { base: 'head_m', parts: ['peasant_m', 'hair_buzzed', 'hair_beard'], dye: [['Peasant', 0x8fa6c4], ['Hair', 0x1c1410]] },
   hood: { base: 'head_m', parts: ['ranger_m'], dye: [['Ranger', 0x8e98ab]] },
+  woman: { base: 'head_f', parts: ['peasant_f', 'hair_long'], dye: [['Hair', 0x3a2a20]] }, // 👻 للهائمين
   captain: { base: 'head_m', parts: ['peasant_m', 'hair_parted', 'hair_beard'], dye: [['Peasant', 0x5a6a90], ['Hair', 0x9ca3af]] },
 };
 const H = 1.78; // طول الحارس
@@ -117,4 +118,16 @@ export function poseGuard(e, anim, dt, L) {
     a.fadeIn(name === 'Hit_Chest' ? 0.06 : 0.22).play(); if (R.cur) R.cur.fadeOut(0.22); R.cur = a; R.name = name;
   }
   R.cur.timeScale = ts; R.mixer.update(dt);
+}
+
+// 👻 «الهائمون»: نفس الإنسان الواقعي بس شفاف مزرق، وعيونه فراغ أسود، ويمشي بحركات حقيقية
+export function ghostModel(kit, tint = 0x8fb4ff) {
+  const model = skClone(kit.scene), mats = [];
+  model.traverse((o) => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = false;
+    const conv = (m) => { if (/Eye/i.test(m.name || '')) return new THREE.MeshBasicMaterial({ color: 0x000000 });
+      const g = new THREE.MeshBasicMaterial({ map: m.map || null, color: tint, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, fog: true }); mats.push(g); return g; };
+    o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material); });
+  const inner = new THREE.Group(), wrap = new THREE.Group(); inner.add(model); inner.scale.setScalar(kit.s); inner.position.copy(kit.off); wrap.add(inner);
+  const mixer = new THREE.AnimationMixer(model); let cur = null, curN = '';
+  return { wrap, mats, mixer, play(name, ts = 1) { const c = CLIPS && CLIPS[name]; if (!c) return; if (curN !== name) { const a = mixer.clipAction(c); a.reset().fadeIn(0.4).play(); if (cur) cur.fadeOut(0.4); cur = a; curN = name; } cur.timeScale = ts; } };
 }

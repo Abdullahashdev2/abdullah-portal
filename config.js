@@ -35,6 +35,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "worlds-real-ghosts",
+      date: "2026-12-04",
+      app: "ninja-worlds",
+      title: "👻 «عالم العوالم»: «الهائمون» صاروا أرعب",
+      items: [
+        "بالجانب الآخر من السفينة: ناس حقيقيين شفافين، وعيونهم فراغ أسود",
+        "يمشون ببطء… ولما يسمعونك يمدّون أيديهم ويطاردونك",
+      ],
+    },
+    {
       id: "worlds-real-guards",
       date: "2026-12-04",
       app: "ninja-worlds",
@@ -988,7 +998,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "9.8",
+      version: "9.9",
       leaderboard: { unit: "💎" },
     },
     {
