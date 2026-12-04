@@ -20,7 +20,7 @@ import { Net } from './net.js';
 import { Weather, WEATHERS, TIMES } from './weather.js';
 import { icon } from './icons.js';
 import { remote, openTV, closeTV, sendTV, attachPortal } from './tv.js';
-import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadRealHero, attachWorld } from './skin.js';
+import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadRealHero, attachWorld, aimBone } from './skin.js';
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
@@ -1247,6 +1247,17 @@ function handIK() {
   if (e && e.m && e.m.h) { e.m.g.updateMatrixWorld(true); const nk = bone(e, 'neck').getWorldPosition(_hA).clone(), f = _hF.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)), r = _hB.set(f.z, 0, -f.x);
     IK('R', nk.clone().addScaledVector(f, 0.1).addScaledVector(r, -0.06).add(new V(0, 0.02, 0)), 1); // ذراع تلف الرقبة من قدّام
     IK('L', nk.clone().addScaledVector(f, -0.12).addScaledVector(r, 0.1).add(new V(0, 0.1, 0)), 1); return; } // والثانية تضغط على راسه من ورا
+  const dg = stealth.dragging; // 🫳 السحب: صدر الحارس مرفوع لجهة البطل، وكفوف البطل تحت إبطيه — والمسافة تتعلّم من جسمه هو
+  if (dg && dg.m && player.dragging) { dg.m.g.updateMatrixWorld(true); const rb = dg.m.rb, f = _hF.set(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+    const Hh = player.pos.clone().addScaledVector(f, 0.5), hd = new V(-Math.sin(dg.yaw), 0, -Math.cos(dg.yaw));
+    if (rb && rb.sp && rb.neck && rb.uaL && rb.uaR) {
+      const sp = rb.sp.getWorldPosition(new V()), nk = rb.neck.getWorldPosition(new V()), Ls = sp.distanceTo(nk), dh = new V(Hh.x - sp.x, 0, Hh.z - sp.z).normalize(), a = 0.85;
+      aimBone(rb.sp, nk, sp.clone().add(dh.multiplyScalar(Math.cos(a) * Ls)).add(new V(0, Math.sin(a) * Ls, 0)), 1); // الصدر ينرفع ~٤٥° (الراس مرتخي)
+      const nk2 = rb.neck.getWorldPosition(new V()), c = (nk2.x - dg.pos.x) * hd.x + (nk2.z - dg.pos.z) * hd.z; dg._nc = dg._nc == null ? c + 0.02 : dg._nc + (c + 0.02 - dg._nc) * 0.25; // الرقبة قبل الكفوف بشوي
+      const r = new V(-f.z, 0, f.x), pa = rb.uaL.getWorldPosition(new V()).add(new V(0, -0.04, 0)), pb = rb.uaR.getWorldPosition(new V()).add(new V(0, -0.04, 0)), aL = pa.clone().sub(player.pos).dot(r) < pb.clone().sub(player.pos).dot(r);
+      IK('L', aL ? pa : pb, 1); IK('R', aL ? pb : pa, 1);
+    } else { const nk = bone(dg, 'neck').getWorldPosition(_hA).clone(); IK('L', nk, 1); IK('R', nk, 1); }
+  }
   if (player.pullT > 0 && player.pullE && player.pullE.m) { // اليد تمسك رجل الحارس وتسحبه
     player.pullT -= 1 / 60; const pe = player.pullE; pe.m.g.updateMatrixWorld(true); IK('R', bone(pe, 'ftL').getWorldPosition(_hA).clone(), Math.min(1, player.pullT * 3)); }
   const T = player.st && player.st.tgt;

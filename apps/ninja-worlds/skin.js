@@ -17,11 +17,20 @@ export async function clearSkinFile() { try { const db = await idb(); const t = 
 
 const CACHE = {}; let REAL_ANIMS = null;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _v6 = new THREE.Vector3(), _v7 = new THREE.Vector3(), _v8 = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _p0 = new THREE.Vector3();
-function aimBone(bone, cur, want, w) { // ندوّر العظمة عشان ابنها (اللي حالياً عند cur) يروح عند want
+export function aimBone(bone, cur, want, w) { // ندوّر العظمة عشان ابنها (اللي حالياً عند cur) يروح عند want
   const p = bone.getWorldPosition(_p0), f = cur.clone().sub(p).normalize(), t = want.clone().sub(p).normalize();
   _q1.setFromUnitVectors(f, t); bone.getWorldQuaternion(_q2); _q1.multiply(_q2); bone.parent.getWorldQuaternion(_q3).invert(); _q3.multiply(_q1);
   bone.quaternion.slerp(_q3, Math.min(1, w)); bone.updateMatrixWorld(true);
 }
+// 🧬 طبقات الحركة: ندوّر عظمة حول محور بالعالم (فوق حركة الكليب) — عشان الجسم يتحرّك بتسلسل مو قطعة وحدة
+const dA = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const _qw = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _lf = new THREE.Vector3(), _ll = new THREE.Vector3(), _lu = new THREE.Vector3(0, 1, 0), _lv = new THREE.Vector3(), _lq = new THREE.Quaternion(), _le = new THREE.Euler();
+export function rotW(bone, axis, ang) { if (!bone || Math.abs(ang) < 1e-5) return; bone.parent.getWorldQuaternion(_qp); _qi.copy(_qp).invert(); _qw.setFromAxisAngle(axis, ang); _qi.multiply(_qw).multiply(_qp); bone.quaternion.premultiply(_qi); bone.updateMatrixWorld(true); }
+// نابض (ثقل + ارتداد خفيف): الجزء يلحق هدفه متأخّر شوي ويعدّيه ويرجع — هذا اللي يخلّي الحركة «حيّة»
+function spr(o, tgt, K, D, dt) { let t = Math.min(dt, 0.1); while (t > 1e-5) { const h = Math.min(t, 1 / 60); o.v += ((tgt - o.x) * K - o.v * D) * h; o.x += o.v * h; t -= h; } }
+// الحوض: نثبّت الحركة الأفقية ونخلي النزول بس (قرفصة/سقوط). محور «فوق» يختلف بين الهياكل (Y أو Z) = أكبر قيمة بأول فريم
+export function flatHips(v) { const ax = [0, 1, 2].reduce((a, i) => (Math.abs(v[i]) > Math.abs(v[a]) ? i : a), 0), s = Math.sign(v[ax]) || 1;
+  for (let k = 0; k < v.length; k += 3) for (let i = 0; i < 3; i++) v[k + i] = i === ax ? (s > 0 ? Math.min(v[k + i], v[i]) : Math.max(v[k + i], v[i])) : v[i]; }
 const getGLB = (url) => (CACHE[url] = CACHE[url] || new GLTFLoader().loadAsync(url));
 // 🧍 أبطال واقعيين (Quaternius Universal — CC0): نركّب البطل من قطع (راس + لبس + شعر) على هيكل واحد، وحركات مشتركة
 export async function loadRealHero(def) {
@@ -81,13 +90,14 @@ export class Skin {
     this.hero.root.add(wrap); this.wrap = wrap; this.hero.body.visible = false;
     // 🤲 عظام الذراعين للـIK (الكفوف توصل للحافة/الرقبة فعلاً)
     this.inner = inner; this.innerY = inner.position.y; this.lift = 0; this.ikW = 0; const bn = {}; model.traverse((o) => { if (o.isBone) bn[o.name] = o; });
+    this.bn = {}; for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'middle_01_l', 'middle_01_r']) this.bn[n] = bn[n] || null; this.ly = { hy: null, py: 0, yr: 0, lean: { x: 0, v: 0 }, bank: { x: 0, v: 0 }, pv: new THREE.Vector3(), pw: { x: 0, v: 0 }, pz: { x: 0, v: 0 }, sv: 0, lp: null, wasHang: false, t: 0 }; this.hh = null;
     this.arm = {}; for (const [k, sfx] of [['L', 'l'], ['R', 'r']]) { const a = bn['upperarm_' + sfx], b = bn['lowerarm_' + sfx], c = bn['hand_' + sfx]; if (a && b && c) this.arm[k] = [a, b, c]; }
     // animations (root motion stripped so the controller stays in charge of movement)
     this.mixer = new THREE.AnimationMixer(model); this.clips = {};
     const all = animations.map((c) => { c = c.clone();
       // نشيل حركة الجسم الأفقية (اللاعب هو اللي يتحكم بالمشي)، بس نخلي ارتفاع الحوض عشان القرفصة والنزول يطلعون صح
       c.tracks = c.tracks.filter((t) => !(/\.position$/.test(t.name) && /^(root|armature)\b|\b(root|armature)\.position$/i.test(t.name))).map((t) => {
-        if (/\.position$/.test(t.name) && /hips|pelvis/i.test(t.name)) { t = t.clone(); const v = t.values; for (let k = 0; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; } } return t; });
+        if (/\.position$/.test(t.name) && /hips|pelvis/i.test(t.name)) { t = t.clone(); flatHips(t.values); } return t; });
       return c; });
     for (const [k, re] of Object.entries(PICK)) { const c = all.find((a) => re.test(a.name)); if (c) this.clips[k] = c; }
     if (opt.clips) for (const [k, n] of Object.entries(opt.clips)) { const c = all.find((a) => a.name === n); if (c) this.clips[k] = c; }
@@ -277,12 +287,14 @@ export class Skin {
     let want = 'idle', restart = false;
     if (P.prone) want = hs > 0.4 ? 'crawl' : 'prone';
     else if (P.aiming && this.clips.aim) want = 'aim';
+    else if (P.dragging && st === 'ground') want = hs > 0.3 ? 'crawl' : 'prone'; // 🫳 منحني يسحب لورا
     else if (P.carry && st === 'ground' && hs > 0.6 && this.clips.carry) want = 'carry';
     else if (st === 'ground') want = hs > 4.2 ? 'run' : hs > 0.6 ? 'walk' : 'idle';
     else if (st === 'air') want = P.vel.y > 0 ? 'jump' : 'fall';
     else if (st === 'wallrun') want = 'run';
     else if (st === 'wallup') want = 'climb';
-    else if (st === 'hang' || st === 'swing') want = 'fall';
+    else if (st === 'hang') want = 'idle'; // جسم مرتخي يتنفّس — الذراعين بالـIK والرجلين بالطبقات
+    else if (st === 'swing') want = 'fall';
     else if (st === 'climb') want = (P.st.cT || 0) < 0.45 ? 'fall' : (this.clips.prone ? 'prone' : 'idle');
     else if (st === 'roll') want = 'roll';
     else if (st === 'attack' || st === 'slam') { want = 'attack'; const k = P.combo + ':' + Math.round(P.st.aT > 0.05 ? 1 : 0); if (P.st.aT < 0.05 && this.atkKey !== P.combo + '@' + P.t.toFixed(1)) { restart = true; this.atkKey = P.combo + '@' + P.t.toFixed(1); if (this.atkSet && this.atkSet.length) this.clips.attack = this.atkSet[(P.combo || 0) % this.atkSet.length]; } }
@@ -292,38 +304,82 @@ export class Skin {
     this.play(want, 0.16, restart);
     if (this.cur && (this.curName === 'run' || this.curName === 'walk')) this.cur.timeScale = Math.max(0.6, Math.min(1.6, hs / (this.curName === 'run' ? 7 : 3)));
     else if (this.cur) this.cur.timeScale = 1;
-    if (this.cur && (st === 'hang' || st === 'swing')) this.cur.timeScale = 0.35; // رجول مرتخية بهدوء
+    if (this.cur && st === 'swing') this.cur.timeScale = 0.35; // رجول مرتخية بهدوء
+    if (this.cur && P.dragging && this.curName === 'crawl') this.cur.timeScale = -Math.max(0.6, Math.min(1.4, hs / 1.3)); // خطوات لورا
     this.mixer.update(dt);
+    this.wrap.updateMatrixWorld(true);
+    this.layer(dt, P);
     this.grip(dt, P);
+  }
+  /* 🧬 طبقات الحركة (فوق الكليب): الراس والصدر يسبقون، الحوض والرجلين يلحقون — ميلان مع التسارع، وانحناء بالالتفاف */
+  layer(dt, P) {
+    const B = this.bn, L = this.ly; if (!B || !B.pelvis || !L || dt <= 0) return;
+    const st = P.state, hs = Math.hypot(P.vel.x, P.vel.z), on = st === 'ground' && !P.prone && !P.aiming && !P.dragging && !P.holding && !P.carry && !P.inLocker;
+    const f = _lf.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), left = _ll.set(f.z, 0, -f.x);
+    const yr = dA(L.py, P.yaw) / dt; L.py = P.yaw; L.yr += (Math.max(-12, Math.min(12, yr)) - L.yr) * Math.min(1, dt * 10);
+    const av = _lv.copy(P.vel).sub(L.pv).divideScalar(dt); L.pv.copy(P.vel); const aF = on ? av.x * f.x + av.z * f.z : 0;
+    if (L.hy == null || !on) L.hy = P.yaw; else { L.hy += dA(L.hy, P.yaw) * Math.min(1, dt * 8); const tw = dA(L.hy, P.yaw); if (Math.abs(tw) > 0.6) L.hy = P.yaw - Math.sign(tw) * 0.6; }
+    spr(L.lean, on ? Math.max(-0.22, Math.min(0.3, aF * 0.028 + hs * 0.011)) : 0, 90, 11, dt);
+    spr(L.bank, on ? Math.max(-0.2, Math.min(0.2, -L.yr * hs * 0.01)) : 0, 70, 12, dt);
+    const tw = dA(L.hy, P.yaw); // الحوض متأخّر عن الصدر
+    if (Math.abs(tw) > 1e-3) { rotW(B.pelvis, _lu, -tw); rotW(B.spine_01, _lu, tw * 0.3); rotW(B.spine_02, _lu, tw * 0.35); rotW(B.spine_03, _lu, tw * 0.35); }
+    const hl = on ? Math.max(-0.35, Math.min(0.35, L.yr * 0.07)) : 0; if (Math.abs(hl) > 1e-3) rotW(B.neck_01, _lu, hl); // الراس يسبق للالتفافة
+    if (Math.abs(L.lean.x) > 1e-3) { rotW(B.spine_01, left, L.lean.x * 0.6); rotW(B.spine_02, left, L.lean.x * 0.4); if (B.neck_01) rotW(B.neck_01, left, -L.lean.x * 0.5); } // الصدر يميل، والعين تبقى على الطريق
+    if (!(P.state === 'hang' || P.state === 'climb')) { this.wrap.rotation.set(0, 0, Math.abs(L.bank.x) > 1e-3 ? L.bank.x : 0); this.wrap.position.set(0, 0, 0); }
+    this.wrap.updateMatrixWorld(true);
   }
   /* 🧗 الكفوف على الحافة/العمود: وقت التعلّق والطلوع اليدين ماسكة الحافة نفسها (مو بالهوا)، ولو قصرت الذراع نرفع الجسم شوي */
   grip(dt, P) {
-    const st = P.state; let on = 0, TL = null, TR = null, poleOut = 0.45;
+    const st = P.state, L = this.ly; let on = 0, TL = null, TR = null, poleOut = 0.45, hang = false, nrm = null, tg = null;
     if ((st === 'hang' || st === 'climb') && P.hang && P.hang.b) {
-      const b = P.hang.b, n = P.hang.n, top = b.max.y, tx = -n.z, tz = n.x; // tangent على الحافة
+      const b = P.hang.b, n = P.hang.n, top = b.max.y; hang = true; nrm = n; tg = new THREE.Vector3(-n.z, 0, n.x); // tangent على الحافة
       const ex = n.x ? (n.x > 0 ? b.max.x - 0.07 : b.min.x + 0.07) : P.pos.x, ez = n.z ? (n.z > 0 ? b.max.z - 0.07 : b.min.z + 0.07) : P.pos.z; // الرسغ فوق الحافة شوي (الأصابع لافّة عليها)
       const k = st === 'climb' ? Math.min(1, P.st.cT || 0) : 0; on = st === 'hang' ? 1 : Math.max(0, 1 - Math.max(0, k - 0.8) / 0.2);
-      if (!this._gp || st === 'hang') this._gp = { x: n.x ? ex : P.pos.x, z: n.z ? ez : P.pos.z }; // وقت الطلوع اليدين ثابتة مكانها
-      const gx = this._gp.x, gz = this._gp.z;
-      TL = _v4.set(gx - tx * 0.2, top + 0.05, gz - tz * 0.2).clone(); TR = _v4.set(gx + tx * 0.2, top + 0.05, gz + tz * 0.2).clone();
-      // اليسار/اليمين حسب اتجاه وجه اللاعب
-      const fy = P.yaw, rx = -Math.cos(fy), rz = Math.sin(fy); if ((TR.x - TL.x) * rx + (TR.z - TL.z) * rz < 0) { const t = TL; TL = TR; TR = t; }
+      let dL = new THREE.Vector3(ex - tg.x * 0.2, top + 0.05, ez - tg.z * 0.2), dR = new THREE.Vector3(ex + tg.x * 0.2, top + 0.05, ez + tg.z * 0.2);
+      const rx = -Math.cos(P.yaw), rz = Math.sin(P.yaw); if ((dR.x - dL.x) * rx + (dR.z - dL.z) * rz < 0) { const t = dL; dL = dR; dR = t; } // يسار/يمين حسب وجهه
+      // ✋ يد بعد يد: كل كف ثابتة مكانها لين تبعد؛ بعدها ترتفع وتنقل قدّام (وحدة بس بنفس الوقت)
+      const H = this.hh || (this.hh = { L: dL.clone(), R: dR.clone(), s: null, k: 0, from: new THREE.Vector3(), to: new THREE.Vector3() });
+      if (st === 'hang') {
+        if (H.s) { H.k += dt / 0.17; if (H.k >= 1) { H[H.s].copy(H.to); L.pz.v += (H.s === 'L' ? 1 : -1) * 0.12; H.s = null; } }
+        if (!H.s) { const eL = H.L.distanceTo(dL), eR = H.R.distanceTo(dR), sd = eL > eR ? 'L' : 'R', e = Math.max(eL, eR);
+          if (e > 0.5) { H.L.copy(dL); H.R.copy(dR); } else if (e > 0.13) { const D = sd === 'L' ? dL : dR, sg = Math.sign(D.clone().sub(H[sd]).dot(tg)) || 1; H.s = sd; H.k = 0; H.from.copy(H[sd]); H.to.copy(D).addScaledVector(tg, sg * 0.07); } }
+      }
+      const arc = (sd) => { if (H.s !== sd) return H[sd].clone(); const e = H.k < 0.5 ? 2 * H.k * H.k : 1 - 2 * (1 - H.k) * (1 - H.k), lf = Math.sin(Math.PI * H.k); return H.from.clone().lerp(H.to, e).add(new THREE.Vector3(n.x * 0.06 * lf, 0.08 * lf, n.z * 0.06 * lf)); };
+      TL = arc('L'); TR = arc('R');
     } else if (st === 'swing' && P.bar) {
       const bp = P.bar.p, ax = P.bar.axis === 'x' ? 1 : 0, az = 1 - ax; on = 1; poleOut = 0.3;
       const cx = ax ? P.pos.x : bp.x, cz = az ? P.pos.z : bp.z;
       TL = new THREE.Vector3(cx - ax * 0.18, bp.y, cz - az * 0.18); TR = new THREE.Vector3(cx + ax * 0.18, bp.y, cz + az * 0.18);
       const fy = P.yaw, rx = -Math.cos(fy), rz = Math.sin(fy); if ((TR.x - TL.x) * rx + (TR.z - TL.z) * rz < 0) { const t = TL; TL = TR; TR = t; }
-    } else this._gp = null;
+    }
+    if (!hang) this.hh = null;
     this.ikW += (on - this.ikW) * Math.min(1, dt * 14);
+    // 🪢 بندول الجسم تحت اليدين: يتمرجح لما يمسك، يتأخّر وراء اليدين وقت التنقّل، وما يدخل بالجدار
+    if (hang && L) {
+      L.t += dt; if (!L.wasHang) { L.pw.x = 0.0; L.pw.v = -0.9; L.pz.x = 0; L.pz.v = 0; L.lp = P.pos.clone(); } L.wasHang = true;
+      const sv = L.lp ? P.pos.clone().sub(L.lp).dot(tg) / Math.max(1e-4, dt) : 0; L.lp = P.pos.clone(); const rgt = -Math.cos(P.yaw) * tg.x + Math.sin(P.yaw) * tg.z; L.sv += (sv * rgt - L.sv) * Math.min(1, dt * 8);
+      spr(L.pw, 0.012 * Math.sin(L.t * 1.7), 9.5, 1.5, dt); if (L.pw.x < -0.06) { L.pw.x = -0.06; if (L.pw.v < 0) L.pw.v *= -0.35; } // الرجول تلمس الجدار وترتد
+      spr(L.pz, Math.max(-0.22, Math.min(0.22, L.sv * 0.11)), 9.5, 2.4, dt);
+      const w = this.ikW, mid = TL.clone().add(TR).multiplyScalar(0.5); this.hero.root.updateWorldMatrix(true, false); const pv = this.hero.root.worldToLocal(mid);
+      _lq.setFromEuler(_le.set(L.pw.x * w, 0, L.pz.x * w)); this.wrap.quaternion.copy(_lq); this.wrap.position.copy(pv).sub(pv.clone().applyQuaternion(_lq)); this.wrap.updateMatrixWorld(true);
+    } else if (L && L.wasHang) { L.wasHang = false; L.lp = null; this.wrap.quaternion.identity(); this.wrap.position.set(0, 0, 0); this.wrap.updateMatrixWorld(true); }
     // ارفع الجسم إذا الذراع ما توصل (الموديل أقصر من النينجا القديم)
     let wantLift = 0;
     if (this.ikW > 0.02 && TL && this.arm.L) { const A = this.arm.L[0].getWorldPosition(_v1), [a, b, c] = this.arm.L, len = a.getWorldPosition(_v2).distanceTo(b.getWorldPosition(_v3)) + b.getWorldPosition(_v2).distanceTo(c.getWorldPosition(_v3));
       wantLift = TL.y > A.y ? Math.max(0, Math.min(0.5, this.lift + A.distanceTo(TL) - len * 0.985)) * this.ikW : 0; } // نكمّل على الرفع الحالي (ما نوقف بالنص)
     this.lift += (wantLift - this.lift) * Math.min(1, dt * 12); if (this.inner) { this.inner.position.y = this.innerY + this.lift / Math.max(1e-4, this.wrap.scale.y || 1); this.wrap.updateMatrixWorld(true); }
+    // 🦵 رجلين حيّة وقت التعلّق: ركب مثنية شوي وتتنفّس، تتأخّر عن البندول، وتخطو خطوة صغيرة مع كل نقلة يد
+    if (hang && st === 'hang' && this.bn && this.bn.thigh_l) { const B = this.bn, w = this.ikW, f = _lf.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), left = _ll.set(f.z, 0, -f.x), t = L.t, sh = this.hh && this.hh.s ? Math.sin(Math.PI * this.hh.k) : 0;
+      rotW(B.thigh_l, left, (-0.14 - L.pw.v * 0.07 - (this.hh && this.hh.s === 'L' ? 0.25 * sh : 0)) * w); rotW(B.thigh_r, left, (-0.06 - L.pw.v * 0.07 - (this.hh && this.hh.s === 'R' ? 0.25 * sh : 0)) * w);
+      rotW(B.thigh_l, f, -L.pz.v * 0.05 * w); rotW(B.thigh_r, f, -L.pz.v * 0.05 * w);
+      rotW(B.calf_l, left, (0.34 + 0.1 * Math.sin(t * 1.3) + (this.hh && this.hh.s === 'L' ? 0.35 * sh : 0)) * w); rotW(B.calf_r, left, (0.2 + 0.1 * Math.sin(t * 1.3 + 1.9) + (this.hh && this.hh.s === 'R' ? 0.35 * sh : 0)) * w);
+      if (B.Head) rotW(B.neck_01, left, -0.12 * w); } // يطالع فوق للحافة
     if (this.ikW > 0.02 && TL) { const up = new THREE.Vector3(0, -0.3, 0), f = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
       for (const [sd, T] of [['L', TL], ['R', TR]]) { const B = this.arm[sd]; if (!B) continue; const sh = B[0].getWorldPosition(new THREE.Vector3()), out = T.clone().sub(sh); out.y = 0;
         const side = new THREE.Vector3(f.z, 0, -f.x).multiplyScalar(sd === 'L' ? 1 : -1); const pole = sh.clone().addScaledVector(side, poleOut).addScaledVector(f, -0.35).add(up);
-        this.ik(sd, T, this.ikW, pole); } }
+        this.ik(sd, T, this.ikW, pole);
+        // الأصابع تلف على الحافة: الكف مسطّحة فوق، والأصابع لقدّام ولتحت
+        const md = this.bn && this.bn['middle_01_' + sd.toLowerCase()]; if (md && hang) { const hp = B[2].getWorldPosition(new THREE.Vector3()); aimBone(B[2], md.getWorldPosition(new THREE.Vector3()), hp.clone().addScaledVector(f, 0.09).add(new THREE.Vector3(0, -0.035, 0)), this.ikW); } } }
   }
   // 🤲 من برّا (مسكة الحارس / اللكمة): IK لذراع وحدة
   reach(side, T, w) { if (!this.arm || !this.arm[side]) return; const B = this.arm[side], sh = B[0].getWorldPosition(new THREE.Vector3()); const f = new THREE.Vector3(Math.sin(this.player ? this.player.yaw : 0), 0, Math.cos(this.player ? this.player.yaw : 0));

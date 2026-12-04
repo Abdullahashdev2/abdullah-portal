@@ -170,12 +170,13 @@ export class Player {
   locomotion(dt, inp) {
     const { v, m } = this.moveInput(inp);
     this.onBeam = this.onGround && this.ground && this.ground.beam;
-    const max = this.prone ? 1.35 : this.carry ? C.carry : this.holding ? 1.5 : this.dragging ? 2.6 : this.aiming ? 2.4 : this.onBeam ? C.beam : C.run * (this.g.mods && this.g.mods.speed || 1);
+    const max = this.prone ? 1.35 : this.carry ? C.carry : this.holding ? 1.5 : this.dragging ? 2.0 : this.aiming ? 2.4 : this.onBeam ? C.beam : C.run * (this.g.mods && this.g.mods.speed || 1);
     this.airLock = Math.max(0, (this.airLock || 0) - dt);
     if (this.onGround) this.airLock = 0;
     if (this.airLock <= 0) this.steer(dt, v.clone().multiplyScalar(max), this.onGround ? C.accel : C.airAccel);
     if (this.dragging || this.aiming || this.holding) this.jumpBuf = 0;
-    if (m > 0.1 && this.airLock <= 0 && !this.aiming && !(this.holding && v.dot(this.fwd) < -0.3)) this.yaw += angDiff(this.yaw, Math.atan2(v.x, v.z)) * Math.min(1, dt * (this.onGround ? 14 : 5));
+    if (this.dragging) { if (m > 0.1) this.yaw += angDiff(this.yaw, Math.atan2(-v.x, -v.z)) * Math.min(1, dt * 4.5); } // 🫳 يسحب وهو يمشي لورا: وجهه للجثة، ويلف بهدوء (الثقل يسحبه)
+    else if (m > 0.1 && this.airLock <= 0 && !this.aiming && !(this.holding && v.dot(this.fwd) < -0.3)) this.yaw += angDiff(this.yaw, Math.atan2(v.x, v.z)) * Math.min(1, dt * (this.onGround ? 14 : 5));
     this.coyote = Math.max(0, this.coyote - dt);
     if (this.jumpBuf > 0 && this.onGround) { const E = this.hullEdge(); if (E && (m < 0.2 || v.clone().normalize().dot(E.n) > 0.5 || this.fwd.dot(E.n) > 0.5)) { this.jumpBuf = 0; return this.startEdgeHang(E); } }
     if (this.jumpBuf > 0 && (this.onGround || this.coyote > 0)) {
@@ -263,7 +264,7 @@ export class Player {
     this.pos.y = L.top - 2.0 + (b.max.y - L.top); L.top = b.max.y;
     const { v, m } = this.moveInput(inp), t = new V(-n.z, 0, n.x), al = v.dot(t), into = -v.dot(n), ax = n.x ? 'z' : 'x';
     this.st.shim = Math.abs(al) > 0.3 ? al : 0;
-    if (Math.abs(al) > 0.3) this.pos[ax] = clamp(this.pos[ax] + t[ax] * al * 1.9 * dt, b.min[ax] + 0.15, b.max[ax] - 0.15);
+    if (Math.abs(al) > 0.3) { this.st.shPh = (this.st.shPh || 0) + dt * 5.6; const pulse = 0.35 + 1.3 * Math.sin(this.st.shPh) ** 2; this.pos[ax] = clamp(this.pos[ax] + t[ax] * al * 1.9 * pulse * dt, b.min[ax] + 0.15, b.max[ax] - 0.15); } // نقلة يد بعد يد: الجسم يتقدّم بدفعات
     if (into > 0.6) this.st.push += dt; else this.st.push = 0;
     if (this.jumpBuf > 0 && this.st.hT > 0.12) { this.jumpBuf = 0; if (-into > 0.5) { this.ground = null; return this.wallJump(n, null); } return this.startClimb(); }
     if (this.st.push > 0.28) return this.startClimb();
@@ -521,7 +522,7 @@ export class Player {
       else { const w2 = Math.sin(k * Math.PI * (n === 4 ? 6 : 2)); P.shRz = 1.4 * w2; P.shRx = 1.2; P.elR = 0.25; P.spineY = -0.7 * w2; } // موجة / سلسلة
     } else if (st === 'spin') { P.shRz = 1.5; P.shRx = 1.2; P.elR = 0.1; P.shLz = 1.3; P.thLz = P.thRz = 0.35; P.knL = P.knR = 0.5; P.hipY = -0.15; rate = 30; }
     if (this.aiming) { P.shRx = 1.5; P.elR = 0.1; P.shLx = 1.35; P.shLz = -0.25; P.elL = 0.5; P.spineY = 0; rate = 22; }
-    if (this.dragging) { P.shLx = P.shRx = -0.7; P.elL = P.elR = 0.3; P.spineX = 0.4; P.hipY -= 0.12; }
+    if (this.dragging) { P.shLx = P.shRx = 0.95; P.elL = P.elR = 0.35; P.shLz = P.shRz = 0.15; P.spineX = 0.6; P.hipY -= 0.3; P.knL += 0.6; P.knR += 0.6; P.thLx += 0.4; P.thRx += 0.4; } // منحني لقدّام، ماسك الجثة من تحت إبطيها
     if (this.carry) { P.shLx = P.shRx = 2.75; P.elL = P.elR = 0.55; P.shLz = P.shRz = 0.25; P.spineY = 0; }
     if (this.landT > 0) { const k = this.landT / 0.16; P.hipY -= 0.22 * k; P.knL += 0.9 * k; P.knR += 0.9 * k; P.thLx += 0.5 * k; P.thRx += 0.5 * k; }
     blendPose(h, P, dt, rate, fast);

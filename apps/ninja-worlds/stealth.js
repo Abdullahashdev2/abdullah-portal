@@ -73,7 +73,7 @@ export class Stealth {
     if (this.dragging) {
       if (this.throwBody(this.dragging)) return true;
       const lk = this.nearLocker(1.9);
-      if (lk && !lk.body) { const e = this.dragging; lk.body = e; lk.openT = 1; e.hidden = true; e.m.g.visible = false; e.st = 'sleep'; e.sleepT = 1e9; this.dragging = null; P.dragging = false; this.c.sfx.locker(); this.c.sfx.S('soft_h', 0.6); this.c.say('🗄️ خبّيته بالخزانة — محد بيلقاه.'); this.c.addCoins(5, P.pos); return true; }
+      if (lk && !lk.body) { const e = this.dragging; lk.body = e; lk.openT = 1; e.hidden = true; e.m.g.visible = false; e.st = 'sleep'; e.sleepT = 1e9; e._dH = null; e._dOk = 0; this.dragging = null; P.dragging = false; this.c.sfx.locker(); this.c.sfx.S('soft_h', 0.6); this.c.say('🗄️ خبّيته بالخزانة — محد بيلقاه.'); this.c.addCoins(5, P.pos); return true; }
       this.drop(); return true;
     }
     const e = this.c.enemies.list.find((x) => x.ship && x.alive && x.st === 'sleep' && !x.hidden && x.pos.distanceTo(P.pos) < 1.8);
@@ -146,7 +146,7 @@ export class Stealth {
     const n = this.seaEdge(); if (!n || !e) return false;
     const P = this.c.player;
     if (e === this.holding) { this.holding = null; P.holding = false; }
-    if (e === this.dragging) { this.dragging = null; P.dragging = false; }
+    if (e === this.dragging) { e._dH = null; e._dOk = 0; this.dragging = null; P.dragging = false; }
     e.st = 'thrown'; e.alive = false; e.thrownT = 0; e.cone && (e.cone.visible = false);
     const from = e.pos.clone(), to = P.pos.clone().addScaledVector(n, 5.5); to.y = -3.2;
     this.flying.push({ e, from, to, t: 0, n });
@@ -222,7 +222,7 @@ export class Stealth {
       this.c.say(`📻 (بصوتك): «استراحة ٢٠ ثانية للجميع.» — ${n} حارس وقفوا مكانهم ☕`);
     }
   }
-  drop() { if (this.dragging) { this.dragging.st = 'sleep'; this.dragging = null; } if (this.c.player) this.c.player.dragging = false; }
+  drop() { if (this.dragging) { const e = this.dragging; e.st = 'sleep'; e._dH = null; e._dOk = 0; this.dragging = null; } if (this.c.player) this.c.player.dragging = false; }
   nearLocker(r) { const P = this.c.player; let best = null, bd = r; for (const lk of this.L.lockers || []) { const d = Math.hypot(lk.front.x - P.pos.x, lk.front.z - P.pos.z); if (d < bd && Math.abs(lk.pos.y - P.pos.y) < 1) { bd = d; best = lk; } } return best; }
   enterLocker(lk) { const P = this.c.player; this.exitAim(); lk.openT = 1; P.inLocker = lk; lk.player = true; P.vel.set(0, 0, 0); P.lockerBack = P.pos.clone(); P.pos.copy(lk.front); this.c.sfx.locker(); this.c.say('🗄️ مختبئ بالخزانة — الحرّاس ما يشوفونك. اضغط ✋ تطلع.'); }
   leaveLocker(silent) { const P = this.c.player; if (!P || !P.inLocker) return; P.inLocker.openT = 1; P.inLocker.player = false; P.inLocker = null; if (!silent) this.c.sfx.locker(); if (false) this.c.sfx.tone(140, 180, 0.2, 'square', 0.08); }
@@ -384,8 +384,12 @@ export class Stealth {
     }
     // dragged body follows behind the player
     if (this.dragging) {
-      const e = this.dragging, back = new V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), tgt = P.pos.clone().addScaledVector(back, 1.15);
-      e.pos.lerp(tgt, Math.min(1, dt * 10)); e.pos.y = P.pos.y; e.yaw = P.yaw;
+      // 🫳 سحب حقيقي: البطل ماسكه من تحت إبطه وماشي لورا، والجثة «مقطورة» تلف حول يديه (مو تلحقه طايرة)
+      const e = this.dragging, f = new V(Math.sin(P.yaw), 0, Math.cos(P.yaw)), H = P.pos.clone().addScaledVector(f, 0.52);
+      if (!e._dH) { const d0 = new V(P.pos.x - e.pos.x, 0, P.pos.z - e.pos.z); if (d0.lengthSq() < 1e-4) d0.copy(f).negate(); e._dd = d0.normalize(); e._dH = H.clone(); }
+      const C = e._dH.clone().addScaledVector(e._dd, -0.85), d = new V(H.x - C.x, 0, H.z - C.z); if (d.lengthSq() > 1e-6) e._dd.copy(d.normalize()); e._dH.copy(H);
+      const tgt = H.clone().addScaledVector(e._dd, -(e._nc || 1.25)); e._dOk = Math.min(1, (e._dOk || 0) + dt * 2.5); e.pos.lerp(tgt, Math.min(1, dt * (6 + 16 * e._dOk))); e.pos.y = P.pos.y;
+      e.yaw = Math.atan2(-e._dd.x, -e._dd.z);
       if (!e.alive) this.drop();
     }
     if (P.inLocker) { P.pos.copy(P.inLocker.front); P.vel.set(0, 0, 0); }

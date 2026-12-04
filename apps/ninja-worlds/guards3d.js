@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { clone as skClone } from '../saeq-albatal/lib/utils/SkeletonUtils.js';
 import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
-import { loadRealHero, attachWorld } from './skin.js';
+import { loadRealHero, attachWorld, flatHips, rotW } from './skin.js';
+const UP = new THREE.Vector3(0, 1, 0), dA = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 const V = THREE.Vector3;
 // الأشكال: بحّار زيتي، بحّار كحلي بلحية، حارس بقلنسوة، والقبطان
@@ -49,7 +50,7 @@ function filterClips(anims) { // نشيل حركة الجسم الأفقية (ا
   const out = {};
   for (let c of anims) { c = c.clone();
     c.tracks = c.tracks.filter((t) => !(/\.position$/.test(t.name) && /^(root|armature)\b|\b(root|armature)\.position$/i.test(t.name))).map((t) => {
-      if (/\.position$/.test(t.name) && /hips|pelvis/i.test(t.name)) { t = t.clone(); const v = t.values; for (let k = 0; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; } } return t; });
+      if (/\.position$/.test(t.name) && /hips|pelvis/i.test(t.name)) { t = t.clone(); flatHips(t.values); } return t; });
     out[c.name] = c; }
   return out;
 }
@@ -85,7 +86,7 @@ export function dressGuard(e, kit, opt = {}) {
     vest.scale.set(k, k, k * 0.72); attachWorld(model, 'spine_03', vest, new V(0, -0.04 * k, 0.015 * k)); vest.castShadow = true;
   }
   inner.add(model); inner.scale.setScalar(kit.s); inner.position.copy(kit.off);
-  m.rb = {}; model.traverse((o) => { if (o.isBone) { if (o.name === 'neck_01') m.rb.neck = o; if (o.name === 'Head') m.rb.head = o; if (o.name === 'foot_l') m.rb.ftL = o; } }); // عظام حقيقية: المسكة على رقبته هو
+  m.rb = {}; model.traverse((o) => { if (o.isBone) { if (o.name === 'neck_01') m.rb.neck = o; if (o.name === 'Head') m.rb.head = o; if (o.name === 'foot_l') m.rb.ftL = o; if (o.name === 'spine_01') m.rb.sp = o; if (o.name === 'pelvis') m.rb.pel = o; if (o.name === 'spine_02') m.rb.s2 = o; if (o.name === 'spine_03') m.rb.s3 = o; if (o.name === 'upperarm_l') m.rb.uaL = o; if (o.name === 'upperarm_r') m.rb.uaR = o; } }); // عظام حقيقية: المسكة على رقبته هو
   m.g.add(wrap); m.real = wrap;
   // الهيكل القديم يختفي (يبقى يشتغل من ورا)، وأيقونات ! ? والكشاف تبقى
   m.h.root.traverse((o) => { if (o.isMesh) o.visible = false; }); m.small = null;
@@ -119,6 +120,11 @@ export function poseGuard(e, anim, dt, L) {
     a.fadeIn(name === 'Hit_Chest' ? 0.06 : 0.22).play(); if (R.cur) R.cur.fadeOut(0.22); R.cur = a; R.name = name;
   }
   R.cur.timeScale = ts; R.mixer.update(dt);
+  // 🧬 الصدر يلف أول، والحوض يلحقه (مو الجسم كله قطعة وحدة)
+  const B = e.m.rb; if (B && B.pel && B.s2 && B.s3 && dt > 0 && !['sleep', 'dragged', 'dying', 'held', 'thrown'].includes(e.st)) {
+    if (R.hy == null) R.hy = e.yaw; R.hy += dA(R.hy, e.yaw) * Math.min(1, dt * 7); let tw = dA(R.hy, e.yaw); if (Math.abs(tw) > 0.6) { R.hy = e.yaw - Math.sign(tw) * 0.6; tw = Math.sign(tw) * 0.6; }
+    if (Math.abs(tw) > 0.01) { e.m.g.updateMatrixWorld(true); rotW(B.pel, UP, -tw); rotW(B.sp, UP, tw * 0.3); rotW(B.s2, UP, tw * 0.35); rotW(B.s3, UP, tw * 0.35); }
+  } else R.hy = e.yaw;
 }
 
 // 👻 «الهائمون»: نفس الإنسان الواقعي بس شفاف مزرق، وعيونه فراغ أسود، ويمشي بحركات حقيقية
