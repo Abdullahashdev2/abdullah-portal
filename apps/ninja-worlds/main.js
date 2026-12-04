@@ -28,7 +28,7 @@ const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 /* ---------------- save ---------------- */
 const SKEY = 'ninja_worlds_v1';
 // 🔑 كلمات السر: للجلسة بس — ما تنحفظ أبداً، فأي دخول جديد يرجع اللعبة طبيعية
-const CHEAT = { on: false, speed: 1, used: [] };
+const CHEAT = { on: false, speed: 1, fly: false, used: [] };
 let SAVE = { done: {}, shards: [], falls: 0, best: {}, stars: {} };
 try { Object.assign(SAVE, JSON.parse(localStorage.getItem(SKEY)) || {}); } catch (e) {}
 function persist() {
@@ -192,6 +192,7 @@ const G = {
   scene, sfx,
   get level() { return level; },
   get enemies() { return enemies; },
+  get player() { return player; },
   fx: { emit: (p, o) => sparks.emit(p, o) },
   shake: (a) => { shakeAmt = Math.max(shakeAmt, a); if (a > 0.25 && navigator.vibrate) try { navigator.vibrate(30); } catch (e) {} },
   hitstop: (t) => { stopT = Math.max(stopT, t); },
@@ -612,9 +613,16 @@ $('#pCtl').onclick = () => $('#ctlSheet').classList.add('on');
   const CODES = {
     'برق': ['⚡ وضع البرق: سرعة خيالية!', () => { CHEAT.speed = 1.7; }],
     'flash': ['⚡ وضع البرق: سرعة خيالية!', () => { CHEAT.speed = 1.7; }],
+    'طير': ['🕊️ تطير! اضغط القفز مطوّل وأنت بالهوا، وإذا تركته تنزل بهدوء', () => { CHEAT.fly = true; }],
+    'fly': ['🕊️ تطير! اضغط القفز مطوّل وأنت بالهوا، وإذا تركته تنزل بهدوء', () => { CHEAT.fly = true; }],
+    'سيارة': ['🚗 نزلت لك سيارة قدامك — قرّب منها واضغط ✋ عشان تركب', () => spawnCheatCar()],
+    'سياره': ['🚗 نزلت لك سيارة قدامك — قرّب منها واضغط ✋ عشان تركب', () => spawnCheatCar()],
+    'car': ['🚗 نزلت لك سيارة قدامك — قرّب منها واضغط ✋ عشان تركب', () => spawnCheatCar()],
   };
+  const dropCheatCar = () => { for (const c of cars.list.filter((c) => c.cheat)) { if (cars.driving === c) cars.exit(player); c.g.removeFromParent(); cars.list = cars.list.filter((o) => o !== c); } };
+  const spawnCheatCar = () => { if (player.driving) return; dropCheatCar(); const y = player.yaw, c = cars.spawn({ x: player.pos.x + Math.sin(y) * 3.2, y: player.pos.y, z: player.pos.z + Math.cos(y) * 3.2, yaw: y, kind: 'sport', color: 0xdc2626, free: true }); c.cheat = true; };
   const msg = (t, c) => { const m = $('#codeMsg'); m.textContent = t; m.style.color = c; };
-  const off = () => { CHEAT.on = false; CHEAT.speed = 1; CHEAT.used = []; document.body.classList.remove('cheat'); };
+  const off = () => { dropCheatCar(); CHEAT.on = false; CHEAT.speed = 1; CHEAT.fly = false; CHEAT.used = []; document.body.classList.remove('cheat'); };
   const tryCode = () => { const v = $('#codeIn').value.trim().toLowerCase().replace(/[\u064B-\u0652]/g, ''); const c = CODES[v];
     if (!c) { msg('❌ كلمة سر غلط', '#fca5a5'); return; }
     c[1](); CHEAT.on = true; if (!CHEAT.used.includes(v)) CHEAT.used.push(v); document.body.classList.add('cheat'); msg(c[0] + ' — والعالم صار أصعب 😈', '#fde68a'); $('#codeIn').value = ''; say(c[0] + ' 😈 صعوبة فائقة: الأعداء أسرع ويشوفون أبعد وضربتهم ضعف'); };
@@ -756,7 +764,7 @@ function touchLabels() {
   if (!swim) setBtn('rollBtn', aim ? lab('back', 'رجوع') : hold ? lab('shove', 'دفّه') : hang ? lab('none', '—') : player.state === 'hang' ? lab('back', 'نزول') : lab(G.upg.dash ? 'dash' : 'roll', 'تدحرج'));
   // 💡 الأزرار اللي تقدر تستخدمها الحين تضوي — واللي ما لها فايدة الحين تطفى
   const P = player.pos, near = (q, r) => q && Math.hypot(q.x - P.x, q.z - P.z) < r && Math.abs(q.y - P.y) < 1.4;
-  const actOK = player.driving || aim || hold || player.state === 'hug' || !!player.carry || player.inLocker || !!stealth.dragging
+  const actOK = player.driving || (cars.list.length && cars.list.some((c) => c.cheat && Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 4)) || aim || hold || player.state === 'hug' || !!player.carry || player.inLocker || !!stealth.dragging
     || (cfg && cfg.city && !!cars.nearest(P, 3.3)) || !!nearItem()
     || (level.panels || []).some((x) => !x.done && near(x.front, 1.5)) || (level.keypads || []).some((x) => !x.open && near(x.front, 1.4)) || (level.notes || []).some((x) => x.pos.distanceTo(P) < 1.8) || !!nearUsable()
     || (stealth.on && (enemies.list.some((x) => x.ship && x.alive && x.st === 'sleep' && !x.hidden && x.pos.distanceTo(P) < 1.8) || !!(stealth.nearLocker && stealth.nearLocker(1.4))));
@@ -820,6 +828,10 @@ function makeSenseMark() {
 }
 function interact() {
   if (G.other.tryRift(player)) return;
+  if (!(cfg && cfg.city) && cars.list.length) { // 🚗 سيارة كلمة السر تشتغل بكل العوالم
+    if (player.driving) { cars.exit(player); sfx.tone(140, 90, 0.2, 'triangle', 0.08); return; }
+    const c = cars.nearest(player.pos, 4); if (c && c.cheat && !player.carry) { cars.enter(c, player); say('🚗 العصا: فوق = بنزين، تحت = فرامل/رجوع • ✋ = تنزل'); return; }
+  }
   if (cfg && cfg.battle) { G.charge.tryRage(player); return; }
   if (cfg && cfg.city) {
     if (player.driving) { cars.exit(player); sfx.tone(140, 90, 0.2, 'triangle', 0.08); return; }
@@ -1356,7 +1368,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 /* ---------------- debug / test hooks ---------------- */
-window.__G = { scene, renderer, sfx, cam, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
+window.__G = { scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
   get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id) => loadWorld(id, null), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },

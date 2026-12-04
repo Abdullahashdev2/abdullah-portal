@@ -144,6 +144,9 @@ export class Player {
     if (this.prone && (inp.jumpP || inp.rollP || (inp.atkP && !this.aiming) || this.state !== 'ground' || this.carry || this.holding || this.dragging)) { if (this.state === 'ground') { inp.jumpP = inp.rollP = false; if (!this.aiming) inp.atkP = false; } this.prone = false; this.jumpBuf = 0; this.g.sfx.S && this.g.sfx.S('cloth', 0.4); } // تقوم
     if (inp.spP && this.battle && !this.carry && (this.state === 'ground' || this.state === 'air')) { inp.spP = false; this.startCharge(0); }
     if (inp.spP && !this.carry && (this.state === 'ground' || this.state === 'air' || this.state === 'attack')) this.startSpin();
+    if (this.g.cheat && this.g.cheat.fly && this.state === 'air') { // 🕊️ كلمة «طير»: اضغط القفز مطوّل وتطير، وإذا تركته تنزل بهدوء
+      if (inp.jumpH) this.vel.y = Math.min(8, this.vel.y + (C.grav + 16) * dt); else if (this.vel.y < -4) this.vel.y = -4;
+    }
     switch (this.state) {
       case 'ground': case 'air': this.locomotion(dt, inp); break;
       case 'wallrun': this.wallRun(dt); break;

@@ -69,11 +69,15 @@ export class Cars {
   clear() { this.stopEngine(); for (const c of this.list) c.g.removeFromParent(); for (const r of this.runners) r.m.removeFromParent(); this.list = []; this.runners = []; this.driving = null; }
   spawn(o) {
     const kind = o.kind || BODY_KINDS[(this.list.length * 3 + 1) % BODY_KINDS.length], color = o.color ?? COLORS[this.list.length % COLORS.length], m = buildCar(color, kind);
-    m.g.position.set(o.x, 0, o.z); this.g.scene.add(m.g);
-    const c = { ...m, kind: o.kind || 'car', pos: m.g.position, yaw: o.yaw || 0, speed: 0, vy: 0, air: false, steer: 0, path: o.path || null, pi: o.pi || 0, driver: !!o.path, color, nitro: 1, spin: 0, cool: 0 };
+    m.g.position.set(o.x, o.y || 0, o.z); this.g.scene.add(m.g);
+    const c = { ...m, free: !!o.free, kind: o.kind || 'car', pos: m.g.position, yaw: o.yaw || 0, speed: 0, vy: 0, air: false, steer: 0, path: o.path || null, pi: o.pi || 0, driver: !!o.path, color, nitro: 1, spin: 0, cool: 0 };
     if (c.path) { const p = c.path[c.pi % c.path.length]; c.pos.set(p[0], 0, p[1]); }
     this.list.push(c); return c;
   }
+  // 🚗 سيارة كلمة السر: تمشي على أي أرض (سطوح ومنصّات) وتطيح من الحافة
+  groundUnder(c) { let g = this.g.level.cfg.city ? 0 : -1e9;
+    for (const b of this.g.level.nearR(c.pos.x, c.pos.z, 3)) { if (!b.active || c.pos.x < b.min.x || c.pos.x > b.max.x || c.pos.z < b.min.z || c.pos.z > b.max.z) continue; if (b.max.y <= c.pos.y + 0.7 && b.max.y > g) g = b.max.y; }
+    return g; }
   nearest(p, r = 3.2) { let best = null, bd = r; for (const c of this.list) { const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); if (d < bd && Math.abs(c.pos.y - p.y) < 2) { bd = d; best = c; } } return best; }
   enter(c, player) {
     if (c.driver) { // سحب السائق
@@ -166,7 +170,9 @@ export class Cars {
       if (!c.air) for (const r of this.g.level.ramps || []) {
         if (c.pos.x > r.x0 && c.pos.x < r.x1 && c.pos.z > r.z0 && c.pos.z < r.z1 && (fx * r.dx + fz * r.dz) * c.speed > 14) { c.air = true; c.vy = Math.abs(c.speed) * 0.6; this.g.sfx.noise(0.3, 500, 0.8, 0.12, 'bandpass'); if (c === this.driving) this.g.say && !this.g.level._rampTip && (this.g.level._rampTip = true, this.g.say('🛫 طيران! دوّر الشظايا المعلّقة فوق المنحدرات')); }
       }
-      if (c.air) { c.vy -= 24 * dt; c.pos.y += c.vy * dt; if (c.pos.y <= 0) { c.pos.y = 0; c.air = false; this.crash(c, Math.min(30, -c.vy * 1.5)); c.vy = 0; } }
+      let gy = 0; if (c.free) { gy = this.groundUnder(c); if (!c.air) { if (gy < c.pos.y - 0.3) { c.air = true; c.vy = 0; } else c.pos.y = Math.max(c.pos.y, gy); } }
+      if (c.free && c.pos.y < this.g.level.cfg.killY) { if (c === this.driving) this.exit(this.g.player); c.g.removeFromParent(); this.list = this.list.filter((o) => o !== c); continue; }
+      if (c.air) { c.vy -= 24 * dt; c.pos.y += c.vy * dt; if (c.pos.y <= gy) { c.pos.y = gy; c.air = false; this.crash(c, Math.min(30, -c.vy * 1.5)); c.vy = 0; } }
       this.collide(c);
       // شكل: دوران العجلات + ميلان
       c.g.rotation.y = c.yaw; const roll = c.wheels; for (const w of roll) w.rotation.x += c.speed * dt / 0.38;
