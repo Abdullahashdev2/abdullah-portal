@@ -5,6 +5,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 900, height: 450 } }); const errs = []; let fail = 0;
   p.on('pageerror', (e) => errs.push(e.message));
+  if (process.env.NW_PREFS) await p.addInitScript((v) => localStorage.setItem('nw_btns', v), process.env.NW_PREFS); // مثال: NW_PREFS='{"body":1.4,"head":1.32}'
   await p.goto('http://localhost:8080/apps/ninja-worlds/'); await p.waitForTimeout(4000);
   await p.evaluate(() => { __G.start(); __G.pickChar('masoub'); });
   for (let i = 0; i < 40; i++) { if (await p.evaluate(() => __G.skin && __G.skin.active && !!__G.skin.bn)) break; await p.waitForTimeout(500); }

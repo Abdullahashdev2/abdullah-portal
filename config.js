@@ -35,6 +35,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "worlds-hero-size",
+      date: "2026-12-04",
+      app: "ninja-worlds",
+      title: "📏 «عالم العوالم»: اختار حجم بطلك",
+      items: [
+        "وقّف اللعبة ← «🎮 التحكم والشاشة» ← «📏 حجم البطل»: أصغر، طبيعي، أكبر شوي، كبير، عملاق",
+        "وقت التعلّق والتسلّق والسحب يرجع لحجمه الطبيعي بنعومة، عشان يديه تمسك الحافة بالضبط",
+        "إصلاح: الكاميرا أحياناً كانت تطير بعيد أول ما تبدأ",
+      ],
+    },
+    {
       id: "worlds-char-size",
       date: "2026-12-04",
       app: "ninja-worlds",
@@ -1057,7 +1068,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "10.4",
+      version: "10.5",
       leaderboard: { unit: "💎" },
     },
     {

@@ -996,7 +996,7 @@ function underRoof() {
 }
 function updateCamera(dt) {
   if (stealth.camera(dt, cam)) { if (shakeAmt > 0) { camera.position.x += (Math.random() - 0.5) * shakeAmt * 0.3; shakeAmt = Math.max(0, shakeAmt - dt * 1.6); } return; }
-  const p = player.pos, tgt = new V(p.x, p.y + 1.5, p.z);
+  const p = player.pos, tgt = new V(p.x, p.y + 1.5 * ((skin && skin.active ? skin.es : hero && hero.bs) || 1), p.z);
   if (player.state === 'hug' && player.hug) {
     // كاميرا الالتصاق: قدّام البطل تشوف الجدار ووجهه — ولما يطل، تنتقل فوق كتفه وتشوف ورا الزاوية
     const H = player.hug, n = H.n, pk = H.peek, e = H.edge || 0;
@@ -1032,6 +1032,7 @@ function updateCamera(dt) {
   let want = cam.want; const side = new V(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)).multiplyScalar(0.32);
   for (const o of [0, 1, -1]) { const from = o ? cam.target.clone().addScaledVector(side, o) : cam.target; ray.set(from, dir); ray.far = cam.want + 0.4; const hits = ray.intersectObjects(level.camMeshes, false); if (hits.length) want = Math.min(want, Math.max(1.3, hits[0].distance - (o ? 0.5 : 0.35))); }
   cam.dist += (want - cam.dist) * (1 - Math.exp(-dt * (want < cam.dist ? 25 : 4)));
+  if (!(cam.dist >= 0.5 && cam.dist <= 30)) cam.dist = want; // 🛡️ أمان: الكاميرا ما تطير بعيد
   camera.position.copy(cam.target).addScaledVector(dir, cam.dist);
   if (shakeAmt > 0) { camera.position.x += (Math.random() - 0.5) * shakeAmt; camera.position.y += (Math.random() - 0.5) * shakeAmt; shakeAmt = Math.max(0, shakeAmt - dt * 1.6); }
   camera.lookAt(cam.target);
@@ -1299,14 +1300,18 @@ applyQuality(qLevel);
 setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { const L = $('#loader'); L.classList.add('out'); setTimeout(() => L.classList.remove('on', 'out', 'boot'), 460); })), 200);
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = Math.min(0.1, (now - last) / 1000); last = now; qTick(dt);
+  let dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // ما نسمح بوقت سالب (كان يطيّر الكاميرا بعيد) last = now; qTick(dt);
   if (!paused && started && !manual) simulate(dt);
   else if (!started) {
     // title: slow orbit around the plaza
     tNow += dt; cam.yaw += dt * 0.08; level.update(dt, player);
   }
   menuPoll(dt); player.animate(dt); animateNpc(dt);
-  if (skin && skin.active) { skin.headS = VIS.head; skin.update(dt, player); }
+  if (skin && skin.active) { skin.headS = VIS.head; skin.bodyS = VIS.body; skin.update(dt, player); }
+  else if (hero && player) { // 📏 حجم البطل للشخصيات المرسومة — يرجع طبيعي وقت التعلّق والتسلّق والسحب
+    const exact = player.state === 'hang' || player.state === 'climb' || player.state === 'wallup' || player.state === 'swing' || player.dragging;
+    const w = exact ? 1 : VIS.body; hero.bs = hero.bs || 1; hero.bs += (w - hero.bs) * Math.min(1, dt * 8); if (Math.abs(hero.bs - w) < 1e-3) hero.bs = w;
+    if (hero.body.scale.x !== hero.bs) hero.body.scale.setScalar(hero.bs); }
   handIK(); // بعد حركات الموديل: الكفوف توصل للرقبة/الوجه فعلاً scarf.mesh.visible = !(skin && skin.active) && !hero.spy;
   if (stealth.aiming || player.inLocker) { hero.root.visible = false; scarf.mesh.visible = false; trail.mesh.visible = false; }
   if (player.driving) { hero.root.visible = false; scarf.mesh.visible = false; trail.mesh.visible = false; }

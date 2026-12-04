@@ -111,7 +111,7 @@ export function blendPose(h, target, dt, rate = 14, fast) {
   applyPose(h, c);
 }
 export function applyPose(h, p) {
-  h.body.position.y = 0.55 + p.hipY;
+  h.body.position.y = (0.55 + p.hipY) * (h.bs || 1); // 📏 حجم البطل
   h.body.rotation.set(p.rootPitch, 0, p.rootRoll);
   h.hips.rotation.set(p.hipX, p.hipYaw, 0);
   h.spine.rotation.set(p.spineX, p.spineY, 0);

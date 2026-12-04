@@ -311,6 +311,10 @@ export class Skin {
     else this.touch.forEach((b, i) => b.quaternion.copy(this.saved[i]));
     this.mixer.update(dt);
     this.touch.forEach((b, i) => this.saved[i].copy(b.quaternion));
+    { // 📏 حجم البطل من الإعدادات — يرجع طبيعي وقت التعلّق والتسلّق والسحب عشان اليدين تمسك الحافة أو الجثة بالضبط
+      const exact = P.state === 'hang' || P.state === 'climb' || P.state === 'wallup' || P.state === 'swing' || P.dragging;
+      const want = exact ? 1 : (this.bodyS || 1); this.es = this.es || 1; this.es += (want - this.es) * Math.min(1, dt * 8);
+      if (Math.abs(this.es - want) < 1e-3) this.es = want; if (this.wrap.scale.x !== this.es) this.wrap.scale.setScalar(this.es); }
     if (this.bn.Head) { const h = this.headS || 1; if (this.bn.Head.scale.x !== h) this.bn.Head.scale.setScalar(h); } // 🙂 حجم الراس من الإعدادات
     this.wrap.updateMatrixWorld(true);
     this.layer(dt, P);
