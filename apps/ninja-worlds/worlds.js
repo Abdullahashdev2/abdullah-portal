@@ -628,6 +628,25 @@ export function w7(K, L, S) {
   G(0, 4, 148, [[0, 148], [0, 122]], corr(4)); G(6, 4, 125, [[6, 125], [9, 125]], { x0: 2, x1: 11.5, z0: 120.5, z1: 129.5 });
   G(0, 8, 130, [[0, 122], [0, 148]], corr(8)); G(-6, 8, 127, [[-9, 124], [-4, 128]], { x0: -11.5, x1: -2, z0: 120.5, z1: 129.5 });
   K.keycard({ x: -10, y: 8, z: 122, name: 'بطاقة الجسر' }); sh(8, -10.5, 8.8, 128.5); K.ammo('a5', 10, 4.5, 146, 'pistol');
+  // 🧩 لغز ساعة القبطان: الساعة بغرفة القبطان واقفة على ٣:١٧ (نفس لغز «الجانب الآخر») — والخزنة تحت بالدور الأول تفتح بهالوقت
+  { const solved = !!(S.stars && S.stars.w7 && S.stars.w7[1]);
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.translate(128, 128);
+    g.fillStyle = '#f5ecd7'; g.beginPath(); g.arc(0, 0, 120, 0, 7); g.fill(); g.lineWidth = 10; g.strokeStyle = '#7c5a2e'; g.stroke();
+    g.fillStyle = '#2b2116'; g.font = 'bold 34px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let i = 1; i <= 12; i++) { const a = i / 12 * Math.PI * 2 - Math.PI / 2; g.fillText(String(i), Math.cos(a) * 92, Math.sin(a) * 92); }
+    for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; g.fillRect(Math.cos(a) * 110 - 1.5, Math.sin(a) * 110 - 1.5, 3, 3); }
+    const hand = (ang, len, w, col) => { g.save(); g.rotate(ang); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 12); g.lineTo(0, -len); g.stroke(); g.restore(); };
+    hand((3 + 17 / 60) / 12 * Math.PI * 2, 55, 9, '#1f1a14'); hand(17 / 60 * Math.PI * 2, 88, 5, '#1f1a14');
+    g.fillStyle = '#b91c1c'; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.fill();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const clock = new THREE.Mesh(new THREE.CircleGeometry(0.55, 32), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 })); clock.material.userData.own = true;
+    clock.position.set(-11.35, 10.2, 126); clock.rotation.y = Math.PI / 2; L.add(clock);
+    K.note({ x: -4.5, y: 8, z: 127.5, title: 'دفتر القبطان', text: 'كل شي وقف بنفس اللحظة… حتى ساعتي اللي فوق المكتب. خبّيت أغلى شي بخزنة الدور الأول، ورقمها هو الوقت اللي وقف فيه كل شي: الساعة بعدين الدقايق (٤ أرقام).' });
+    const cage = K.cage({ x: -6, y: 4, z: 147, r: 0.9, h: 2.4 }); K.puzzleStar({ x: -6, y: 4, z: 147, id: 'w7-clock', got: solved });
+    const box = K.wall({ x: -10.6, y: 5.2, z: 147, w: 0.9, d: 1.2, h: 1.2, m: 'metal' });
+    const kp = K.keypad({ x: -10.0, y: 4, z: 147, rot: Math.PI / 2, code: '0317', label: 'خزنة القبطان', onOpen: () => { cage.open(); L.shake(0.3); L.sfx('gate'); L.say('✨ ٠٣:١٧… الخزنة انفتحت والقفص نزل — خذ النجمة ⭐ (ليش هالوقت بالذات؟ 🤔)'); } });
+    if (solved) { kp.open = true; cage.open(true); }
+    K.trigger({ x: -6, z: 145, y: 4, r: 2.5, text: '🧩 خزنة القبطان 🔢 — رقمها مكتوب بمكان ثاني بالمبنى… فتّش غرفة القبطان فوق 🕰️' }); }
   K.trigger({ x: -7, z: 125, y: 8, r: 2.5, text: '🧑‍✈️ غرفة القبطان! «بطاقة الجسر» على المكتب — بعدها اطلع للسطح من الدرج الخلفي.' });
   // exterior stairs at the back of the block
   K.stairs({ x: -10, z: 152, w: 2.4, y0: 0, y1: 4, dir: '+x' }); K.slab({ x0: -4.12, x1: -1, z0: 150.8, z1: 153.2, y: 4, h: 0.3 });
@@ -1085,6 +1104,30 @@ export function w12(K, L, S) {
   // سياج واطي حول كل قاعدة (ثابت = يندمج)
   for (const b of L.battle.bases) { const g = new THREE.Group(); g.userData.batchable = true; L.add(g); for (let k = 0; k < 22; k++) { if (k % 11 === 0) continue; const a = k / 22 * Math.PI * 2, p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.4, 5), woodM); p.position.set(b.x + Math.cos(a) * (b.r + 0.6), 0.7, b.z + Math.sin(a) * (b.r + 0.6)); p.castShadow = true; g.add(p); } }
   K.checkpoint(0, 0, -100, 0);
+  // 🧩 لغز الميزان (معبد صغير جنب المعسكر): الكفّة اليمين فيها حجر وزنه ١٢ — حط ✋ جِرار على الكفّة اليسار لين يتوازن
+  { const solved = !!(S.stars && S.stars.w12 && S.stars.w12[1]), X = -16, Z = -86, R = 12, W = [1, 2, 4, 5, 7];
+    const stoneF = new THREE.Mesh(new THREE.BoxGeometry(11, 0.12, 9), stoneM); stoneF.position.set(X, 0.06, Z + 1); stoneF.receiveShadow = true; L.add(stoneF);
+    const dyn = (m) => { m.userData.dyn = true; m.castShadow = true; L.add(m); return m; };
+    dyn(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.25, 2.4, 8), woodM)).position.set(X, 1.2, Z);
+    const beam = dyn(new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 0.2), woodM)); beam.position.set(X, 2.4, Z);
+    const goldM = new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.7, roughness: 0.35 }); goldM.userData.own = true;
+    const pans = [-1, 1].map(() => dyn(new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.6, 0.12, 16), goldM)));
+    const rock = dyn(new THREE.Mesh(new THREE.DodecahedronGeometry(0.42), stoneM)); const rl = textSprite('١٢', { size: 40, scale: 0.4, glow: '#fde68a' }); rl.userData.dyn = true; L.add(rl);
+    const cage = K.cage({ x: X, y: 0, z: Z - 3.2, r: 0.9, h: 2.4 }); K.puzzleStar({ x: X, y: 0, z: Z - 3.2, id: 'w12-scale', got: solved });
+    const jarM = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.7 }); jarM.userData.own = true;
+    let done = solved, tilt = 0;
+    const jars = W.map((w, i) => { const m = dyn(new THREE.Mesh(new THREE.CylinderGeometry(0.12 + w * 0.02, 0.1 + w * 0.015, 0.3 + w * 0.04, 10), jarM)); const lab = textSprite(String(w), { size: 40, scale: 0.32, glow: '#fde68a' }); lab.userData.dyn = true; L.add(lab);
+      const home = new V(X - 4 + i * 2, 0.15 + w * 0.02, Z + 4); const J = { w, m, lab, home, on: false };
+      J.u = K.usable({ pos: home.clone().setY(0), r: 1.3, label: 'حط/شيل الجرّة ⚖️', use: () => { if (done) return; J.on = !J.on; L.sfx('knock'); J.u.pos.copy(J.on ? new V(X - 2, 0, Z + 1.2) : home.clone().setY(0));
+        const sum = jars.filter((j) => j.on).reduce((a, j) => a + j.w, 0); if (sum === R) { done = true; setTimeout(() => { cage.open(); L.shake(0.4); L.sfx('gate'); L.say('✨ الميزان توازن! ' + jars.filter((j) => j.on).map((j) => j.w).join(' + ') + ' = ١٢ — القفص نزل، خذ النجمة ⭐'); }, 900); } } });
+      return J; });
+    // الجرار اللي على الكفّة تنحسب من مكانها، فخلي «حط/شيل» يشتغل من مكانين: عند الرف وعند الكفّة
+    if (solved) { jars[3].on = jars[4].on = true; cage.open(true); }
+    L.anim.push((dt) => { const sum = jars.filter((j) => j.on).reduce((a, j) => a + j.w, 0); const want = Math.max(-0.32, Math.min(0.32, (R - sum) * 0.035)); tilt += (want - tilt) * Math.min(1, dt * 3); beam.rotation.z = tilt;
+      const ends = [-1, 1].map((s) => new V(X + s * 2.1 * Math.cos(tilt), 2.4 + s * 2.1 * Math.sin(tilt) - 0.9, Z));
+      pans.forEach((p, i) => p.position.copy(ends[i])); rock.position.copy(ends[1]).add(new V(0, 0.45, 0)); rl.position.copy(ends[1]).add(new V(0, 1.15, 0));
+      let k = 0; for (const j of jars) { if (j.on) { const a = k++ * 1.26; j.m.position.copy(ends[0]).add(new V(Math.cos(a) * 0.4, 0.25, Math.sin(a) * 0.4)); } else j.m.position.copy(j.home); j.lab.position.copy(j.m.position).add(new V(0, 0.55, 0)); } });
+    K.trigger({ x: X, z: Z + 2, r: 4, text: '🧩 لغز الميزان ⚖️: الحجر وزنه ١٢. حط ✋ جِرار على الكفّة الثانية لين يتوازن الميزان بالضبط — فيه أكثر من حل!' }); }
   K.portal({ x: 0, y: 0, z: -127, rot: 0, to: 'hub', label: 'رجوع لساحة البوابات 🌀', color: 0xffd166 });
   K.trigger({ x: 0, z: -100, r: 6, text: '⚔️ ميدان الألف سيف! ٣ قواعد للعدو 🟥: ادخلها واقتل جنودها لين يطلع حارس البوابة الذهبي، اهزمه وتصير القاعدة لنا 🚩. وانتبه: العدو يهجم على قواعدنا 🟦 كل شوي' });
   return cfg;

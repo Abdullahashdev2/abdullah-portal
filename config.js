@@ -35,6 +35,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "worlds-puzzles-43c",
+      date: "2026-12-04",
+      app: "ninja-worlds",
+      title: "🧩 «عالم العوالم»: لغز السفينة ولغز الألف سيف",
+      items: [
+        "🕰️ سفينة العاصفة: خزنة القبطان، رقمها مخبّى بساعة واقفة على وقت غريب…",
+        "⚖️ ميدان الألف سيف: لغز الميزان، وازن حجر الـ١٢ بالجِرار (فيه أكثر من حل)",
+        "صار فيه ٩ ألغاز بـ٩ عوالم ⭐",
+      ],
+    },
+    {
       id: "worlds-puzzles-43b",
       date: "2026-12-04",
       app: "ninja-worlds",
@@ -966,7 +977,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "9.6",
+      version: "9.7",
       leaderboard: { unit: "💎" },
     },
     {
