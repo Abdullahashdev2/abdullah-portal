@@ -726,6 +726,68 @@ export function makeKit(L) {
     L.anim.push((dt, t) => { m.rotation.y += dt * 1.8; m.position.y = y + 1.3 + Math.sin(t * 2) * 0.12; });
     return P;
   };
+  // 🔔 جرس على عمود: يرن بنغمته ويضوي (لغز الذاكرة)
+  K.bell = ({ x, y, z, color, name, onUse }) => {
+    const g = new THREE.Group(); g.position.set(x, y, z); L.add(g); g.userData.dyn = true;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 2.4, 8), mat('dark')); post.position.y = 1.2; post.castShadow = true; g.add(post);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.1), mat('dark')); arm.position.set(0.35, 2.35, 0); g.add(arm);
+    const bm = own(new THREE.MeshStandardMaterial({ color, metalness: 0.75, roughness: 0.3, emissive: color, emissiveIntensity: 0 }));
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.38, 0.55, 14, 1, true), bm); bell.material.side = THREE.DoubleSide; bell.position.set(0.65, 2.0, 0); bell.castShadow = true; g.add(bell);
+    const gl = glowSprite(color, 2.2, 0); gl.position.set(0.65, 2.0, 0); g.add(gl);
+    const lab = textSprite(name, { size: 34, scale: 0.34, glow: '#fde68a' }); lab.position.set(0.3, 2.9, 0); g.add(lab);
+    let t = 0; L.anim.push((dt) => { if (t > 0) { t = Math.max(0, t - dt); bell.rotation.z = Math.sin(t * 30) * t * 0.6; bm.emissiveIntensity = t * 2; gl.material.opacity = Math.min(0.9, t * 2); } });
+    const B = { name, ring() { t = 0.6; }, pos: new V(x, y, z) };
+    K.usable({ pos: B.pos, r: 1.4, label: 'اضرب الجرس 🔔', use: () => onUse && onUse(B) });
+    return B;
+  };
+  // 🪞 مراية تدور ٩٠ درجة لما تضغطها — تعكس شعاع الضوء ('/' أو '\')
+  K.mirror = ({ x, y, z, dir = '/', onUse }) => {
+    const g = new THREE.Group(); g.position.set(x, y, z); L.add(g); g.userData.dyn = true;
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.6, 10), mat('marble')); ped.position.y = 0.3; ped.castShadow = true; g.add(ped);
+    const pane = new THREE.Group(); pane.position.y = 1.35; g.add(pane);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 0.1), own(new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.6, roughness: 0.4 }))); fr.castShadow = true; pane.add(fr);
+    const gl = own(new THREE.MeshStandardMaterial({ color: 0xe0f2fe, metalness: 1, roughness: 0.05, emissive: 0x7dd3fc, emissiveIntensity: 0.25 }));
+    for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.12), gl); f.position.z = s * 0.056; if (s < 0) f.rotation.y = Math.PI; pane.add(f); }
+    let want = 0, cur = 0;
+    const M = { x, z, dir, set(d, instant) { M.dir = d; want = d === '/' ? -Math.PI / 4 : Math.PI / 4; if (instant) cur = want; } };
+    M.set(dir, true); L.anim.push((dt) => { cur += (want - cur) * Math.min(1, dt * 10); pane.rotation.y = cur; });
+    K.usable({ pos: new V(x, y, z), r: 1.5, label: 'دوّر المراية 🪞', use: () => onUse && onUse(M) });
+    return M;
+  };
+  // 🌞 شعاع ضوء يمشي على خطوط مستقيمة وينعكس على المرايا — يرجّع وين وصل
+  K.beam = ({ y, src, dir, mirrors, target, maxLen = 14 }) => {
+    const segs = [], bm = own(new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 })), geo = new THREE.BoxGeometry(1, 1, 1);
+    for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(geo, bm); m.visible = false; m.userData.dyn = true; L.add(m); segs.push(m); }
+    const tip = glowSprite(0xfde047, 1.6, 0.9); tip.userData.dyn = true; L.add(tip);
+    return { trace() {
+      let px = src[0], pz = src[1], dx = dir[0], dz = dir[1], n = 0, hit = false; const used = new Set();
+      while (n < segs.length) {
+        let best = null, bd = maxLen;
+        for (const m of mirrors) { if (used.has(m)) continue; const rx = m.x - px, rz = m.z - pz, along = rx * dx + rz * dz, side = Math.abs(rx * dz - rz * dx); if (along > 0.3 && side < 0.35 && along < bd) { bd = along; best = m; } }
+        const tx = target[0] - px, tz = target[1] - pz, ta = tx * dx + tz * dz; if (ta > 0.3 && Math.abs(tx * dz - tz * dx) < 0.45 && ta < bd) { bd = ta; best = null; hit = true; }
+        const s = segs[n++]; s.visible = true; s.scale.set(0.09, 0.09, bd); s.position.set(px + dx * bd / 2, y, pz + dz * bd / 2); s.rotation.set(0, Math.atan2(dx, dz), 0);
+        px += dx * bd; pz += dz * bd; if (!best) break; used.add(best);
+        [dx, dz] = best.dir === '/' ? [dz, dx] : [-dz, -dx];
+      }
+      for (let i = n; i < segs.length; i++) segs[i].visible = false; tip.position.set(px, y, pz); return hit;
+    } };
+  };
+  // 🗿 تمثال حارس يدور ٩٠ درجة كل ما تضغطه — يده تأشّر للي قدامه
+  K.statue = ({ x, y, z, face = 0, onUse }) => {
+    const g = new THREE.Group(); g.position.set(x, y, z); L.add(g); g.userData.dyn = true; const st = mat('marble');
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1, 0.4, 1), mat('dark')); base.position.y = 0.2; g.add(base);
+    const body = new THREE.Group(); g.add(body);
+    const add = (geo, px, py, pz, m = st) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.castShadow = true; body.add(o); return o; };
+    add(new THREE.CylinderGeometry(0.28, 0.36, 1.5, 10), 0, 1.15, 0); add(new THREE.SphereGeometry(0.24, 12, 10), 0, 2.1, 0);
+    const eye = own(new THREE.MeshBasicMaterial({ color: 0x93c5fd })); add(new THREE.SphereGeometry(0.04, 6, 4), -0.08, 2.14, 0.21, eye); add(new THREE.SphereGeometry(0.04, 6, 4), 0.08, 2.14, 0.21, eye);
+    const arm = add(new THREE.BoxGeometry(0.14, 0.14, 0.8), 0.3, 1.7, 0.35); arm.rotation.x = -0.15;
+    add(new THREE.ConeGeometry(0.3, 0.5, 4), 0, 2.45, 0);
+    let want = face * Math.PI / 2, cur = want;
+    const T = { face, turn() { T.face = (T.face + 1) % 4; want += Math.PI / 2; } , eye };
+    L.anim.push((dt) => { cur += (want - cur) * Math.min(1, dt * 8); body.rotation.y = cur; });
+    K.usable({ pos: new V(x, y, z), r: 1.5, label: 'دوّر التمثال 🗿', use: () => onUse && onUse(T) });
+    return T;
+  };
   K.note = ({ x, y, z, text, title = 'ورقة' }) => { // ورقة/لوح مكتوب — اقرأه
     L.notes = L.notes || [];
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.6), own(new THREE.MeshBasicMaterial({ color: 0xfef3c7, side: THREE.DoubleSide }))); p.position.set(x, y + 1.2, z); p.rotation.y = Math.random() * 6; L.add(p);

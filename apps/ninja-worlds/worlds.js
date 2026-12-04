@@ -166,6 +166,25 @@ export function w2(K, L, S) {
   K.crystal({ x: 4.5, y: 0, z: 8.5, color: 0xc084fc, light: true });
   K.trigger({ x: 0, z: 0, r: 3, text: 'الجزر السماوية 🌌 — الصخور هنا تتحرك. انتظر اللحظة الصح واقفز!' });
   sh(1, -5, 0.8, 9.2);
+  // 🧩 لغز الأجراس (ذاكرة): اضغط حجر البداية، اسمع الأجراس وشوفها، وعيد نفس الترتيب — ٣ جولات تطول
+  K.plat({ x: -11, y: 0, z: 4, w: 10, d: 12, h: 1.2, m: 'marble', tile: 3, rockDepth: 7 });
+  { const pz = { round: 0, seq: [], inp: [], busy: false, solved: !!(S.stars && S.stars.w2 && S.stars.w2[1]) }, LEN = [3, 4, 5];
+    const cage = K.cage({ x: -11, y: 0, z: 1, r: 1.1, h: 2.6 }); K.puzzleStar({ x: -11, y: 0, z: 1, id: 'w2-bells', got: pz.solved });
+    const NOTES = [523, 659, 784, 988];
+    const bells = [['الأحمر', 0xef4444, -15, 3.5], ['الأخضر', 0x22c55e, -15, 7.5], ['الأزرق', 0x3b82f6, -8, 7.5], ['الذهبي', 0xfacc15, -8, 3.5]].map(([name, color, x, z], i) => K.bell({ x, y: 0, z, color, name, onUse: (b) => {
+      b.ring(); L.tone && L.tone(NOTES[i], 0.6); if (pz.solved || pz.busy || !pz.seq.length) return;
+      pz.inp.push(i); const k = pz.inp.length - 1;
+      if (pz.seq[k] !== i) { pz.busy = true; L.shake(0.2); L.say('❌ الترتيب غلط… اضغط حجر البداية وبتسمعها مرة ثانية 👂'); pz.inp = []; setTimeout(() => (pz.busy = false), 700); return; }
+      if (pz.inp.length === pz.seq.length) { pz.round++; pz.seq = []; pz.inp = [];
+        if (pz.round >= LEN.length) { pz.solved = true; cage.open(); L.shake(0.4); L.sfx('gate'); L.say('✨ ذاكرة حديد! الأجراس سكتت والقفص نزل — خذ النجمة ⭐'); }
+        else L.say('👏 صح! الجولة ' + (pz.round + 1) + ' من ٣ — اضغط حجر البداية للي بعدها (أطول بجرس)'); }
+    } }));
+    const play = () => { pz.busy = true; pz.inp = []; pz.seq = []; for (let i = 0; i < LEN[pz.round]; i++) pz.seq.push(Math.floor(Math.random() * 4));
+      pz.seq.forEach((j, n) => setTimeout(() => { bells[j].ring(); L.tone && L.tone(NOTES[j], 0.55); }, 600 + n * 750)); setTimeout(() => (pz.busy = false), 600 + pz.seq.length * 750); };
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.5, 12), new THREE.MeshStandardMaterial({ color: 0x7c3aed, emissive: 0x6d28d9, emissiveIntensity: 0.6 })); stone.position.set(-11.5, 0.25, 8.8); stone.userData.dyn = true; L.add(stone);
+    K.usable({ pos: new V(-11.5, 0, 8.8), r: 1.4, label: 'حجر البداية ▶️', use: () => { if (pz.solved) { L.say('🔔 الأجراس حلّيتها من قبل.'); return; } if (!pz.busy) play(); } });
+    if (pz.solved) cage.open(true);
+    K.trigger({ x: -11, z: 5, r: 3.5, text: '🧩 لغز الأجراس: اضغط ✋ حجر البداية البنفسجي، ركّز على الأجراس اللي ترن… وبعدين اضربها بنفس الترتيب. ٣ جولات!' }); }
   // B — moving platforms
   K.plat({ x: 0, y: 0, z: 15, w: 4, d: 4, m: 'marble', move: { axis: 'x', amp: 3, speed: 0.75 } });
   K.plat({ x: 0, y: 0.6, z: 22.5, w: 4, d: 4, m: 'marble', move: { axis: 'x', amp: 3, speed: 0.75, phase: Math.PI } });
@@ -240,6 +259,21 @@ export function w3(K, L, S) {
   K.checkpoint(-4, 0, 0, 0).on = true;
   K.palm({ x: -5.5, y: 0, z: 8 }); K.palm({ x: 5.6, y: 0, z: 0.5, s: 1.15 }); K.brazier({ x: 5, y: 0, z: 8.5, light: true });
   K.banner({ x: -6, y: 4, z: -1.6, color: 0xb45309 });
+  // 🧩 لغز المرايا: وجّه شعاع الشمس من الفتحة للبلّورة — كل مراية تدور لما تضغطها
+  K.plat({ x: -12, y: 0, z: 4, w: 10, d: 12, h: 1.2, rockDepth: 7 });
+  { const solved = !!(S.stars && S.stars.w3 && S.stars.w3[1]), Y = 1.35;
+    const cage = K.cage({ x: -9.2, y: 0, z: 1.2, r: 1.0, h: 2.6 }); K.puzzleStar({ x: -9.2, y: 0, z: 1.2, id: 'w3-mirrors', got: solved });
+    K.wall({ x: -16.4, y: 2.2, z: -1.1, w: 1.4, d: 0.8, h: 2.2 }); const sun = K.crystal({ x: -16.4, y: 0, z: -0.4, color: 0xfde047, s: 0.5, light: true });
+    const tgt = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x0e7490, emissiveIntensity: 0.2, metalness: 0.3, roughness: 0.2 })); tgt.position.set(-16.6, Y, 8.6); tgt.userData.dyn = true; L.add(tgt);
+    const ms = []; let done = solved;
+    const beam = K.beam({ y: Y, src: [-16.4, 0.2], dir: [0, 1], mirrors: ms, target: [-16.6, 8.6] });
+    const check = () => { const hit = beam.trace(); tgt.material.emissiveIntensity = hit ? 2.2 : 0.2;
+      if (hit && !done) { done = true; cage.open(); L.shake(0.4); L.sfx('gate'); L.say('✨ الشعاع وصل للبلّورة! القفص نزل — خذ النجمة ⭐'); } };
+    const use = (m) => { if (done) return; m.set(m.dir === '/' ? '\\' : '/'); L.sfx('click'); check(); };
+    [[-16.4, 4, '\\'], [-12, 4, '\\'], [-12, 8.6, '/'], [-9, 4, '/']].forEach(([x, z, d]) => ms.push(K.mirror({ x, y: 0, z, dir: d, onUse: use })));
+    if (solved) { ms[0].set('/', true); ms[1].set('/', true); ms[2].set('\\', true); cage.open(true); }
+    check();
+    K.trigger({ x: -11, z: 4, r: 3.5, text: '🧩 لغز المرايا: شعاع الشمس يطلع من الفتحة 🌞. دوّر ✋ المرايا عشان يوصل للبلّورة الزرقا — وبعدها القفص ينفتح!' }); }
   sh(10, 0, 0.8, -1.4);
   K.trigger({ x: 0, z: 0, r: 3, text: 'حصن الرمال 🏜️ — شايف الأعمدة الذهبية المعلّقة؟ اقفز عليها تتمسك وتتأرجح، واضغط قفز وأنت متأرجح عشان تنطلق للي بعده!' });
   K.bar({ x: 0, y: 3.3, z: 13.5, len: 4 }); K.bar({ x: 0, y: 3.5, z: 18.5, len: 4 }); K.bar({ x: 0, y: 3.3, z: 23.5, len: 4 });
@@ -355,6 +389,17 @@ export function w5(K, L, S) {
   K.checkpoint(-6, 0, -6, 0).on = true;
   K.tree({ x: -8, y: 0, z: -7, color: 0x6d28d9 }); K.tree({ x: 8, y: 0, z: -4, color: 0x4c1d95 });
   K.shadowZone({ x: -7.5, z: 5, w: 3, d: 6 });
+  // 🧩 لغز التماثيل: ٤ حراس من حجر — لازم كلهم يطالعون القمر 🌙 (القمر بالسما قدّامك)
+  K.plat({ x: -15, y: 0, z: 0, w: 10, d: 12, h: 1.5, m: 'dark', rockDepth: 6 });
+  { const solved = !!(S.stars && S.stars.w5 && S.stars.w5[1]);
+    const cage = K.cage({ x: -15, y: 0, z: 0, r: 1.0, h: 2.6 }); K.puzzleStar({ x: -15, y: 0, z: 0, id: 'w5-statues', got: solved });
+    let done = solved; const sts = [];
+    const turn = (t) => { if (done) return; t.turn(); L.sfx('knock');
+      if (sts.every((x) => x.face === 0)) { done = true; sts.forEach((x) => x.eye.color.setHex(0xfde047)); setTimeout(() => { cage.open(); L.shake(0.4); L.sfx('gate'); L.say('✨ كل الحراس يطالعون القمر… عيونهم ضوت والقفص نزل — خذ النجمة ⭐'); }, 500); } };
+    [[-18, -3, 2], [-12, -3, 1], [-18, 3.5, 3], [-12, 3.5, 2]].forEach(([x, z, f]) => sts.push(K.statue({ x, y: 0, z, face: solved ? 0 : f, onUse: turn })));
+    if (solved) { cage.open(true); sts.forEach((x) => x.eye.color.setHex(0xfde047)); }
+    K.note({ x: -13.5, y: 0, z: -5, title: 'نقش على الحجر', text: 'حرّاس القلعة ما ينامون… كل ليلة يقفون ووجيههم للقمر، يستنونه. إذا ضيّعوا اتجاهه، ضاعت النجمة.' });
+    K.trigger({ x: -15, z: 0, r: 3.5, text: '🧩 لغز التماثيل: ٤ تماثيل تحرس نجمة. دوّرها ✋… بس لوين؟ اقرأ النقش 📄 وطالع السما 🌙' }); }
   sh(1, -8, 0.8, -8.6);
   K.trigger({ x: 0, z: -5, r: 3, text: '🌙 قلعة الظلال — الحرّاس يشوفون بضوء الكشاف. ابعد عن الضوء، اختبئ بالعشب، واضربهم من ورا = ضربة صامتة 🤫. وإذا ما انكشفت أبد = جايزة!' });
   K.wall({ x: 0, y: 5.5, z: 12, w: 20, d: 2, h: 5.5, m: 'dark', run: true, runFaces: ['-z'] });

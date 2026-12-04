@@ -35,6 +35,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "worlds-puzzles-43",
+      date: "2026-12-04",
+      app: "ninja-worlds",
+      title: "🧩 «عالم العوالم»: ٣ ألغاز جديدة بنجوم",
+      items: [
+        "🔔 الجزر السماوية: لغز الأجراس، اسمعها وعيد نفس الترتيب (٣ جولات)",
+        "🪞 حصن الرمال: لغز المرايا، دوّرها عشان شعاع الشمس يوصل للبلّورة",
+        "🗿 قلعة الظلال: لغز التماثيل، اقرأ النقش وخل الحراس يطالعون القمر",
+        "كل لغز يفتح قفص فيه نجمة ⭐ تقرّبك من أبطال جدد",
+      ],
+    },
+    {
       id: "worlds-real-heroes",
       date: "2026-12-04",
       app: "ninja-worlds",
@@ -942,7 +954,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "9.4",
+      version: "9.5",
       leaderboard: { unit: "💎" },
     },
     {
