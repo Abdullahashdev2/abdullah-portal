@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="46%" r="75%">
+      <stop offset="0" stop-color="#241a5c"/>
+      <stop offset=".45" stop-color="#110c31"/>
+      <stop offset="1" stop-color="#04040c"/>
+    </radialGradient>
+    <radialGradient id="nebA" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2be0ff" stop-opacity=".55"/><stop offset="1" stop-color="#2be0ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="nebB" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff4fd8" stop-opacity=".5"/><stop offset="1" stop-color="#ff4fd8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e9feff"/>
+      <stop offset=".22" stop-color="#7cf6ff"/>
+      <stop offset=".55" stop-color="#8b7bff"/>
+      <stop offset=".85" stop-color="#ff6bd6"/>
+      <stop offset="1" stop-color="#ffd1f3"/>
+    </linearGradient>
+    <linearGradient id="metalDark" x1="1" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#3b0f52"/>
+      <stop offset="1" stop-color="#0c2f4d"/>
+    </linearGradient>
+    <linearGradient id="hexFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15123a"/>
+      <stop offset="1" stop-color="#07071a"/>
+    </linearGradient>
+    <radialGradient id="portal" cx="50%" cy="62%" r="62%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".12" stop-color="#d9fbff"/>
+      <stop offset=".3" stop-color="#5ee7ff"/>
+      <stop offset=".55" stop-color="#7a5cff"/>
+      <stop offset=".8" stop-color="#c63bd9"/>
+      <stop offset="1" stop-color="#2a0f4a"/>
+    </radialGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ef3ff" stop-opacity=".9"/><stop offset="1" stop-color="#9ef3ff" stop-opacity="0"/></linearGradient>
+    <filter id="blur40" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+    <filter id="blur18" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+    <filter id="blur6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="14" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="arch"><path d="M392 742V520a120 120 0 0 1 240 0v222z"/></clipPath>
+    <clipPath id="hexClip"><path d="M512 168 810 340v344L512 856 214 684V340z"/></clipPath>
+  </defs>
+
+  <!-- الفضاء -->
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+  <ellipse cx="250" cy="250" rx="380" ry="300" fill="url(#nebA)"/>
+  <ellipse cx="800" cy="820" rx="420" ry="320" fill="url(#nebB)"/>
+  <g fill="#fff">
+    <circle cx="120" cy="160" r="3" opacity=".8"/><circle cx="880" cy="140" r="4" opacity=".9"/><circle cx="930" cy="420" r="2.5" opacity=".6"/>
+    <circle cx="90" cy="560" r="2.5" opacity=".6"/><circle cx="170" cy="880" r="3" opacity=".7"/><circle cx="700" cy="90" r="2.5" opacity=".7"/>
+    <circle cx="330" cy="70" r="2" opacity=".6"/><circle cx="960" cy="700" r="3" opacity=".7"/><circle cx="560" cy="960" r="2.5" opacity=".5"/>
+    <circle cx="60" cy="360" r="2" opacity=".5"/><circle cx="820" cy="960" r="2" opacity=".5"/><circle cx="420" cy="980" r="2" opacity=".4"/>
+  </g>
+  <!-- نجمة لامعة صغيرة -->
+  <path d="M860 230l6 22 22 6-22 6-6 22-6-22-22-6 22-6z" fill="#fff" opacity=".9"/>
+  <path d="M150 760l4 15 15 4-15 4-4 15-4-15-15-4 15-4z" fill="#fff" opacity=".7"/>
+
+  <g id="fg" transform="translate(512 512) scale(1.08) translate(-512 -512)">
+  <!-- هالة البوابة -->
+  <path d="M512 168 810 340v344L512 856 214 684V340z" fill="#8b7bff" opacity=".55" filter="url(#blur40)"/>
+
+  <!-- جسم السداسي -->
+  <path d="M512 168 810 340v344L512 856 214 684V340z" fill="url(#hexFill)"/>
+  <!-- أوجه كريستال داخلية -->
+  <g clip-path="url(#hexClip)" opacity=".5">
+    <path d="M512 168 512 512 214 340z" fill="#ffffff" opacity=".07"/>
+    <path d="M512 168 810 340 512 512z" fill="#7cf6ff" opacity=".06"/>
+    <path d="M214 684 512 512 512 856z" fill="#ff6bd6" opacity=".06"/>
+  </g>
+
+  <!-- البوابة: دوّامة -->
+  <g clip-path="url(#arch)">
+    <rect x="380" y="380" width="264" height="380" fill="url(#portal)"/>
+    <g transform="translate(512 600)" fill="none" stroke-linecap="round">
+      <ellipse rx="150" ry="62" stroke="#ffffff" stroke-opacity=".35" stroke-width="6" transform="rotate(-18)"/>
+      <ellipse rx="120" ry="44" stroke="#7cf6ff" stroke-opacity=".5" stroke-width="5" transform="rotate(14)"/>
+      <ellipse rx="90" ry="30" stroke="#ffffff" stroke-opacity=".45" stroke-width="4" transform="rotate(-6)"/>
+      <ellipse rx="190" ry="90" stroke="#ff9ff0" stroke-opacity=".3" stroke-width="7" transform="rotate(24)"/>
+    </g>
+    <!-- أفق عالم بعيد داخل البوابة -->
+    <path d="M380 690 L430 650 L468 676 L520 628 L572 680 L606 656 L644 684 V760 H380z" fill="#4b2a8f" opacity=".75"/>
+    <path d="M380 716 Q470 690 540 704 T644 698 V760 H380z" fill="#1d1248"/>
+    <ellipse cx="512" cy="600" rx="60" ry="60" fill="#fff" opacity=".9" filter="url(#blur18)"/>
+  </g>
+
+  <!-- ضوء البوابة على الأرض -->
+  <path d="M372 742 L652 742 L760 840 L264 840z" fill="url(#floor)" opacity=".45" clip-path="url(#hexClip)"/>
+  <ellipse cx="512" cy="744" rx="170" ry="16" fill="#bff8ff" opacity=".9" filter="url(#blur6)"/>
+
+  <!-- إطار القوس -->
+  <path d="M392 752V520a120 120 0 0 1 240 0v232" fill="none" stroke="url(#metalDark)" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M392 752V520a120 120 0 0 1 240 0v232" fill="none" stroke="url(#metal)" stroke-width="40" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M380 740V522a132 132 0 0 1 132-132" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- إطار السداسي -->
+  <path d="M512 168 810 340v344L512 856 214 684V340z" fill="none" stroke="url(#metalDark)" stroke-width="70" stroke-linejoin="round"/>
+  <path d="M512 168 810 340v344L512 856 214 684V340z" fill="none" stroke="url(#metal)" stroke-width="50" stroke-linejoin="round" filter="url(#glow)"/>
+  <path d="M512 148 230 311" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="8" stroke-linecap="round"/>
+  <path d="M512 148 794 311" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- البطل: ظهره لنا، يطالع البوابة -->
+  <g transform="translate(512 744)">
+    <ellipse cx="0" cy="0" rx="46" ry="7" fill="#06040f" opacity=".6"/>
+    <path d="M-15 0 L-12 -40 L-4 -40 L-3 0z M15 0 L12 -40 L4 -40 L3 0z" fill="#06040f"/>
+    <path d="M-30 -14 Q-36 -60 -30 -92 Q-26 -104 -12 -108 L12 -108 Q26 -104 30 -92 Q36 -60 30 -14 Q0 -6 -30 -14z" fill="#06040f"/>
+    <circle cx="0" cy="-124" r="17" fill="#06040f"/>
+    <path d="M10 -130 Q30 -128 42 -118 Q28 -122 14 -120z" fill="#06040f"/>
+    <path d="M-24 -40 L30 -150" stroke="#06040f" stroke-width="8" stroke-linecap="round"/>
+    <path d="M22 -134 L38 -126" stroke="#06040f" stroke-width="10" stroke-linecap="round"/>
+    <path d="M-17 -126 a17 17 0 0 1 12 -15" fill="none" stroke="#d9fbff" stroke-width="3.5"/>
+    <path d="M-30 -92 Q-36 -60 -30 -16" fill="none" stroke="#bff8ff" stroke-width="3" opacity=".8"/>
+    <path d="M30 -92 Q36 -60 30 -16" fill="none" stroke="#ffb3f2" stroke-width="3" opacity=".8"/>
+  </g>
+  <!-- جوهرة القلب وبريقها -->
+  <g transform="translate(0 -96)">
+    <g filter="url(#glow)"><path d="M512 540 546 590 512 640 478 590z" fill="#ffffff"/></g>
+    <path d="M512 540 546 590 512 590z" fill="#bff8ff"/>
+    <path d="M512 640 478 590 512 590z" fill="#f3c4ff"/>
+    <path d="M512 488 520 580 600 590 520 600 512 690 504 600 424 590 504 580z" fill="#fff" opacity=".9"/>
+  </g>
+  </g>
+</svg>
