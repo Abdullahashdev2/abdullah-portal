@@ -124,11 +124,13 @@ export function addSurvival(K, L, ctx) {
       for (const k of items) giveItem(k); say('📦 لقيت: ' + items.map((k) => ITEMS[k].em + ' ' + ITEMS[k].name).join('، '));
       if (items.includes('med')) tip('medFound', '💡 الدواء يشيل السم كله — خله لين تحتاجه!');
     } });
+    // 🤖 متسابق يفتحه قبلك: ياخذ اللي فيه، والصندوق يصير مفتوح
+    U.x = x; U.z = z; U.aiOpen = () => { if (U.off) return null; U.off = true; let a = 0; L.anim.push((dt) => { if (a < 1.9) { a = Math.min(1.9, a + dt * 5); lidP.rotation.x = -a; } }); const got = items.slice(); items.length = 0; return got; };
     return U;
   };
   // صناديق «النبع»: بداية المباراة (بعضها فاضي، وما فيها دواء!)
   { const loot = [['water'], ['food'], ['splint'], ['band'], ['water', 'food'], ['band'], ['food'], [], ['water', 'splint'], ['herb']];
-    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3, r = 8.5; crate(Math.cos(a) * r * 1.12, M.spring.y, Math.sin(a) * r * 1.12, loot[i]); } }
+    L.springCrates = []; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3, r = 8.5; L.springCrates.push(crate(Math.cos(a) * r * 1.12, M.spring.y, Math.sin(a) * r * 1.12, loot[i])); } }
   // صناديق مخفية: ورا الشلال، فوق جدار الأطلال، داخل الأطلال، وبجذوع شجر طايحة بالغابات
   crate(M.fall.x - 7.5, 0.15, M.fall.z + 2.5, ['med', 'water'], true);
   crate(M.ruins.x + 3, M.ruins.y + 4, M.ruins.z - 10, ['med'], true); // فوق الجدار العالي (تحتاج تتسلّق)

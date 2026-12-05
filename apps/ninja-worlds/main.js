@@ -189,7 +189,7 @@ addEventListener('resize', resize); resize();
 let skin = null; let cars = null; let level = null, player, enemies, hero, scarf, trail, npc = null, worldId = 'hub';
 let shakeAmt = 0, stopT = 0, fading = false, startTime = 0, worldFalls = 0;
 const G = {
-  scene, sfx,
+  scene, sfx, atmo: { sun, hemi, get sky() { return sky; }, sunDir, lightDir, renderer, get scene() { return scene; } },
   get level() { return level; },
   get enemies() { return enemies; },
   get player() { return player; },

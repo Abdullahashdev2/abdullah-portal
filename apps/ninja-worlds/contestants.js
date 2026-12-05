@@ -37,10 +37,11 @@ const TYPE_AR = { hunter: 'صيّاد', hider: 'متخبّي', traitor: 'خاي�
 export function addContestants(K, L, ctx) {
   const { heightAt, M, trees, lite } = ctx, A = L.survApi;
   const R = (() => { let s = 5150; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-  const wy = M.waterY, LIM = 222, say = (t) => A && A.say(t);
+  const wy = M.waterY, LIM = 222, say = (t) => A && A.say(t), RING = 19;
+  const inPlaza = (x, z) => Math.hypot(x - M.spring.x, z - M.spring.z) < M.spring.r;
   let tNow = 0, grace = 15, elims = 0;
   // ⏱️ الإيقاع: تقريباً واحد يطيح كل ٤٥ ثانية (إذا الطيحات أسرع من كذا، يهدّون)
-  const calm = () => elims > (tNow - grace) / 45 + 1;
+  const calm = () => elims > tNow / 45 + 1 + (tNow < 70 ? 3 : 0); // أول دقيقة: معركة الصناديق مسموحة
   const ok = (x, z) => { if (Math.abs(x) > LIM || Math.abs(z) > LIM) return false; const h = heightAt(x, z); return h > wy + 0.3 && h < 32; };
   const pick = (cx, cz, r) => { for (let k = 0; k < 25; k++) { const a = R() * TAU, d = Math.sqrt(R()) * r, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (ok(x, z)) return { x, z }; } return null; };
   const blocked = (x, z) => { for (const b of L.nearR(x, z, 0.5)) { if (!b.active || b.terrain) continue; if (x > b.min.x - 0.25 && x < b.max.x + 0.25 && z > b.min.z - 0.25 && z < b.max.z + 0.25 && b.max.y > heightAt(x, z) + 0.6 && b.min.y < heightAt(x, z) + 1.6) return true; } return false; };
@@ -55,7 +56,7 @@ export function addContestants(K, L, ctx) {
   const lookF = ['cf1', 'cf2', 'cf3', 'cf4', 'cf5'], lookM = ['cm1', 'cm2', 'cm3', 'cm4', 'cm5'];
   for (const [type, n, hp, aggr] of TYPES) for (let i = 0; i < n; i++) {
     const fem = (C.length % 2 === 0) ? fi < NAMES_F.length : mi >= NAMES_M.length, name = fem ? NAMES_F[fi++] : NAMES_M[mi++];
-    const a = C.length / 49 * TAU + R() * 0.05, r = 13.5 + R() * 1.5;
+    const slot = (C.length * 11) % 49 + 1, a = -Math.PI / 2 + slot / 50 * TAU, r = RING; // منصّته بالحلقة (المنصّة ٠ لك)
     C.push({ id: C.length, name, type, fem, look: fem ? lookF[C.length % 5] : lookM[C.length % 5], aggr, hp, maxHp: hp, x: Math.cos(a) * r, z: Math.sin(a) * r, y: 0, yaw: a + Math.PI, v: 0,
       st: 'scatter', tt: 0, target: null, want: null, cd: R(), wind: 0, hitT: 0, thirst: 70 + R() * 30, hunger: 70 + R() * 30, poison: 0, poisoned: false, med: 0, band: 0,
       bleed: false, leg: false, arm: false, downT: 0, dead: false, cause: '', ally: null, grudgeP: 0, grudge: {}, knowsSpring: type === 'hider' && R() < 0.3, betrayT: 0, grateful: 0,
@@ -116,7 +117,7 @@ export function addContestants(K, L, ctx) {
     return true;
   }
   function kill(c, cause) { if (c.dead) return; elims++; c.dead = true; c.st = 'dead'; c.cause = cause; c.hp = 0; feedAdd('💀 «' + c.name + '» طاح (' + cause + ')'); const i = allies.indexOf(c.id); if (i >= 0) { allies.splice(i, 1); say('💀 حليفك «' + c.name + '» طاح…'); } for (const a of C) if (a.ally === c.id) a.ally = null; drawCnt();
-    L.fallenToday = (L.fallenToday || 0) + 1; if (!alive().length && !pd.final) say('🏆 كل المتسابقين طاحوا… وأنت آخر واحد باقي! فزت بـ«الحياة أو الموت»!'); }
+    (L.fallenToday = L.fallenToday || []).push({ name: c.name, x: c.x, z: c.z }); if (!alive().length && !pd.final) say('🏆 كل المتسابقين طاحوا… وأنت آخر واحد باقي! فزت بـ«الحياة أو الموت»!'); }
   function unAlly(c, why) { const i = allies.indexOf(c.id); if (i >= 0) allies.splice(i, 1); c.ally = null; say('💔 «' + c.name + '» ما عاد حليفك (' + why + ')'); drawCnt(); }
   // ضربة متسابق على هدف
   function strike(c, tgt) {
@@ -141,14 +142,41 @@ export function addContestants(K, L, ctx) {
   }
   const dist = (c, x, z) => Math.hypot(c.x - x, c.z - z);
   const playerHidden = () => { const pl = P(); return pl.prone || pd.on; };
+  /* ---------- 🌿 التخبّي: قد إيش أنت مكشوف؟ وقد إيش صوتك عالي؟ ---------- */
+  const hideSt = { vis: 1, noise: 6, spike: 0, cover: '', t: 0, tip: 0 }; L.hideState = hideSt;
+  const caveC = { x: M.fall.x - 6, z: M.fall.z };
+  function calcHide(pl) {
+    const x = pl.pos.x, z = pl.pos.z, spd = Math.hypot(pl.vel.x, pl.vel.z); let v = 1, cover = '';
+    if (!inPlaza(x, z)) {
+      if (Math.hypot(x - caveC.x, z - caveC.z) < 6.5) { v *= 0.3; cover = 'cave'; }
+      else { let n1 = 0, n5 = 0; for (const t of trees) { const dx = t.x - x, dz = t.z - z; if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue; const d2 = dx * dx + dz * dz; if (d2 < 25) { n5++; if (d2 < 5) n1++; } }
+        if (n5 >= 3) { v *= 0.45; cover = 'forest'; } else if (n1) { v *= 0.6; cover = 'tree'; } }
+      if (pl.prone || pd.on) { v *= 0.4; cover = cover || 'grass'; }
+    } else if (pl.prone) v *= 0.75;
+    if (spd < 0.3) v *= 0.75; else if (spd > 6) v = Math.min(1, v * 1.4);
+    v *= 1 - 0.5 * (L.night || 0); if (pl.state === 'swim') v *= 0.8;
+    hideSt.vis = Math.max(0.06, Math.min(1, v)); hideSt.cover = cover;
+    let n = spd > 6.2 ? 24 : spd > 3.5 ? 14 : spd > 0.3 ? 6 : 0; if (pl.prone && spd > 0.1) n = 2; if (pl.state === 'swim' && spd > 0.5) n = Math.max(n, 10);
+    if (pl.state === 'attack' || pl.state === 'slam' || pl.state === 'spin') hideSt.spike = 18; if (pl.vel.y > 3) hideSt.spike = Math.max(hideSt.spike, 12);
+    hideSt.noise = Math.max(n, hideSt.spike);
+  }
+  // يشوفك؟ يسمعك؟ ولا ما يدري عنك؟
+  function sensePlayer(c, d) {
+    const pl = P(); if (d < Math.max(1.8, 4.5 * hideSt.vis)) return 'see';
+    const Rr = (c.type === 'hunter' ? 42 : 32) * hideSt.vis * (c.type === 'trapper' || c.type === 'hider' ? 1.1 : 1);
+    if (d < Rr && Math.abs(angDiff(c.yaw, Math.atan2(pl.pos.x - c.x, pl.pos.z - c.z))) < 1.25) return 'see';
+    if (d < hideSt.noise * (c.type === 'hunter' ? 1.35 : 1)) return 'hear';
+    return null;
+  }
   // هل يشوف الهدف؟ (من قريب يحس فيك بأي اتجاه، ومن بعيد بس قدامه)
   function sees(c, x, z, prone, noisy, hidden) {
-    const d = dist(c, x, z); let Rr = c.type === 'hunter' ? 38 : 30; if (prone) Rr *= 0.3; if (hidden) Rr *= 0.35;
+    const d = dist(c, x, z); let Rr = (c.type === 'hunter' ? 38 : 30) * (1 - 0.45 * (L.night || 0)); if (prone) Rr *= 0.3; if (hidden) Rr *= 0.35;
     if (noisy && d < 22) return true; if (d > Rr) return false; if (d < 4.5) return true;
     return Math.abs(angDiff(c.yaw, Math.atan2(x - c.x, z - c.z))) < 1.3;
   }
   const isHostile = (c, other) => { // other: 'player' أو متسابق
-    if (grace > 0) return false;
+    if (grace > 0) { // الهدنة… إلا عند صناديق «النبع»: اللي يتقاتل على الصناديق يخاطر
+      const pl = P(), ox = other === 'player' ? pl.pos.x : other.x, oz = other === 'player' ? pl.pos.z : other.z; if (tNow < 3 || !inPlaza(c.x, c.z) || !inPlaza(ox, oz)) return false; }
     if (other === 'player') { if (c.ally === 'player') return c.type === 'traitor' && c.betrayT > 0 && tNow > c.betrayT; if (c.grateful > tNow) return false; return true; }
     if (c.ally === other.id || other.ally === c.id) return c.type === 'traitor' && c.betrayT > 0 && tNow > c.betrayT;
     return true;
@@ -157,7 +185,7 @@ export function addContestants(K, L, ctx) {
   function wantsFight(c, o, oHp, oMax) {
     if (c.type === 'coward' || c.type === 'hider') return false;
     if (o !== 'player' && calm()) return false;
-    let g = c.aggr; if (c.hp / c.maxHp < 0.5) g *= 0.4; if (oHp / oMax < 0.5) g += 0.25; if (c.leg) g *= 0.5;
+    let g = c.aggr; if (tNow < 60 && inPlaza(c.x, c.z)) g += 0.3; if (c.hp / c.maxHp < 0.5) g *= 0.4; if (oHp / oMax < 0.5) g += 0.25; if (c.leg) g *= 0.5;
     const grudge = o === 'player' ? c.grudgeP : (c.grudge[o.id] || 0); g += grudge * 0.35;
     return g >= 0.42 + (c.type === 'trapper' ? 0.2 : 0);
   }
@@ -213,6 +241,12 @@ export function addContestants(K, L, ctx) {
         if (c.ally === 'player' && pd.on) { const d = dist(c, a.x, a.z); if (d > 1.3) moveToward(c, a.x, a.z, sp, dt); else { c.v = 0; c.revT = (c.revT || 0) + dt; if (c.revT > 4) { c.revT = 0; revivePlayer('🤝 «' + c.name + '» قوّمك!'); } } break; }
         if (a.st === 'down' && c.ally !== 'player') { const d = dist(c, a.x, a.z); if (d > 1.3) moveToward(c, a.x, a.z, sp, dt); else { c.v = 0; c.revT = (c.revT || 0) + dt; if (c.revT > 4) { c.revT = 0; a.st = 'idle'; a.hp = 2; feedAdd('🤝 «' + c.name + '» قوّم «' + a.name + '»'); } } break; }
         const d = dist(c, a.x, a.z); if (d > 6) moveToward(c, a.x, a.z, d > 14 ? sp : 2.2, dt); else c.v = 0; break; }
+      case 'rush': { // 📦 يركض لصناديق «النبع»
+        let U = c.crate; if (!U || U.off) { U = null; let bd2 = 1e9; for (const q of L.springCrates || []) if (!q.off) { const d = dist(c, q.x, q.z); if (d < bd2) { bd2 = d; U = q; } } c.crate = U; if (!U || bd2 > 22 || R() < 0.25) { c.st = 'scatter'; c.want = null; break; } }
+        if (dist(c, U.x, U.z) > 1.1) { moveToward(c, U.x, U.z, 4.6, dt); c.tt = 1.2; } else { c.v = 0; if (c.tt <= 0) { const got = U.aiOpen(); if (got) { for (const k of got) { if (k === 'water') c.thirst = 100; else if (k === 'food') c.hunger = 100; else if (k === 'band') c.band++; else if (k === 'med') c.med++; else if (k === 'splint') c.leg = false; } if (got.length && dist(c, pl.pos.x, pl.pos.z) < 25) feedAdd('📦 «' + c.name + '» أخذ صندوق'); } c.st = 'scatter'; c.want = null; c.crate = null; } }
+        break; }
+      case 'inv': { // ❓ سمع صوت… يروح يشوف
+        if (!c.want) { c.st = 'idle'; break; } if (dist(c, c.want.x, c.want.z) > 1.4 && c.tt > 4) moveToward(c, c.want.x, c.want.z, c.type === 'hunter' ? 3.2 : 2.4, dt); else { c.v = 0; c.yaw += dt * 1.4 * c.side; if (c.tt <= 0) { c.st = 'idle'; c.want = null; c.tt = 2; } } break; }
       case 'scatter': { if (!c.want) c.want = pick(c.x * 6 + (R() - 0.5) * 60, c.z * 6 + (R() - 0.5) * 60, 25) || pick(c.x, c.z, 60) || { x: c.x * 3, z: c.z * 3 };
         if (dist(c, c.want.x, c.want.z) > 1.5 && c.tt > -40) moveToward(c, c.want.x, c.want.z, c.type === 'coward' || c.type === 'hider' ? 5 : 4.4, dt); else { c.st = 'idle'; c.want = null; c.tt = 2; } break; }
       default: { // idle / wander
@@ -241,7 +275,9 @@ export function addContestants(K, L, ctx) {
     if (['fight', 'finish', 'finishP', 'down', 'dead', 'drink'].includes(c.st) && c.st !== 'drink') return;
     const pl = P(); let best = null, bd = 1e9;
     if (pl && !pd.final) { const v = Math.hypot(pl.vel.x, pl.vel.z), d = dist(c, pl.pos.x, pl.pos.z);
-      if (d < 60 && sees(c, pl.pos.x, pl.pos.z, playerHidden(), v > 4.5 && pl.onGround, false)) { L.lastSeen = { x: pl.pos.x, z: pl.pos.z, t: tNow };
+      const sense = d < 60 ? sensePlayer(c, d) : null; void v;
+      if (sense === 'hear' && isHostile(c, 'player') && c.type !== 'coward' && c.type !== 'hider' && (c.aggr >= 0.2 || c.grudgeP > 0) && !['flee', 'hide', 'fight', 'inv', 'water', 'drink', 'follow'].includes(c.st)) { c.st = 'inv'; c.want = { x: pl.pos.x + (R() - 0.5) * 4, z: pl.pos.z + (R() - 0.5) * 4 }; c.tt = 14; }
+      if (sense === 'see') { L.lastSeen = { x: pl.pos.x, z: pl.pos.z, t: tNow };
         if (pd.on && isHostile(c, 'player') && (c.type === 'hunter' || c.grudgeP > 0)) { c.target = 'player'; c.st = 'finishP'; c.tt = 2.4; return; }
         if (isHostile(c, 'player') && wantsFight(c, 'player', pl.hp, pl.maxHp) && C.filter((o) => o.st === 'fight' && o.target === 'player' && !o.dead).length < 2) { best = 'player'; bd = d; }
         else if (isHostile(c, 'player') && (c.type === 'coward' || c.type === 'hider' || c.hp <= 1) && d < 14) { c.st = 'flee'; c.from = 'player'; c.tt = 6; return; }
@@ -279,9 +315,12 @@ export function addContestants(K, L, ctx) {
     say('🙏 قوّمت «' + c.name + '»… بيتذكّر إنك ساعدته (ما راح يهجم عليك)' + (c.type !== 'hunter' && allies.length < 2 ? ' — ويمكن يتحالف معك' : '')); feedAdd('🤝 أنت قوّمت «' + c.name + '»'); } });
 
   /* ---------- 🧍 الرسم: القريبين بشكل إنسان حقيقي، والبعيدين بقطعة ---------- */
-  const NEAR = lite ? 6 : 10, root = new THREE.Group(); root.userData.nobatch = true; L.add(root);
-  const proxyG = new THREE.CapsuleGeometry(0.2, 1.2, 2, 6); proxyG.translate(0, 0.86, 0);
-  const proxy = new THREE.InstancedMesh(proxyG, own(new THREE.MeshLambertMaterial({ color: 0x9a9a9a })), 49); proxy.frustumCulled = false; proxy.userData.nobatch = true; L.add(proxy);
+  const NEAR = lite ? 6 : 9, root = new THREE.Group(); root.userData.nobatch = true; L.add(root);
+  // البعيد: جسم بلون ملابسه + راس بلون البشرة (رسمتين بس للكل)
+  const proxyG = new THREE.CapsuleGeometry(0.21, 0.95, 2, 6); proxyG.translate(0, 0.74, 0);
+  const proxy = new THREE.InstancedMesh(proxyG, own(new THREE.MeshLambertMaterial({ color: 0xffffff })), 49); proxy.frustumCulled = false; proxy.userData.nobatch = true; L.add(proxy);
+  const headG = new THREE.SphereGeometry(0.15, 8, 6); headG.translate(0, 1.58, 0);
+  const heads = new THREE.InstancedMesh(headG, own(new THREE.MeshLambertMaterial({ color: 0xd8a47c })), 49); heads.frustumCulled = false; heads.userData.nobatch = true; L.add(heads);
   const kits = {}, rigs = new Map(); let clips = null;
   const getKit = (look) => (kits[look] = kits[look] || loadLook(look).then((k) => { clips = guardClips(); return k; }).catch((e) => { console.warn('look', look, e); return null; }));
   ['cm1', 'cf1'].forEach(getKit); // نجهّز من البداية
@@ -291,8 +330,9 @@ export function addContestants(K, L, ctx) {
     const model = skClone(kit.scene), inner = new THREE.Group(), wrap = new THREE.Group(); inner.add(model); inner.scale.setScalar(kit.s); inner.position.copy(kit.off); wrap.add(inner);
     const meshes = []; model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; meshes.push(o); } });
     const tag = textSprite(c.name, { size: 44, scale: 0.42, glow: '#000' }); tag.position.y = 2.15; wrap.add(tag);
+    const q = textSprite('❓', { size: 60, scale: 0.55, glow: '#000' }), ex = textSprite('❗', { size: 60, scale: 0.6, glow: '#000' }); q.position.y = ex.position.y = 2.55; q.visible = ex.visible = false; wrap.add(q); wrap.add(ex);
     wrap.userData.nobatch = true; root.add(wrap);
-    const r = { wrap, meshes, sh: true, mixer: new THREE.AnimationMixer(model), cur: null, name: '', tag, tagAlly: null }; rigs.set(c.id, r);
+    const r = { wrap, q, ex, meshes, sh: true, mixer: new THREE.AnimationMixer(model), cur: null, name: '', tag, tagAlly: null }; rigs.set(c.id, r);
     if (rigs.size > NEAR + 6) { const P0 = P(); let far = null, fd = -1; for (const [id, q] of rigs) { if (q.wrap.visible) continue; const o = byId(id), d = P0 ? dist(o, P0.pos.x, P0.pos.z) : 0; if (d > fd) { fd = d; far = id; } } if (far != null) { rigs.get(far).wrap.removeFromParent(); rigs.delete(far); } }
     return r;
   }
@@ -321,7 +361,10 @@ export function addContestants(K, L, ctx) {
   /* ---------- ⏱️ كل إطار ---------- */
   let feedT = 0, drawT = 0; const col = new THREE.Color();
   L.anim.push((dt) => {
-    const pl = P(); if (!pl) return; dt = Math.min(dt, 0.05); tNow += dt;
+    const pl = P(); if (!pl) return; dt = Math.min(dt, 0.05);
+    if (!L.started) { countdown(pl, dt); poseAll(pl, dt); return; }
+    tNow += dt;
+    if ((hideSt.t -= dt) <= 0) { hideSt.t = 0.2; hideSt.spike = Math.max(0, hideSt.spike - 4); calcHide(pl); drawEye(); }
     if (grace > 0) { grace -= dt; if (grace <= 0) say('⚔️ الهدنة خلصت! من الحين الكل ممكن يهجم… تخبّى أو استعد'); }
     // كل متسابق: القريب كل إطار، والبعيد كل ٠٫٣ ثانية
     for (const c of C) { if (c.dead && c.st === 'dead') continue; const far = Math.abs(c.x - pl.pos.x) + Math.abs(c.z - pl.pos.z) > 140; if (far) { c.acc += dt; if (c.acc < 0.3) continue; think(c, c.acc); c.acc = 0; } else think(c, dt); }
@@ -340,18 +383,59 @@ export function addContestants(K, L, ctx) {
       let dn = null; for (const c of C) if (c.st === 'down' && !c.dead && dist(c, pl.pos.x, pl.pos.z) < 1.8) dn = c;
       if (dn) { reviveU.off = false; reviveU.c = dn; reviveU.pos.set(dn.x, pl.pos.y, dn.z); reviveU.label = '🤝 ساعد «' + dn.name + '» يقوم (أو اضربه وخلّص عليه)'; } else { reviveU.off = true; reviveU.pos.y = -999; }
       let tr = null; for (const T of traps) if (T.armed && Math.hypot(T.x - pl.pos.x, T.z - pl.pos.z) < 1.3) tr = T; if (tr) { trapU.off = false; trapU.T = tr; trapU.pos.set(tr.x, pl.pos.y, tr.z); } else { trapU.off = true; trapU.pos.y = -999; } }
-    // 🎨 الرسم (القريبين)
+    poseAll(pl, dt);
+    if ((feedT -= dt) <= 0) { feedT = 1; drawCnt(); drawWounds(); }
+  });
+
+
+  /* ---------- 🏁 البداية عند «النبع»: منصّات + عدّ تنازلي ---------- */
+  const pedG = new THREE.CylinderGeometry(0.55, 0.68, 0.34, 10); pedG.translate(0, 0.02, 0);
+  const peds = new THREE.InstancedMesh(pedG, own(new THREE.MeshLambertMaterial({ color: 0xa9a49a })), 50); peds.userData.nobatch = true; peds.receiveShadow = true;
+  for (let i = 0; i < 50; i++) { const a = -Math.PI / 2 + i / 50 * TAU, x = Math.cos(a) * RING, z = Math.sin(a) * RING; _m4.compose(_p.set(x, heightAt(x, z), z), _q.identity(), _s.set(1, 1, 1)); peds.setMatrixAt(i, _m4); }
+  _q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); L.add(peds);
+  for (const c of C) { c.yaw = Math.atan2(M.spring.x - c.x, M.spring.z - c.z); c.y = heightAt(c.x, c.z) + 0.2; }
+  const cd = document.createElement('div'); cd.id = 'vCount'; cd.style.cssText = 'position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);z-index:30;pointer-events:none;text-align:center;font:900 84px system-ui,Tahoma,sans-serif;color:#fde68a;text-shadow:0 4px 18px #000,0 0 30px #f59e0b88;transition:opacity .4s';
+  document.body.appendChild(cd); (L.onDispose = L.onDispose || []).push(() => cd.remove());
+  let pre = 10, preShown = -1; const startPos = { x: 0, z: -RING };
+  L.started = false;
+  function countdown(pl, dt) {
+    if (pre === 10) say('🏁 أنت على منصّتك بحلقة «النبع»… ٤٩ متسابق حولك. الصناديق بالنص فيها أغراض — بس اللي يتقاتل عليها يخاطر! أو اركض وتخبّى');
+    pre -= dt; pl.pos.x = startPos.x; pl.pos.z = startPos.z; pl.vel.x = pl.vel.z = 0;
+    const n = Math.ceil(pre), g = pl.g;
+    if (n !== preShown) { preShown = n; if (n > 0) { cd.innerHTML = n.toLocaleString('ar-SA') + '<div style="font-size:15px;font-weight:800;color:#fff">اثبت على منصّتك…</div>'; cd.style.opacity = 1; g.sfx && g.sfx.tone && g.sfx.tone(n <= 3 ? 660 : 440, n <= 3 ? 660 : 440, 0.12, 'square', 0.04); } }
+    if (pre <= 0) {
+      L.started = true; cd.innerHTML = 'انطلق! 🏃'; g.sfx && g.sfx.tone && g.sfx.tone(330, 990, 0.7, 'sawtooth', 0.06); g.shake && g.shake(0.3); setTimeout(() => { cd.style.opacity = 0; }, 900);
+      say('🏃 انطلقت المباراة! هدنة ١٥ ثانية برّا ساحة «النبع»… بس عند الصناديق ما فيه هدنة');
+      for (const c of C) { const rush = c.type === 'hunter' || c.type === 'protector' && R() < 0.5 || (c.type === 'normal' || c.type === 'traitor' || c.type === 'trapper') && R() < 0.4; c.st = rush ? 'rush' : 'scatter'; c.want = null; c.tt = rush ? 0 : R() * 0.6; }
+    }
+  }
+
+  /* ---------- 👁️ مؤشر التخبّي والصوت ---------- */
+  const eye = document.createElement('div'); eye.className = 'sb'; eye.title = 'قد إيش أنت مكشوف'; eye.innerHTML = '<i>👁️</i><b><s></s></b>';
+  const ear = document.createElement('div'); ear.className = 'sb'; ear.title = 'قد إيش صوتك عالي'; ear.innerHTML = '<i>🔊</i><b><s></s></b>';
+  if (hud) { const ref = hud.querySelector('#survBag'); hud.insertBefore(eye, ref || null); hud.insertBefore(ear, ref || null); }
+  const COVER = { cave: '🕳️ مخفي بالكهف', forest: '🌲 مخفي بين الشجر', tree: '🌳 ورا شجرة', grass: '🌾 منبطح بالعشب' };
+  function drawEye() {
+    const v = hideSt.vis, es = eye.querySelector('s'), as = ear.querySelector('s');
+    es.style.width = Math.round(v * 100) + '%'; es.style.background = v < 0.3 ? '#22c55e' : v < 0.6 ? '#eab308' : '#ef4444';
+    as.style.width = Math.round(Math.min(1, hideSt.noise / 24) * 100) + '%'; as.style.background = hideSt.noise > 13 ? '#f97316' : '#93c5fd';
+    eye.title = hideSt.cover ? COVER[hideSt.cover] : 'مكشوف';
+    if (hideSt.cover && v < 0.3 && !A.tipShown) { A.tipShown = 1; say('🤫 ' + COVER[hideSt.cover] + '… شريط 👁️ أخضر = صعب يشوفونك. ولا تركض: 🔊 الركض يسمعونه من بعيد'); }
+  }
+
+  /* ---------- 🎨 الرسم: القريبين بشكل إنسان، والبعيدين بقطعة ---------- */
+  function poseAll(pl, dt) {
     const near = C.map((c) => ({ c, d: dist(c, pl.pos.x, pl.pos.z) })).filter((o) => o.d < 70 && (!o.c.dead || o.d < 35)).sort((a, b) => a.d - b.d).slice(0, NEAR);
     const nearSet = new Set(near.map((o) => o.c.id));
     for (const [id, r] of rigs) if (!nearSet.has(id)) r.wrap.visible = false;
-    for (const { c, d } of near) { const r = rigFor(c); if (!r) continue; r.wrap.visible = true; { const sh = d < 18; if (sh !== r.sh) { r.sh = sh; for (const m of r.meshes) m.castShadow = sh; } } c.y = heightAt(c.x, c.z); r.wrap.position.set(c.x, c.y, c.z); r.wrap.rotation.y = c.yaw; pose(c, r, d > 30 ? dt : dt);
-      r.tag.visible = d < 16 && !c.dead; if (c.ally === 'player' && !r.ally) { r.ally = true; r.tag.material.color.setHex(0x86efac); } else if (c.ally !== 'player' && r.ally) { r.ally = false; r.tag.material.color.setHex(0xffffff); } }
+    let rank = 0; for (const { c, d } of near) { const r = rigFor(c); if (!r) continue; r.wrap.visible = true; { const sh = rank++ < 4 && d < 15; // الظل لأقرب ٤ بس (كل واحد ٨–١٣ قطعة)
+      if (sh !== r.sh) { r.sh = sh; for (const m of r.meshes) m.castShadow = sh; } } c.y = heightAt(c.x, c.z) + (L.started ? 0 : 0.19); r.wrap.position.set(c.x, c.y, c.z); r.wrap.rotation.y = c.yaw; pose(c, r, d > 30 ? dt : dt);
+      r.tag.visible = d < 16 && !c.dead; { const mk = c.dead || c.st === 'down' ? '' : c.st === 'inv' ? '?' : (c.st === 'fight' || c.st === 'finishP') && c.target === 'player' ? '!' : ''; r.q.visible = mk === '?' && d < 40; r.ex.visible = mk === '!' && d < 40; } if (c.ally === 'player' && !r.ally) { r.ally = true; r.tag.material.color.setHex(0x86efac); } else if (c.ally !== 'player' && r.ally) { r.ally = false; r.tag.material.color.setHex(0xffffff); } }
     // البعيدين: قطعة بسيطة
     if ((drawT -= dt) <= 0) { drawT = 0.1; let n = 0; for (const c of C) { if (c.dead || nearSet.has(c.id)) continue; const d = dist(c, pl.pos.x, pl.pos.z); if (d > 200) continue;
-      _m4.compose(_p.set(c.x, heightAt(c.x, c.z), c.z), _q.identity(), _s.set(1, c.st === 'down' ? 0.3 : c.hiding ? 0.6 : 1, 1)); proxy.setMatrixAt(n, _m4); proxy.setColorAt(n, col.setHex(LOOK_COL[c.look])); n++; }
-      proxy.count = n; proxy.instanceMatrix.needsUpdate = true; if (proxy.instanceColor) proxy.instanceColor.needsUpdate = true; _q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); }
-    if ((feedT -= dt) <= 0) { feedT = 1; drawCnt(); drawWounds(); }
-  });
+      _m4.compose(_p.set(c.x, heightAt(c.x, c.z) + (L.started ? 0 : 0.19), c.z), _q.identity(), _s.set(1, c.st === 'down' ? 0.3 : c.hiding ? 0.6 : 1, 1)); proxy.setMatrixAt(n, _m4); heads.setMatrixAt(n, _m4); proxy.setColorAt(n, col.setHex(LOOK_COL[c.look]).offsetHSL(0, 0, 0.08)); n++; }
+      proxy.count = heads.count = n; proxy.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true; if (proxy.instanceColor) proxy.instanceColor.needsUpdate = true; _q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); }
+  }
 
   /* ---------- 🎯 ضرباتك على المتسابقين ---------- */
   const hitOne = (c, dmg, from) => { if (c.dead) return false; if (c.st === 'down') { kill(c, 'أنت خلّصت عليه'); say('🗡️ خلّصت على «' + c.name + '»… باقي ' + (alive().length + 1)); return true; }
@@ -363,6 +447,5 @@ export function addContestants(K, L, ctx) {
     hitRadius(p, r, dmg) { let n = 0; for (const c of C) if (!c.dead && Math.hypot(c.x - p.x, c.z - p.z) < r && hitOne(c, dmg, p)) n++; return n; },
     nearest(p, maxD) { let best = null, bd = maxD; for (const c of C) { if (c.dead || c.ally === 'player') continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = c; } } return best ? { pos: new V(best.x, best.y, best.z) } : null; },
   };
-  say('⚔️ «الحياة أو الموت» بدأت: أنت و٤٩ متسابق! هدنة ١٥ ثانية… اركض وتخبّى');
-  L.contestApi = { C, allies, wounds, pd, traps, blood, TYPE_AR, kill, alive };
+  L.contestApi = { hideSpots, C, allies, wounds, pd, traps, blood, TYPE_AR, kill, alive };
 }

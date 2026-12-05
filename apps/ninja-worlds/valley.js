@@ -7,6 +7,7 @@ import { addAnimals } from './animals.js';
 import { addSurvival } from './survival.js';
 import { addSecrets } from './secrets.js';
 import { addContestants } from './contestants.js';
+import { addDayNight } from './daynight.js';
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 
@@ -66,7 +67,7 @@ export function w13(K, L, S) {
   const cfg = {
     id: 'w13', name: 'وادي الأزهار', sub: 'الحياة أو الموت', music: 'w2', killY: -30, motes: 0xfff7c2, shardTotal: 0, batch: true, valley: true,
     sky: { elev: 34, azim: 150, turb: 4, ray: 1.6, mie: 0.004, mieG: 0.82 }, exposure: 0.52, env: 0.4, fog: [0xc7dcef, 0.0026], sun: [0xfff3da, 3.0], hemi: [0xd8ecff, 0x5d6b3a, 1.0],
-    spawn: { pos: new V(0, M.spring.y, -6), yaw: 0 },
+    spawn: { pos: new V(0, heightAt(0, -19) + 0.32, -19), yaw: 0 }, // على منصّتك بحلقة «النبع»
   };
   // 🧭 الأرض: الفيزياء تقرا الارتفاع مباشرة (بدون صناديق)
   L.terrain = { h: heightAt, box: { active: true, terrain: true, delta: new V(), min: new V(-1e5, -1e5, -1e5), max: new V(1e5, 1e5, 1e5), ledge: false, run: false } };
@@ -259,11 +260,13 @@ export function w13(K, L, S) {
   addSurvival(K, L, { heightAt, M, trees });
   /* 🔎 الأشياء المخفية + الخريطة + هدايا البرج (المرحلة ٤٩.٤) */
   addSecrets(K, L, { heightAt, M, trees });
+  /* 🌅 ليل ونهار + فوانيس (المرحلة ٤٩.٦) */
+  addDayNight(K, L, { cfg });
   addContestants(K, L, { heightAt, M, trees, lite });
 
   /* 🧭 لوحة ترحيب + بوابة الرجوع */
-  K.portal({ x: 0, y: M.spring.y, z: -13, rot: 0, to: 'hub', label: 'رجوع لساحة البوابات 🌀', color: 0xffd166 });
-  K.checkpoint(0, M.spring.y, -6, 0);
+  K.portal({ x: 0, y: heightAt(0, -26), z: -26, rot: 0, to: 'hub', label: 'رجوع لساحة البوابات 🌀', color: 0xffd166 });
+  K.checkpoint(0, heightAt(0, -19) + 0.32, -19, 0);
   K.trigger({ x: 0, z: -6, r: 5, text: '🌸 وادي الأزهار — هنا بتصير لعبة «الحياة أو الموت». استكشف: البحيرة الزرقاء غرب، والأطلال جنوب شرق، والمرج الذهبي شرق، وجبل الرماد شمال… والشلال ورا البحيرة 💧' });
   return cfg;
 }

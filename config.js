@@ -35,6 +35,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "valley-start",
+      date: "2026-12-05",
+      app: "ninja-worlds",
+      title: "🏁 «الحياة أو الموت»: البداية عند «النبع» والليل والفوانيس!",
+      items: [
+        "🏁 ٥٠ منصّة حول «النبع» وعدّ تنازلي… والصناديق بالنص (بدون هدنة!)",
+        "👁️ شريط التخبّي و🔊 شريط الصوت: الشجر والكهف والعشب يخبّونك",
+        "❓ المتسابق يسمعك ويجي يدوّر… و❗ إذا شافك",
+        "🌅 ليل ونهار، و🏮 بالغروب ترتفع فوانيس للي طاحوا",
+      ],
+    },
+    {
       id: "valley-contestants",
       date: "2026-12-05",
       app: "ninja-worlds",
@@ -1189,7 +1201,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "11.4",
+      version: "11.5",
       leaderboard: { unit: "💎" },
     },
     {
