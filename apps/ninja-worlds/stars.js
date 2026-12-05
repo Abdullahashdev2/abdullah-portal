@@ -4,7 +4,7 @@ const CHALLENGE = {
   w5: ['noalarm', 'خلّصه بدون ولا إنذار 🚨'], w7: ['noalarm', 'خلّصها بدون ولا إنذار 🚨'],
   w12: ['ko', 'اهزم ٣٠٠ جندي ⚔️'], w9: ['nohit', 'خلّصه بدون ما تنضرب ❤️'],
 };
-export const NO_STARS = ['hub'];
+export const NO_STARS = ['hub', 'w13'];
 export function starDefs(id) {
   return [['finish', 'خلّص العالم 🏁'], PUZZLES[id] ? ['puzzle', PUZZLES[id]] : ['shards', 'اجمع كل الشظايا 💎'], CHALLENGE[id] || ['nohit', 'خلّصه بدون ما تنضرب ❤️']];
 }

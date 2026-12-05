@@ -39,6 +39,7 @@ export class Player {
         if (p.x + RF <= b.min.x || p.x - RF >= b.max.x || p.z + RF <= b.min.z || p.z - RF >= b.max.z) continue;
         const top = b.max.y; if (top <= prevY + STEP && top >= lo - 0.001 && top > best) { best = top; bb = b; }
       }
+      const T = this.g.level.terrain; if (T) { const th = T.h(p.x, p.z); if (th <= prevY + STEP + 0.3 && th >= lo - 0.001 && th > best) { best = th; bb = T.box; } else if (th > prevY + STEP + 0.3 && th < prevY + 4) { best = th; bb = T.box; } } // 🏔️ أرض التلال
       if (bb) { const was = this.onGround, fall = this.vel.y; p.y = best; this.vel.y = 0; this.onGround = true; this.ground = bb; if (!was) this.onLand(fall); return; }
     } else {
       for (const b of this.boxes()) {

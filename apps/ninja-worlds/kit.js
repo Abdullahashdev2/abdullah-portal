@@ -14,7 +14,7 @@ export class Level {
   }
   add(o) { this.group.add(o); return o; }
   update(dt, player) {
-    this.t += dt;
+    this.t += dt; this.P = player;
     for (const b of this.dyn) {
       b.delta.set(0, 0, 0);
       if (b.move) {

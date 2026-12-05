@@ -180,8 +180,8 @@ scene.add(sparks.points, dust.points, motes.points);
 const sfx = new Sound();
 const weather = new Weather(scene); let effCfg = null;
 const ambFor = () => weather.custom && weather.wx !== 'auto' ? weather.amb(AMB[cfg.id] || 'breeze') : (AMB[cfg.id] || 'breeze');
-const SURF = { hub: 'conc', w1: 'conc', w2: 'grass', w3: 'snow', w4: 'conc', w5: 'conc', w6: 'conc', w7: 'metal', w8: 'conc', w9: 'conc', w10: 'wood', w11: 'snow', w12: 'grass' };
-const AMB = { hub: 'breeze', w1: 'breeze', w2: 'wind', w3: 'wind', w4: 'breeze', w5: 'night', w6: 'fire', w7: 'storm', w8: 'city', w9: 'wind', w10: 'breeze', w11: 'wind', w12: 'wind' };
+const SURF = { hub: 'conc', w1: 'conc', w2: 'grass', w3: 'snow', w4: 'conc', w5: 'conc', w6: 'conc', w7: 'metal', w8: 'conc', w9: 'conc', w10: 'wood', w11: 'snow', w12: 'grass', w13: 'grass' };
+const AMB = { hub: 'breeze', w1: 'breeze', w2: 'wind', w3: 'wind', w4: 'breeze', w5: 'night', w6: 'fire', w7: 'storm', w8: 'city', w9: 'wind', w10: 'breeze', w11: 'wind', w12: 'wind', w13: 'breeze' };
 const ROOM = { w5: 0.2, w7: 0.12, w1: 0.12 };
 addEventListener('resize', resize); resize();
 
@@ -305,6 +305,7 @@ const GRADES = {
   w6: { sat: 1.18, con: 1.1, tint: [1.1, 0.95, 0.85], mood: 'rgba(255,80,20,.14)', vig: .5 }, w7: { sat: 0.88, con: 1.1, tint: [0.93, 1.0, 1.04], mood: 'rgba(60,120,140,.14)', vig: .5 },
   w8: { sat: 1.25, con: 1.08, tint: [1.04, 0.96, 1.06], mood: 'rgba(220,60,200,.06)', vig: .45 }, w9: { sat: 1.15, con: 1.06, tint: [1.08, 0.98, 0.9], mood: 'rgba(255,130,90,.14)', vig: .4 },
   w10: { sat: 1.18, con: 1.04, tint: [0.92, 1.02, 1.05], mood: 'rgba(40,200,190,.12)', vig: .45 }, w11: { sat: 0.92, con: 1.06, tint: [0.95, 1.0, 1.08], mood: 'rgba(170,210,255,.12)', vig: .35 },
+  w13: { sat: 1.12, con: 1.04, tint: [1.0, 1.0, 0.98], mood: 'rgba(255,200,230,.03)', vig: .3 },
   w12: { sat: 1.1, con: 1.08, tint: [1.03, 0.99, 0.95], mood: 'rgba(200,90,50,.05)', vig: .45 },
 };
 var GRADE = GRADES.hub; const OTHER_GRADE = { sat: 0.55, con: 1.18, tint: [1.12, 0.86, 0.92], mood: 'rgba(120,10,40,.22)', vig: .75 }; let otherCfg = null;
@@ -317,7 +318,7 @@ let checkpoint = null, cfg = null, radioPaused = false;
 function loadWorld(id, from) {
   if (level) level.dispose(); enemies.clear(); G.crowd.clear(); $('#battleHud').classList.remove('on'); if (cars) cars.clear(); if (player) player.driving = null; sparks.clear(); dust.clear(); motes.clear();
   if (npc) { npc.root.removeFromParent(); npc = null; }
-  level = new Level(scene); worldId = id; SAVE._from = from; $('#timer').classList.remove('on');
+  level = new Level(scene); worldId = id; SAVE._from = from; SAVE._lite = LITE || LOW; $('#timer').classList.remove('on');
   level.player = player; level.say = (t) => say(t); level.sfx = (n) => sfx[n] && sfx[n](); level.tone = (f, d = 0.5, w = 0) => sfx.tone(f, f * 0.995, d, 'sine', 0.18, w); level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {};
   const K = makeKit(level); level.starsOf = (to) => starIcons(SAVE, to); level.hits = 0; level.onStar = (k) => giveStar(id, k); cfg = level.cfg = WORLDS[id](K, level, SAVE);
   // السفينة أثقل عالم: على الجوال نبدأ فيها بجودة «متوسطة» (بدون bloom وMSAA) والتلقائي يرفعها لو الجوال قدر
@@ -478,10 +479,11 @@ const WMETA = {
   w10: { sub: 'عالم الغوّاص', tease: 'شعاب ملوّنة، أسراب سمك، وحطام سفينة فيه كنوز… والقروش تحرسه', sky: ['#062a3a', '#0e7490', '#67e8f9'] },
   w11: { sub: 'عالم المتسلّق', tease: 'عاصفة ثلجية، جليد يزلّق، ووحوش ثلج… والقمة فوق الغيوم', sky: ['#64748b', '#cbd5e1', '#f8fafc'] },
   w8: { sub: 'عالم السيارات', tease: 'مدينة ما تنام… اسرق سيارة، طِر من المنحدرات، وسوق لأي عالم تبيه', sky: ['#0f0524', '#4c1d95', '#f472b6'] },
+  w13: { sub: 'الحياة أو الموت', tease: 'وادي ورود وشجر وبحيرة زرقاء… جميل، بس مو كل شي فيه مثل ما يبان', sky: ['#1e3a5f', '#f9a8d4', '#fde68a'] },
   w12: { sub: 'عالم الساموراي', tease: 'وادي الضباب الأحمر… ألف سيف ينتظرونك، وجيشك يحتاجك', sky: ['#2a0a0a', '#9b1c1c', '#f59e0b'] },
   w7: { sub: 'عالم التسلّل', tease: 'ليلة عاصفة… سفينة مليانة حراس، وبوصلة الظل مخبّاة فوق الجسر', sky: ['#020617', '#1e293b', '#64748b'] },
 };
-const WORLD_NAMES = { w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
+const WORLD_NAMES = { w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
 const TIPS = ['💡 الجدار المضيء بالرونات تقدر تركض عليه.', '💡 اضغط قفز قدّام الجدار = تطلع عليه.', '💡 في السفينة: ادفع للجدار = تلتصق فيه وتطل من الزاوية.', '💡 السفينة: اقفز جنب الحاجز = تتعلّق برّا والحراس ما يشوفونك.', '💡 امسك الحارس من الخلف ⚔️ وارمه في البحر عند الحافة 🌊.', '💡 القنّاصة: احبس نفسك 🫁 عشان يثبت المنظار.', '💡 الموجة الكبيرة = الحراس يتمسكون وما يشوفون — استغلها!', '💡 اخنق حارس = تاخذ الراديو، وتقلّد صوت القائد 📻.', '💡 الكوينز تشتري فيها ترقيات من 🛒 المتجر.', '💡 لا تطوّل وأنت ماسك الحارس — بيفلت ويعلن الإنذار!'];
 function drawLoaderArt(id) {
   const cv = $('#ldArt'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = Math.round(innerWidth * dpr), H = cv.height = Math.round(innerHeight * dpr), g = cv.getContext('2d');
@@ -1065,6 +1067,7 @@ function updateCamera(dt) {
   cam.dist += (want - cam.dist) * (1 - Math.exp(-dt * (want < cam.dist ? 25 : 4)));
   if (!(cam.dist >= 0.5 && cam.dist <= 30)) cam.dist = want; // 🛡️ أمان: الكاميرا ما تطير بعيد
   camera.position.copy(cam.target).addScaledVector(dir, cam.dist);
+  if (level.terrain) { const th = level.terrain.h(camera.position.x, camera.position.z) + 0.6; if (camera.position.y < th) camera.position.y = th; }
   if (shakeAmt > 0) { camera.position.x += (Math.random() - 0.5) * shakeAmt; camera.position.y += (Math.random() - 0.5) * shakeAmt; shakeAmt = Math.max(0, shakeAmt - dt * 1.6); }
   camera.lookAt(cam.target);
 }

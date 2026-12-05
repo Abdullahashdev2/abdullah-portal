@@ -75,7 +75,7 @@ export class Cars {
     this.list.push(c); return c;
   }
   // 🚗 سيارة كلمة السر: تمشي على أي أرض (سطوح ومنصّات) وتطيح من الحافة
-  groundUnder(c) { let g = this.g.level.cfg.city ? 0 : -1e9;
+  groundUnder(c) { let g = this.g.level.cfg.city ? 0 : this.g.level.terrain ? this.g.level.terrain.h(c.pos.x, c.pos.z) : -1e9;
     for (const b of this.g.level.nearR(c.pos.x, c.pos.z, 3)) { if (!b.active || c.pos.x < b.min.x || c.pos.x > b.max.x || c.pos.z < b.min.z || c.pos.z > b.max.z) continue; if (b.max.y <= c.pos.y + 0.7 && b.max.y > g) g = b.max.y; }
     return g; }
   nearest(p, r = 3.2) { let best = null, bd = r; for (const c of this.list) { const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); if (d < bd && Math.abs(c.pos.y - p.y) < 2) { bd = d; best = c; } } return best; }

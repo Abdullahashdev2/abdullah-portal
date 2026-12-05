@@ -1,6 +1,7 @@
 // World layouts. Units: metres. Jump ≈ 2 m high / 5 m long; wall-run ≈ 10 m; wall-climb ≈ 4 m then ledge-grab.
 import * as THREE from 'three';
 import { textSprite } from './fx.js';
+import { w13 } from './valley.js';
 const V = THREE.Vector3;
 const zone = (x, z, w, d, y, pad = 1) => ({ x0: x - w / 2 + pad, x1: x + w / 2 - pad, z0: z - d / 2 + pad, z1: z + d / 2 - pad, y });
 
@@ -35,6 +36,8 @@ export function hub(K, L, S) {
   K.portal({ x: -10.9, y: 0.3, z: -16, rot: Math.PI / 2, to: 'w7', label: w7open ? (S.done.w7 ? '✓ ' : '') + 'سفينة العاصفة 🌧️' : '🔒 سفينة العاصفة', color: 0x38bdf8, active: w7open, locked: !w7open && 'خلّص «أطلال المكتبة» أول عشان تنفتح بوابة السفينة 🔒' });
   K.plat({ x: 9.5, y: 0.3, z: 8, w: 4, d: 4, h: 0.3, m: 'gold', rock: false });
   K.portal({ x: 10.4, y: 0.3, z: 8, rot: -Math.PI / 2, to: 'w12', label: (S.done.w12 ? '✓ ' : '') + 'ميدان الألف سيف ⚔️', color: 0xef4444 });
+  K.plat({ x: -9.5, y: 0.3, z: 8, w: 4, d: 4, h: 0.3, m: 'gold', rock: false });
+  K.portal({ x: -10.4, y: 0.3, z: 8, rot: Math.PI / 2, to: 'w13', label: (S.done.w13 ? '✓ ' : '') + 'وادي الأزهار 🌸', color: 0xf472b6 });
   K.banner({ x: -11, y: 4, z: -23.4, color: 0x0e7490 }); K.banner({ x: 11, y: 4, z: -23.4, color: 0x9a3412 });
   // centre monument
   K.plat({ x: 0, y: 0.5, z: 0, w: 3.2, d: 3.2, h: 0.5, m: 'dark', rock: false });
@@ -1133,4 +1136,4 @@ export function w12(K, L, S) {
   return cfg;
 }
 
-export const WORLDS = { hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12 };
+export const WORLDS = { hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };
