@@ -140,3 +140,4 @@ export function ghostModel(kit, tint = 0x8fb4ff) {
   const mixer = new THREE.AnimationMixer(model); let cur = null, curN = '';
   return { wrap, mats, mixer, play(name, ts = 1) { const c = CLIPS && CLIPS[name]; if (!c) return; if (curN !== name) { const a = mixer.clipAction(c); a.reset().fadeIn(0.4).play(); if (cur) cur.fadeOut(0.4); cur = a; curN = name; } cur.timeScale = ts; } };
 }
+export const guardClips = () => CLIPS; // للمتسابقين

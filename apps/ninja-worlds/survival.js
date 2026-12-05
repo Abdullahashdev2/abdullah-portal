@@ -8,12 +8,12 @@ const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 const ITEMS = {
   water: { em: '🍶', name: 'ماء نظيف' }, med: { em: '💊', name: 'دواء السم' }, band: { em: '🩹', name: 'ضماد' },
-  food: { em: '🍞', name: 'أكل' }, herb: { em: '🌿', name: 'عشبة القمر' }, compass: { em: '🧭', name: 'بوصلة البرج' },
+  food: { em: '🍞', name: 'أكل' }, herb: { em: '🌿', name: 'عشبة القمر' }, compass: { em: '🧭', name: 'بوصلة البرج' }, splint: { em: '🪵', name: 'جبيرة' },
 };
 
 export function addSurvival(K, L, ctx) {
   const { heightAt, M, trees } = ctx;
-  const S = { thirst: 80, hunger: 85, energy: 100, poison: 0, inv: { water: 0, med: 0, band: 0, food: 0, herb: 0, compass: 0 }, tips: {} };
+  const S = { thirst: 80, hunger: 85, energy: 100, poison: 0, inv: { water: 0, med: 0, band: 0, food: 0, herb: 0, compass: 0, splint: 0 }, tips: {} };
   L.surv = S; L.survSpeed = 1; L.restartOnDeath = true; L.deathMsg = '💀 طحت بالوادي… بالحياة أو الموت ما فيه نقطة حفظ: المباراة بدأت من جديد عند «النبع».';
   let R = (() => { let s = 777; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const say = (t) => L.P && L.P.g && L.P.g.say ? L.P.g.say(t) : null;
@@ -58,7 +58,7 @@ export function addSurvival(K, L, ctx) {
   const drawBag = () => { bag.innerHTML = ''; for (const k of Object.keys(ITEMS)) if (S.inv[k] > 0) { const b = document.createElement('button'); b.innerHTML = ITEMS[k].em + `<span>${S.inv[k]}</span>`; b.title = ITEMS[k].name; b.onclick = (e) => { e.stopPropagation(); useItem(k); }; bag.appendChild(b); } };
   const bars = { T: hud.querySelector('#sbT'), H: hud.querySelector('#sbH'), E: hud.querySelector('#sbE'), P: hud.querySelector('#sbP') };
   const setBar = (el, v, low) => { el.querySelector('s').style.width = Math.max(0, Math.min(100, v)) + '%'; el.classList.toggle('low', !!low); };
-  const keys = (e) => { const i = +e.key; if (!(i >= 1 && i <= 6) || document.querySelector('.menu.on, #pause.on')) return; const have = Object.keys(ITEMS).filter((k) => S.inv[k] > 0); if (have[i - 1]) useItem(have[i - 1]); };
+  const keys = (e) => { const i = +e.key; if (!(i >= 1 && i <= 7) || document.querySelector('.menu.on, #pause.on')) return; const have = Object.keys(ITEMS).filter((k) => S.inv[k] > 0); if (have[i - 1]) useItem(have[i - 1]); };
   addEventListener('keydown', keys);
   const canvas = document.getElementById('gl');
   (L.onDispose = L.onDispose || []).push(() => { hud.remove(); fx.remove(); th.remove(); removeEventListener('keydown', keys); if (canvas) { canvas.style.transform = ''; canvas.style.filter = ''; } });
@@ -72,7 +72,8 @@ export function addSurvival(K, L, ctx) {
     S.inv[k]--;
     if (k === 'water') { S.thirst = Math.min(100, S.thirst + 40); say('🍶 شربت ماء نظيف… أحسن 😌'); }
     if (k === 'food') { S.hunger = Math.min(100, S.hunger + 40); S.energy = Math.min(100, S.energy + 10); say('🍞 أكلت… رجعت لك القوة'); }
-    if (k === 'band') { heal(1); say('🩹 ربطت الجرح: +❤️'); }
+    if (k === 'band') { const W = L.wounds; if (L.reviveWithBandage && L.reviveWithBandage()) { /* قمت من الطيحة */ } else if (W && W.bleed) { W.bleed = false; say('🩹 ربطت الجرح… وقف النزيف 🙏'); } else { heal(1); say('🩹 ربطت الجرح: +❤️'); } }
+    if (k === 'splint') { const W = L.wounds; if (W && (W.leg || W.arm)) { const t = W.leg ? 'رجلك' : 'يدك'; if (W.leg) W.leg = false; else W.arm = false; say('🪵 ربطت جبيرة على ' + t + '… رجعت تقدر تستعملها'); } else { S.inv.splint++; say('🪵 ما عندك كسر… خلّ الجبيرة لوقت الحاجة'); } }
     if (k === 'med') { const was = S.poison; S.poison = 0; S.poisoned = false; say(was > 0 ? '💊 شربت الدواء… العروق البنفسجية راحت والسم طلع من جسمك 🙏' : '💊 شربت الدواء… بس ما كان فيك سم! (ضيّعته)'); }
     const s = sfx(); s && s.tone && s.tone(500, 760, 0.15, 'sine', 0.06); drawBag();
   }
@@ -126,14 +127,14 @@ export function addSurvival(K, L, ctx) {
     return U;
   };
   // صناديق «النبع»: بداية المباراة (بعضها فاضي، وما فيها دواء!)
-  { const loot = [['water'], ['food'], [], ['band'], ['water', 'food'], [], ['food'], [], ['water'], ['herb']];
+  { const loot = [['water'], ['food'], ['splint'], ['band'], ['water', 'food'], ['band'], ['food'], [], ['water', 'splint'], ['herb']];
     for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3, r = 8.5; crate(Math.cos(a) * r * 1.12, M.spring.y, Math.sin(a) * r * 1.12, loot[i]); } }
   // صناديق مخفية: ورا الشلال، فوق جدار الأطلال، داخل الأطلال، وبجذوع شجر طايحة بالغابات
   crate(M.fall.x - 7.5, 0.15, M.fall.z + 2.5, ['med', 'water'], true);
   crate(M.ruins.x + 3, M.ruins.y + 4, M.ruins.z - 10, ['med'], true); // فوق الجدار العالي (تحتاج تتسلّق)
   crate(M.ruins.x - 2, M.ruins.y + 0.4, M.ruins.z + 3, ['food', 'band'], true);
   { const logM = own(new THREE.MeshStandardMaterial({ color: 0x5a3d26, roughness: 1 })), inner = own(new THREE.MeshStandardMaterial({ color: 0x24160b, roughness: 1, side: THREE.BackSide }));
-    const logSpots = [[-60, -95], [95, -150], [-170, 60], [175, 140], [30, -180]], logLoot = [['food'], ['water', 'band'], ['med'], ['food', 'herb'], ['water']];
+    const logSpots = [[-60, -95], [95, -150], [-170, 60], [175, 140], [30, -180]], logLoot = [['food'], ['water', 'band'], ['med', 'splint'], ['food', 'herb'], ['water', 'band']];
     logSpots.forEach(([lx, lz], i) => { let x = lx, z = lz; for (let k = 0; k < 20 && heightAt(x, z) < wy + 0.5; k++) { x += 6; z += 3; } const y = heightAt(x, z);
       const g = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 4.2, 12, 1, true), logM); body.rotation.z = Math.PI / 2; body.castShadow = true; g.add(body); const inn = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 4.18, 12, 1, true), inner); inn.rotation.z = Math.PI / 2; g.add(inn);
       g.position.set(x, y + 0.5, z); g.rotation.y = i * 1.3; g.userData.nobatch = true; L.add(g);

@@ -35,6 +35,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "valley-contestants",
+      date: "2026-12-05",
+      app: "ninja-worlds",
+      title: "⚔️ «الحياة أو الموت» بدأت: أنت و٤٩ متسابق!",
+      items: [
+        "👥 ٤٩ متسابق بأسماء وشخصيات: صيّاد، متخبّي، خاين، صاحب فخاخ، جبان، حامي",
+        "🤝 تحالف مع اللي يرفع يده… بس انتبه من الخاين 🗡️",
+        "🩸 جروح ونزيف وكسور: 🩹 ضماد و🪵 جبيرة",
+        "💔 إذا طحت تزحف… حليفك يقومك، وعدوك يخلّص عليك",
+      ],
+    },
+    {
       id: "valley-secrets",
       date: "2026-12-05",
       app: "ninja-worlds",
@@ -1177,7 +1189,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "11.3",
+      version: "11.4",
       leaderboard: { unit: "💎" },
     },
     {

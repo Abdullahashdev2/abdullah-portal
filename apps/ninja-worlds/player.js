@@ -142,7 +142,8 @@ export class Player {
     const W = this.g.waterAt && this.g.waterAt(this.pos);
     if (W && this.state !== 'swim' && this.state !== 'climb' && this.state !== 'hang' && this.pos.y + 1.0 < W.y1 && this.vel.y <= 0 && this.t > (this.leapT || 0)) this.startSwim(W);
     if (inp.proneP) this.toggleProne();
-    if (this.prone && (inp.jumpP || inp.rollP || (inp.atkP && !this.aiming) || this.state !== 'ground' || this.carry || this.holding || this.dragging)) { if (this.state === 'ground') { inp.jumpP = inp.rollP = false; if (!this.aiming) inp.atkP = false; } this.prone = false; this.jumpBuf = 0; this.g.sfx.S && this.g.sfx.S('cloth', 0.4); } // تقوم
+    if (this.lockProne) { inp.jumpP = inp.rollP = inp.atkP = inp.spP = false; this.prone = true; }
+    if (this.prone && !this.lockProne && (inp.jumpP || inp.rollP || (inp.atkP && !this.aiming) || this.state !== 'ground' || this.carry || this.holding || this.dragging)) { if (this.state === 'ground') { inp.jumpP = inp.rollP = false; if (!this.aiming) inp.atkP = false; } this.prone = false; this.jumpBuf = 0; this.g.sfx.S && this.g.sfx.S('cloth', 0.4); } // تقوم
     if (inp.spP && this.battle && !this.carry && (this.state === 'ground' || this.state === 'air')) { inp.spP = false; this.startCharge(0); }
     if (inp.spP && !this.carry && (this.state === 'ground' || this.state === 'air' || this.state === 'attack')) this.startSpin();
     if (this.g.cheat && this.g.cheat.fly && this.state === 'air') { // 🕊️ كلمة «طير»: اضغط القفز مطوّل وتطير، وإذا تركته تنزل بهدوء
@@ -365,7 +366,8 @@ export class Player {
   /* ---------- spin special (unlocked by shards) ---------- */
   /* 🪖 الانبطاح (بالسفينة): زحف بطيء، الحراس ما يشوفونك بسهولة، والقنص أثبت وأسرع */
   toggleProne() {
-    if (!this.g.level.cfg.ship) return;
+    if (!this.g.level.cfg.ship && !this.g.level.cfg.valley) return;
+    if (this.lockProne) return; // 💔 طايح: ما تقدر تقوم
     if (this.prone) { this.prone = false; } else if (this.onGround && this.state === 'ground' && !this.carry && !this.holding && !this.dragging) { this.prone = true; this.vel.x *= 0.2; this.vel.z *= 0.2; } else return;
     this.g.sfx.S && this.g.sfx.S('cloth', 0.5, { rate: this.prone ? 0.8 : 1.1 }); if (this.prone) this.g.dust && this.g.dust(this.pos, 6);
   }

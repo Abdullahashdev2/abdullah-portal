@@ -204,7 +204,7 @@ const G = {
   flashHurt: () => { if (level) level.hits = (level.hits || 0) + 1; if (cfg && cfg.battle) G.charge.addRage(6); sendTV({ vib: [70, 40, 70] }); const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   hud: () => hudUpdate(),
   onFall: () => respawn('fall'),
-  onDeath: () => respawn('death'),
+  onDeath: () => { if (level && level.onPlayerDown && level.onPlayerDown()) return; respawn('death'); }, // 🌸 بالوادي: تطيح على الأرض أول
   onCrowdHit: () => G.charge && G.charge.addRage(0.9),
   onBattleLost: () => { banner('💀 سقط القائد', 'نعيد المعركة…'); setTimeout(() => goWorld(cfg.id, null), 4500); },
   onCrowdKO: (n, x, z) => { if (x !== undefined && G.bases) G.bases.onKO(x, z); if (n % 10 === 0) addCoins(2, player.pos); if (n % 40 === 0 && player.hp < player.maxHp) { player.hp++; hudUpdate(); say('❤️ ' + n + ' قتيل! رجع لك قلب'); } if (n === 100 || n === 250 || n === 500 || n === 1000) { banner('⚔️ ' + n + ' قتيل!', n >= 1000 ? 'أسطورة الميدان' : 'الجيش يهابك'); sfx.win(); } },
@@ -336,6 +336,7 @@ function loadWorld(id, from) {
   effCfg = weather.eff(cfg); applyAtmo(effCfg); applyGrade(cfg.id); nativeWx(); G.other.setup(level, SAVE); document.body.classList.remove('otherside');
   if (level.npcDef) { const d = level.npcDef; npc = buildHero('calm'); npc.root.position.set(d.x, d.y, d.z); npc.root.rotation.y = d.yaw; scene.add(npc.root); npc.line = 0; }
   checkpoint = level.checkpoints[0] ? { pos: level.checkpoints[0].pos, yaw: level.checkpoints[0].yaw } : null;
+  document.body.classList.toggle('valleymode', !!cfg.valley); // 🌸 زر الانبطاح بالوادي (التخبّي)
   computeUpg(); if (cfg.battle) player.maxHp += 3; player.spawn(cfg.spawn.pos, cfg.spawn.yaw); player.hp = player.maxHp; breath = maxBreath(); normalFog = scene.fog; player.carry = null;
   if (!checkpoint) checkpoint = { pos: cfg.spawn.pos.clone(), yaw: cfg.spawn.yaw };
   cam.yaw = cfg.spawn.yaw; cam.pitch = 0.32; cam.target.copy(player.pos).add(new V(0, 1.5, 0)); cam.dist = cam.want;
