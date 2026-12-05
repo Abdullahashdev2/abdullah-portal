@@ -35,6 +35,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "valley-animals",
+      date: "2026-12-05",
+      app: "ninja-worlds",
+      title: "🦌 الحيوانات وصلت «وادي الأزهار»!",
+      items: [
+        "قطعان غزلان وأيائل بقرون ترعى سوا، وإذا انفزع واحد يهرب القطيع كله",
+        "اركض وتحس فيك من بعيد… ازحف على بطنك وتقدر تقرب منها 🤫",
+        "أرانب تهرب لجحورها، وسناجب تطلع الشجر وهي تلف حول الجذع 🐿️",
+        "ثعالب تشمشم وتطارد الأرانب، وطيور تطير مع زقزقة إذا قربت 🐦",
+      ],
+    },
+    {
       id: "valley-open",
       date: "2026-12-05",
       app: "ninja-worlds",
@@ -1140,7 +1152,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "11.0",
+      version: "11.1",
       leaderboard: { unit: "💎" },
     },
     {

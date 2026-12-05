@@ -3,6 +3,7 @@
 // الأداء: الأرض قطعة وحدة، والشجر والصخور رسم جماعي، والعشب والورد والفراشات «حولك بس» وتتحرك معك.
 import * as THREE from 'three';
 import { mat } from './fx.js';
+import { addAnimals } from './animals.js';
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 
@@ -246,6 +247,9 @@ export function w13(K, L, S) {
     }
     bflyI.instanceMatrix.needsUpdate = true;
   });
+
+  /* 🦌 الحيوانات (المرحلة ٤٩.٢) */
+  addAnimals(L, { heightAt, slopeAt, M, trees, lite });
 
   /* 🧭 لوحة ترحيب + بوابة الرجوع */
   K.portal({ x: 0, y: M.spring.y, z: -13, rot: 0, to: 'hub', label: 'رجوع لساحة البوابات 🌀', color: 0xffd166 });
