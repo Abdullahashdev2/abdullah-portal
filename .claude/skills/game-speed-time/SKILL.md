@@ -45,6 +45,8 @@ The game must run at the same real speed on every device: a 20 fps phone, a 60 H
 | Thirst / hunger | about 6 min / 11 min from full to empty while walking | |
 | Sprint stamina | about 45 s of nonstop running | |
 | Physics substep | `STEP` 1/120 (1/60 lite), fixed-step accumulator | |
+| Volcano (valley, 11.7) | warning at 480 s, warn 100 s, erupt 80 s, cool 60 s | `VOLC` in volcano.js. Lava front about 3.2 m/s. Heat outside a shelter: 1 heart per `9/(1-prot)` s. Bomb telegraph ring 1.3 s. |
+| Steep slope | `MAX_SLOPE` 1.3 (about 52°) | player.js blocks uphill and slides downhill; contestants treat a rise above look×1.3 as a wall. |
 
 ## Required verification before push
 
@@ -56,3 +58,8 @@ The game must run at the same real speed on every device: a 20 fps phone, a 60 H
 
    It turns off rendering during measurement, because CPU rendering in the emulator is too slow to be fair.
 3. When adding a new speed or timer, add it to the table above, or to the tool if it is gameplay-critical.
+
+## Lessons from 11.7
+- GLSL `smoothstep(a, b, x)` with a > b is undefined (some GPUs draw nothing). Write `1.-smoothstep(b, a, x)`.
+- When patching code with a script, never insert a `//` comment on a line that continues with code; use `/* */`. Run `node tools/ninja-swallow-check.js`.
+- Timing tools must turn guides off with `addInitScript` (guides pause the clock).

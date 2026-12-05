@@ -252,7 +252,7 @@ export function addAnimals(L, ctx) {
   const BN = Math.max(1, birds.length), birdI = new THREE.InstancedMesh(birdGeo(), birdM, BN), flyAttr = new THREE.InstancedBufferAttribute(new Float32Array(BN), 1); birdI.geometry.setAttribute('iFly', flyAttr); birdI.frustumCulled = false; birdI.userData.nobatch = true; birdI.castShadow = true; L.add(birdI);
   const chirp = (P, n) => { const s = P.g && P.g.sfx; if (!s || !s.tone) return; for (let i = 0; i < n; i++) setTimeout(() => s.tone(2600 + Math.random() * 1400, 3600 + Math.random() * 1200, 0.07, 'sine', 0.025), i * 90 + Math.random() * 60); };
   const stepBirds = (dt, P) => {
-    for (const f of flocks) { f.a += dt * (6 / f.r); f.x += Math.sin(tNow * 0.03 + f.r) * dt * 2; f.z += Math.cos(tNow * 0.025 + f.y) * dt * 2; f.x = Math.max(-200, Math.min(200, f.x)); f.z = Math.max(-200, Math.min(200, f.z)); }
+    for (const f of flocks) { f.a += dt * (6 / f.r); f.x += Math.sin(tNow * 0.03 + f.r) * dt * 2; f.z += Math.cos(tNow * 0.025 + f.y) * dt * 2; if (f.vx) { f.x += f.vx * dt * 9; f.z += f.vz * dt * 9; } f.x = Math.max(-200, Math.min(200, f.x)); f.z = Math.max(-200, Math.min(200, f.z)); }
     const th = threat(P);
     for (const g of ground) {
       if (!g.gone && Math.hypot(P.pos.x - g.x, P.pos.z - g.z) < 11 * th) { g.gone = 20 + R() * 15; alarmAt(g.x, g.z); if (Math.hypot(P.pos.x - g.x, P.pos.z - g.z) < 30) chirp(P, 6); for (const b of birds) if (b.grp === g) { b.st = 'up'; b.vy = 4 + R() * 2; b.yaw = Math.atan2(b.x - P.pos.x, b.z - P.pos.z) + (R() - 0.5) * 1.2; } }
@@ -269,7 +269,9 @@ export function addAnimals(L, ctx) {
   /* ===== التحديث كل إطار ===== */
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new V(), scl = new V(), up = new V(0, 1, 0), eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const foxes = agents.filter((a) => a.kind === 'fox');
-  L.animals = { agents, rabbits, squirrels, birds, ground };
+  // 🌋 كل الحيوانات تهرب من مكان (البركان): القطعان تركض بعيد، وطيور الأرض تطير، والأسراب تبتعد
+  const scare = (fx, fz) => { for (const a of agents) goFlee(a, fx, fz, R() * 2); for (const g of ground) if (!g.gone) { g.gone = 25 + R() * 20; for (const b of birds) if (b.grp === g) { b.st = 'up'; b.vy = 4 + R() * 2; b.yaw = Math.atan2(b.x - fx, b.z - fz) + (R() - 0.5) * 0.8; } } for (const f of flocks) { const d = Math.hypot(f.x - fx, f.z - fz) || 1; f.vx = (f.x - fx) / d; f.vz = (f.z - fz) / d; } };
+  L.animals = { agents, rabbits, squirrels, birds, ground, flocks, scare };
   L.anim.push((dt) => {
     const P = L.P; if (!P) return; tNow += dt; dt = Math.min(dt, 0.05);
     // الحيوانات البعيدة حيل تتحدّث أبطأ (أخف)

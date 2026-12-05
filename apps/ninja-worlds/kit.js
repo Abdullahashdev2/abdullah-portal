@@ -349,7 +349,7 @@ export function makeKit(L) {
     const um = own(new THREE.ShaderMaterial({
       uniforms: { t: { value: 0 }, c: { value: new THREE.Color(color) }, on: { value: active ? 1 : 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'varying vec2 vUv;uniform float t;uniform vec3 c;uniform float on;void main(){vec2 p=vUv-.5;float r=length(p)*2.;float a=atan(p.y,p.x);float s=sin(a*6.+t*3.-r*10.)*.5+.5;float core=1.-r;vec3 col=mix(c*.7,vec3(1.),pow(max(core,0.),3.));col*=.8+s*.6;float al=smoothstep(1.,.9,r)*(.35+.5*s*core+.25);vec3 off=vec3(.25,.27,.33)*(.6+.4*s);gl_FragColor=vec4(mix(off,col,on),al*mix(.55,1.,on));}',
+      fragmentShader: 'varying vec2 vUv;uniform float t;uniform vec3 c;uniform float on;void main(){vec2 p=vUv-.5;float r=length(p)*2.;float a=atan(p.y,p.x);float s=sin(a*6.+t*3.-r*10.)*.5+.5;float core=1.-r;vec3 col=mix(c*.7,vec3(1.),pow(max(core,0.),3.));col*=.8+s*.6;float al=(1.-smoothstep(.9,1.,r))*(.35+.5*s*core+.25);vec3 off=vec3(.25,.27,.33)*(.6+.4*s);gl_FragColor=vec4(mix(off,col,on),al*mix(.55,1.,on));}',
     }));
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.32, 48), um); disc.position.y = 1.7; g.add(disc);
     const gl = glowSprite(color, 5, active ? 0.6 : 0.1); gl.position.y = 1.7; g.add(gl);

@@ -189,6 +189,7 @@ addEventListener('resize', resize); resize();
 let skin = null; let cars = null; let level = null, player, enemies, hero, scarf, trail, npc = null, worldId = 'hub';
 let shakeAmt = 0, stopT = 0, fading = false, startTime = 0, worldFalls = 0;
 const G = {
+  get sparks() { return sparks; }, // ✨ شرار للعوالم (انفجارات البركان)
   scene, sfx, atmo: { sun, hemi, get sky() { return sky; }, sunDir, lightDir, renderer, get scene() { return scene; } },
   get level() { return level; },
   get enemies() { return enemies; },
@@ -439,7 +440,7 @@ let guideQ = [], guideOn = null, guideReady = 0, guideOff = (() => { try { retur
 const guideSave = () => { try { localStorage.setItem('nw_guides', JSON.stringify(guideSeen)); localStorage.setItem('nw_guides_off', guideOff ? '1' : '0'); } catch (e) {} };
 function guide(g) {
   if (!g || !g.id) return;
-  if (guideSeen[g.id] || guideOff) { if (g.short) say(g.short); else if (guideOff && !guideSeen[g.id]) say(g.ico + ' ' + g.title + ' — ' + (g.lines || [])[0]); guideSeen[g.id] = 1; guideSave(); return; }
+  if (!g.force && (guideSeen[g.id] || guideOff)) { /* force: اللاعب طلبه بنفسه (مثل «لوح الجبل») */ if (g.short) say(g.short); else if (guideOff && !guideSeen[g.id]) say(g.ico + ' ' + g.title + ' — ' + (g.lines || [])[0]); guideSeen[g.id] = 1; guideSave(); return; }
   if ((guideOn && guideOn.id === g.id) || guideQ.some((q) => q.id === g.id)) return;
   guideQ.push(g); if (!guideOn) nextGuide();
 }

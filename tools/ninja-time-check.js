@@ -12,6 +12,8 @@ const FPS = (process.env.NW_FPS || '20,60,120').split(',').map(Number);
   const check = (name, ok, info) => { console.log((ok ? '✅ ' : '❌ ') + name + '  ' + info); if (!ok) fail++; };
   for (const fps of FPS) {
     const p = await b.newPage({ viewport: { width: 640, height: 360 } }); const errs = [];
+    // بطاقات الشرح توقّف اللعبة (مقصود) — نطفيها هنا عشان نقيس الوقت وهو يمشي
+    await p.addInitScript(() => { try { localStorage.setItem('nw_guides_off', '1'); } catch (e) {} });
     p.on('pageerror', (e) => errs.push(e.message));
     // نجبر المتصفح يرسم بسرعة شاشة معيّنة (نفس اللي يصير بجوال ٢٠ أو ١٢٠ هرتز)
     await p.addInitScript((fps) => {

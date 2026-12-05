@@ -43,7 +43,9 @@ export function addContestants(K, L, ctx) {
   let tNow = 0, grace = 15, elims = 0;
   // ⏱️ الإيقاع: تقريباً واحد يطيح كل ٤٥ ثانية (إذا الطيحات أسرع من كذا، يهدّون)
   const calm = () => elims > tNow / 45 + 1 + (tNow < 70 ? 3 : 0); // أول دقيقة: معركة الصناديق مسموحة
-  const ok = (x, z) => { if (Math.abs(x) > LIM || Math.abs(z) > LIM) return false; const h = heightAt(x, z); return h > wy + 0.3 && h < 32; };
+  // الماء موجود بس بمربع البحيرة وبركة الشلال — الحفر الناشفة برا مو ماء (كانوا يعلقون عندها)
+  const wetAt = (x, z) => (Math.abs(x - M.lake.x) < M.lake.r + 4 && Math.abs(z - M.lake.z) < M.lake.r + 4) || Math.hypot(x - (M.fall.x + 8.5), z - M.fall.z) < 11;
+  const ok = (x, z) => { if (Math.abs(x) > LIM || Math.abs(z) > LIM) return false; const h = heightAt(x, z); return (h > wy + 0.3 || !wetAt(x, z)) && h < 32; };
   const pick = (cx, cz, r) => { for (let k = 0; k < 25; k++) { const a = R() * TAU, d = Math.sqrt(R()) * r, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (ok(x, z)) return { x, z }; } return null; };
   const blocked = (x, z) => { for (const b of L.nearR(x, z, 0.5)) { if (!b.active || b.terrain) continue; if (x > b.min.x - 0.25 && x < b.max.x + 0.25 && z > b.min.z - 0.25 && z < b.max.z + 0.25 && b.max.y > heightAt(x, z) + 0.6 && b.min.y < heightAt(x, z) + 1.6) return true; } return false; };
 
@@ -134,7 +136,7 @@ export function addContestants(K, L, ctx) {
     if (c.stuck > 0) { c.v = 0; return; }
     if (c.leg) speed *= 0.55; if (c.st === 'down') speed = Math.min(speed, 0.45);
     const look = 1.3, nx = c.x + Math.sin(c.yaw) * look, nz = c.z + Math.cos(c.yaw) * look;
-    let bad = !ok(nx, nz); if (!bad && (c.chk -= dt) <= 0) { c.chk = 0.2; bad = blocked(nx, nz); }
+    let bad = !ok(nx, nz) || heightAt(nx, nz) - heightAt(c.x, c.z) > look * 1.3; if (!bad && (c.chk -= dt) <= 0) { c.chk = 0.2; bad = blocked(nx, nz); } // 🏔️ الجرف الحاد ما يطلعونه
     if (bad) { c.yaw += c.side * 3.5 * dt; speed *= 0.5; if (R() < 0.01) c.side = -c.side; }
     const ox = c.x, oz = c.z; c.x += Math.sin(c.yaw) * speed * dt; c.z += Math.cos(c.yaw) * speed * dt; if (!ok(c.x, c.z)) { c.x = ox; c.z = oz; }
     c.v = speed;
@@ -217,6 +219,7 @@ export function addContestants(K, L, ctx) {
     // 🤝 يبي يتحالف: يوقف قريب منك ويرفع يده
     if (c.offering > tNow && c.ally == null && pl && (c.st === 'idle' || c.st === 'hide' || c.st === 'scatter')) { const d = dist(c, pl.pos.x, pl.pos.z); if (d < 16) { if (d > 2) moveToward(c, pl.pos.x, pl.pos.z, 1.6, dt); else { c.v = 0; c.yaw += angDiff(c.yaw, Math.atan2(pl.pos.x - c.x, pl.pos.z - c.z)) * Math.min(1, dt * 6); } c.waving = true; return; } }
     c.waving = false;
+    if (L.volcAI && L.volcAI(c, dt, moveToward)) return; // 🌋 البركان: يركضون للمخابئ
     switch (c.st) {
       case 'fight': { // يقرّب، يشد ضربته (تشوفها قبل لا تجي)، ويضرب
         const t = c.target === 'player' ? (pd.on || !pl ? null : { x: pl.pos.x, z: pl.pos.z }) : byId(c.target); if (!t || t.dead || (t.st === 'down' && c.target !== 'player')) { if (t && t.st === 'down' && !calm() && (c.type === 'hunter' || R() < 0.3)) { c.st = 'finish'; c.tt = 2.2; break; } c.st = 'idle'; c.tt = 1; break; }
@@ -454,5 +457,5 @@ export function addContestants(K, L, ctx) {
     hitRadius(p, r, dmg) { let n = 0; for (const c of C) if (!c.dead && Math.hypot(c.x - p.x, c.z - p.z) < r && hitOne(c, dmg, p)) n++; return n; },
     nearest(p, maxD) { let best = null, bd = maxD; for (const c of C) { if (c.dead || c.ally === 'player') continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = c; } } return best ? { pos: new V(best.x, best.y, best.z) } : null; },
   };
-  L.contestApi = { hideSpots, C, allies, wounds, pd, traps, blood, TYPE_AR, kill, alive };
+  L.contestApi = { hideSpots, C, allies, wounds, pd, traps, blood, TYPE_AR, kill, alive, killPlayer };
 }

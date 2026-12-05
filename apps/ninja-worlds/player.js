@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { blendPose, BASE } from './hero.js';
 const V = THREE.Vector3;
-export const R = 0.32, RF = 0.2, H = 1.75, STEP = 0.38;
+export const R = 0.32, RF = 0.2, H = 1.75, STEP = 0.38, MAX_SLOPE = 1.3; // MAX_SLOPE: tan(52°)
 export const C = { run: 7.2, accel: 46, airAccel: 18, grav: 28, jump: 10.4, beam: 3.0, carry: 5.0, wr: 7.6, wrTime: 1.4, wrGrav: 0.15, wu: 7.2, wuTime: 0.55 };
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -23,6 +23,11 @@ export class Player {
   boxes() { const L = this.g.level; return L.nearR ? L.nearR(this.pos.x, this.pos.z, 4) : L.boxes; }
   moveH(ax, d) {
     if (!d) return; const p = this.pos; p[ax] += d;
+    // 🏔️ الجرف الحاد (ميلان فوق ٥٢°) يصد مثل الجدار: ما تمشي عليه كأنه درج — لازم طريق أو منحدر
+    const T = this.g.level.terrain;
+    if (T && this.state !== 'swim') { const th = T.h(p.x, p.z), o = ax === 'x' ? [0.45, 0] : [0, 0.45], sg = d > 0 ? 1 : -1;
+      const rise = (T.h(p.x + o[0] * sg, p.z + o[1] * sg) - T.h(p.x - o[0] * sg, p.z - o[1] * sg)) / 0.9;
+      if (rise > MAX_SLOPE && th > p.y + 0.12) { p[ax] -= d; this.vel[ax] = 0; this.steepT = 0.2; } }
     for (const b of this.boxes()) {
       if (!b.active) continue;
       if (p.x + R <= b.min.x || p.x - R >= b.max.x || p.z + R <= b.min.z || p.z - R >= b.max.z || p.y + H <= b.min.y + 0.01 || p.y >= b.max.y - 0.01) continue;
@@ -50,7 +55,13 @@ export class Player {
     }
     p.y = ny; if (this.onGround) { this.onGround = false; this.ground = null; this.coyote = 0.11; }
   }
-  phys(dt, gs = 1) { this.vel.y -= C.grav * gs * dt; if (this.vel.y < -40) this.vel.y = -40; this.contacts.length = 0; this.moveH('x', this.vel.x * dt); this.moveH('z', this.vel.z * dt); this.moveV(dt); }
+  phys(dt, gs = 1) { this.vel.y -= C.grav * gs * dt; if (this.vel.y < -40) this.vel.y = -40; this.contacts.length = 0; this.moveH('x', this.vel.x * dt); this.moveH('z', this.vel.z * dt); this.moveV(dt); this.slide(dt); }
+  // ⛰️ إذا وقفت على ميلان حاد (طحت عليه من فوق) تنزلق لتحت بدل ما تثبت عليه
+  slide(dt) {
+    const T = this.g.level.terrain; if (!T || !this.onGround || this.ground !== T.box) return; const p = this.pos;
+    const gx = (T.h(p.x + 0.4, p.z) - T.h(p.x - 0.4, p.z)) / 0.8, gz = (T.h(p.x, p.z + 0.4) - T.h(p.x, p.z - 0.4)) / 0.8, s = Math.hypot(gx, gz);
+    if (s > MAX_SLOPE) { const k = Math.min(9, 4 + (s - MAX_SLOPE) * 4) * dt; p.x -= gx / s * k; p.z -= gz / s * k; }
+  }
   bodyFree(p) { for (const b of this.boxes()) { if (!b.active) continue; if (p.x + R > b.min.x && p.x - R < b.max.x && p.z + R > b.min.z && p.z - R < b.max.z && p.y + H > b.min.y + 0.02 && p.y < b.max.y - 0.02) return false; } return true; }
   nearWall(reach = R + 0.5) {
     const p = this.pos; let best = null, bd = reach;

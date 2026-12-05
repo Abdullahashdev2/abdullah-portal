@@ -115,7 +115,7 @@ export function addSecrets(K, L, ctx) {
 
   /* ---------- 🗺️ الخريطة: تنرسم وأنت تمشي ---------- */
   const N = 200, px2w = (HALF * 2) / N, base = document.createElement('canvas'), fog = document.createElement('canvas'); base.width = base.height = fog.width = fog.height = N;
-  { const g = base.getContext('2d'), img = g.createImageData(N, N);
+  const paintBase = () => { const g = base.getContext('2d'), img = g.createImageData(N, N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = -HALF + (i + 0.5) * px2w, z = -HALF + (j + 0.5) * px2w, h = heightAt(x, z); let r, gg, b;
       if (h < wy) { const d = Math.min(1, (wy - h) / 6); r = 60 - d * 30; gg = 150 - d * 50; b = 205 - d * 40; }
       else if (h < wy + 0.6) { r = 214; gg = 196; b = 140; }
@@ -124,7 +124,9 @@ export function addSecrets(K, L, ctx) {
       else { const k = Math.min(1, Math.max(0, h / 18)); r = 96 + k * 50; gg = 150 - k * 20; b = 70 + k * 20; }
       const e = (heightAt(x - 2, z - 2) - h) * 6; const o = (j * N + i) * 4; img.data[o] = r + e; img.data[o + 1] = gg + e; img.data[o + 2] = b + e; img.data[o + 3] = 255; }
     g.putImageData(img, 0, 0); g.fillStyle = 'rgba(30,70,30,.55)'; for (const t of trees) { const i = (t.x + HALF) / px2w, j = (t.z + HALF) / px2w; g.fillRect(i - 0.8, j - 0.8, 1.6, 1.6); }
-    const f = fog.getContext('2d'); f.fillStyle = '#d8c9a3'; f.fillRect(0, 0, N, N); f.globalCompositeOperation = 'destination-out'; }
+    if (L.mapExtra) L.mapExtra(g, (x) => (x + HALF) / px2w); }; // 🌋 بعد البركان: الحمم السودا والانهيارات
+  paintBase();
+  { const f = fog.getContext('2d'); f.fillStyle = '#d8c9a3'; f.fillRect(0, 0, N, N); f.globalCompositeOperation = 'destination-out'; }
   const fg = fog.getContext('2d'); let revT = 0;
   const reveal = (x, z, r) => { const i = (x + HALF) / px2w, j = (z + HALF) / px2w, rr = r / px2w, gr = fg.createRadialGradient(i, j, rr * 0.55, i, j, rr); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); fg.fillStyle = gr; fg.beginPath(); fg.arc(i, j, rr, 0, 6.29); fg.fill(); };
   reveal(0, 0, 40);
@@ -167,5 +169,5 @@ export function addSecrets(K, L, ctx) {
   L.onCompass = () => { compassOn = true; hints.push({ x: M.secret.x, z: M.secret.z, name: 'النبع السري', found: !!(L.surv.tips && L.surv.tips.found) }); hints.push({ x: M.fall.x - 7.5, z: M.fall.z + 2.5, name: 'ورا الشلال', found: false });
     say('🧭 البوصلة تلف… وعلّمت لك أسرار على الخريطة (❓)'); openMap(true); L.onCompass = () => { openMap(true); }; };
   (L.onDispose = L.onDispose || []).push(() => { sheet.remove(); removeEventListener('keydown', keys); });
-  L.mapApi = { marks, notes, hints, open: openMap, like: () => like };
+  L.mapApi = { marks, notes, hints, open: openMap, like: () => like, repaint: paintBase };
 }

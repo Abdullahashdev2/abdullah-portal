@@ -128,7 +128,7 @@ export class Particles {
     this.mat = new THREE.ShaderMaterial({
       uniforms: { scale: { value: 400 } },
       vertexShader: 'attribute float size;attribute float alpha;attribute vec3 color;varying vec3 vC;varying float vA;uniform float scale;void main(){vC=color;vA=alpha;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=size*scale/max(.1,-mv.z);gl_Position=projectionMatrix*mv;}',
-      fragmentShader: 'varying vec3 vC;varying float vA;void main(){vec2 d=gl_PointCoord-.5;float r=length(d);if(r>.5)discard;float a=smoothstep(.5,0.,r);gl_FragColor=vec4(vC,a*a*vA);}',
+      fragmentShader: 'varying vec3 vC;varying float vA;void main(){vec2 d=gl_PointCoord-.5;float r=length(d);if(r>.5)discard;float a=(1.-smoothstep(0.,.5,r));gl_FragColor=vec4(vC,a*a*vA);}',
       transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
     this.geo = g; this.points = new THREE.Points(g, this.mat); this.points.frustumCulled = false; g.setDrawRange(0, 0);

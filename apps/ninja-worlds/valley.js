@@ -8,6 +8,7 @@ import { addSurvival } from './survival.js';
 import { addSecrets } from './secrets.js';
 import { addContestants } from './contestants.js';
 import { addDayNight } from './daynight.js';
+import { addVolcano } from './volcano.js';
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 
@@ -35,16 +36,21 @@ export const VALLEY = {
   fall: { x: -166, z: 18 },
   secret: { x: -140, z: 165, r: 3.2 }, // 🌿 النبع السري (الماء النظيف الوحيد)
   ramp: -50, // طريق طبيعي يطلع فوق الجرف الغربي
+  // 🌋 المرحلة ٤٩.٧: مخابئ البركان + تغيّر الخريطة بعد الثوران
+  rockCave: { x: 62, z: 118, yaw: 0.35 }, // «كهف الصخرة» (مخبأ)
+  vault: { x: 140, z: -71 },              // «سرداب الأطلال» (مخبأ تحت الأرض)
+  ramp2: 120,                              // منحدر الانهيار الجديد (ينفتح بعد الثوران)
+  post: 0,                                 // ٠ قبل الثوران، ١ بعده (الأرض تتغيّر)
 };
 const M = VALLEY;
-export function heightAt(x, z) {
+function baseH(x, z) {
   // تلال ناعمة
   let h = (fbm(x / 70, z / 70) - 0.45) * 12 + (fbm(x / 22 + 40, z / 22) - 0.5) * 2.2;
   // البحيرة: حوض نازل
   const dl = Math.hypot(x - M.lake.x, z - M.lake.z), lk = 1 - ss(M.lake.r * 0.55, M.lake.r, dl);
   h = h * (1 - lk) + (-7 + dl / M.lake.r * 4) * lk;
   // الجرف الغربي (فوقه هضبة، ومنه الشلال)
-  const rp = 1 - ss(8, 26, Math.abs(z - M.ramp)), cl = ss(M.cliffX + 2.5 + rp * 42, M.cliffX - 4, x); h += cl * 17;
+  const rp = Math.max(1 - ss(8, 26, Math.abs(z - M.ramp)), M.post * (1 - ss(5, 14, Math.abs(z - M.ramp2)))), cl = ss(M.cliffX + 2.5 + rp * 42, M.cliffX - 4, x); h += cl * 17; // بعد الثوران: انهيار يصنع منحدر جديد
   // فتحة الكهف بالجرف + بركة تحت الشلال
   { const F = M.fall, dz = Math.abs(z - F.z); if (x > F.x - 13 && x < F.x + 2 && dz < 5.5) h = Math.min(h, 0.15 + ss(4, 5.5, dz) * 3);
     const dp = Math.hypot(x - (F.x + 8.5), z - F.z); if (dp < 10) h = Math.min(h, -2 + ss(5, 10, dp) * 1.9); }
@@ -54,16 +60,28 @@ export function heightAt(x, z) {
   const dr = Math.hypot(x - M.ruins.x, z - M.ruins.z), fr = 1 - ss(M.ruins.r, M.ruins.r + 16, dr); h = h * (1 - fr) + M.ruins.y * fr;
   // جبل الرماد
   const dv = Math.hypot(x - M.volcano.x, z - M.volcano.z);
-  if (dv < M.volcano.r) { const k = 1 - dv / M.volcano.r; h += Math.pow(k, 1.6) * M.volcano.h; if (dv < M.volcano.crater) h -= (1 - dv / M.volcano.crater) * 16; }
+  if (dv < M.volcano.r) { const k = 1 - dv / M.volcano.r; h += Math.pow(k, 1.6) * M.volcano.h; if (dv < M.volcano.crater) { const q = dv / M.volcano.crater; h -= (1 - q * q) * 30; } } // فوهة حقيقية (حوض فيه بحيرة حمم)
+  // 🪨 «كهف الصخرة»: أرض مستوية تحته
+  { const C = M.rockCave, d = Math.hypot(x - C.x, z - C.z), f = 1 - ss(9, 18, d); if (f > 0) h = h * (1 - f) + 1.4 * f; }
   // جبال تحيط بالوادي (حدود طبيعية)
   const e = Math.max(Math.abs(x), Math.abs(z)); h += ss(225, 300, e) * (38 + fbm(x / 30, z / 30) * 25);
+  return h;
+}
+// 🌋 بعد الثوران: الحمم تكسر جدار الفوهة من الجنوب وتحفر مجرى ينزل للوادي
+const BR = (() => { const dx = -40, dz = -255, d = Math.hypot(dx, dz); return { ux: dx / d, uz: dz / d }; })();
+let craterFloor = null;
+export function heightAt(x, z) {
+  let h = baseH(x, z);
+  if (M.post) { const Vc = M.volcano, rx = x - Vc.x, rz = z - Vc.z, a = rx * BR.ux + rz * BR.uz, l = Math.abs(rx * BR.uz - rz * BR.ux);
+    if (a > -6 && a < 46 && l < 10) { if (craterFloor == null) { const p = M.post; M.post = 0; craterFloor = baseH(Vc.x, Vc.z); M.post = p; }
+      const hf = craterFloor - Math.max(0, a - 4) * 0.95, w = (1 - ss(4.5, 10, l)) * (1 - ss(36, 46, a)); if (h > hf) h -= (h - hf) * w; } }
   return h;
 }
 const slopeAt = (x, z) => Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2;
 
 /* ---------- العالم ---------- */
 export function w13(K, L, S) {
-  const lite = !!S._lite;
+  const lite = !!S._lite; M.post = 0; // كل مباراة تبدأ والجبل هادي
   const cfg = {
     id: 'w13', name: 'وادي الأزهار', sub: 'الحياة أو الموت', music: 'w2', killY: -30, motes: 0xfff7c2, shardTotal: 0, batch: true, valley: true,
     sky: { elev: 34, azim: 150, turb: 4, ray: 1.6, mie: 0.004, mieG: 0.82 }, exposure: 0.52, env: 0.4, fog: [0xc7dcef, 0.0026], sun: [0xfff3da, 3.0], hemi: [0xd8ecff, 0x5d6b3a, 1.0],
@@ -90,6 +108,18 @@ export function w13(K, L, S) {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
     const ground = new THREE.Mesh(g, own(new THREE.MeshLambertMaterial({ vertexColors: true }))); ground.receiveShadow = true; ground.userData.nobatch = true; L.add(ground);
+    const col0 = col.slice(), black = new THREE.Color(0x1d1a19), rubble = new THREE.Color(0x6e6358);
+    // 🌋 بعد الثوران: نعيد ارتفاع الأرض بالمناطق اللي تغيّرت، ونلوّنها (صخر الانهيار، والحمم السودا)
+    L.reshapeGround = (zones) => { const inZ = (x, z) => zones.some((r) => x > r[0] && x < r[1] && z > r[2] && z < r[3]);
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (!inZ(x, z)) continue; const h = heightAt(x, z), dh = Math.abs(h - p.getY(i)); p.setY(i, h);
+        if (dh > 0.3) { c.setRGB(col0[i * 3], col0[i * 3 + 1], col0[i * 3 + 2]).lerp(rubble, Math.min(0.85, 0.35 + dh * 0.08)); col0[i * 3] = c.r; col0[i * 3 + 1] = c.g; col0[i * 3 + 2] = c.b; col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } }
+      p.needsUpdate = true; g.attributes.color.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); };
+    // 🌫️ الرماد يغطي الوادي (أثقل قرب الجبل) — k من ٠ لـ١، وlava: نقاط الحمم اللي بردت (تصير صخر أسود)
+    L.ashGround = (k, lava) => { for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), dv = Math.hypot(x - M.volcano.x, z - M.volcano.z);
+        c.setRGB(col0[i * 3], col0[i * 3 + 1], col0[i * 3 + 2]).lerp(ash, k * (0.12 + 0.6 * (1 - ss(40, 330, dv))));
+        if (lava && dv < 175) for (const q of lava) { const d = (x - q.x) * (x - q.x) + (z - q.z) * (z - q.z); if (d < q.r * q.r) { c.lerp(black, 0.85); break; } }
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      g.attributes.color.needsUpdate = true; };
   }
   // حدود غير مرئية (الجبال المحيطة تكمّلها بالشكل)
   for (const s of [-1, 1]) { K.plat({ x: s * 290, y: 120, z: 0, w: 4, d: 600, h: 200, hidden: true, rock: false, ledge: false }).active = true; K.plat({ x: 0, y: 120, z: s * 290, w: 600, d: 4, h: 200, hidden: true, rock: false, ledge: false }).active = true; }
@@ -102,7 +132,8 @@ export function w13(K, L, S) {
   const R = (() => { let s = 1337; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const okSpot = (x, z, pad = 0) => { const h = heightAt(x, z); if (h < M.waterY + 0.8 || slopeAt(x, z) > 0.9 || h > 34) return false;
     if (Math.hypot(x - M.spring.x, z - M.spring.z) < M.spring.r + 8 + pad) return false; if (Math.hypot(x - M.ruins.x, z - M.ruins.z) < M.ruins.r - 4) return false;
-    if (Math.hypot(x - M.volcano.x, z - M.volcano.z) < M.volcano.r * 0.55) return false; if (Math.hypot(x - M.fall.x - 4, z - M.fall.z) < 20) return false; if (Math.hypot(x - M.secret.x, z - M.secret.z) < 9) return false; return true; };
+    if (Math.hypot(x - M.volcano.x, z - M.volcano.z) < M.volcano.r * 0.55) return false; if (Math.hypot(x - M.fall.x - 4, z - M.fall.z) < 20) return false; if (Math.hypot(x - M.secret.x, z - M.secret.z) < 9) return false;
+    if (Math.hypot(x - M.rockCave.x, z - M.rockCave.z) < 16 || Math.hypot(x - M.vault.x, z - M.vault.z) < 10) return false; if (x < -116 && x > -182 && Math.abs(z - M.ramp2) < 17) return false; if (Math.hypot(x - 104.8, z - 223.3) < 9 || Math.hypot(x + 201, z - 38) < 7) return false; return true; }; // أماكن المخابئ ومنحدر الانهيار الجاي
   const forest = (x, z) => fbm(x / 55 + 100, z / 55 - 30);
   const trees = [];
   for (let i = 0; i < (lite ? 2600 : 4200) && trees.length < (lite ? 420 : 720); i++) {
@@ -112,7 +143,8 @@ export function w13(K, L, S) {
     trees.push({ x, z, y: heightAt(x, z), s: 0.8 + R() * 0.7, k: f > 0.6 ? 0 : R() < 0.22 ? 2 : (R() < 0.5 ? 0 : 1), r: R() * 6.28 });
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V(), pos = new V(), up = new V(0, 1, 0);
-  const inst = (geo, mat, list, f, color) => { const im = new THREE.InstancedMesh(geo, own(mat), list.length); list.forEach((t, i) => { f(t, pos, sc); q.setFromAxisAngle(up, t.r); m4.compose(pos, q, sc); im.setMatrixAt(i, m4); if (color) im.setColorAt(i, color(t)); });
+  L.treeMats = [];
+  const inst = (geo, mat, list, f, color) => { L.treeMats.push(mat); const im = new THREE.InstancedMesh(geo, own(mat), list.length); list.forEach((t, i) => { f(t, pos, sc); q.setFromAxisAngle(up, t.r); m4.compose(pos, q, sc); im.setMatrixAt(i, m4); if (color) im.setColorAt(i, color(t)); });
     im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); L.add(im); return im; };
   const trunkG = new THREE.CylinderGeometry(0.18, 0.32, 1, 6); trunkG.translate(0, 0.5, 0);
   const pineG = (() => { const parts = []; for (let k = 0; k < 3; k++) { const c = new THREE.ConeGeometry(1.9 - k * 0.45, 2.4, 7); c.translate(0, 2.2 + k * 1.35, 0); parts.push(c); } const g = mergeSimple(parts); return g; })();
@@ -121,10 +153,16 @@ export function w13(K, L, S) {
   const nearFade = (m) => { m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{float fd=smoothstep(2.,5.5,distance(vWp,cameraPosition));float dth=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453);if(dth>fd)discard;}'); }; m.customProgramCacheKey = () => 'nearFade'; return m; };
   const byK = [0, 1, 2].map((k) => trees.filter((t) => t.k === k));
-  inst(trunkG, new THREE.MeshLambertMaterial({ color: 0x5a3d26 }), trees, (t, p, s) => { p.set(t.x, t.y - 0.1, t.z); s.set(t.s, t.s * (t.k === 0 ? 3.2 : 3.4), t.s); });
-  inst(pineG, nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })), byK[0], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s * 0.95); }, (t) => new THREE.Color().setHSL(0.33 + hash(t.x, 1) * 0.05, 0.45, 0.22 + hash(t.z, 2) * 0.08));
-  inst(roundG, nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })), byK[1], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s); }, (t) => new THREE.Color().setHSL(0.25 + hash(t.x, 3) * 0.08, 0.5, 0.3 + hash(t.z, 4) * 0.1));
-  inst(roundG, nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })), byK[2], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s * 0.95); }, (t) => new THREE.Color([0xf9a8d4, 0xfbcfe8, 0xf5f5f4, 0xfda4af][Math.floor(hash(t.x, t.z) * 4)]));
+  const trunkI = inst(trunkG, new THREE.MeshLambertMaterial({ color: 0x5a3d26 }), trees, (t, p, s) => { p.set(t.x, t.y - 0.1, t.z); s.set(t.s, t.s * (t.k === 0 ? 3.2 : 3.4), t.s); });
+  const leafI = [];
+  leafI[0] = inst(pineG, nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })), byK[0], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s * 0.95); }, (t) => new THREE.Color().setHSL(0.33 + hash(t.x, 1) * 0.05, 0.45, 0.22 + hash(t.z, 2) * 0.08));
+  leafI[1] = inst(roundG, nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })), byK[1], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s); }, (t) => new THREE.Color().setHSL(0.25 + hash(t.x, 3) * 0.08, 0.5, 0.3 + hash(t.z, 4) * 0.1));
+  leafI[2] = inst(roundG, nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })), byK[2], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s * 0.95); }, (t) => new THREE.Color([0xf9a8d4, 0xfbcfe8, 0xf5f5f4, 0xfda4af][Math.floor(hash(t.x, t.z) * 4)]));
+  // 🔥 الحمم تحرق الشجر: الورق يختفي، ويبقى جذع أسود قصير (test(x,z) = صح إذا المكان داخل الحمم)
+  L.burnTrees = (test) => { const z0 = new THREE.Matrix4().makeScale(0, 0, 0); let n = 0;
+    trees.forEach((t, i) => { if (!test(t.x, t.z)) return; n++; q.setFromAxisAngle(up, t.r); m4.compose(pos.set(t.x, t.y - 0.1, t.z), q, sc.set(t.s * 0.8, t.s * 1.1, t.s * 0.8)); trunkI.setMatrixAt(i, m4); t.burnt = true; });
+    for (const k of [0, 1, 2]) byK[k].forEach((t, i) => { if (t.burnt) leafI[k].setMatrixAt(i, z0); });
+    trunkI.instanceMatrix.needsUpdate = true; for (const im of leafI) im.instanceMatrix.needsUpdate = true; return n; };
   for (const t of trees) L.boxes.push(box(t.x, t.y, t.z, 0.35 * t.s, 4.5 * t.s));
 
   /* 🪨 صخور (الكبيرة تصد) */
@@ -170,7 +208,7 @@ export function w13(K, L, S) {
     const wy = M.waterY + 0.02, fh = top - wy;
     const fm = own(new THREE.ShaderMaterial({ uniforms: { t: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'uniform float t;varying vec2 vU;void main(){float s=fract(vU.y*' + (fh / 3).toFixed(1) + '+t*1.8+sin(vU.x*26.)*.12);float a=.5+.4*smoothstep(.2,.85,s);vec3 c=mix(vec3(.6,.84,.96),vec3(1.),smoothstep(.45,1.,s));float e=smoothstep(0.,.1,vU.x)*smoothstep(1.,.9,vU.x);gl_FragColor=vec4(c,a*e);}' }));
+      fragmentShader: 'uniform float t;varying vec2 vU;void main(){float s=fract(vU.y*' + (fh / 3).toFixed(1) + '+t*1.8+sin(vU.x*26.)*.12);float a=.5+.4*smoothstep(.2,.85,s);vec3 c=mix(vec3(.6,.84,.96),vec3(1.),smoothstep(.45,1.,s));float e=smoothstep(0.,.1,vU.x)*(1.-smoothstep(.9,1.,vU.x));gl_FragColor=vec4(c,a*e);}' }));
     const fall = new THREE.Mesh(new THREE.PlaneGeometry(8.4, fh, 1, 1), fm); fall.rotation.y = Math.PI / 2; fall.position.set(frontX + 0.35, wy + fh / 2, zc); fall.userData.dyn = true; L.add(fall);
     // حافة الماء فوق الجرف (منين يطيح)
     const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 8.4, 10, 1, false, 0, Math.PI), fm); lip.rotation.x = Math.PI / 2; lip.rotation.z = Math.PI / 2; lip.position.set(frontX - 0.1, top, zc); lip.userData.dyn = true; L.add(lip);
@@ -187,11 +225,11 @@ export function w13(K, L, S) {
 
   /* 🌋 جبل الرماد: فوهة تتوهج ودخان */
   { const Vc = M.volcano, top = heightAt(Vc.x + Vc.crater + 1, Vc.z);
-    const lava = new THREE.Mesh(new THREE.CircleGeometry(Vc.crater * 0.9, 28), own(new THREE.MeshBasicMaterial({ color: 0xff5a1f }))); lava.rotation.x = -Math.PI / 2; lava.position.set(Vc.x, heightAt(Vc.x, Vc.z) + 3, Vc.z); L.add(lava);
-    const lg = new THREE.PointLight(0xff6a2a, 40, 120, 1.6); lg.position.set(Vc.x, top + 6, Vc.z); L.add(lg);
-    const SN = lite ? 60 : 120, sp = new Float32Array(SN * 3), sv = []; const smoke = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: dotTex(), color: 0x6b6461, size: 9, transparent: true, opacity: 0.35, depthWrite: false, sizeAttenuation: true }));
+    // بحيرة الحمم بالفوهة صارت بملف البركان (volcano.js)
+    const lg = new THREE.PointLight(0xff6a2a, 40, 120, 1.6); lg.position.set(Vc.x, top + 6, Vc.z); L.add(lg); L.volcLight = lg;
+    const SN = lite ? 60 : 120, sp = new Float32Array(SN * 3), sv = []; const smoke = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: dotTex(), color: 0x6b6461, size: 9, transparent: true, opacity: 0.35, depthWrite: false, sizeAttenuation: true })); L.volcSmoke = smoke.material; L.volcRate = 1;
     for (let i = 0; i < SN; i++) sv.push({ t: Math.random() * 14, x: (Math.random() - 0.5) * 10, z: (Math.random() - 0.5) * 10 }); smoke.geometry.setAttribute('position', new THREE.BufferAttribute(sp, 3)); smoke.frustumCulled = false; smoke.userData.dyn = true; L.add(smoke);
-    L.anim.push((dt) => { for (let i = 0; i < SN; i++) { const s = sv[i]; s.t = (s.t + dt) % 14; sp[i * 3] = Vc.x + s.x * (1 + s.t * 0.4) + s.t * 2.5; sp[i * 3 + 1] = top + s.t * 5; sp[i * 3 + 2] = Vc.z + s.z * (1 + s.t * 0.4); } smoke.geometry.attributes.position.needsUpdate = true; });
+    L.anim.push((dt) => { dt *= L.volcRate; for (let i = 0; i < SN; i++) { const s = sv[i]; s.t = (s.t + dt) % 14; sp[i * 3] = Vc.x + s.x * (1 + s.t * 0.4) + s.t * 2.5; sp[i * 3 + 1] = top + s.t * 5; sp[i * 3 + 2] = Vc.z + s.z * (1 + s.t * 0.4); } smoke.geometry.attributes.position.needsUpdate = true; });
   }
 
   /* 🌿 العشب والورد والفراشات: حولك بس (يتحركون معك بنفس الأماكن الثابتة) */
@@ -223,7 +261,7 @@ export function w13(K, L, S) {
     for (let x = x0; x <= x1 && gi < grassN; x++) for (let z = z0; z <= z1 && gi < grassN; z++) {
       const dx = x - px, dz = z - pz; if (dx * dx + dz * dz > RG * RG) continue; const hr = hash(x, z); if (hr > 0.62) continue;
       const gx = x + hash(z, x) , gz = z + hash(x + 7, z - 3), h = heightAt(gx, gz); if (h < M.waterY + 0.25 || h > 36 || Math.hypot(gx - M.spring.x, gz - M.spring.z) < M.spring.r) continue;
-      if (Math.hypot(gx - M.volcano.x, gz - M.volcano.z) < M.volcano.r * 0.6) continue;
+      if (Math.hypot(gx - M.volcano.x, gz - M.volcano.z) < M.volcano.r * 0.6 || Math.hypot(gx - M.rockCave.x, gz - M.rockCave.z) < 7 || Math.hypot(gx - M.vault.x, gz - M.vault.z) < 5) continue;
       const s = 0.7 + hr * 0.9; q.setFromAxisAngle(up, hr * 40); m4.compose(pos.set(gx, h - 0.03, gz), q, sc.set(s, s * (0.8 + hash(gz, gx) * 0.6), s)); grassI.setMatrixAt(gi++, m4);
     }
     grassI.count = gi; grassI.instanceMatrix.needsUpdate = true;
@@ -231,7 +269,7 @@ export function w13(K, L, S) {
     for (let ix = fx0; ix <= fx1 && fi < flowerN; ix++) for (let iz = fz0; iz <= fz1 && fi < flowerN; iz++) {
       const x = ix * step + hash(ix + 31, iz) * step, z = iz * step + hash(ix, iz + 17) * step, dx = x - px, dz = z - pz; if (dx * dx + dz * dz > RF * RF) continue;
       const d = flowerDens(x, z); if (hash(ix * 3.1, iz * 1.7) > d) continue; const h = heightAt(x, z); if (h < M.waterY + 0.4 || h > 30 || slopeAt(x, z) > 0.8 || Math.hypot(x - M.spring.x, z - M.spring.z) < M.spring.r) continue;
-      if (Math.hypot(x - M.volcano.x, z - M.volcano.z) < M.volcano.r * 0.6) continue;
+      if (Math.hypot(x - M.volcano.x, z - M.volcano.z) < M.volcano.r * 0.6 || Math.hypot(x - M.rockCave.x, z - M.rockCave.z) < 7 || Math.hypot(x - M.vault.x, z - M.vault.z) < 5) continue;
       const s = 0.8 + hash(iz, ix) * 0.7; q.setFromAxisAngle(up, hash(ix, iz * 2) * 6.28); m4.compose(pos.set(x, h - 0.02, z), q, sc.set(s, s, s)); stemI.setMatrixAt(fi, m4); headI.setMatrixAt(fi, m4);
       // ألوان بقع: نفس المنطقة نفس الألوان تقريباً (مثل الطبيعة)
       const pc = Math.floor((fbm(x / 14, z / 14) * 2.3 + hash(ix, iz) * 0.6) * PAL.length) % PAL.length; const dm = Math.hypot(x - M.meadow.x, z - M.meadow.z);
@@ -263,6 +301,8 @@ export function w13(K, L, S) {
   /* 🌅 ليل ونهار + فوانيس (المرحلة ٤٩.٦) */
   addDayNight(K, L, { cfg });
   addContestants(K, L, { heightAt, M, trees, lite });
+  /* 🌋 البركان «غضب الجبل» + درع الرماد + المخابئ + تغيّر الخريطة (المرحلة ٤٩.٧) */
+  addVolcano(K, L, { heightAt, M, lite, dotTex, mats: { grassM, stemI, headI, treeMats: L.treeMats } });
 
   /* 🧭 لوحة ترحيب + بوابة الرجوع */
   K.portal({ x: 0, y: heightAt(0, -26), z: -26, rot: 0, to: 'hub', label: 'رجوع لساحة البوابات 🌀', color: 0xffd166 });
