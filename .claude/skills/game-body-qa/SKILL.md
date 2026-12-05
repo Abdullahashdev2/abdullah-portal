@@ -25,6 +25,6 @@ The game is meant to look professional. A child should not be able to spot a bod
 ## Required verification before push
 
 1. Close-up renders (camera about 2–4 m away, from the side and from behind) of every state you touched. Look at them and compare against a real human.
-2. Run `node tools/ninja-body-check.js` (with the server started via `python3 -m http.server 8080` from the repo root). All checks must show ✅.
+2. Run `node tools/ninja-body-check.js` (with the server started via `python3 -m http.server 8080` from the repo root). All checks must show ✅. Also run `node tools/ninja-swallow-check.js` and `node tools/ninja-time-check.js` (see the game-speed-time skill): the game clock must equal real time at 20, 60 and 120 Hz.
 3. Run the 13-world fuzz with the real hero picked: no NaN and no page errors.
 4. Update the records: ROADMAP.md, roadmap-all-games.html, the PDF, config.js news and version, and before/after images in docs/img/fixes.

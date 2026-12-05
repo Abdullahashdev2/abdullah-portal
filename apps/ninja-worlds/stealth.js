@@ -347,7 +347,8 @@ export class Stealth {
   }
   ring(at) { // حلقة تبيّن مدى الصوت
     const r = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.copy(at).add(new V(0, 0.05, 0)); this.c.scene.add(r);
-    let k = 0; const step = () => { k += 0.04; r.scale.setScalar(1 + k * 8); r.material.opacity = 0.7 * (1 - k); if (k < 1) requestAnimationFrame(step); else { r.removeFromParent(); r.geometry.dispose(); r.material.dispose(); } }; step();
+    const t0 = performance.now(); let k = 0; const step = () => { k = (performance.now() - t0) / 420; // ⏱️ بالوقت الحقيقي (٠٫٤٢ث) مو بعدد الفريمات
+    r.scale.setScalar(1 + k * 8); r.material.opacity = 0.7 * (1 - k); if (k < 1) requestAnimationFrame(step); else { r.removeFromParent(); r.geometry.dispose(); r.material.dispose(); } }; step();
   }
   /* 👣 ضجيج الخطوات: الركض يُسمع من بعيد، المشي الهادي قليل، والانبطاح صامت — والمطر يغطي جزء من صوتك */
   footNoise(dt) {

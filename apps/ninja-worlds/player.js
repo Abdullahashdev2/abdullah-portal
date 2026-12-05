@@ -437,7 +437,8 @@ export class Player {
   }
   damage(n, from) {
     if (this.inv > 0 || this.state === 'climb' || this.hp <= 0) return false;
-    this.hp -= n * (this.g.cheat && this.g.cheat.on ? 2 : 1); this.inv = 1.2; // 😈 الغشّاش ينضرب ضعف if (this.carry) this.g.dropItem(true);
+    this.hp -= n * (this.g.cheat && this.g.cheat.on ? 2 : 1); this.inv = 1.2; /* 😈 الغشّاش ينضرب ضعف */
+    if (this.carry) this.g.dropItem(true);
     const dx = this.pos.x - from.x, dz = this.pos.z - from.z, l = Math.hypot(dx, dz) || 1;
     this.vel.set((dx / l) * 7, 5, (dz / l) * 7); this.state = 'hurt'; this.st.hurtT = 0.35; this.onGround = false; this.ground = null;
     this.g.sfx.hurt(); this.g.shake(0.3); this.g.flashHurt(); this.g.hud();

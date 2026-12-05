@@ -63,7 +63,7 @@ export function addDayNight(K, L, ctx) {
     const t = clock.t, d1 = DAY.day, d2 = d1 + DAY.dusk, d3 = d2 + DAY.dark, d4 = d3 + DAY.night;
     clock.phase = t < d1 ? 'day' : t < d2 ? 'dusk' : t < d3 ? 'dark' : t < d4 ? 'night' : 'dawn';
     if (clock.phase === 'dusk' && !clock.lanternsDone && t > d1 + 12) { clock.lanternsDone = true; release(L.fallenToday.slice()); }
-    if (clock.phase === 'day' && t > d1 - 30 && !clock.warned) { clock.warned = clock.day; say('🌇 الشمس بتغيب بعد شوي… بالليل الكل يشوف أقل، والتخبّي أسهل'); }
+    if (clock.phase === 'day' && t > d1 - 30 && !clock.warned) { clock.warned = clock.day; (L.guide ? L.guide({ id: 'v_night', ico: '🌇', title: 'الشمس بتغيب', short: '🌇 الشمس بتغيب بعد شوي…', lines: ['بعد نص دقيقة تغيب الشمس، وبالليل الكل يشوف أقل.', 'التخبّي بالليل أسهل… بس انتبه، أنت بعد ما تشوف زين.', '🏮 بالغروب ترتفع فوانيس للي طاحوا اليوم.'] }) : say('🌇 الشمس بتغيب بعد شوي… بالليل الكل يشوف أقل، والتخبّي أسهل')); }
     if (clock.phase === 'dawn') clock.warned = 0;
     applyAt(t);
     // الفوانيس تطلع وتتمايل

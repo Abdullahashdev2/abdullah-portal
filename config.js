@@ -37,6 +37,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "speed-fix-116",
+      date: "2026-12-05",
+      app: "ninja-worlds",
+      title: "⏱️ عالم العوالم 11.6: اللعبة رجعت بسرعتها الطبيعية!",
+      items: [
+        "🐞 لقينا السبب: خطأ صغير خلّى اللعبة أسرع ٢–٦ مرات حسب جوالك — انحل",
+        "🏃 الجري ٥ م/ث مثل الإنسان، واليوم بالوادي ٩ دقايق حقيقية",
+        "📖 الشروحات المهمة توقّف اللعبة لين تقراها وتضغط «فهمت»",
+        "💬 الرسائل ما تمسح بعض — كل وحدة تاخذ وقتها",
+      ],
+    },
+    {
       id: "gate-icon",
       date: "2026-12-05",
       title: "🌌 أيقونة جديدة للبوابة!",
@@ -1236,7 +1248,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "11.5",
+      version: "11.6",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

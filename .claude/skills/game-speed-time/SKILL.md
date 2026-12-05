@@ -1,0 +1,58 @@
+---
+name: game-speed-time
+description: Required checklist for anything that moves, counts down, or changes over time in apps/ninja-worlds (and other games here) — the frame loop in main.js, player/contestant/enemy speeds, timers, day/night, survival meters, toasts, tutorials. Use before editing such code and before every release. Born from the 11.6 "game runs 2–6× too fast" bug.
+---
+
+# Game speed and time: one game second = one real second
+
+The game must run at the same real speed on every device: a 20 fps phone, a 60 Hz phone, a 120 Hz phone, and a TV.
+
+## What went wrong (11.6), and how it was found
+
+- **Symptom.** The player's screen recording: everything felt too fast. People ran too fast, the day ended in a minute or two, contestants were eliminated in seconds, and messages vanished before they could be read.
+- **Cause.** In 10.5 a comment was added in the middle of the frame-loop line:
+  ```js
+  let dt = …; // comment… last = now; qTick(dt);
+  ```
+  As a result, `last = now` never ran, `now - last` kept growing, and the 0.1 s cap was hit every frame. Each frame therefore simulated 0.1 s, so speed = fps ÷ 10: ×2 on a 20 fps phone and ×6 at 60 fps.
+  The same mistake had also swallowed `scarf.mesh.visible = …` (main.js) and `if (this.carry) dropItem()` (player.js).
+- **Why the tests missed it.** `__G.sim()` steps with a fixed 1/60 s, so it never touches `frame()`. The run speed was then "tuned by eye" (10.6) while the game was already 6× fast. Eyes adapt; numbers don't.
+- **How it was found.** Read the real frame loop line by line, then measured game-clock ÷ wall-clock in a real rAF loop at forced 20, 60 and 120 Hz. With the bug put back, the tool showed ×2.00 and ×6.00. With the fix, ×1.00 at all rates.
+
+## Hard rules
+
+1. **Everything that changes over time uses `dt` in seconds.**
+   - Never add a constant per frame (`x += 0.04`, `t -= 1/60`).
+   - Frame-rate-proof smoothing is `x += (target - x) * (1 - Math.pow(1 - k, dt * 60))`.
+   - One-off rAF animations use `performance.now()`.
+2. **Never put a `//` comment in the middle of a line that has more code after it.** Put the comment on its own line, or use `/* … */`. `tools/ninja-swallow-check.js` enforces this.
+3. **Tune in metres and seconds, never by eye.** Use the reference values below. If something "looks fast", measure it first.
+4. **Teaching text pauses the game.** Use `G.guide({ id, ico, title, lines, short })`.
+   - It shows once per id, freezes the simulation and audio, and is closed with "فهمت" / A / Enter (from the pause menu it can be turned off or reset).
+   - Event feedback uses `say()`, which is queued (at least 2.4 s each, at most 3 waiting) so a new message never erases an unread one.
+
+## Reference values (real units)
+
+| Thing | Value | Notes |
+| --- | --- | --- |
+| Game clock | ×1.00 of wall clock | Below 10 fps the 0.1 s cap slows the game on purpose instead of tunnelling. |
+| Human walk | 1.3–1.5 m/s | |
+| Jog / game run | 4–6 m/s | Hero run is `C.run 7.2 × spdMul 0.7 = 5.04 m/s`. |
+| Sprint | 7–9 m/s | World-record peak ≈ 12.4 m/s; nothing human-sized goes above that. |
+| Contestants | walk 1–2, run ≤ 5 m/s | Measured: max 5.0, average while moving 3.1. |
+| Gravity | 28 m/s² | About 2.9× real; normal in action games for snappy jumps. Jump 10.4 gives about 1.9 m height and 0.74 s airtime. |
+| Valley day cycle | 540 s | Day 300 + dusk 50 + dark 20 + night 130 + dawn 40. |
+| Thirst / hunger | about 6 min / 11 min from full to empty while walking | |
+| Sprint stamina | about 45 s of nonstop running | |
+| Physics substep | `STEP` 1/120 (1/60 lite), fixed-step accumulator | |
+
+## Required verification before push
+
+1. Run `node tools/ninja-swallow-check.js`. It must print ✅. Run it for every game folder you touched.
+2. Run `node tools/ninja-time-check.js` with the server started (`python3 -m http.server 8080` from the repo root). It must show:
+   - clock ×1.00 at 20, 60 and 120 Hz;
+   - hero run about 5 m/s and the same at every rate;
+   - contestants ≤ 7.5 m/s.
+
+   It turns off rendering during measurement, because CPU rendering in the emulator is too slow to be fair.
+3. When adding a new speed or timer, add it to the table above, or to the tool if it is gameplay-critical.

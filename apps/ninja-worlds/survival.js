@@ -18,7 +18,11 @@ export function addSurvival(K, L, ctx) {
   let R = (() => { let s = 777; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const say = (t) => L.P && L.P.g && L.P.g.say ? L.P.g.say(t) : null;
   const sfx = () => (L.P && L.P.g && L.P.g.sfx) || null;
-  const tip = (k, t) => { if (S.tips[k]) return; S.tips[k] = 1; say(t); };
+  const GUIDES = { poison: { ico: '☠️', title: 'تسمّمت!', lines: ['العروق البنفسجية = سم بجسمك (شريط ☠️). كل ما زاد ينقص قلبك.', 'الدواء 💊 يشيل السم كله — تلقاه بالصناديق المخفية.', 'أو اقطف عشبتين «زهرة القمر» 🌸 واخلطهم.', 'وفكّر: من وين تشرب الغزلان؟ 🦌'] },
+    thirsty: { ico: '💧', title: 'عطشت', lines: ['شريط 💧 نزل. لو خلص يبدأ ينقص قلبك.', 'فيه ماء بالبحيرة… بس هل هو آمن؟ 🤔 راقب الحيوانات.', '🍶 قارورة الماء من الصناديق آمنة.'] },
+    hungry: { ico: '🍖', title: 'جعت', lines: ['شريط 🍖 نزل. دوّر جوز 🌰 تحت شجر السناجب.', 'الثمر الأحمر بالشجيرات يأكل… البنفسجي فيه سم!'] },
+    tired: { ico: '⚡', title: 'تعبت', lines: ['شريط ⚡ قرب يخلص من كثر الركض.', 'وقّف شوي أو انبطح عشان ترتاح، والأكل يرجّع لك طاقة.'] } };
+  const tip = (k, t) => { if (S.tips[k]) return; S.tips[k] = 1; const g = GUIDES[k], G = L.P && L.P.g; if (g && G && G.guide) G.guide({ id: 'v_' + k, short: t, ...g }); else say(t); }; // 📖 الشروحات المهمة توقّف اللعبة
   const giveItem = (k, n = 1) => { S.inv[k] += n; drawBag(); const s = sfx(); s && s.tone && s.tone(660, 990, 0.12, 'triangle', 0.06); };
 
   /* ---------- 🖥️ الشاشة: أشرطة + شنطة ---------- */

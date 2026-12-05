@@ -220,7 +220,7 @@ const G = {
   tryGrab: () => stealth.tryGrab(),
   onHeard: (e) => { if (Math.random() < 0.7) sfx.speak(['مين هناك؟', 'سمعت شي…', 'وش هالصوت؟', 'فيه أحد؟'][Math.floor(Math.random() * 4)], { pitch: 0.7, vol: Math.max(0.25, 1 - e.pos.distanceTo(player.pos) / 30) }); },
   onEdgeHang: () => { if (!level._edgeTip) { level._edgeTip = true; say('🧗 متعلّق برّا السفينة — الحراس ما يشوفونك! تحرّك يمين/يسار على طول الحافة، واقفز (أو ادفع للجدار) عشان تطلع.'); } },
-  say: (t) => say(t), setPaused: (v) => { paused = !!v; },
+  say: (t) => say(t), guide: (g) => guide(g), setPaused: (v) => { paused = !!v; },
   persist: () => persist(), addCoins: (n, at) => addCoins(n, at), noiseLv: () => stealth.noiseLv || 0,
   flashScreen: (c) => { const f = $('#osFlash'); if (!f) return; f.style.background = c; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   setOther: (on) => { // 🌀 أجواء الجانب الآخر: ضباب أحمر غامق، بدون شمس، ألوان ميتة
@@ -319,7 +319,7 @@ function loadWorld(id, from) {
   if (level) level.dispose(); enemies.clear(); G.crowd.clear(); $('#battleHud').classList.remove('on'); if (cars) cars.clear(); if (player) player.driving = null; sparks.clear(); dust.clear(); motes.clear();
   if (npc) { npc.root.removeFromParent(); npc = null; }
   level = new Level(scene); worldId = id; SAVE._from = from; SAVE._lite = LITE || LOW; $('#timer').classList.remove('on');
-  level.player = player; level.say = (t) => say(t); level.sfx = (n) => sfx[n] && sfx[n](); level.tone = (f, d = 0.5, w = 0) => sfx.tone(f, f * 0.995, d, 'sine', 0.18, w); level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {};
+  level.player = player; level.say = (t) => say(t); level.guide = (g) => guide(g); level.sfx = (n) => sfx[n] && sfx[n](); level.tone = (f, d = 0.5, w = 0) => sfx.tone(f, f * 0.995, d, 'sine', 0.18, w); level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {};
   const K = makeKit(level); level.starsOf = (to) => starIcons(SAVE, to); level.hits = 0; level.onStar = (k) => giveStar(id, k); cfg = level.cfg = WORLDS[id](K, level, SAVE);
   // السفينة أثقل عالم: على الجوال نبدأ فيها بجودة «متوسطة» (بدون bloom وMSAA) والتلقائي يرفعها لو الجوال قدر
   sfx.ear = camera; sfx.surface = SURF[cfg.id] || 'conc'; sfx.room = ROOM[cfg.id] || 0; if (sfx.ctx) { sfx.amb(ambFor()); }
@@ -403,7 +403,7 @@ function streamDraw() {
     if ($('#bossbar').classList.contains('on')) { const f = parseFloat($('#bossFill').style.width) / 100 || 0; g.fillStyle = 'rgba(0,0,0,.55)'; rr(g, W / 2 - 260 * s, H - 40 * s, 520 * s, 16 * s, 8 * s); g.fill(); g.fillStyle = '#ff6a00'; rr(g, W / 2 - 260 * s, H - 40 * s, 520 * s * f, 16 * s, 8 * s); g.fill(); g.font = F(15, 900); g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('🌋 عملاق الحمم', W / 2, H - 56 * s); }
     if ($('#cross').classList.contains('on')) { g.strokeStyle = '#ff3030'; g.lineWidth = 3 * s; g.beginPath(); g.moveTo(W / 2 - 16 * s, H / 2); g.lineTo(W / 2 + 16 * s, H / 2); g.moveTo(W / 2, H / 2 - 16 * s); g.lineTo(W / 2, H / 2 + 16 * s); g.stroke(); }
     if ($('#scope').classList.contains('on')) { const R = H * 0.32; g.fillStyle = 'rgba(0,0,0,.96)'; g.beginPath(); g.rect(0, 0, W, H); g.arc(W / 2, H / 2, R, 0, Math.PI * 2, true); g.fill(); g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 2 * s; g.beginPath(); g.moveTo(W / 2 - R, H / 2); g.lineTo(W / 2 + R, H / 2); g.moveTo(W / 2, H / 2 - R); g.lineTo(W / 2, H / 2 + R); g.stroke(); }
-    if (bannerShowT > 0) { bannerShowT -= 1 / 60; const a = Math.min(1, bannerShowT, 3.4 - bannerShowT); g.globalAlpha = Math.max(0, a); g.textAlign = 'center'; g.fillStyle = '#7dd3fc'; g.font = F(16, 800); g.fillText($('#bSub').textContent, W / 2, H * 0.24); g.fillStyle = '#fff'; g.font = F(52, 900); g.fillText($('#bName').textContent, W / 2, H * 0.3); g.globalAlpha = 1; }
+    if (bannerShowT > 0) { bannerShowT -= 1 / streamFps; /* ⏱️ يُرسم مع البث (streamFps بالثانية) */ const a = Math.min(1, bannerShowT, 3.4 - bannerShowT); g.globalAlpha = Math.max(0, a); g.textAlign = 'center'; g.fillStyle = '#7dd3fc'; g.font = F(16, 800); g.fillText($('#bSub').textContent, W / 2, H * 0.24); g.fillStyle = '#fff'; g.font = F(52, 900); g.fillText($('#bName').textContent, W / 2, H * 0.3); g.globalAlpha = 1; }
     if ($('#fade').classList.contains('on')) { g.fillStyle = 'rgba(5,5,12,.85)'; g.fillRect(0, 0, W, H); }
   }
   // menus (title / pause / done) drawn as a panel with the focused button highlighted
@@ -419,7 +419,53 @@ function streamDraw() {
   g.restore();
 }
 $('#toastX').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); $('#toast').classList.remove('on'); toastT = 0; });
-function say(text) { $('#toastText').textContent = text; $('#toast').classList.add('on'); toastT = Math.min(11, 3.5 + text.length * 0.055); }
+/* 💬 رسائل الأحداث السريعة: بالوقت الحقيقي، وبطابور — رسالة جديدة ما تمسح وحدة ما لحقت تقراها (أقل شي ٢٫٤ث لكل وحدة) */
+let toastQ = [], toastAt = 0;
+function showToast(text) { $('#toastText').textContent = text; $('#toast').classList.add('on'); toastT = Math.min(11, 3.5 + text.length * 0.055); toastAt = performance.now(); }
+function say(text) {
+  if (toastT > 0 && $('#toast').classList.contains('on')) {
+    if (toastQ.includes(text) || $('#toastText').textContent === text) return;
+    toastQ.push(text); if (toastQ.length > 3) toastQ.shift(); // ما نكدّس — آخر ٣ بس
+    toastT = Math.min(toastT, Math.max(0.4, 2.4 - (performance.now() - toastAt) / 1000)); return;
+  }
+  showToast(text);
+}
+function toastTick(dt) { if (toastT > 0) { toastT -= dt; if (toastT <= 0) { $('#toast').classList.remove('on'); if (toastQ.length) setTimeout(() => { if (toastT <= 0 && toastQ.length) showToast(toastQ.shift()); }, 380); } } }
+
+/* 📖 بطاقة الشرح: التعليمات توقّف اللعبة كلها لين تقراها وتضغط «فهمت» — وتطلع مرّة وحدة بس لكل شرح.
+   الاستخدام: G.guide({ id, ico, title, lines: [...], short }) — short = رسالة قصيرة للمرّات الجاية */
+const guideSeen = (() => { try { return JSON.parse(localStorage.getItem('nw_guides') || '{}'); } catch (e) { return {}; } })();
+let guideQ = [], guideOn = null, guideReady = 0, guideOff = (() => { try { return localStorage.getItem('nw_guides_off') === '1'; } catch (e) { return false; } })();
+const guideSave = () => { try { localStorage.setItem('nw_guides', JSON.stringify(guideSeen)); localStorage.setItem('nw_guides_off', guideOff ? '1' : '0'); } catch (e) {} };
+function guide(g) {
+  if (!g || !g.id) return;
+  if (guideSeen[g.id] || guideOff) { if (g.short) say(g.short); else if (guideOff && !guideSeen[g.id]) say(g.ico + ' ' + g.title + ' — ' + (g.lines || [])[0]); guideSeen[g.id] = 1; guideSave(); return; }
+  if ((guideOn && guideOn.id === g.id) || guideQ.some((q) => q.id === g.id)) return;
+  guideQ.push(g); if (!guideOn) nextGuide();
+}
+function nextGuide() {
+  const g = guideQ.shift(); if (!g) return;
+  guideOn = g; guideSeen[g.id] = 1; guideSave();
+  $('#gIco').textContent = g.ico || '📖'; $('#gTitle').textContent = g.title;
+  const ul = $('#gLines'); ul.innerHTML = ''; (g.lines || []).forEach((t) => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+  $('#gCount').textContent = guideQ.length ? '+' + guideQ.length + ' بعدها' : '';
+  $('#toast').classList.remove('on'); toastT = 0;
+  $('#guide').classList.add('on'); holdAudio(true); sfx.click && sfx.click();
+  guideReady = performance.now() + 650; $('#gOk').classList.add('wait'); setTimeout(() => $('#gOk').classList.remove('wait'), 650); // ما تنقفل بالغلط من ضغطة كانت للعب
+}
+function closeGuide(off) {
+  if (!guideOn || performance.now() < guideReady) return;
+  if (off) { guideOff = true; guideQ = []; guideSave(); syncGuideBtn(); }
+  guideOn = null; $('#guide').classList.remove('on');
+  if (guideQ.length) { setTimeout(nextGuide, 220); return; }
+  if (!paused) holdAudio(false);
+}
+function syncGuideBtn() { const b = $('#pGuides'); if (b) b.textContent = '📖 شروحات اللعبة: ' + (guideOff ? 'مطفية' : 'تظهر (وتوقّف اللعبة)'); }
+$('#gOk').addEventListener('click', () => closeGuide());
+$('#gOff').addEventListener('click', () => closeGuide(true));
+addEventListener('keydown', (e) => { if (!guideOn) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape' || e.key === 'e' || e.key === 'E') closeGuide(); }, true);
+let guidePad = true;
+function guidePoll() { if (!guideOn) { guidePad = true; return; } const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null; const down = !!(gp && [0, 1, 9].some((i) => gp.buttons[i] && gp.buttons[i].pressed)); if (down && !guidePad) closeGuide(); guidePad = down; }
 /* ⭐ نجوم الإتقان */
 function migrateStars() { SAVE.stars = SAVE.stars || {}; for (const id in SAVE.done || {}) if (SAVE.done[id] && !NO_STARS.includes(id)) { const a = SAVE.stars[id] = starsOf(SAVE, id).slice(); a[0] = true; } }
 function giveStar(id, k) {
@@ -641,6 +687,8 @@ initControlSheet({ dropdown: (...a) => dropdown(...a), say: (t) => say(t) });
 $('#volTest').onclick = () => { sfx.init(); sfx.S('punch_h', 0.8); sfx.S('nf_gem', 0.6, { delay: 0.35 }); sfx.voice('look_out', null, 1); sfx.speak('مين هناك؟', { pitch: 0.7 }); };
 $('#pProg').onclick = () => openProgress(); $('#progClose').onclick = () => $('#prog').classList.remove('on');
 $('#pHelp').onclick = () => $('#help').classList.toggle('on');
+$('#pGuides').onclick = () => { guideOff = !guideOff; if (!guideOff) for (const k in guideSeen) delete guideSeen[k]; guideSave(); syncGuideBtn(); say(guideOff ? '📖 الشروحات مطفية — بتطلع رسائل قصيرة بس' : '📖 الشروحات رجعت — بتطلع كلها من جديد وتوقّف اللعبة لين تقراها'); };
+syncGuideBtn();
 /* ---------- big-screen mode: this device renders, a phone is the controller ---------- */
 const tvHooks = {
   press: (k, n) => {
@@ -1283,6 +1331,7 @@ function animateNpc(dt) {
 let last = performance.now(), acc = 0, manual = false, tvSendT = 0; const STEP = LITE ? 1 / 60 : 1 / 120;
 /* 🤲 الكفوف توصل فعلاً: المسكة على رقبة الحارس، واللكمة على وجهه */
 const _hA = new V(), _hB = new V(), _hF = new V();
+let ikDt = 1 / 60; // ⏱️ وقت الفريم الحقيقي للـ IK (يتحدّث كل فريم)
 function handIK() {
   const sk = skin && skin.active ? skin : null, bone = (e, k) => (e.m.rb && e.m.rb[k]) || e.m.h[k]; // الحارس الواقعي: نمسك عظامه هو
   const IK = (side, T, w) => { armIK(hero, side, T, w); if (sk) sk.reach(side, T, w); };
@@ -1302,7 +1351,7 @@ function handIK() {
     } else { const nk = bone(dg, 'neck').getWorldPosition(_hA).clone(); IK('L', nk, 1); IK('R', nk, 1); }
   }
   if (player.pullT > 0 && player.pullE && player.pullE.m) { // اليد تمسك رجل الحارس وتسحبه
-    player.pullT -= 1 / 60; const pe = player.pullE; pe.m.g.updateMatrixWorld(true); IK('R', bone(pe, 'ftL').getWorldPosition(_hA).clone(), Math.min(1, player.pullT * 3)); }
+    player.pullT -= ikDt; const pe = player.pullE; pe.m.g.updateMatrixWorld(true); IK('R', bone(pe, 'ftL').getWorldPosition(_hA).clone(), Math.min(1, player.pullT * 3)); }
   const T = player.st && player.st.tgt;
   if (player.state === 'attack' && player.spy && T && T.m && T.m.h && player.combo < 3) {
     const k = player.atkK || 0, w = k < 0.38 ? Math.max(0, (k - 0.08) / 0.3) : Math.max(0, 1 - (k - 0.5) / 0.4); // تمد القبضة وتوصل للوجه بلحظة الضربة
@@ -1329,15 +1378,19 @@ function simulate(dt) {
   if (n === 14) acc = 0;
   net.update(dt);
   worldLogic(dt);
-  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('#toast').classList.remove('on'); }
+  toastTick(dt);
 }
 loadWorld('hub', null);
 applyQuality(qLevel);
 setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { const L = $('#loader'); L.classList.add('out'); setTimeout(() => L.classList.remove('on', 'out', 'boot'), 460); })), 200);
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // ما نسمح بوقت سالب (كان يطيّر الكاميرا بعيد) last = now; qTick(dt);
-  if (!paused && started && !manual) simulate(dt);
+  // ⏱️ الوقت الحقيقي بين فريمين (بالثواني). لازم «last = now» تنفّذ كل فريم وإلا صار كل فريم = ٠٫١ث واللعبة تسرع (فريمات÷١٠)
+  // ما نسمح بوقت سالب (كان يطيّر الكاميرا بعيد)، وأقصى خطوة ٠٫١ث (لو التبويب تأخر ما تقفز الدنيا)
+  let dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
+  last = now; clockReal += dt; ikDt = dt; qTick(dt);
+  guidePoll();
+  if (!paused && !guideOn && started && !manual) simulate(dt); // 📖 بطاقة الشرح توقّف كل شي
   else if (!started) {
     // title: slow orbit around the plaza
     tNow += dt; cam.yaw += dt * 0.08; level.update(dt, player);
@@ -1348,7 +1401,8 @@ function frame(now) {
     const exact = player.state === 'hang' || player.state === 'climb' || player.state === 'wallup' || player.state === 'swing' || player.dragging;
     const w = exact ? 1 : VIS.body; hero.bs = hero.bs || 1; hero.bs += (w - hero.bs) * Math.min(1, dt * 8); if (Math.abs(hero.bs - w) < 1e-3) hero.bs = w;
     if (hero.body.scale.x !== hero.bs) hero.body.scale.setScalar(hero.bs); }
-  handIK(); // بعد حركات الموديل: الكفوف توصل للرقبة/الوجه فعلاً scarf.mesh.visible = !(skin && skin.active) && !hero.spy;
+  handIK(); // بعد حركات الموديل: الكفوف توصل للرقبة/الوجه فعلاً
+  scarf.mesh.visible = !(skin && skin.active) && !hero.spy;
   if (stealth.aiming || player.inLocker) { hero.root.visible = false; scarf.mesh.visible = false; trail.mesh.visible = false; }
   if (player.driving) { hero.root.visible = false; scarf.mesh.visible = false; trail.mesh.visible = false; }
   hero.root.updateMatrixWorld(true);
@@ -1374,7 +1428,8 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 /* ---------------- debug / test hooks ---------------- */
-window.__G = { scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
+let clockReal = 0;
+window.__G = { get clock() { return { game: tNow, real: clockReal, paused, started }; }, scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
   get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id) => loadWorld(id, null), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },

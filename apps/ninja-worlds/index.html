@@ -43,6 +43,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0b16;color:#fff;fon
 #bName{font-size:clamp(30px,7vw,60px);font-weight:900;text-shadow:0 0 30px rgba(255,209,102,.6),0 4px 12px #000}
 #toast{position:fixed;z-index:7;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translate(-50%,-14px);width:min(92vw,620px);display:flex;gap:10px;align-items:flex-start;background:linear-gradient(135deg,rgba(15,23,42,.88),rgba(30,27,75,.85));border:1px solid rgba(125,211,252,.35);border-radius:18px;padding:12px 14px;box-shadow:0 10px 40px rgba(0,0,0,.45);opacity:0;transition:.35s;pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+#guide{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:rgba(3,6,18,.62);backdrop-filter:blur(3px);padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom))}
+#guide.on{display:grid;animation:gIn .3s ease-out}@keyframes gIn{from{opacity:0}to{opacity:1}}
+#guide .gcard{width:min(560px,100%);max-height:100%;overflow:auto;background:linear-gradient(160deg,#16213e,#1e1b4b);border:1px solid rgba(125,211,252,.4);border-radius:22px;padding:18px 18px 14px;box-shadow:0 30px 70px rgba(0,0,0,.6);color:#fff;text-align:right}
+#guide .gtop{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+#gIco{flex:0 0 52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:30px;background:rgba(125,211,252,.16)}
+#guide small{color:#7dd3fc;font-size:12px;font-weight:700}#guide h3{margin:2px 0 0;font-size:20px;line-height:1.3}
+#gLines{margin:0 0 14px;padding:0 20px 0 0;display:grid;gap:7px;font-size:15.5px;line-height:1.65;color:#e2e8f0}#gLines li::marker{color:#7dd3fc}
+#gOk{display:block;width:100%;padding:13px;border:0;border-radius:15px;background:linear-gradient(135deg,#7dd3fc,#a78bfa);color:#0b1020;font-weight:900;font-size:17px;font-family:inherit;transition:opacity .3s}#gOk.wait{opacity:.45}
+#gCount{font-size:12px;font-weight:700;opacity:.7}
+#gOff{display:block;margin:8px auto 0;background:none;border:0;color:#94a3b8;font-weight:600;font-size:12.5px;font-family:inherit;text-decoration:underline}
+@media (max-height:500px){#guide .gcard{padding:12px 14px 10px}#gLines{font-size:14px;gap:4px;margin-bottom:10px}#gIco{flex-basis:40px;height:40px;font-size:22px}#guide h3{font-size:17px}#gOk{padding:10px}}
 #toast .av{flex:0 0 40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:24px;background:rgba(125,211,252,.15)}
 #toast b{display:block;font-size:12px;color:var(--cyan);margin-bottom:2px}
 #toastText{font-size:15px;line-height:1.6;font-weight:700}
@@ -318,6 +329,12 @@ body.th-sakura .btns button small{background:rgba(80,7,36,.85);border-color:#f9a
   </div>
 </div>
 
+<div id="guide" role="dialog" aria-modal="true" aria-labelledby="gTitle"><div class="gcard">
+  <div class="gtop"><span id="gIco">📖</span><div><small>اللعبة واقفة — خذ وقتك</small><h3 id="gTitle"></h3></div></div>
+  <ul id="gLines"></ul>
+  <button id="gOk" type="button">فهمت ▶ <span id="gCount"></span></button>
+  <button id="gOff" type="button">ما أبي شروحات (ترجعها من قائمة الاستراحة)</button>
+</div></div>
 <div class="sheet" id="pause"><div class="card">
   <h2>⏸ استراحة</h2>
   <button class="main" id="pResume">كمّل ▶</button>
@@ -341,6 +358,7 @@ body.th-sakura .btns button small{background:rgba(80,7,36,.85);border-color:#f9a
   <button id="pVol">🎚️ ضبط الأصوات</button>
   <button id="pCoop">👥 العب مع صديق</button>
   <button id="pProg">📊 تقدّمك</button>
+  <button id="pGuides">📖 شروحات اللعبة: تظهر (وتوقّف اللعبة)</button>
   <button id="pHelp">🎮 طريقة اللعب</button>
   <div id="help">
     🏃 <b>اركض بمحاذاة جدار مضيء واقفز</b> = تركض على الجدار. وأنت عليه اضغط قفز = تنط للجهة الثانية.<br>

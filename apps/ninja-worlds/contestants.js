@@ -38,6 +38,7 @@ export function addContestants(K, L, ctx) {
   const { heightAt, M, trees, lite } = ctx, A = L.survApi;
   const R = (() => { let s = 5150; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const wy = M.waterY, LIM = 222, say = (t) => A && A.say(t), RING = 19;
+  const guide = (g) => (L.guide ? L.guide(g) : say(g.short || g.ico + ' ' + g.title)); // 📖 شرح يوقّف اللعبة (أول مرة بس)
   const inPlaza = (x, z) => Math.hypot(x - M.spring.x, z - M.spring.z) < M.spring.r;
   let tNow = 0, grace = 15, elims = 0;
   // ⏱️ الإيقاع: تقريباً واحد يطيح كل ٤٥ ثانية (إذا الطيحات أسرع من كذا، يهدّون)
@@ -101,7 +102,7 @@ export function addContestants(K, L, ctx) {
   function hurtPlayer(dmg, from, why) {
     const pl = P(); if (!pl || pd.on) return;
     const ok2 = pl.damage(dmg, from); if (!ok2) return;
-    if (why !== 'trap' && R() < 0.28 && !wounds.bleed) { wounds.bleed = true; wounds.bt = 0; say('🩸 انجرحت وتنزف! استعمل 🩹 ضماد'); }
+    if (why !== 'trap' && R() < 0.28 && !wounds.bleed) { wounds.bleed = true; wounds.bt = 0; guide({ id: 'v_bleed', ico: '🩸', title: 'انجرحت وتنزف', short: '🩸 انجرحت وتنزف! استعمل 🩹 ضماد', lines: ['النزيف ياخذ منك قلب كل ٢٥ ثانية لين توقّفه.', 'استعمل 🩹 ضماد من أغراضك (تلقاه بالصناديق) ويوقف على طول.', 'الدم يخلّي أثر على الأرض… الصيادين يتبعونه!'] }); }
     if (why !== 'trap' && R() < 0.07) breakLeg(); if (why !== 'trap' && R() < 0.07 && !wounds.arm) { wounds.arm = true; say('💪 انكسرت يدك! ضربتك صارت أضعف — دوّر 🪵 جبيرة'); }
     drawWounds();
   }
@@ -302,7 +303,8 @@ export function addContestants(K, L, ctx) {
   L.onPlayerDown = () => {
     if (pd.final) return false; if (pd.on) return true;
     const pl = P(); pd.on = true; pd.t = 45; pl.hp = 0; pl.lockProne = true; pl.prone = true; drawWounds();
-    say('💔 طحت على الأرض! ازحف وتخبّى… استعمل 🩹 ضماد عشان تقوم، أو حليفك يقومك. عندك ٤٥ ثانية'); return true;
+    guide({ id: 'v_down', ico: '💔', title: 'طحت على الأرض!', short: '💔 طحت! ازحف وتخبّى… 🩹 ضماد يقومك، أو حليفك. عندك ٤٥ ثانية',
+      lines: ['ما متّ للحين — عندك ٤٥ ثانية قبل ما تنزف لآخرها.', 'ازحف بالعصا وتخبّى بالعشب أو ورا صخرة عشان ما يخلّصون عليك.', 'إذا معك 🩹 ضماد استعمله وتقوم. أو حليفك 🤝 يجي يقومك.'] }); return true;
   };
   function revivePlayer(msg) { const pl = P(); pd.on = false; pl.lockProne = false; pl.prone = false; pl.hp = Math.min(pl.maxHp, 2); pl.inv = 2; pl.g.hud && pl.g.hud(); say(msg); drawWounds(); }
   function killPlayer(msg) { if (pd.final) return; pd.final = true; pd.on = false; const pl = P(); pl.lockProne = false; L.deathMsg = '💀 ' + msg + '… طحت بالمركز ' + (alive().length + 1) + ' من ٥٠. المباراة بدأت من جديد عند «النبع».'; pl.g.onDeath && pl.g.onDeath(); }
@@ -399,7 +401,12 @@ export function addContestants(K, L, ctx) {
   let pre = 10, preShown = -1; const startPos = { x: 0, z: -RING };
   L.started = false;
   function countdown(pl, dt) {
-    if (pre === 10) say('🏁 أنت على منصّتك بحلقة «النبع»… ٤٩ متسابق حولك. الصناديق بالنص فيها أغراض — بس اللي يتقاتل عليها يخاطر! أو اركض وتخبّى');
+    if (pre === 10) guide({ id: 'v_start', ico: '🏁', title: 'لعبة «الحياة أو الموت»', short: '🏁 اثبت على منصّتك… الصناديق بالنص، والهدنة ١٥ ثانية برّا الساحة',
+      lines: ['أنت على منصّتك حول «النبع»، ومعك ٤٩ متسابق. آخر واحد يبقى هو الفايز.',
+        'بعد العدّ: الصناديق بالنص فيها أكل وماء وضماد وسلاح… بس عند الصناديق ما فيه هدنة!',
+        'برّا الساحة فيه هدنة ١٥ ثانية. تقدر تركض بعيد وتتخبّى بدل ما تتقاتل.',
+        '👁️ شريط العين = كم يشوفونك (أخضر = مخفي). 🔊 شريط الصوت = الركض يسمعونه من بعيد.',
+        '💧🍖⚡ راقب العطش والجوع والطاقة. واليوم ٦ دقايق تقريباً، وبالليل التخبّي أسهل.'] });
     pre -= dt; pl.pos.x = startPos.x; pl.pos.z = startPos.z; pl.vel.x = pl.vel.z = 0;
     const n = Math.ceil(pre), g = pl.g;
     if (n !== preShown) { preShown = n; if (n > 0) { cd.innerHTML = n.toLocaleString('ar-SA') + '<div style="font-size:15px;font-weight:800;color:#fff">اثبت على منصّتك…</div>'; cd.style.opacity = 1; g.sfx && g.sfx.tone && g.sfx.tone(n <= 3 ? 660 : 440, n <= 3 ? 660 : 440, 0.12, 'square', 0.04); } }
@@ -420,7 +427,7 @@ export function addContestants(K, L, ctx) {
     es.style.width = Math.round(v * 100) + '%'; es.style.background = v < 0.3 ? '#22c55e' : v < 0.6 ? '#eab308' : '#ef4444';
     as.style.width = Math.round(Math.min(1, hideSt.noise / 24) * 100) + '%'; as.style.background = hideSt.noise > 13 ? '#f97316' : '#93c5fd';
     eye.title = hideSt.cover ? COVER[hideSt.cover] : 'مكشوف';
-    if (hideSt.cover && v < 0.3 && !A.tipShown) { A.tipShown = 1; say('🤫 ' + COVER[hideSt.cover] + '… شريط 👁️ أخضر = صعب يشوفونك. ولا تركض: 🔊 الركض يسمعونه من بعيد'); }
+    if (hideSt.cover && v < 0.3 && !A.tipShown) { A.tipShown = 1; guide({ id: 'v_hide', ico: '🤫', title: 'أنت متخبّي', short: '🤫 ' + COVER[hideSt.cover] + '… لا تركض', lines: [COVER[hideSt.cover] + ' — شريط 👁️ أخضر يعني صعب يشوفونك.', 'لا تركض: 🔊 الركض يسمعونه من بعيد. امشِ بهدوء أو انبطح.', '❓ فوق راس المتسابق = سمع شي وجاي يدوّر. ❗ = شافك!'] }); }
   }
 
   /* ---------- 🎨 الرسم: القريبين بشكل إنسان، والبعيدين بقطعة ---------- */

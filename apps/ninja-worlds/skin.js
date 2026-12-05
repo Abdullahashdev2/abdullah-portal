@@ -267,7 +267,8 @@ export class Skin {
     else if (st === 'roll') rx = (P.st.rT / 0.46) * Math.PI * 2;
     else if (st === 'hurt') rx = -0.3;
     else if (st === 'hang' || st === 'climb' || st === 'wallup') rx = -0.1;
-    w.position.y += (y - w.position.y) * 0.4; w.rotation.x += (rx - w.rotation.x) * 0.25; w.rotation.z += (rz - w.rotation.z) * 0.25; w.rotation.y = ry; w.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+    const fk = (k) => 1 - Math.pow(1 - k, (this._dt || 1 / 60) * 60); // ⏱️ تنعيم ثابت مهما كانت الفريمات
+    w.position.y += (y - w.position.y) * fk(0.4); w.rotation.x += (rx - w.rotation.x) * fk(0.25); w.rotation.z += (rz - w.rotation.z) * fk(0.25); w.rotation.y = ry; w.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
   }
   play(name, fade = 0.18, restart = false) {
     const order = { walk: ['walk', 'run', 'idle'], run: ['run', 'walk', 'idle'], jump: ['jump', 'fall', 'idle'], fall: ['fall', 'jump', 'idle'], attack: ['attack', 'idle'], spin: ['spin', 'attack', 'idle'], roll: ['roll', 'jump', 'idle'], swim: ['swim', 'walk', 'idle'], climb: ['climb', 'idle'], hurt: ['hurt', 'idle'], prone: ['prone', 'idle'], crawl: ['crawl', 'prone', 'walk'], aim: ['aim', 'idle'], carry: ['carry', 'walk'], cheer: ['cheer', 'idle'], interact: ['interact', 'idle'], idle: ['idle'] }[name] || ['idle'];
@@ -280,6 +281,7 @@ export class Skin {
     this.cur = a; this.curName = key;
   }
   update(dt, P) {
+    this._dt = dt;
     this.player = P;
     if (this.mode === 'life') { this.player = P; return this.lifeUpdate(); }
     if (!this.mixer) return;
