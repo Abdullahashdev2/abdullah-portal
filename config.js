@@ -35,6 +35,19 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "valley-survival",
+      date: "2026-12-05",
+      app: "ninja-worlds",
+      title: "💧 «وادي الأزهار»: البقاء بدأ… والماء مسموم!",
+      items: [
+        "عطش وجوع وتعب: كل حركة لها ثمن",
+        "البحيرة حلوة… بس فيها سم بطيء ☠️ (عروق بنفسجية ورؤية تتموّج)",
+        "الدواء مخفي، أو تخلطه من عشبتين «زهرة القمر» النادرة 🌸",
+        "فيه نبع سري نظيف… الغزلان تعرف مكانه، الحقها 🦌",
+        "إذا طحت تبدأ من جديد — الحياة أو الموت!",
+      ],
+    },
+    {
       id: "valley-animals",
       date: "2026-12-05",
       app: "ninja-worlds",
@@ -1152,7 +1165,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "11.1",
+      version: "11.2",
       leaderboard: { unit: "💎" },
     },
     {

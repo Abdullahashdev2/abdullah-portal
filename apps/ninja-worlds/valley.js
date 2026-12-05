@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mat } from './fx.js';
 import { addAnimals } from './animals.js';
+import { addSurvival } from './survival.js';
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 
@@ -29,6 +30,8 @@ export const VALLEY = {
   volcano: { x: 40, z: 255, r: 120, h: 92, crater: 15 },
   cliffX: -168,
   fall: { x: -166, z: 18 },
+  secret: { x: -140, z: 165, r: 3.2 }, // 🌿 النبع السري (الماء النظيف الوحيد)
+  ramp: -50, // طريق طبيعي يطلع فوق الجرف الغربي
 };
 const M = VALLEY;
 export function heightAt(x, z) {
@@ -38,10 +41,11 @@ export function heightAt(x, z) {
   const dl = Math.hypot(x - M.lake.x, z - M.lake.z), lk = 1 - ss(M.lake.r * 0.55, M.lake.r, dl);
   h = h * (1 - lk) + (-7 + dl / M.lake.r * 4) * lk;
   // الجرف الغربي (فوقه هضبة، ومنه الشلال)
-  const cl = ss(M.cliffX + 2.5, M.cliffX - 4, x); h += cl * 17;
+  const rp = 1 - ss(8, 26, Math.abs(z - M.ramp)), cl = ss(M.cliffX + 2.5 + rp * 42, M.cliffX - 4, x); h += cl * 17;
   // فتحة الكهف بالجرف + بركة تحت الشلال
   { const F = M.fall, dz = Math.abs(z - F.z); if (x > F.x - 13 && x < F.x + 2 && dz < 5.5) h = Math.min(h, 0.15 + ss(4, 5.5, dz) * 3);
     const dp = Math.hypot(x - (F.x + 8.5), z - F.z); if (dp < 10) h = Math.min(h, -2 + ss(5, 10, dp) * 1.9); }
+  { const d = Math.hypot(x - M.secret.x, z - M.secret.z); if (d < 9) { const base = 3.2; h = h * ss(4, 9, d) + base * (1 - ss(4, 9, d)); h -= (1 - ss(M.secret.r - 0.8, M.secret.r + 0.6, d)) * 0.5; } }
   // النبع (نقطة البداية) والأطلال: أرض مستوية
   const ds = Math.hypot(x - M.spring.x, z - M.spring.z), fs = 1 - ss(M.spring.r, M.spring.r + 14, ds); h = h * (1 - fs) + M.spring.y * fs;
   const dr = Math.hypot(x - M.ruins.x, z - M.ruins.z), fr = 1 - ss(M.ruins.r, M.ruins.r + 16, dr); h = h * (1 - fr) + M.ruins.y * fr;
@@ -95,7 +99,7 @@ export function w13(K, L, S) {
   const R = (() => { let s = 1337; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const okSpot = (x, z, pad = 0) => { const h = heightAt(x, z); if (h < M.waterY + 0.8 || slopeAt(x, z) > 0.9 || h > 34) return false;
     if (Math.hypot(x - M.spring.x, z - M.spring.z) < M.spring.r + 8 + pad) return false; if (Math.hypot(x - M.ruins.x, z - M.ruins.z) < M.ruins.r - 4) return false;
-    if (Math.hypot(x - M.volcano.x, z - M.volcano.z) < M.volcano.r * 0.55) return false; if (Math.hypot(x - M.fall.x - 4, z - M.fall.z) < 20) return false; return true; };
+    if (Math.hypot(x - M.volcano.x, z - M.volcano.z) < M.volcano.r * 0.55) return false; if (Math.hypot(x - M.fall.x - 4, z - M.fall.z) < 20) return false; if (Math.hypot(x - M.secret.x, z - M.secret.z) < 9) return false; return true; };
   const forest = (x, z) => fbm(x / 55 + 100, z / 55 - 30);
   const trees = [];
   for (let i = 0; i < (lite ? 2600 : 4200) && trees.length < (lite ? 420 : 720); i++) {
@@ -136,8 +140,7 @@ export function w13(K, L, S) {
     const jet = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: dotTex(), color: 0xe0f7ff, size: 0.18, transparent: true, opacity: 0.85, depthWrite: false })); const JN = 160, jp = new Float32Array(JN * 3), jv = [];
     for (let i = 0; i < JN; i++) jv.push({ t: Math.random() * 1.2, a: Math.random() * 6.28 }); jet.geometry.setAttribute('position', new THREE.BufferAttribute(jp, 3)); jet.frustumCulled = false; jet.userData.dyn = true; L.add(jet);
     L.anim.push((dt) => { for (let i = 0; i < JN; i++) { const j = jv[i]; j.t = (j.t + dt) % 1.2; const r = j.t * 1.6; jp[i * 3] = Math.cos(j.a) * r; jp[i * 3 + 1] = M.spring.y + 2.6 + 3.2 * j.t - 5 * j.t * j.t; jp[i * 3 + 2] = Math.sin(j.a) * r; } jet.geometry.attributes.position.needsUpdate = true; });
-    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3, r = 8.5, b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.55), wd); b.position.set(Math.cos(a) * r, M.spring.y + 0.275, Math.sin(a) * r); b.rotation.y = -a; b.castShadow = true; L.add(b);
-      L.boxes.push(box(b.position.x, M.spring.y, b.position.z, 0.4, 0.55)); }
+    // صناديق المؤن صارت تنفتح (survival.js)
   }
 
   /* 🏛️ الأطلال القديمة */
@@ -250,6 +253,8 @@ export function w13(K, L, S) {
 
   /* 🦌 الحيوانات (المرحلة ٤٩.٢) */
   addAnimals(L, { heightAt, slopeAt, M, trees, lite });
+  /* 💧 البقاء (المرحلة ٤٩.٣) */
+  addSurvival(K, L, { heightAt, M, trees });
 
   /* 🧭 لوحة ترحيب + بوابة الرجوع */
   K.portal({ x: 0, y: M.spring.y, z: -13, rot: 0, to: 'hub', label: 'رجوع لساحة البوابات 🌀', color: 0xffd166 });

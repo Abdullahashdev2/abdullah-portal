@@ -198,7 +198,7 @@ const G = {
   hitstop: (t) => { stopT = Math.max(stopT, t); },
   get sightMul() { return weather.sightMul * (G.mods.sight || 1) * (CHEAT.on ? 1.5 : 1); },
   get cheat() { return CHEAT; },
-  get spdMul() { return VIS.spd || 0.7; },
+  get spdMul() { return (VIS.spd || 0.7) * ((level && level.survSpeed) || 1); },
   mods: {},
   dust: (p, n) => dust.emit(new V(p.x, p.y + 0.1, p.z), { color: 0xd9c8aa, count: n, speed: 2.2, life: 0.6, size: 0.55, grav: -0.8, drag: 3, spread: 0.5, up: 0.4 }),
   flashHurt: () => { if (level) level.hits = (level.hits || 0) + 1; if (cfg && cfg.battle) G.charge.addRage(6); sendTV({ vib: [70, 40, 70] }); const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
@@ -887,6 +887,7 @@ function respawn(why) {
   if (player.carry) dropItem(true);
   const f = $('#fade'); f.classList.add('on');
   setTimeout(() => {
+    if (why === 'death' && level && level.restartOnDeath) { const msg = level.deathMsg; loadWorld(cfg.id, null); setTimeout(() => say(msg), 1600); setTimeout(() => { f.classList.remove('on'); fading = false; }, 120); return; } // «الحياة أو الموت»: تبدأ من جديد
     player.spawn(checkpoint.pos.clone().add(new V(0, 0.05, 0)), checkpoint.yaw); player.inv = 1; breath = maxBreath();
     for (const e of enemies.list) if (e.boss && e.alive && e.hp < e.maxHp) { e.hp = e.maxHp; e.pos.set(e.def.x, e.def.y, e.def.z); e.st = 'idle'; setTimeout(() => say('🌋 العملاق رجع لقوته كاملة! هالمرة لا تطيح 😤'), 600); }
     if (why === 'death') { player.hp = player.maxHp; say('💀 طحت! رجعت لآخر نقطة' + (starDefs(cfg.id)[2][0] === 'nohit' && !starsOf(SAVE, cfg.id)[2] ? ' — نجمة «بدون ما تنضرب» تحتاج محاولة ثانية 💪' : '.')); }

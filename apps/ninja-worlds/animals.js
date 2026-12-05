@@ -95,9 +95,9 @@ export function addAnimals(L, ctx) {
   const herdSpots = [[150, 85], [60, -120], [-60, -60], [-120, 110], [80, 40], [-30, 170], [190, -40], [-150, -150]];
   const herds = [];
   for (let h = 0; h < HERDS; h++) {
-    const [hx, hz] = herdSpots[h], c = pick(hx, hz, 25) || { x: hx, z: hz }, herd = { x: c.x, z: c.z, t: 40 + R() * 80, id: h }; herds.push(herd);
+    const [hx, hz] = herdSpots[h], c = pick(hx, hz, 25) || { x: hx, z: hz }, herd = { x: c.x, z: c.z, t: 40 + R() * 80, id: h, home: { x: c.x, z: c.z }, drinkT: 50 + h * 40 + R() * 60, drink: false }; herds.push(herd);
     const n = 3 + Math.floor(R() * 3);
-    for (let i = 0; i <= n; i++) { const p = pick(herd.x, herd.z, 9) || c; agents.push({ kind: i === 0 ? 'stag' : 'deer', herd, x: p.x, z: p.z, yaw: R() * TAU, st: 'graze', tt: R() * 6, sp: 0, want: null, slot: null, s: i === 0 ? 1 : 0.85 + R() * 0.2, cool: 0 }); }
+    for (let i = 0; i <= n; i++) { const p = pick(herd.x, herd.z, 9) || c; agents.push({ kind: i === 0 ? 'stag' : 'deer', herd, mi: i, x: p.x, z: p.z, yaw: R() * TAU, st: 'graze', tt: R() * 6, sp: 0, want: null, slot: null, s: i === 0 ? 1 : 0.85 + R() * 0.2, cool: 0 }); }
   }
   for (let i = 0; i < FOXES; i++) { const p = pick((R() - 0.5) * 360, (R() - 0.5) * 360, 60); if (p) agents.push({ kind: 'fox', herd: null, x: p.x, z: p.z, yaw: R() * TAU, st: 'walk', tt: R() * 5, sp: 0, want: null, slot: null, s: 0.9 + R() * 0.2, cool: 0, home: { ...p } }); }
 
@@ -123,7 +123,7 @@ export function addAnimals(L, ctx) {
     ready = true;
   }).catch((e) => console.warn('animals', e));
 
-  const ANIM = { graze: 'Eating', look: 'Idle', head: 'Idle_Headlow', walk: 'Walk', flee: 'Gallop', alert: 'Idle', hunt: 'Gallop', sniff: 'Idle_2_HeadLow', pounce: 'Gallop_Jump' };
+  const ANIM = { drink: 'Eating', graze: 'Eating', look: 'Idle', head: 'Idle_Headlow', walk: 'Walk', flee: 'Gallop', alert: 'Idle', hunt: 'Gallop', sniff: 'Idle_2_HeadLow', pounce: 'Gallop_Jump' };
   const play = (s, name, k) => { if (!s.acts[name]) name = name === 'Idle_Headlow' ? 'Idle_2_HeadLow' : name === 'Idle_2_HeadLow' ? 'Idle_Headlow' : 'Idle'; if (s.cur === name) return; const a = s.acts[name]; if (!a) return; a.reset().setEffectiveWeight(1).play(); if (s.cur && s.acts[s.cur]) s.acts[s.cur].crossFadeTo(a, k == null ? 0.35 : k, false); s.cur = name; if (name === 'Gallop_Jump') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } };
 
   const goFlee = (a, fx, fz, delay = 0) => { if (a.st === 'flee') return; a.st = 'flee'; a.tt = 4 + R() * 3 + delay; a.delay = delay; const d = Math.hypot(a.x - fx, a.z - fz) || 1; a.fyaw = Math.atan2(a.x - fx, a.z - fz) + (R() - 0.5) * 0.8; a.from = { x: fx, z: fz }; };
@@ -137,16 +137,25 @@ export function addAnimals(L, ctx) {
         if (a.herd) for (const b of agents) if (b !== a && b.herd === a.herd) goFlee(b, P.pos.x, P.pos.z, 0.15 + R() * 0.45);
       } else if (dP < sense && a.st !== 'alert') { a.st = 'alert'; a.tt = 2.5 + R() * 2; a.lastD = dP; }
     }
+    // 💧 العطش: كل كم دقيقة القطيع كله يمشي للنبع السري ويشرب (ما يشرب من البحيرة المسمومة أبداً!)
+    const SP = M.secret, hd = a.herd;
+    if (hd && a.kind === 'stag' && !hd.drink && (hd.drinkT -= dt) <= 0) { hd.drink = true; hd.drunk = 0;
+      for (const b of agents) if (b.herd === hd && b.st !== 'flee') { b.st = 'walk'; b.want = null; b.tt = 999; } }
     let speed = 0, wantYaw = a.yaw;
     switch (a.st) {
+      case 'drink': wantYaw = Math.atan2(SP.x - a.x, SP.z - a.z);
+        if (a.tt <= 0) { a.st = 'graze'; a.tt = 2 + R() * 3; if (++hd.drunk >= agents.filter((b) => b.herd === hd).length) { hd.drink = false; hd.drinkT = 200 + R() * 200; const p = pick(hd.home.x, hd.home.z, 20); hd.x = p ? p.x : hd.home.x; hd.z = p ? p.z : hd.home.z; for (const b of agents) if (b.herd === hd && b.st === 'graze') { b.st = 'walk'; b.want = null; b.tt = 999; } } }
+        break;
       case 'graze': case 'head': case 'look': case 'sniff':
         if (a.tt <= 0) { const r = R(); if (a.kind === 'fox') { a.st = r < 0.6 ? 'walk' : r < 0.85 ? 'sniff' : 'pounce'; a.tt = a.st === 'pounce' ? 1.2 : 3 + R() * 4; a.want = null; }
           else { a.st = r < 0.45 ? 'graze' : r < 0.6 ? 'head' : r < 0.75 ? 'look' : 'walk'; a.tt = a.st === 'walk' ? 6 : 3 + R() * 6; a.want = null; } }
         break;
       case 'pounce': speed = a.tt > 0.4 ? 3 : 0; if (a.tt <= 0) { a.st = 'sniff'; a.tt = 2 + R() * 2; } break; // الثعلب يقفز على فريسة صغيرة بالعشب
       case 'walk': {
+        if (!a.want && hd && hd.drink) { const ang = hd.id * 1.1 + a.mi * 0.55; a.want = { x: SP.x + Math.sin(ang) * (SP.r + 0.8), z: SP.z + Math.cos(ang) * (SP.r + 0.8), drink: true }; }
         if (!a.want) { const c = a.herd || a.home; a.want = pick(c.x, c.z, a.herd ? 10 : 30) || { x: c.x, z: c.z }; }
         const wx = a.want.x - a.x, wz = a.want.z - a.z, d = Math.hypot(wx, wz); wantYaw = Math.atan2(wx, wz); speed = S.walk * (a.kind === 'fox' ? 1 : 0.9 + 0.2 * Math.sin(a.x));
+        if (a.want.drink) { if (d < 0.8) { a.st = 'drink'; a.tt = 8 + R() * 5; a.want = null; } else if (a.tt > 900 && d > 40) speed *= 2.3; break; } // مشوار طويل: يمشي أسرع شوي (هرولة)
         if (d < 1 || a.tt < -12) { a.st = a.kind === 'fox' ? 'sniff' : 'graze'; a.tt = 3 + R() * 6; a.want = null; }
         break; }
       case 'alert': // يوقف، يرفع راسه ويطالع فيك. إذا قربت أكثر يهرب
@@ -174,7 +183,7 @@ export function addAnimals(L, ctx) {
       a.x += Math.sin(a.yaw) * speed * dt; a.z += Math.cos(a.yaw) * speed * dt;
     }
     a.sp = speed;
-    if (a.herd && a.kind !== 'fox') { a.herd.t -= dt / 6; if (a.herd.t < 0) { const p = pick(a.herd.x, a.herd.z, 45); if (p) { a.herd.x = p.x; a.herd.z = p.z; } a.herd.t = 60 + R() * 90; } }
+    if (a.herd && a.kind !== 'fox' && !a.herd.drink) { a.herd.t -= dt / 6; if (a.herd.t < 0) { const p = pick(a.herd.x, a.herd.z, 45); if (p) { a.herd.x = p.x; a.herd.z = p.z; } a.herd.t = 60 + R() * 90; } }
   };
 
   // 🎞️ أقرب الحيوانات تاخذ موديل متحرك

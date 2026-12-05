@@ -125,7 +125,7 @@ export class Level {
   dispose() {
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.userData.own) o.material.dispose(); });
     (this.detached || []).forEach((d) => d.traverse((o) => { if (o.geometry) o.geometry.dispose(); }));
-    this.group.removeFromParent(); this.dead = true;
+    this.group.removeFromParent(); this.dead = true; (this.onDispose || []).forEach((f) => { try { f(); } catch (e) {} });
   }
 }
 
