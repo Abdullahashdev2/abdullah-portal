@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mat } from './fx.js';
 import { addAnimals } from './animals.js';
 import { addSurvival } from './survival.js';
+import { addSecrets } from './secrets.js';
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 
@@ -255,6 +256,8 @@ export function w13(K, L, S) {
   addAnimals(L, { heightAt, slopeAt, M, trees, lite });
   /* 💧 البقاء (المرحلة ٤٩.٣) */
   addSurvival(K, L, { heightAt, M, trees });
+  /* 🔎 الأشياء المخفية + الخريطة + هدايا البرج (المرحلة ٤٩.٤) */
+  addSecrets(K, L, { heightAt, M, trees });
 
   /* 🧭 لوحة ترحيب + بوابة الرجوع */
   K.portal({ x: 0, y: M.spring.y, z: -13, rot: 0, to: 'hub', label: 'رجوع لساحة البوابات 🌀', color: 0xffd166 });

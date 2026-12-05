@@ -220,7 +220,7 @@ const G = {
   tryGrab: () => stealth.tryGrab(),
   onHeard: (e) => { if (Math.random() < 0.7) sfx.speak(['مين هناك؟', 'سمعت شي…', 'وش هالصوت؟', 'فيه أحد؟'][Math.floor(Math.random() * 4)], { pitch: 0.7, vol: Math.max(0.25, 1 - e.pos.distanceTo(player.pos) / 30) }); },
   onEdgeHang: () => { if (!level._edgeTip) { level._edgeTip = true; say('🧗 متعلّق برّا السفينة — الحراس ما يشوفونك! تحرّك يمين/يسار على طول الحافة، واقفز (أو ادفع للجدار) عشان تطلع.'); } },
-  say: (t) => say(t),
+  say: (t) => say(t), setPaused: (v) => { paused = !!v; },
   persist: () => persist(), addCoins: (n, at) => addCoins(n, at), noiseLv: () => stealth.noiseLv || 0,
   flashScreen: (c) => { const f = $('#osFlash'); if (!f) return; f.style.background = c; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   setOther: (on) => { // 🌀 أجواء الجانب الآخر: ضباب أحمر غامق، بدون شمس، ألوان ميتة

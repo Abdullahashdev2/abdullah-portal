@@ -35,6 +35,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "valley-secrets",
+      date: "2026-12-05",
+      app: "ninja-worlds",
+      title: "🔎 «وادي الأزهار»: أسرار وخريطة وهدايا من البرج!",
+      items: [
+        "🤿 صندوق تحت ماء البحيرة، و🦅 «صخرة النسر» تتسلّقها لعش فوقها",
+        "🌺 لغز «حجارة الورد» بالأطلال: اقرأ اللوح القديم وحلّه",
+        "🗺️ خريطة تنرسم وأنت تمشي، وتكتب عليها ملاحظاتك",
+        "✨ كل سر تلقاه يعجب البرج… وينزل لك هدية ببالون مضيء 🎈",
+      ],
+    },
+    {
       id: "valley-survival",
       date: "2026-12-05",
       app: "ninja-worlds",
@@ -1165,7 +1177,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "11.2",
+      version: "11.3",
       leaderboard: { unit: "💎" },
     },
     {

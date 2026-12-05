@@ -8,12 +8,12 @@ const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 const ITEMS = {
   water: { em: '🍶', name: 'ماء نظيف' }, med: { em: '💊', name: 'دواء السم' }, band: { em: '🩹', name: 'ضماد' },
-  food: { em: '🍞', name: 'أكل' }, herb: { em: '🌿', name: 'عشبة القمر' },
+  food: { em: '🍞', name: 'أكل' }, herb: { em: '🌿', name: 'عشبة القمر' }, compass: { em: '🧭', name: 'بوصلة البرج' },
 };
 
 export function addSurvival(K, L, ctx) {
   const { heightAt, M, trees } = ctx;
-  const S = { thirst: 80, hunger: 85, energy: 100, poison: 0, inv: { water: 0, med: 0, band: 0, food: 0, herb: 0 }, tips: {} };
+  const S = { thirst: 80, hunger: 85, energy: 100, poison: 0, inv: { water: 0, med: 0, band: 0, food: 0, herb: 0, compass: 0 }, tips: {} };
   L.surv = S; L.survSpeed = 1; L.restartOnDeath = true; L.deathMsg = '💀 طحت بالوادي… بالحياة أو الموت ما فيه نقطة حفظ: المباراة بدأت من جديد عند «النبع».';
   let R = (() => { let s = 777; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const say = (t) => L.P && L.P.g && L.P.g.say ? L.P.g.say(t) : null;
@@ -58,7 +58,7 @@ export function addSurvival(K, L, ctx) {
   const drawBag = () => { bag.innerHTML = ''; for (const k of Object.keys(ITEMS)) if (S.inv[k] > 0) { const b = document.createElement('button'); b.innerHTML = ITEMS[k].em + `<span>${S.inv[k]}</span>`; b.title = ITEMS[k].name; b.onclick = (e) => { e.stopPropagation(); useItem(k); }; bag.appendChild(b); } };
   const bars = { T: hud.querySelector('#sbT'), H: hud.querySelector('#sbH'), E: hud.querySelector('#sbE'), P: hud.querySelector('#sbP') };
   const setBar = (el, v, low) => { el.querySelector('s').style.width = Math.max(0, Math.min(100, v)) + '%'; el.classList.toggle('low', !!low); };
-  const keys = (e) => { const i = +e.key; if (!(i >= 1 && i <= 5) || document.querySelector('.menu.on, #pause.on')) return; const have = Object.keys(ITEMS).filter((k) => S.inv[k] > 0); if (have[i - 1]) useItem(have[i - 1]); };
+  const keys = (e) => { const i = +e.key; if (!(i >= 1 && i <= 6) || document.querySelector('.menu.on, #pause.on')) return; const have = Object.keys(ITEMS).filter((k) => S.inv[k] > 0); if (have[i - 1]) useItem(have[i - 1]); };
   addEventListener('keydown', keys);
   const canvas = document.getElementById('gl');
   (L.onDispose = L.onDispose || []).push(() => { hud.remove(); fx.remove(); th.remove(); removeEventListener('keydown', keys); if (canvas) { canvas.style.transform = ''; canvas.style.filter = ''; } });
@@ -67,6 +67,7 @@ export function addSurvival(K, L, ctx) {
   const heal = (n) => { const P = L.P; if (!P) return; P.hp = Math.min(P.maxHp, P.hp + n); P.g.hud && P.g.hud(); };
   function useItem(k) {
     if (!S.inv[k]) return;
+    if (k === 'compass') { if (L.onCompass) L.onCompass(); return; } // البوصلة ما تخلص (تستعملها كل مرة)
     if (k === 'herb') { if (S.inv.herb < 2) { say('🌿 تحتاج عشبتين «زهرة القمر» عشان تخلط دواء — دوّر وحدة ثانية'); return; } S.inv.herb -= 2; S.inv.med++; drawBag(); say('⚗️ خلطت عشبتين… وصار عندك 💊 دواء السم!'); return; }
     S.inv[k]--;
     if (k === 'water') { S.thirst = Math.min(100, S.thirst + 40); say('🍶 شربت ماء نظيف… أحسن 😌'); }
@@ -103,7 +104,7 @@ export function addSurvival(K, L, ctx) {
     K.usable({ pos: new V(SP.x, y + 0.4, SP.z), r: SP.r + 1.8, label: '🌿 اشرب من النبع الصافي', use: () => {
       S.thirst = 100; let msg = '🌿 ماء صافي… بدون أي طعم غريب! هذا هو الماء النظيف 💙';
       if (S.inv.water < 3) { S.inv.water++; drawBag(); msg += ' وعبّيت قنينة 🍶'; }
-      if (!S.tips.found) { S.tips.found = 1; msg += ' — لقيت «النبع السري»!'; } say(msg); const s = sfx(); s && s.splash && s.splash();
+      if (!S.tips.found) { S.tips.found = 1; msg += ' — لقيت «النبع السري»!'; L.discover && L.discover('النبع السري', SP.x, SP.z, '🌿', 20); } say(msg); const s = sfx(); s && s.splash && s.splash();
     } });
   }
 
@@ -116,7 +117,7 @@ export function addSurvival(K, L, ctx) {
     g.position.set(x, y, z); g.rotation.y = R() * 6.28; g.userData.nobatch = true; L.add(g);
     L.boxes.push({ min: new V(x - 0.4, y, z - 0.4), max: new V(x + 0.4, y + 0.46, z + 0.4), active: true, run: false, ledge: false, beam: false, base: new V(x, y, z), center: new V(x, y + 0.23, z), delta: new V() });
     const U = K.usable({ pos: new V(x, y, z), r: 1.6, label: hidden ? '📦 صندوق مخفي! افتحه' : '📦 افتح الصندوق', use: () => {
-      U.off = true; let a = 0; L.anim.push((dt) => { if (a < 1.9) { a = Math.min(1.9, a + dt * 5); lidP.rotation.x = -a; } });
+      U.off = true; L.discover && L.discover(hidden ? 'صندوق مخفي' : '', x, z, '📦', hidden ? 15 : 0); let a = 0; L.anim.push((dt) => { if (a < 1.9) { a = Math.min(1.9, a + dt * 5); lidP.rotation.x = -a; } });
       const s = sfx(); s && s.S && s.S('cloth', 0.5, { rate: 0.7 });
       if (!items.length) { say('📦 فاضي… أحد سبقك؟ 😕'); return; }
       for (const k of items) giveItem(k); say('📦 لقيت: ' + items.map((k) => ITEMS[k].em + ' ' + ITEMS[k].name).join('، '));
@@ -130,14 +131,14 @@ export function addSurvival(K, L, ctx) {
   // صناديق مخفية: ورا الشلال، فوق جدار الأطلال، داخل الأطلال، وبجذوع شجر طايحة بالغابات
   crate(M.fall.x - 7.5, 0.15, M.fall.z + 2.5, ['med', 'water'], true);
   crate(M.ruins.x + 3, M.ruins.y + 4, M.ruins.z - 10, ['med'], true); // فوق الجدار العالي (تحتاج تتسلّق)
-  crate(M.ruins.x - 2, M.ruins.y + 0.8, M.ruins.z + 3, ['food', 'band'], true);
+  crate(M.ruins.x - 2, M.ruins.y + 0.4, M.ruins.z + 3, ['food', 'band'], true);
   { const logM = own(new THREE.MeshStandardMaterial({ color: 0x5a3d26, roughness: 1 })), inner = own(new THREE.MeshStandardMaterial({ color: 0x24160b, roughness: 1, side: THREE.BackSide }));
     const logSpots = [[-60, -95], [95, -150], [-170, 60], [175, 140], [30, -180]], logLoot = [['food'], ['water', 'band'], ['med'], ['food', 'herb'], ['water']];
     logSpots.forEach(([lx, lz], i) => { let x = lx, z = lz; for (let k = 0; k < 20 && heightAt(x, z) < wy + 0.5; k++) { x += 6; z += 3; } const y = heightAt(x, z);
       const g = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 4.2, 12, 1, true), logM); body.rotation.z = Math.PI / 2; body.castShadow = true; g.add(body); const inn = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 4.18, 12, 1, true), inner); inn.rotation.z = Math.PI / 2; g.add(inn);
       g.position.set(x, y + 0.5, z); g.rotation.y = i * 1.3; g.userData.nobatch = true; L.add(g);
       L.boxes.push({ min: new V(x - 1.5, y, z - 1.5), max: new V(x + 1.5, y + 1.05, z + 1.5), active: true, run: false, ledge: false, beam: false, base: new V(x, y, z), center: new V(x, y + 0.5, z), delta: new V() });
-      const U = K.usable({ pos: new V(x, y + 1.05, z), r: 2.6, label: '🪵 فيه شي داخل الجذع…', use: () => { U.off = true; for (const k of logLoot[i]) giveItem(k); say('🪵 مدّيت يدك داخل الجذع ولقيت: ' + logLoot[i].map((k) => ITEMS[k].em + ' ' + ITEMS[k].name).join('، ')); } });
+      const U = K.usable({ pos: new V(x, y + 1.05, z), r: 2.6, label: '🪵 فيه شي داخل الجذع…', use: () => { U.off = true; L.discover && L.discover('جذع مخفي', x, z, '🪵', 15); for (const k of logLoot[i]) giveItem(k); say('🪵 مدّيت يدك داخل الجذع ولقيت: ' + logLoot[i].map((k) => ITEMS[k].em + ' ' + ITEMS[k].name).join('، ')); } });
     }); }
 
   /* ---------- 🌸 «زهرة القمر» النادرة (عشبتين = دواء) بأماكن صعبة ---------- */
@@ -149,7 +150,7 @@ export function addSurvival(K, L, ctx) {
       const light = new THREE.PointLight(0x67e8f9, 1.2, 4, 2); light.position.y = 0.7; g.add(light);
       g.position.set(x, y, z); g.userData.nobatch = true; L.add(g);
       L.anim.push((dt, t) => { g.rotation.y = Math.sin(t * 0.8 + x) * 0.3; light.intensity = 0.9 + Math.sin(t * 2 + z) * 0.4; });
-      const U = K.usable({ pos: new V(x, y, z), r: 1.5, label: '🌸 اقطف «زهرة القمر»', use: () => { U.off = true; g.visible = false; giveItem('herb'); say(S.inv.herb >= 2 ? '🌸 زهرة القمر الثانية! اضغط 🌿 بالشنطة عشان تخلط دواء' : '🌸 قطفت «زهرة القمر» النادرة… يقولون عشبتين منها تسوي دواء للسم'); } });
+      const U = K.usable({ pos: new V(x, y, z), r: 1.5, label: '🌸 اقطف «زهرة القمر»', use: () => { U.off = true; g.visible = false; L.discover && L.discover('زهرة القمر', x, z, '🌸', 10); giveItem('herb'); say(S.inv.herb >= 2 ? '🌸 زهرة القمر الثانية! اضغط 🌿 بالشنطة عشان تخلط دواء' : '🌸 قطفت «زهرة القمر» النادرة… يقولون عشبتين منها تسوي دواء للسم'); } });
     } }
 
   /* ---------- 🫐 ثمر الشجيرات (الأحمر آمن… والبنفسجي فيه سم خفيف!) ---------- */
@@ -197,7 +198,8 @@ export function addSurvival(K, L, ctx) {
     const h = heightAt(P.pos.x, P.pos.z), px = P.pos.x, pz = P.pos.z, wet = (d) => heightAt(px + d, pz) < wy || heightAt(px - d, pz) < wy || heightAt(px, pz + d) < wy || heightAt(px, pz - d) < wy;
     const inLake = (swim || (h < wy + 2.5 && P.pos.y < wy + 3.5 && wet(4))) && Math.hypot(px - M.lake.x, pz - M.lake.z) < M.lake.r + 30;
     const fallPool = Math.hypot(px - (M.fall.x + 8.5), pz - M.fall.z) < 13 && (swim || wet(4));
-    if (inLake || fallPool) { drinkU.pos.copy(P.pos); drinkU.off = false; } else { drinkU.pos.set(0, -999, 0); drinkU.off = true; }
+    // وأنت غاطس تحت ما تقدر تشرب (وتقدر تفتح صناديق تحت الماء)
+    if ((inLake || fallPool) && P.pos.y > wy - 2.2) { drinkU.pos.copy(P.pos); drinkU.off = false; } else { drinkU.pos.set(0, -999, 0); drinkU.off = true; }
     // 🐢 الحركة: العطش والسم والتعب يبطّونك
     let sp = 1; if (S.thirst < 25) sp *= 0.85; if (S.poison > 30) sp *= 1 - (S.poison - 30) * 0.005; if (S.energy < 12) sp *= 0.72; L.survSpeed = sp;
     // 💔 الخطر: العطش أو الجوع أو السم إذا خلص الشريط
@@ -218,5 +220,6 @@ export function addSurvival(K, L, ctx) {
       canvas.style.transform = w > 0 ? `skewX(${(Math.sin(t * 1.7) * w * 1.2).toFixed(3)}deg) scale(${(1 + w * 0.02).toFixed(4)})` : '';
       canvas.style.filter = blur > 0 || w > 0 ? `blur(${(blur * 1.6).toFixed(2)}px) saturate(${(1 - blur * 0.4 + w * 0.3).toFixed(2)}) hue-rotate(${(w * 18).toFixed(1)}deg)` : ''; }
   });
+  L.survApi = { give: giveItem, say, tip, ITEMS, crate };
   drawBag();
 }
