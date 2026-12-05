@@ -19,8 +19,10 @@
   const APPS = C.apps.filter((a) => !a.hidden);
 
   // ---------- حفظ التقدم (الجهاز + الحساب) ----------
+  let _cloud = null;
   const PortalSave = {
-    cloud: null,
+    get cloud() { return _cloud; },
+    set cloud(c) { _cloud = c; if (c && window.GateX) window.GateX.onCloud(c); },
     async load(id) {
       const local = store.get("save:" + id, null);
       if (this.cloud) { try { const c = await this.cloud.get(id); if (c) { store.set("save:" + id, c); return c; } } catch {} }
@@ -55,7 +57,8 @@
   let seenNews = new Set(store.get("seenNews", []));
   const unseen = () => NEWS.filter((n) => !seenNews.has(n.id));
   const appUpdated = (a) => NEWS.some((n) => n.app === a.id && !seenNews.has(n.id));
-  function markSeen(ids) { ids.forEach((i) => seenNews.add(i)); store.set("seenNews", [...seenNews]); }
+  function markSeen(ids) { ids.forEach((i) => seenNews.add(i)); store.set("seenNews", [...seenNews]); GX("check"); }
+  const GX = (k, ...a) => { try { const g = window.GateX; if (!g) return; if (k === "check") g.event("check"); else return g[k](...a); } catch (e) { console.warn("GateX", e); } };
   let filter = "all", query = "";
 
   function applyPrefs() {
@@ -95,6 +98,7 @@
       select: () => play((t) => { tone(660, t, 0.09, "triangle", 0.06); tone(990, t + 0.05, 0.14, "triangle", 0.05); }),
       back: () => play((t) => tone(700, t, 0.1, "sine", 0.05, 420)),
       boot: () => play((t) => { [261.6, 329.6, 392, 523.3, 659.3].forEach((f, i) => tone(f, t + i * 0.09, 1.6 - i * 0.12, "sine", 0.05)); noise(t, 1.2, 0.05, 300, 4000); }),
+      badge: () => play((t) => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, t + i * 0.07, 0.5, "triangle", 0.05)); tone(2349, t + 0.3, 0.7, "sine", 0.025); }),
       launch: () => play((t) => { noise(t, 0.9, 0.12, 200, 6000); tone(110, t, 0.9, "sawtooth", 0.03, 440); tone(880, t + 0.55, 0.5, "triangle", 0.05, 1320); }),
     };
   })();
@@ -159,6 +163,7 @@
     const saved = store.get("save:" + a.id, null); if (saved && saved.summary) chip("🏆", saved.summary);
     const last = recent.find((x) => x.id === a.id); if (last) chip("آخر لعب", ago(last.t));
     const n = NEWS.filter((x) => x.app === a.id).length; if (n) chip("التحديثات", AR(n));
+    const nn = GX("countFor", a.id); if (nn) chip("📝", AR(nn) + " ملاحظة مفتوحة");
     $("#favBtn").classList.toggle("on", favs.has(a.id));
     setBackdrop(a);
   }
@@ -250,7 +255,7 @@
     });
     $("#empty").hidden = list.length > 0;
   }
-  function toggleFav(a) { favs.has(a.id) ? favs.delete(a.id) : favs.add(a.id); store.set("favs2", [...favs]); Sfx.select(); renderGrid(); paintHero(true); if (detailApp === a) $("#dFav").classList.toggle("on", favs.has(a.id)); }
+  function toggleFav(a) { favs.has(a.id) ? favs.delete(a.id) : favs.add(a.id); store.set("favs2", [...favs]); Sfx.select(); GX("check"); renderGrid(); paintHero(true); if (detailApp === a) $("#dFav").classList.toggle("on", favs.has(a.id)); }
 
   function renderProgress() {
     const box = $("#progressList"); if (!box) return; box.innerHTML = "";
@@ -298,6 +303,7 @@
     const wrap = document.createElement("div"); wrap.className = "shots"; shots.forEach((s) => { const im = document.createElement("img"); im.src = s; im.alt = ""; im.loading = "lazy"; wrap.appendChild(im); });
     sh.appendChild(shots.length ? wrap : Object.assign(document.createElement("p"), { className: "muted", textContent: "ما فيه صور للحين." }));
     $("#dTabs").querySelector('[data-tab="shots"]').hidden = !shots.length;
+    GX("renderDetail", a);
     setTab(tab || "over");
     if (d.hidden) { d.hidden = false; d.scrollTop = 0; history.pushState({ detail: true }, ""); } else d.scrollTop = 0;
     if (logs.some((n) => !seenNews.has(n.id)) && tab === "log") { markSeen(logs.map((n) => n.id)); renderNewsState(); }
@@ -307,7 +313,7 @@
     document.querySelectorAll(".detail .tab").forEach((x) => (x.hidden = x.dataset.tab !== t));
   }
   document.querySelectorAll("#dTabs button").forEach((b) => (b.onclick = () => { Sfx.move(); setTab(b.dataset.tab); if (b.dataset.tab === "log" && detailApp) { markSeen(NEWS.filter((n) => n.app === detailApp.id).map((n) => n.id)); renderNewsState(); renderRail(); renderGrid(); } }));
-  function closeDetail() { $("#detail").hidden = true; detailApp = null; paintHero(true); }
+  function closeDetail() { $("#detail").hidden = true; detailApp = null; GX("closeDetail"); paintHero(true); }
   $("#dBack").onclick = () => { Sfx.back(); history.back(); };
   $("#dPlay").onclick = () => detailApp && launch(detailApp);
   $("#dFav").onclick = () => detailApp && toggleFav(detailApp);
@@ -318,6 +324,7 @@
   function launch(a, quiet) {
     const ids = NEWS.filter((n) => n.app === a.id).map((n) => n.id);
     if (ids.some((i) => !seenNews.has(i))) { markSeen(ids); renderNewsState(); }
+    if (!quiet && APPS.includes(a)) GX("event", "launch", a);
     if (!quiet && APPS.includes(a)) { recent = [{ id: a.id, t: Date.now() }, ...recent.filter((x) => x.id !== a.id)].slice(0, 8); store.set("recent", recent); }
     Sfx.launch(); $("#newsToast").hidden = true;
     if (a.open === "tab") { window.open(a.url, "_blank", "noopener"); return; }
@@ -368,7 +375,7 @@
   Object.entries(THEMES).forEach(([id, [a, b]]) => {
     const s = document.createElement("button"); s.className = "swatch"; s.dataset.theme = id; s.setAttribute("aria-label", id);
     s.style.background = `linear-gradient(135deg, ${a}, ${b})`;
-    s.onclick = () => { prefs.theme = id; store.set("theme2", id); applyPrefs(); Sfx.select(); };
+    s.onclick = () => { prefs.theme = id; store.set("theme2", id); applyPrefs(); Sfx.select(); GX("check"); };
     $("#themes").appendChild(s);
   });
   [["#soundSeg", "sound"], ["#introSeg", "intro"], ["#motionSeg", "motion"]].forEach(([sel2, key]) =>
@@ -455,9 +462,9 @@
       try { sessionStorage.setItem("portal:booted", "1"); } catch {}
       Sfx.init(); Sfx.boot();
       $("#boot").classList.add("out"); document.body.classList.remove("booting"); document.body.classList.add("entered");
-      setTimeout(() => { $("#boot").hidden = true; showToast(); }, 800);
+      setTimeout(() => { $("#boot").hidden = true; showToast(); GX("event", "entered"); }, 800);
     };
-    if (mode === "off") { $("#boot").hidden = true; document.body.classList.remove("booting"); document.body.classList.add("entered"); showToast(); return; }
+    if (mode === "off") { $("#boot").hidden = true; document.body.classList.remove("booting"); document.body.classList.add("entered"); showToast(); GX("event", "entered"); return; }
     // تحميل حقيقي: الخطوط + صور الأغلفة
     const urls = [...new Set(APPS.flatMap((a) => [coverOf(a), smallOf(a)]).filter(Boolean))];
     let done = 0; const total = urls.length + 1, lines = ["تهيئة النواة…", "تحميل المكتبة (" + AR(APPS.length) + " منتجات)…", "تجهيز الأغلفة…", "مزامنة التقدّم…", "جاهز"];
@@ -486,7 +493,7 @@
     appIds: () => C.apps.map((a) => a.id),
     localSave: (id) => store.get("save:" + id, null),
     setLocalSave: (id, d) => store.set("save:" + id, d),
-    clearLocalSaves: () => C.apps.forEach((a) => store.del("save:" + a.id)),
+    clearLocalSaves: () => { C.apps.forEach((a) => store.del("save:" + a.id)); GX("clear"); },
     setUserName: (n) => { accountName = n; $("#nameField").hidden = !!n; greet(); },
     renderGrid, renderProgress, closeSheets, openSheet,
   };
@@ -507,5 +514,13 @@
   $("#footer b").textContent = B.name; $("#footer span").textContent = C.owner;
   { const keep = store.get("sel", null); RAIL = railApps(); const i = RAIL.findIndex((a) => a.id === keep); sel = i >= 0 ? i : 0; }
   renderRail(); renderChips(); renderGrid(); renderNewsRail(); applyPrefs(); renderNewsState(); paintHero(true);
+  GX("init", {
+    $, AR, store, APPS, NEWS, Sfx, smallOf, openSheet, brand: B.name,
+    unseenCount: () => unseen().length, favCount: () => favs.size, theme: () => prefs.theme,
+    userName: () => accountName || prefs.name,
+    fmtDay: (t) => { try { return new Date(t).toLocaleDateString("ar-SA-u-ca-gregory", { day: "numeric", month: "long" }); } catch { return ""; } },
+  });
+  GX("event", "visit");
+  paintHero(true);
   boot();
 })();

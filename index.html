@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Changa:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=21" />
+  <link rel="stylesheet" href="style.css?v=22" />
   <script src="config.js"></script>
 </head>
 <body class="booting">
@@ -34,6 +34,8 @@
       <symbol id="i-back" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+      <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+      <symbol id="i-medal" viewBox="0 0 24 24"><path d="M8 3l4 6 4-6M7 3h3M14 3h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="15" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m12 12 1 2h2l-1.6 1.3.6 2.2-2-1.3-2 1.3.6-2.2L9 14h2z" fill="currentColor"/></symbol>
       <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
     </defs>
   </svg>
@@ -66,6 +68,8 @@
         <span class="clock" id="clock"></span>
         <button class="tb-btn" id="searchBtn" aria-label="بحث" title="بحث"><svg><use href="#i-search"/></svg></button>
         <button class="tb-btn" id="newsBtn" aria-label="الإشعارات" title="الإشعارات"><svg><use href="#i-bell"/></svg><span class="dot" id="newsDot" hidden></span></button>
+        <button class="tb-btn" id="notesBtn" aria-label="ملاحظاتي" title="ملاحظاتي وأفكاري"><svg><use href="#i-note"/></svg><span class="dot soft" id="notesDot" hidden></span></button>
+        <button class="tb-btn" id="meBtn" aria-label="أوسمتي" title="ملفي وأوسمتي"><svg><use href="#i-medal"/></svg></button>
         <button class="tb-btn" id="lbBtn" aria-label="المتصدرين" title="المتصدرين" hidden><svg><use href="#i-trophy"/></svg></button>
         <button class="tb-btn" id="castBtn" aria-label="الشاشة الكبيرة" title="الشاشة الكبيرة — الجوال يد تحكم"><svg><use href="#i-cast"/></svg></button>
         <button class="tb-btn" id="settingsBtn" aria-label="الإعدادات" title="الإعدادات"><svg><use href="#i-gear"/></svg></button>
@@ -129,10 +133,11 @@
         <button class="btn-round" id="dFav" aria-label="المفضلة"><svg><use href="#i-star"/></svg></button>
       </div>
       <nav class="tabs" id="dTabs">
-        <button data-tab="over" class="on">نظرة عامة</button><button data-tab="log">سجل التحديثات</button><button data-tab="shots">الصور</button>
+        <button data-tab="over" class="on">نظرة عامة</button><button data-tab="log">سجل التحديثات</button><button data-tab="notes">ملاحظاتي <span class="tab-n" id="dNotesN"></span></button><button data-tab="shots">الصور</button>
       </nav>
       <div class="tab" data-tab="over" id="dOver"></div>
       <div class="tab" data-tab="log" id="dLog" hidden></div>
+      <div class="tab" data-tab="notes" id="dNotes" hidden></div>
       <div class="tab" data-tab="shots" id="dShots" hidden></div>
     </div>
   </div>
@@ -217,6 +222,38 @@
   </button>
 
   <!-- لوحة الإشعارات -->
+  <!-- 🎖️ وسام جديد -->
+  <div class="toast badge-toast" id="badgeToast" hidden>
+    <span class="toast-icon" id="btIcon">🎖️</span>
+    <span class="toast-text"><b id="btTitle"></b><small id="btSub"></small></span>
+    <button class="toast-x" id="btClose" type="button" aria-label="إغلاق">✕</button>
+  </div>
+
+  <!-- 📝 ملاحظاتي -->
+  <aside class="sheet wide" id="notesSheet" aria-hidden="true">
+    <h2>📝 ملاحظاتي وأفكاري</h2>
+    <p class="muted center">كل فكرة أو مهمة أو خلل لاحظته… تنحفظ هنا لكل لعبة (وبحسابك لو مسجّل)</p>
+    <div id="notesComposer"></div>
+    <div class="notes-bar">
+      <select id="notesFilter" class="text-input sel-sm" aria-label="عرض"></select>
+      <button class="ghost-sm" id="notesCopy" type="button">📋 نسخ الكل</button>
+    </div>
+    <div id="notesList"></div>
+    <button class="primary" data-close type="button">تم ✓</button>
+  </aside>
+
+  <!-- 🎖️ ملفي -->
+  <aside class="sheet wide" id="meSheet" aria-hidden="true">
+    <div class="me-head">
+      <div class="me-ring" id="meRing"><b id="meLevel"></b><small>المستوى</small></div>
+      <div><h2 id="meName"></h2><p class="muted" id="meSub"></p><div class="xp-bar"><i id="meXp"></i></div></div>
+    </div>
+    <div class="me-stats" id="meStats"></div>
+    <label>🎖️ الأوسمة <span class="muted" id="meCount"></span></label>
+    <div class="badges" id="badgeGrid"></div>
+    <button class="primary" data-close type="button">تم ✓</button>
+  </aside>
+
   <aside class="sheet" id="newsSheet" aria-hidden="true">
     <h2>التحديثات</h2>
     <div id="newsList"></div>
@@ -246,7 +283,8 @@
       <button class="cast-close" id="castClose">إغلاق</button>
     </div>
   </div>
-  <script src="app.js?v=21"></script>
+  <script src="gate-extras.js?v=1"></script>
+  <script src="app.js?v=22"></script>
   <script src="lib/keep-awake.js?v=3"></script>
   <script src="cast.js?v=4"></script>
   <script src="tvhome.js?v=3"></script>
