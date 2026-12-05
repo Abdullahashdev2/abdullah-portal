@@ -12,7 +12,7 @@
   const css = document.createElement('style');
   css.textContent = `
   body.tvmode{overflow:hidden}
-  body.tvmode>header,body.tvmode>main,body.tvmode>footer,body.tvmode>.blobs,body.tvmode>.toast{display:none!important}
+  body.tvmode>#shell,body.tvmode>#bg,body.tvmode>#boot,body.tvmode>#detail,body.tvmode>.toast,body.tvmode>.pad-hints{display:none!important}
   #tvHome{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;color:#fff;font-family:"Tajawal",system-ui,sans-serif;background:#07070d;overflow:hidden}
   body.tvmode #tvHome{display:flex}
   #tvHome .bg{position:absolute;inset:-10%;background:radial-gradient(60% 70% at 70% 30%,var(--tc,#4f8cff) 0%,transparent 70%),radial-gradient(50% 60% at 20% 80%,var(--tc2,#8e7cf0) 0%,transparent 70%),#07070d;opacity:.55;filter:blur(30px);transition:background .5s}
@@ -44,7 +44,7 @@
    <div class="rowwrap"><div class="tiles"></div></div>
    <div class="hint"><span><b>◀ ▶</b> تنقّل</span><span><b>OK</b> افتح</span><span><b>رجوع</b> اقفل اللعبة</span><span><b>▲</b> الأزرار</span></div>`;
   document.body.appendChild(el);
-  el.querySelector('h1').textContent = C.title || 'برامج وتطبيقات عبدالله';
+  el.querySelector('h1').textContent = (C.brand && C.brand.name) || C.title || 'بوابة عبدالله';
   const tilesEl = el.querySelector('.tiles'), tbs = [...el.querySelectorAll('.tb')];
   let apps = [], tiles = [];
   const isImg = (i) => /\.(png|jpe?g|svg|webp|gif)$/i.test(i || '') || /^https?:/.test(i || '');

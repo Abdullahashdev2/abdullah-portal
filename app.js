@@ -1,34 +1,35 @@
+/* 🎮 بوابة عبدالله — محرّك الواجهة
+   شاشة تشغيل، بطل سينمائي للعبة المختارة، رف ألعاب، تحديثات، صفحة لكل لعبة، تشغيل بانتقال،
+   أصوات واجهة، ويد تحكم/كيبورد. ويحافظ على نفس الواجهات اللي يستخدمها auth.js و cast.js و tvhome.js */
 (function () {
   const C = window.PORTAL;
   const $ = (s) => document.querySelector(s);
   const root = document.documentElement;
+  const B = C.brand || { name: C.title, en: "", tagline: C.subtitle };
 
-  // ---------- تخزين آمن في الجهاز ----------
+  // ---------- تخزين آمن ----------
   const store = {
     get(k, d) { try { const v = localStorage.getItem("portal:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
     set(k, v) { try { localStorage.setItem("portal:" + k, JSON.stringify(v)); } catch {} },
     del(k) { try { localStorage.removeItem("portal:" + k); } catch {} },
   };
-
-  // معرّف لكل تطبيق (من id أو من الرابط)
   C.apps.forEach((a) => {
     if (!a.id) a.id = (a.url || a.name).replace(/^https?:\/\//, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || a.name;
   });
+  const APPS = C.apps.filter((a) => !a.hidden);
 
   // ---------- حفظ التقدم (الجهاز + الحساب) ----------
   const PortalSave = {
-    cloud: null, // يتعبّى من auth.js عند تسجيل الدخول
+    cloud: null,
     async load(id) {
       const local = store.get("save:" + id, null);
-      if (this.cloud) {
-        try { const c = await this.cloud.get(id); if (c) { store.set("save:" + id, c); return c; } } catch {}
-      }
+      if (this.cloud) { try { const c = await this.cloud.get(id); if (c) { store.set("save:" + id, c); return c; } } catch {} }
       return local;
     },
     async save(id, data) {
       data = { ...data, updatedAt: Date.now() };
       store.set("save:" + id, data);
-      renderGrid(); renderProgress();
+      renderGrid(); renderProgress(); paintHero(true);
       if (this.cloud) {
         try { await this.cloud.set(id, data); } catch (e) { console.warn("cloud save failed", e); }
         const scores = data.scores || (typeof data.score === "number" ? { [id]: data.score } : {});
@@ -40,250 +41,444 @@
   };
   window.PortalSave = PortalSave;
 
-  const THEMES = {
-    sunset: ["#ff8a65", "#ffb74d"], ocean: ["#4f8cff", "#4dd0e1"], mint: ["#26a69a", "#9ccc65"],
-    lavender: ["#8e7cf0", "#f48fb1"], candy: ["#ec5c9a", "#ffca5f"],
-  };
-
+  // ---------- التفضيلات ----------
+  const THEMES = { aurora: ["#7cf6ff", "#ff6bd6"], ember: ["#ffd27a", "#ff4d6d"], emerald: ["#b6ffcf", "#14b8a6"], royal: ["#c7d2fe", "#a855f7"], ice: ["#ffffff", "#60a5fa"] };
   let prefs = {
-    theme: store.get("theme", C.defaultTheme || "sunset"),
-    mode: store.get("mode", "auto"),
-    size: store.get("size", "md"),
-    layout: store.get("layout", "grid"),
+    theme: THEMES[store.get("theme2", "")] ? store.get("theme2", "aurora") : "aurora",
+    sound: store.get("sound", "on"), intro: store.get("intro", "full"), motion: store.get("motion", matchMedia("(prefers-reduced-motion: reduce)").matches ? "low" : "full"),
     name: store.get("name", ""),
   };
   let accountName = null;
   let favs = new Set(store.get("favs2", []));
+  let recent = store.get("recent", []); // [{id, t}]
   const NEWS = C.news || [];
   let seenNews = new Set(store.get("seenNews", []));
   const unseen = () => NEWS.filter((n) => !seenNews.has(n.id));
   const appUpdated = (a) => NEWS.some((n) => n.app === a.id && !seenNews.has(n.id));
   function markSeen(ids) { ids.forEach((i) => seenNews.add(i)); store.set("seenNews", [...seenNews]); }
-  let filter = "all";
-  let query = "";
+  let filter = "all", query = "";
 
-  // ---------- تطبيق التفضيلات ----------
-  const darkMQ = matchMedia("(prefers-color-scheme: dark)");
   function applyPrefs() {
-    root.dataset.theme = prefs.theme;
-    root.dataset.mode = prefs.mode === "auto" ? (darkMQ.matches ? "dark" : "light") : prefs.mode;
-    root.dataset.size = prefs.size;
-    $("#grid").classList.toggle("list", prefs.layout === "list");
+    root.dataset.theme = prefs.theme; root.dataset.motion = prefs.motion;
     document.querySelectorAll(".swatch").forEach((b) => b.classList.toggle("active", b.dataset.theme === prefs.theme));
-    [["#modeSeg", "mode"], ["#sizeSeg", "size"], ["#layoutSeg", "layout"]].forEach(([sel, key]) =>
-      document.querySelectorAll(sel + " button").forEach((b) => b.classList.toggle("active", b.dataset[key] === prefs[key])));
+    [["#soundSeg", "sound"], ["#introSeg", "intro"], ["#motionSeg", "motion"]].forEach(([sel, key]) =>
+      document.querySelectorAll(sel + " button").forEach((b) => b.classList.toggle("active", b.dataset.v === prefs[key])));
     greet();
   }
-  darkMQ.addEventListener?.("change", applyPrefs);
-
   function greet() {
-    const h = new Date().getHours();
-    const t = h < 12 ? "صباح الخير" : h < 18 ? "مساء الخير" : "مساء النور";
+    const h = new Date().getHours(), t = h < 5 ? "سهرانين؟" : h < 12 ? "صباح الخير" : h < 18 ? "مساء الخير" : "مساء النور";
     const n = accountName || prefs.name;
-    $("#greeting").textContent = `${t}${n ? " يا " + n : ""} 👋`;
+    $("#greeting").textContent = t;
+    $("#profName").textContent = n || "ضيف";
   }
 
-  // ---------- المحتوى ----------
-  document.title = C.title;
-  $("#title").textContent = C.title;
-  $("#subtitle").textContent = C.subtitle;
-  $("#footer").textContent = `صُنع بحب ❤️ بواسطة ${C.owner} · ${new Date().getFullYear()}`;
+  // ---------- 🔊 أصوات الواجهة (مولّدة، بدون ملفات) ----------
+  const Sfx = (() => {
+    let ctx = null, master = null;
+    const ok = () => prefs.sound === "on";
+    function init() { if (ctx) return; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination); } catch {} }
+    function tone(f, t0, dur, type = "sine", vol = 0.08, f2) {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
+    }
+    function noise(t0, dur, vol, from, to) {
+      const n = ctx.createBufferSource(), buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; n.buffer = buf;
+      const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 1.2; f.frequency.setValueAtTime(from, t0); f.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      n.connect(f); f.connect(g); g.connect(master); n.start(t0);
+    }
+    const play = (fn) => { if (!ok()) return; init(); if (!ctx) return; if (ctx.state === "suspended") ctx.resume(); fn(ctx.currentTime); };
+    return {
+      init,
+      move: () => play((t) => tone(1500, t, 0.05, "sine", 0.035, 1700)),
+      select: () => play((t) => { tone(660, t, 0.09, "triangle", 0.06); tone(990, t + 0.05, 0.14, "triangle", 0.05); }),
+      back: () => play((t) => tone(700, t, 0.1, "sine", 0.05, 420)),
+      boot: () => play((t) => { [261.6, 329.6, 392, 523.3, 659.3].forEach((f, i) => tone(f, t + i * 0.09, 1.6 - i * 0.12, "sine", 0.05)); noise(t, 1.2, 0.05, 300, 4000); }),
+      launch: () => play((t) => { noise(t, 0.9, 0.12, 200, 6000); tone(110, t, 0.9, "sawtooth", 0.03, 440); tone(880, t + 0.55, 0.5, "triangle", 0.05, 1320); }),
+    };
+  })();
 
+  // ---------- 🖼️ مساعدين ----------
+  const isImg = (i) => /\.(png|jpe?g|svg|webp|gif)$/i.test(i || "") || /^https?:/.test(i || "");
+  const coverOf = (a) => a.cover || null;
+  const smallOf = (a) => (a.cover ? a.cover.replace(/\.webp$/, "-sm.webp") : null);
+  const accOf = (a) => a.accent || ((a.color || "").match(/#[0-9a-f]{6}/i) || ["#a78bfa"])[0];
+  const catName = (a) => (C.categories && C.categories[a.category]) || "";
+  const AR = (s) => String(s).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+  function fmtDate(d) { try { return new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-gregory", { day: "numeric", month: "long" }); } catch { return d; } }
+  function icoEl(a, cls) {
+    const el = document.createElement("span"); el.className = cls; el.style.background = a.color || "#222";
+    if (isImg(a.icon)) { const im = document.createElement("img"); im.src = a.icon; im.alt = ""; im.style.cssText = "width:100%;height:100%;object-fit:cover;border-radius:inherit"; el.appendChild(im); } else el.textContent = a.icon || "🎮";
+    return el;
+  }
+  // ترتيب الرف: آخر اللي لعبتها، بعدين المميّزة، بعدين الباقي
+  function railApps() {
+    const r = recent.map((x) => APPS.find((a) => a.id === x.id)).filter(Boolean);
+    const rest = APPS.filter((a) => !r.includes(a)).sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
+    return [...r, ...rest];
+  }
+  let RAIL = railApps(), sel = 0;
+
+  // ---------- 🌌 الخلفية ----------
+  let bgFlip = false;
+  function setBackdrop(a) {
+    root.style.setProperty("--acc", accOf(a));
+    const src = coverOf(a); const el = bgFlip ? $("#bgA") : $("#bgB"), other = bgFlip ? $("#bgB") : $("#bgA"); bgFlip = !bgFlip;
+    if (src) el.style.backgroundImage = `url("${src}")`; else el.style.backgroundImage = `radial-gradient(circle at 70% 30%, ${accOf(a)}, transparent 60%)`;
+    el.classList.add("on"); other.classList.remove("on");
+  }
+  // نجوم/غبار خفيف يتحرك
+  (function stars() {
+    const cv = $("#stars"), g = cv.getContext("2d"); let W, H, P = [];
+    const size = () => { const d = Math.min(2, devicePixelRatio || 1); W = cv.width = innerWidth * d; H = cv.height = innerHeight * d; P = Array.from({ length: Math.round(Math.min(90, innerWidth / 14)) }, () => ({ x: Math.random() * W, y: Math.random() * H, r: (Math.random() * 1.4 + 0.3) * d, v: (Math.random() * 0.25 + 0.05) * d, a: Math.random() })); };
+    size(); addEventListener("resize", size);
+    function f() {
+      requestAnimationFrame(f);
+      if (document.hidden || prefs.motion === "low" || !$("#viewer").hidden) return;
+      g.clearRect(0, 0, W, H);
+      for (const p of P) { p.y -= p.v; p.a += 0.01; if (p.y < -5) { p.y = H + 5; p.x = Math.random() * W; } g.globalAlpha = 0.25 + Math.abs(Math.sin(p.a)) * 0.5; g.fillStyle = "#cfe3ff"; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); }
+    }
+    f();
+  })();
+
+  // ---------- 🌟 البطل ----------
+  function paintHero(soft) {
+    const a = RAIL[sel]; if (!a) return;
+    const art = $("#heroArt"), img = $("#heroImg"), src = coverOf(a);
+    const put = () => { if (src) { img.src = src; img.hidden = false; } else img.hidden = true; art.style.background = `linear-gradient(135deg, ${accOf(a)}, #111426)`; art.classList.remove("swap"); };
+    if (soft || img.getAttribute("src") === src) put(); else { art.classList.add("swap"); setTimeout(put, 180); }
+    $("#heroGenre").textContent = a.genre || catName(a).replace(/^\S+\s/, "");
+    const b = $("#heroBadge"); b.hidden = !(appUpdated(a) || a.isNew); b.textContent = appUpdated(a) ? "تحديث جديد" : "جديد";
+    $("#heroTitle").textContent = a.name;
+    $("#heroTag").textContent = a.tagline || "";
+    $("#heroDesc").textContent = a.description || "";
+    const meta = $("#heroMeta"); meta.innerHTML = "";
+    const chip = (k, v) => { const s = document.createElement("span"); s.className = "chip-i"; s.innerHTML = "<span></span><b></b>"; s.firstChild.textContent = k; s.lastChild.textContent = v; meta.appendChild(s); };
+    if (a.version) chip("الإصدار", AR(a.version));
+    const saved = store.get("save:" + a.id, null); if (saved && saved.summary) chip("🏆", saved.summary);
+    const last = recent.find((x) => x.id === a.id); if (last) chip("آخر لعب", ago(last.t));
+    const n = NEWS.filter((x) => x.app === a.id).length; if (n) chip("التحديثات", AR(n));
+    $("#favBtn").classList.toggle("on", favs.has(a.id));
+    setBackdrop(a);
+  }
+  function ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 2 ? "الحين" : m < 60 ? "قبل " + AR(m) + " د" : m < 1440 ? "قبل " + AR(Math.round(m / 60)) + " س" : "قبل " + AR(Math.round(m / 1440)) + " يوم"; }
+
+  // ---------- 🎞️ الرف ----------
+  function renderRail() {
+    RAIL = railApps(); if (sel >= RAIL.length) sel = 0;
+    const rail = $("#rail"); rail.innerHTML = "";
+    $("#railTitle").textContent = recent.length ? "تابع اللعب" : "مكتبتك";
+    $("#railCount").textContent = AR(APPS.length) + " منتجات";
+    RAIL.forEach((a, i) => {
+      const t = document.createElement("button"); t.className = "tile" + (i === sel ? " sel" : ""); t.type = "button"; t.setAttribute("role", "option");
+      const s = smallOf(a);
+      if (s) { const im = document.createElement("img"); im.src = s; im.alt = ""; im.loading = "lazy"; t.appendChild(im); } else t.style.background = `linear-gradient(135deg, ${accOf(a)}, #141830)`;
+      t.appendChild(icoEl(a, "t-ico"));
+      if (appUpdated(a)) { const bd = document.createElement("span"); bd.className = "t-badge"; bd.textContent = "محدّث"; t.appendChild(bd); }
+      const nm = document.createElement("span"); nm.className = "t-name"; nm.textContent = a.name; const sm = document.createElement("small"); sm.textContent = a.genre || catName(a); nm.appendChild(sm); t.appendChild(nm);
+      t.onclick = () => { if (sel === i) { launch(a); return; } focusTile(i, true); };
+      t.ondblclick = () => launch(a);
+      rail.appendChild(t);
+    });
+  }
+  function focusTile(i, user) {
+    i = Math.max(0, Math.min(RAIL.length - 1, i)); if (i === sel && !user) return;
+    sel = i; store.set("sel", RAIL[sel].id);
+    document.querySelectorAll("#rail .tile").forEach((t, k) => t.classList.toggle("sel", k === sel));
+    const t = document.querySelectorAll("#rail .tile")[sel]; t && t.scrollIntoView({ behavior: prefs.motion === "low" ? "auto" : "smooth", inline: "center", block: "nearest" });
+    Sfx.move(); paintHero();
+  }
+
+  // ---------- 📰 التحديثات ----------
+  function renderNewsRail() {
+    const box = $("#newsRail"); box.innerHTML = "";
+    $("#newsShelf").hidden = !NEWS.length;
+    NEWS.slice(0, 8).forEach((n) => {
+      const a = n.app && APPS.find((x) => x.id === n.app);
+      const c = document.createElement("button"); c.className = "ncard"; c.type = "button";
+      const top = document.createElement("div"); top.className = "n-top"; if (a && smallOf(a)) top.style.backgroundImage = `url("${smallOf(a)}")`; else top.style.background = "linear-gradient(135deg,#2a2f5a,#141830)";
+      const ap = document.createElement("span"); ap.className = "n-app"; ap.textContent = a ? a.name : B.name; top.appendChild(ap);
+      if (!seenNews.has(n.id)) { const d = document.createElement("span"); d.className = "n-new"; top.appendChild(d); }
+      const body = document.createElement("div"); body.className = "n-body";
+      const t = document.createElement("b"); t.textContent = n.title; const d = document.createElement("small"); d.textContent = fmtDate(n.date);
+      const p = document.createElement("p"); p.textContent = (n.items || []).slice(0, 2).join(" • ");
+      body.append(t, d, p); c.append(top, body);
+      c.onclick = () => { Sfx.select(); if (a) openDetail(a, "log"); else openNews(); };
+      box.appendChild(c);
+    });
+  }
+
+  // ---------- 📚 الشبكة ----------
   function renderChips() {
-    const cats = { all: "✨ الكل", fav: "⭐ المفضلة", ...C.categories };
+    const cats = { all: "الكل", fav: "★ المفضلة", ...C.categories };
     $("#chips").innerHTML = "";
     Object.entries(cats).forEach(([id, label]) => {
-      if (id !== "all" && id !== "fav" && !C.apps.some((a) => a.category === id)) return;
-      const b = document.createElement("button");
-      b.className = "chip" + (filter === id ? " active" : "");
-      b.textContent = label;
-      b.onclick = () => { filter = id; renderChips(); renderGrid(); };
+      if (id !== "all" && id !== "fav" && !APPS.some((a) => a.category === id)) return;
+      const b = document.createElement("button"); b.className = "chip" + (filter === id ? " active" : ""); b.textContent = label;
+      b.onclick = () => { filter = id; Sfx.move(); renderChips(); renderGrid(); };
       $("#chips").appendChild(b);
     });
   }
-
-  function iconEl(a) {
-    const isImg = /\.(png|jpe?g|svg|webp|gif)$/i.test(a.icon || "") || /^https?:/.test(a.icon || "");
-    const el = document.createElement("div");
-    el.className = "app-icon";
-    if (a.color) el.style.background = a.color;
-    if (isImg) { const img = document.createElement("img"); img.src = a.icon; img.alt = ""; el.appendChild(img); }
-    else el.textContent = a.icon || "📦";
-    return el;
-  }
-
   function renderGrid() {
     const q = query.trim().toLowerCase();
-    const list = C.apps.filter((a) => {
+    const list = APPS.filter((a) => {
       if (filter === "fav" && !favs.has(a.id)) return false;
       if (filter !== "all" && filter !== "fav" && a.category !== filter) return false;
-      return !q || (a.name + " " + (a.description || "")).toLowerCase().includes(q);
+      return !q || (a.name + " " + (a.description || "") + " " + (a.genre || "")).toLowerCase().includes(q);
     });
-    const grid = $("#grid");
-    grid.innerHTML = "";
-    list.forEach((a, n) => {
-      const card = document.createElement("article");
-      card.className = "card";
-      card.style.animationDelay = n * 0.05 + "s";
-      card.appendChild(iconEl(a));
-      const info = document.createElement("div");
-      info.className = "info";
-      info.innerHTML = "<h3></h3><p></p>";
-      info.querySelector("h3").textContent = a.name;
-      info.querySelector("p").textContent = a.description || "";
-      if (a.version) { const v = document.createElement("div"); v.className = "ver"; v.textContent = "الإصدار " + a.version; info.appendChild(v); }
-      const saved = store.get("save:" + a.id, null);
-      if (saved && saved.summary) {
-        const pr = document.createElement("div");
-        pr.className = "progress"; pr.textContent = "🏆 " + saved.summary;
-        info.appendChild(pr);
-      }
-      card.appendChild(info);
-      if (appUpdated(a)) { const s = document.createElement("span"); s.className = "badge upd"; s.textContent = "✨ محدّث"; card.appendChild(s); }
-      else if (a.isNew) { const s = document.createElement("span"); s.className = "badge"; s.textContent = "جديد"; card.appendChild(s); }
-      const open = document.createElement("button");
-      open.className = "open"; open.setAttribute("aria-label", "افتح " + a.name);
-      open.onclick = () => launch(a);
-      card.appendChild(open);
-      const fav = document.createElement("button");
-      fav.className = "fav" + (favs.has(a.id) ? " on" : "");
-      fav.textContent = "⭐"; fav.setAttribute("aria-label", "مفضلة");
-      fav.onclick = (e) => {
-        e.stopPropagation();
-        favs.has(a.id) ? favs.delete(a.id) : favs.add(a.id);
-        store.set("favs2", [...favs]); renderGrid();
-      };
-      card.appendChild(fav);
-      grid.appendChild(card);
+    const grid = $("#grid"); grid.innerHTML = "";
+    list.forEach((a) => {
+      const c = document.createElement("article"); c.className = "gcard"; c.style.setProperty("--gacc", accOf(a));
+      const im = document.createElement("div"); im.className = "g-img";
+      if (coverOf(a)) { const i = document.createElement("img"); i.src = smallOf(a); i.alt = ""; i.loading = "lazy"; im.appendChild(i); } else im.style.background = `linear-gradient(135deg, ${accOf(a)}, #141830)`;
+      im.appendChild(icoEl(a, "g-ico")); c.appendChild(im);
+      const body = document.createElement("div"); body.className = "g-body";
+      body.innerHTML = '<span class="g-genre"></span><h3></h3><p></p><div class="g-foot"><span><span class="g-ver"></span> <span class="g-prog"></span></span></div>';
+      body.querySelector(".g-genre").textContent = a.genre || catName(a);
+      body.querySelector("h3").textContent = a.name; body.querySelector("p").textContent = a.description || "";
+      body.querySelector(".g-ver").textContent = a.version ? "الإصدار " + AR(a.version) : "";
+      const saved = store.get("save:" + a.id, null); if (saved && saved.summary) body.querySelector(".g-prog").textContent = "🏆 " + saved.summary;
+      const pb = document.createElement("button"); pb.className = "g-play"; pb.innerHTML = '<svg><use href="#i-play"/></svg>العب'; pb.onclick = (e) => { e.stopPropagation(); launch(a); };
+      body.querySelector(".g-foot").appendChild(pb); c.appendChild(body);
+      const open = document.createElement("button"); open.className = "open"; open.setAttribute("aria-label", "صفحة " + a.name); open.onclick = () => { Sfx.select(); openDetail(a); }; c.appendChild(open);
+      if (appUpdated(a)) { const s = document.createElement("span"); s.className = "badge"; s.textContent = "✨ محدّث"; c.appendChild(s); }
+      else if (a.isNew) { const s = document.createElement("span"); s.className = "badge"; s.textContent = "جديد"; c.appendChild(s); }
+      const fav = document.createElement("button"); fav.className = "fav" + (favs.has(a.id) ? " on" : ""); fav.innerHTML = '<svg><use href="#i-star"/></svg>'; fav.setAttribute("aria-label", "مفضلة");
+      fav.onclick = (e) => { e.stopPropagation(); toggleFav(a); }; c.appendChild(fav);
+      grid.appendChild(c);
     });
     $("#empty").hidden = list.length > 0;
   }
+  function toggleFav(a) { favs.has(a.id) ? favs.delete(a.id) : favs.add(a.id); store.set("favs2", [...favs]); Sfx.select(); renderGrid(); paintHero(true); if (detailApp === a) $("#dFav").classList.toggle("on", favs.has(a.id)); }
 
   function renderProgress() {
-    const box = $("#progressList");
-    if (!box) return;
-    box.innerHTML = "";
-    const items = C.apps.map((a) => [a, store.get("save:" + a.id, null)]).filter(([, s]) => s && s.summary);
+    const box = $("#progressList"); if (!box) return; box.innerHTML = "";
+    const items = APPS.map((a) => [a, store.get("save:" + a.id, null)]).filter(([, s]) => s && s.summary);
     if (!items.length) { box.innerHTML = '<p class="muted">لسا ما لعبت شي — ابدأ وبيتحفظ تقدمك هنا 🎮</p>'; return; }
     items.forEach(([a, s]) => {
-      const row = document.createElement("div");
-      row.className = "prow";
-      row.innerHTML = "<span class='pi'></span><b></b><span class='ps'></span>";
-      row.querySelector(".pi").textContent = /^[^./]{1,4}$/.test(a.icon) ? a.icon : "🎮";
-      row.querySelector("b").textContent = a.name;
-      row.querySelector(".ps").textContent = s.summary;
+      const row = document.createElement("div"); row.className = "prow"; row.innerHTML = "<span class='pi'></span><b></b><span class='ps'></span>";
+      row.querySelector(".pi").textContent = /^[^./]{1,4}$/.test(a.icon) ? a.icon : "🎮"; row.querySelector("b").textContent = a.name; row.querySelector(".ps").textContent = s.summary;
       box.appendChild(row);
     });
   }
 
-  // ---------- فتح التطبيقات ----------
-  function launch(a) {
+  // ---------- 📄 صفحة اللعبة ----------
+  let detailApp = null;
+  function openDetail(a, tab) {
+    detailApp = a; const d = $("#detail");
+    root.style.setProperty("--acc", accOf(a));
+    $("#dImg").src = coverOf(a) || ""; $("#dImg").hidden = !coverOf(a);
+    $(".detail-banner").style.background = `linear-gradient(135deg, ${accOf(a)}, #111426)`;
+    $("#dGenre").textContent = a.genre || catName(a);
+    const b = $("#dBadge"); b.hidden = !appUpdated(a); b.textContent = "تحديث جديد";
+    $("#dTitle").textContent = a.name; $("#dTag").textContent = a.tagline || "";
+    $("#dFav").classList.toggle("on", favs.has(a.id));
+    $("#dLb").hidden = !a.leaderboard || $("#lbBtn").hidden;
+    $("#dMap").hidden = !a.roadmap;
+    // نظرة عامة
+    const over = $("#dOver"); over.innerHTML = "";
+    const p = document.createElement("p"); p.className = "hero-desc"; p.textContent = a.description || ""; over.appendChild(p);
+    const g = document.createElement("div"); g.className = "over-grid"; over.appendChild(g);
+    const stat = (k, v) => { const s = document.createElement("div"); s.className = "stat"; s.innerHTML = "<small></small><b></b>"; s.firstChild.textContent = k; s.lastChild.textContent = v; g.appendChild(s); };
+    stat("الإصدار", a.version ? AR(a.version) : "—"); stat("النوع", a.genre || catName(a) || "—");
+    const saved = store.get("save:" + a.id, null); stat("تقدّمك", saved && saved.summary ? saved.summary : "ما بدأت للحين");
+    const last = recent.find((x) => x.id === a.id); stat("آخر لعب", last ? ago(last.t) : "—");
+    const logs = NEWS.filter((n) => n.app === a.id); stat("عدد التحديثات", AR(logs.length));
+    // سجل التحديثات (ملاحظاتك)
+    const log = $("#dLog"); log.innerHTML = logs.length ? "" : '<p class="muted">ما فيه تحديثات مسجّلة للحين.</p>';
+    logs.forEach((n) => {
+      const it = document.createElement("div"); it.className = "log-item";
+      const t = document.createElement("b"); t.textContent = n.title; const dt = document.createElement("small"); dt.textContent = fmtDate(n.date); it.append(t, dt);
+      if (n.items && n.items.length) { const ul = document.createElement("ul"); n.items.forEach((x) => { const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); }); it.appendChild(ul); }
+      log.appendChild(it);
+    });
+    // الصور
+    const sh = $("#dShots"); sh.innerHTML = ""; const shots = [coverOf(a), ...(a.shots || [])].filter(Boolean);
+    const wrap = document.createElement("div"); wrap.className = "shots"; shots.forEach((s) => { const im = document.createElement("img"); im.src = s; im.alt = ""; im.loading = "lazy"; wrap.appendChild(im); });
+    sh.appendChild(shots.length ? wrap : Object.assign(document.createElement("p"), { className: "muted", textContent: "ما فيه صور للحين." }));
+    $("#dTabs").querySelector('[data-tab="shots"]').hidden = !shots.length;
+    setTab(tab || "over");
+    if (d.hidden) { d.hidden = false; d.scrollTop = 0; history.pushState({ detail: true }, ""); } else d.scrollTop = 0;
+    if (logs.some((n) => !seenNews.has(n.id)) && tab === "log") { markSeen(logs.map((n) => n.id)); renderNewsState(); }
+  }
+  function setTab(t) {
+    document.querySelectorAll("#dTabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+    document.querySelectorAll(".detail .tab").forEach((x) => (x.hidden = x.dataset.tab !== t));
+  }
+  document.querySelectorAll("#dTabs button").forEach((b) => (b.onclick = () => { Sfx.move(); setTab(b.dataset.tab); if (b.dataset.tab === "log" && detailApp) { markSeen(NEWS.filter((n) => n.app === detailApp.id).map((n) => n.id)); renderNewsState(); renderRail(); renderGrid(); } }));
+  function closeDetail() { $("#detail").hidden = true; detailApp = null; paintHero(true); }
+  $("#dBack").onclick = () => { Sfx.back(); history.back(); };
+  $("#dPlay").onclick = () => detailApp && launch(detailApp);
+  $("#dFav").onclick = () => detailApp && toggleFav(detailApp);
+  $("#dLb").onclick = () => { $("#lbBtn").click(); };
+  $("#dMap").onclick = () => detailApp && launch({ ...detailApp, id: detailApp.id + "-roadmap", name: "خارطة الطريق — " + detailApp.name, url: detailApp.roadmap, cover: detailApp.cover }, true);
+
+  // ---------- 🚀 التشغيل ----------
+  function launch(a, quiet) {
     const ids = NEWS.filter((n) => n.app === a.id).map((n) => n.id);
-    if (ids.some((i) => !seenNews.has(i))) { markSeen(ids); renderNewsState(); renderGrid(); }
+    if (ids.some((i) => !seenNews.has(i))) { markSeen(ids); renderNewsState(); }
+    if (!quiet && APPS.includes(a)) { recent = [{ id: a.id, t: Date.now() }, ...recent.filter((x) => x.id !== a.id)].slice(0, 8); store.set("recent", recent); }
+    Sfx.launch(); $("#newsToast").hidden = true;
     if (a.open === "tab") { window.open(a.url, "_blank", "noopener"); return; }
+    // شاشة التشغيل السينمائية
+    const L = $("#launch"); $("#lImg").src = coverOf(a) || ""; $("#lImg").hidden = !coverOf(a); $("#lTitle").textContent = a.name; $("#lSub").textContent = "جاري التشغيل…";
+    L.style.background = `radial-gradient(circle at 50% 40%, ${accOf(a)}, #000 70%)`;
+    L.classList.remove("out"); L.hidden = false;
+    const t0 = Date.now(); let done = false;
+    const finish = () => { if (done) return; done = true; const wait = Math.max(0, 1100 - (Date.now() - t0)); setTimeout(() => { L.classList.add("out"); setTimeout(() => { L.hidden = true; }, 650); }, wait); };
+    const fr = $("#frame"); const onl = () => { fr.removeEventListener("load", onl); finish(); }; fr.addEventListener("load", onl); setTimeout(finish, 5000);
     $("#viewerTitle").textContent = a.name;
-    // replace() عشان ما تنضاف خطوة للتاريخ (وإلا "رجوع" يرجّع الإطار بدل ما يقفل التطبيق)
-    try { $("#frame").contentWindow.location.replace(new URL(a.url, location.href).href); } catch { $("#frame").src = a.url; }
-    $("#viewer").hidden = false;
+    setTimeout(() => {
+      try { fr.contentWindow.location.replace(new URL(a.url, location.href).href); } catch { fr.src = a.url; }
+      $("#viewer").hidden = false; document.body.style.overflow = "hidden";
+    }, 380);
     window.PortalCast && window.PortalCast.setApp(a);
-    document.body.style.overflow = "hidden";
     history.pushState({ viewer: true }, "");
+    setTimeout(() => { renderRail(); renderGrid(); renderNewsRail(); }, 600);
   }
   function closeViewer() {
-    $("#viewer").hidden = true; try { $("#frame").contentWindow.location.replace("about:blank"); } catch { $("#frame").src = "about:blank"; }
+    $("#viewer").hidden = true; $("#launch").hidden = true;
+    try { $("#frame").contentWindow.location.replace("about:blank"); } catch { $("#frame").src = "about:blank"; }
     window.PortalCast && window.PortalCast.clearApp();
-    document.body.style.overflow = "";
+    document.body.style.overflow = ""; Sfx.back();
+    sel = 0; renderRail(); paintHero(true);
   }
-  window.PortalLaunch = launch;
+  window.PortalLaunch = (a) => launch(a);
   window.PortalViewerOpen = () => !$("#viewer").hidden;
   $("#closeViewer").onclick = () => history.back();
-  window.addEventListener("popstate", () => { if (!$("#viewer").hidden) closeViewer(); });
+  window.addEventListener("popstate", () => { if (!$("#viewer").hidden) closeViewer(); else if (!$("#detail").hidden) closeDetail(); });
   $("#fullViewer").onclick = () => $("#viewer").requestFullscreen?.();
+  $("#playBtn").onclick = () => RAIL[sel] && launch(RAIL[sel]);
+  $("#infoBtn").onclick = () => { Sfx.select(); RAIL[sel] && openDetail(RAIL[sel]); };
+  $("#favBtn").onclick = () => RAIL[sel] && toggleFav(RAIL[sel]);
+  $("#heroArt").onclick = () => RAIL[sel] && openDetail(RAIL[sel]);
 
-  // ---------- اللوحات ----------
-  function openSheet(id) {
-    closeSheets();
-    const s = $(id); s.scrollTop = 0; s.classList.add("open"); s.setAttribute("aria-hidden", "false");
-    $("#sheetBackdrop").hidden = false;
-  }
-  function closeSheets() {
-    document.querySelectorAll(".sheet").forEach((s) => { s.classList.remove("open"); s.setAttribute("aria-hidden", "true"); });
-    $("#sheetBackdrop").hidden = true;
-  }
+  // ---------- 🗂️ اللوحات ----------
+  function openSheet(id) { closeSheets(); const s = $(id); s.scrollTop = 0; s.classList.add("open"); s.setAttribute("aria-hidden", "false"); $("#sheetBackdrop").hidden = false; Sfx.select(); }
+  function closeSheets() { document.querySelectorAll(".sheet").forEach((s) => { s.classList.remove("open"); s.setAttribute("aria-hidden", "true"); }); $("#sheetBackdrop").hidden = true; }
   $("#settingsBtn").onclick = () => openSheet("#sheet");
   $("#accountBtn").onclick = () => { renderProgress(); openSheet("#authSheet"); };
   $("#lbBtn").onclick = () => { openSheet("#lbSheet"); window.Portal.onLeaderboardOpen?.(); };
   $("#closeSheet").onclick = $("#sheetBackdrop").onclick = closeSheets;
-  document.querySelectorAll("[data-close]").forEach((b) => b.onclick = closeSheets);
+  document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeSheets));
+  $("#searchBtn").onclick = () => { const s = $("#search"); s.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => s.focus(), 350); };
+  $("#tvHomeBtn").onclick = () => { closeSheets(); window.PortalTVHome && window.PortalTVHome.on(); };
 
   Object.entries(THEMES).forEach(([id, [a, b]]) => {
-    const s = document.createElement("button");
-    s.className = "swatch"; s.dataset.theme = id; s.setAttribute("aria-label", id);
+    const s = document.createElement("button"); s.className = "swatch"; s.dataset.theme = id; s.setAttribute("aria-label", id);
     s.style.background = `linear-gradient(135deg, ${a}, ${b})`;
-    s.onclick = () => { prefs.theme = id; store.set("theme", id); applyPrefs(); };
+    s.onclick = () => { prefs.theme = id; store.set("theme2", id); applyPrefs(); Sfx.select(); };
     $("#themes").appendChild(s);
   });
-  [["#modeSeg", "mode"], ["#sizeSeg", "size"], ["#layoutSeg", "layout"]].forEach(([sel, key]) =>
-    document.querySelectorAll(sel + " button").forEach((b) => b.onclick = () => {
-      prefs[key] = b.dataset[key]; store.set(key, prefs[key]); applyPrefs();
-    }));
+  [["#soundSeg", "sound"], ["#introSeg", "intro"], ["#motionSeg", "motion"]].forEach(([sel2, key]) =>
+    document.querySelectorAll(sel2 + " button").forEach((b) => (b.onclick = () => { prefs[key] = b.dataset.v; store.set(key, prefs[key]); applyPrefs(); Sfx.select(); })));
   $("#nameInput").value = prefs.name;
   $("#nameInput").oninput = (e) => { prefs.name = e.target.value.trim(); store.set("name", prefs.name); greet(); };
-
   $("#search").oninput = (e) => { query = e.target.value; renderGrid(); };
 
-  // ---------- الإشعارات ----------
-  function fmtDate(d) {
-    try { return new Date(d + "T12:00:00").toLocaleDateString("ar-SA-u-ca-gregory", { day: "numeric", month: "long" }); } catch { return d; }
-  }
-  function renderNewsState() {
-    const n = unseen().length;
-    $("#newsDot").hidden = n === 0;
-    $("#newsDot").textContent = n > 9 ? "9+" : n;
-    $("#newsBtn").hidden = NEWS.length === 0;
-  }
+  // ---------- 🔔 الإشعارات ----------
+  function renderNewsState() { const n = unseen().length; $("#newsDot").hidden = n === 0; $("#newsDot").textContent = n > 9 ? "+٩" : AR(n); $("#newsBtn").hidden = NEWS.length === 0; }
   function renderNews() {
-    const box = $("#newsList");
-    box.innerHTML = "";
+    const box = $("#newsList"); box.innerHTML = "";
     if (!NEWS.length) { box.innerHTML = '<p class="muted center">ما فيه إشعارات حالياً 😊</p>'; return; }
     NEWS.forEach((n) => {
-      const card = document.createElement("article");
-      card.className = "news-card" + (seenNews.has(n.id) ? "" : " unread");
+      const card = document.createElement("article"); card.className = "news-card" + (seenNews.has(n.id) ? "" : " unread");
       const h = document.createElement("div"); h.className = "news-head";
-      const t = document.createElement("b"); t.textContent = n.title;
-      const d = document.createElement("small"); d.textContent = fmtDate(n.date);
+      const t = document.createElement("b"); t.textContent = n.title; const d = document.createElement("small"); d.textContent = fmtDate(n.date);
       h.append(t, d); card.appendChild(h);
-      if (n.items && n.items.length) {
-        const ul = document.createElement("ul");
-        n.items.forEach((it) => { const li = document.createElement("li"); li.textContent = it; ul.appendChild(li); });
-        card.appendChild(ul);
-      }
-      const app = n.app && C.apps.find((a) => a.id === n.app);
-      if (app) {
-        const b = document.createElement("button"); b.className = "primary small"; b.type = "button";
-        b.textContent = "▶ افتح " + app.name;
-        b.onclick = () => { closeSheets(); launch(app); };
-        card.appendChild(b);
-      }
+      if (n.items && n.items.length) { const ul = document.createElement("ul"); n.items.forEach((it) => { const li = document.createElement("li"); li.textContent = it; ul.appendChild(li); }); card.appendChild(ul); }
+      const app = n.app && APPS.find((a) => a.id === n.app);
+      if (app) { const b = document.createElement("button"); b.className = "primary small"; b.type = "button"; b.textContent = "▶ افتح " + app.name; b.onclick = () => { closeSheets(); launch(app); }; card.appendChild(b); }
       box.appendChild(card);
     });
   }
-  function openNews() {
-    $("#newsToast").hidden = true;
-    renderNews(); openSheet("#newsSheet");
-    markSeen(NEWS.map((n) => n.id)); renderNewsState(); renderGrid();
-  }
-  $("#newsBtn").onclick = openNews;
-  $("#newsToast").onclick = (e) => {
-    if (e.target.id === "toastClose") { $("#newsToast").hidden = true; return; }
-    openNews();
-  };
+  function openNews() { $("#newsToast").hidden = true; renderNews(); openSheet("#newsSheet"); markSeen(NEWS.map((n) => n.id)); renderNewsState(); renderGrid(); renderRail(); renderNewsRail(); paintHero(true); }
+  $("#newsBtn").onclick = openNews; $("#allNews").onclick = openNews;
+  $("#newsToast").onclick = (e) => { if (e.target.id === "toastClose") { $("#newsToast").hidden = true; return; } openNews(); };
   function showToast() {
-    const u = unseen();
-    if (!u.length) return;
-    $("#toastTitle").textContent = u[0].title + (u.length > 1 ? ` (+${u.length - 1})` : "");
-    setTimeout(() => { $("#newsToast").hidden = false; }, 700);
-    setTimeout(() => { $("#newsToast").hidden = true; }, 9000);
+    const u = unseen(); if (!u.length) return;
+    $("#toastTitle").textContent = u[0].title + (u.length > 1 ? ` (+${AR(u.length - 1)})` : "");
+    setTimeout(() => { $("#newsToast").hidden = false; }, 900); setTimeout(() => { $("#newsToast").hidden = true; }, 9000);
+  }
+
+  // ---------- 🎮 يد التحكم والكيبورد ----------
+  const busy = () => !$("#viewer").hidden || document.body.classList.contains("tvmode") || document.body.classList.contains("booting");
+  const typing = () => { const t = document.activeElement; return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA"); };
+  function back() {
+    if (document.querySelector(".sheet.open")) { closeSheets(); Sfx.back(); return; }
+    if (!$("#detail").hidden) { Sfx.back(); history.back(); }
+  }
+  addEventListener("keydown", (e) => {
+    if (busy()) return;
+    if (e.key === "Escape") { back(); return; }
+    if (typing() || document.querySelector(".sheet.open")) return;
+    if (!$("#detail").hidden) { if (e.key === "Enter" && detailApp) { e.preventDefault(); launch(detailApp); } return; }
+    if (e.key === "ArrowLeft") { e.preventDefault(); focusTile(sel + 1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); focusTile(sel - 1); }
+    else if (e.key === "Enter" && (document.activeElement === document.body || document.activeElement.closest?.("#rail"))) { e.preventDefault(); launch(RAIL[sel]); }
+    else if (e.key.toLowerCase() === "i") { openDetail(RAIL[sel]); }
+  });
+  // Gamepad: الأسهم/العصا تنقّل، A تشغيل، B رجوع، Y صفحة اللعبة
+  let padPrev = {}, padT = 0;
+  function pollPad(t) {
+    requestAnimationFrame(pollPad);
+    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; if (!pads.length) return;
+    document.body.classList.add("pad");
+    if (busy()) { padPrev = {}; return; }
+    const g = pads[0], btn = (i) => !!(g.buttons[i] && g.buttons[i].pressed), ax = g.axes[0] || 0;
+    const now = { L: btn(14) || ax < -0.6, R: btn(15) || ax > 0.6, A: btn(0), B: btn(1), Y: btn(3) };
+    const edge = (k) => now[k] && !padPrev[k];
+    const repeat = (k) => now[k] && t - padT > 260;
+    if (!$("#detail").hidden) { if (edge("A") && detailApp) launch(detailApp); if (edge("B")) back(); }
+    else if (document.querySelector(".sheet.open")) { if (edge("B")) back(); }
+    else {
+      if (edge("L") || (repeat("L") && padPrev.L)) { focusTile(sel + 1); padT = t; }
+      if (edge("R") || (repeat("R") && padPrev.R)) { focusTile(sel - 1); padT = t; }
+      if (edge("A")) launch(RAIL[sel]); if (edge("Y")) openDetail(RAIL[sel]);
+    }
+    padPrev = now;
+  }
+  requestAnimationFrame(pollPad);
+
+  // ---------- 🕐 الساعة ----------
+  const tick = () => { $("#clock").textContent = new Date().toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" }); };
+  tick(); setInterval(tick, 20000);
+
+  // ---------- ⚡ شاشة التشغيل ----------
+  function boot() {
+    $("#bootName").textContent = B.name; $("#bootEn").textContent = B.en || "";
+    const booted = (() => { try { return sessionStorage.getItem("portal:booted"); } catch { return null; } })();
+    const mode = prefs.intro === "off" ? "off" : booted || prefs.intro === "short" ? "short" : "full";
+    const enter = () => {
+      if (document.body.classList.contains("entered")) return;
+      try { sessionStorage.setItem("portal:booted", "1"); } catch {}
+      Sfx.init(); Sfx.boot();
+      $("#boot").classList.add("out"); document.body.classList.remove("booting"); document.body.classList.add("entered");
+      setTimeout(() => { $("#boot").hidden = true; showToast(); }, 800);
+    };
+    if (mode === "off") { $("#boot").hidden = true; document.body.classList.remove("booting"); document.body.classList.add("entered"); showToast(); return; }
+    // تحميل حقيقي: الخطوط + صور الأغلفة
+    const urls = [...new Set(APPS.flatMap((a) => [coverOf(a), smallOf(a)]).filter(Boolean))];
+    let done = 0; const total = urls.length + 1, lines = ["تهيئة النواة…", "تحميل المكتبة (" + AR(APPS.length) + " منتجات)…", "تجهيز الأغلفة…", "مزامنة التقدّم…", "جاهز"];
+    const minT = mode === "short" ? 700 : 2600, t0 = Date.now(); let shown = 0;
+    const step = () => {
+      const real = done / total, timeK = Math.min(1, (Date.now() - t0) / minT), k = Math.min(real, timeK);
+      shown += (k - shown) * 0.25; if (k >= 1 && shown > 0.985) shown = 1;
+      $("#bootFill").style.width = (shown * 100).toFixed(1) + "%"; $("#bootPct").textContent = AR(Math.round(shown * 100)) + "%";
+      $("#bootLine").textContent = lines[Math.min(lines.length - 1, Math.floor(shown * (lines.length - 1) + 0.02))];
+      if (shown < 1) return requestAnimationFrame(step);
+      if (mode === "short") return setTimeout(enter, 150);
+      const pb = $("#bootPress"); pb.hidden = false; pb.focus();
+      setTimeout(enter, 6000); // ما ضغط؟ ندخل لحالنا
+    };
+    urls.forEach((u) => { const im = new Image(); im.onload = im.onerror = () => done++; im.src = u; });
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => done++);
+    setTimeout(() => { done = total; }, 6000); // ما نعلق لو النت بطيء
+    requestAnimationFrame(step);
+    $("#bootPress").onclick = enter;
+    $("#boot").addEventListener("pointerdown", () => { if (!$("#bootPress").hidden) enter(); });
+    addEventListener("keydown", (e) => { if (!$("#bootPress").hidden && (e.key === "Enter" || e.key === " ")) enter(); });
   }
 
   // ---------- واجهة لـ auth.js ----------
@@ -296,7 +491,7 @@
     renderGrid, renderProgress, closeSheets, openSheet,
   };
 
-  // ---------- حماية من النسخ والتحميل (ردع) ----------
+  // ---------- حماية من النسخ (ردع) ----------
   document.addEventListener("contextmenu", (e) => e.preventDefault());
   document.addEventListener("dragstart", (e) => e.preventDefault());
   document.addEventListener("keydown", (e) => {
@@ -305,5 +500,12 @@
     if (e.key === "F12" || ((e.ctrlKey || e.metaKey) && e.shiftKey && ["i", "j", "c"].includes(k))) e.preventDefault();
   });
 
-  renderChips(); renderGrid(); applyPrefs(); renderNewsState(); showToast();
+  // ---------- يلا ----------
+  document.title = B.name;
+  $("#brandName").textContent = B.name; $("#brandEn").textContent = B.en || "";
+  $("#footer").innerHTML = "<b></b> · صُنع بحب بواسطة <span></span> · " + AR(new Date().getFullYear());
+  $("#footer b").textContent = B.name; $("#footer span").textContent = C.owner;
+  { const keep = store.get("sel", null); RAIL = railApps(); const i = RAIL.findIndex((a) => a.id === keep); sel = i >= 0 ? i : 0; }
+  renderRail(); renderChips(); renderGrid(); renderNewsRail(); applyPrefs(); renderNewsState(); paintHero(true);
+  boot();
 })();

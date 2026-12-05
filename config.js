@@ -5,6 +5,8 @@
 window.PORTAL = {
   // اسم البوابة والترحيب
   title: "برامج وتطبيقات عبدالله",
+  // 🎮 هوية الواجهة الجديدة (غيّر الاسم هنا متى ما لقيت اسم يليق)
+  brand: { name: "بوابة عبدالله", en: "ABDULLAH GATE", tagline: "حاضنة ألعاب عبدالله ومنتجاته" },
   subtitle: "ألعاب وبرامج مفيدة لكل العائلة 💛",
   owner: "عبدالله",
 
@@ -34,6 +36,17 @@ window.PORTAL = {
      - app: معرّف اللعبة (اختياري) — يطلع زر "افتح" وشارة "محدّث" على بطاقتها
   */
   news: [
+    {
+      id: "gate-1",
+      date: "2026-12-05",
+      title: "🚀 «بوابة عبدالله» بشكلها الجديد!",
+      items: [
+        "⚡ شاشة تشغيل بشريط تحميل وصوت ترحيب",
+        "🎬 اللعبة المختارة تملأ الشاشة، والرف تحت تتنقّل فيه بالأسهم أو يد التحكم",
+        "📜 صفحة لكل لعبة: نظرة عامة + سجل التحديثات + الصور",
+        "🎨 ٥ ثيمات، وتقدر تطفّي الصوت أو تختصر شاشة البداية من الإعدادات",
+      ],
+    },
     {
       id: "valley-start",
       date: "2026-12-05",
@@ -1191,6 +1204,8 @@ window.PORTAL = {
       url: "apps/ali-draws/",
       open: "inside",
       version: "1.5",
+      cover: "assets/covers/ali-draws.webp", accent: "#7be3ff", genre: "إبداع • هولوجرام",
+      tagline: "الرسمة تطلع من الورقة",
     },
     {
       id: "ninja-worlds",
@@ -1203,6 +1218,10 @@ window.PORTAL = {
       open: "inside",
       version: "11.5",
       leaderboard: { unit: "💎" },
+      cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
+      tagline: "عوالم كثيرة… ولعبة وحدة",
+      shots: ["assets/covers/ninja-worlds-2.webp", "assets/covers/ninja-worlds-3.webp", "docs/img/fixes/start_rush.webp", "docs/img/fixes/cont_fight.webp", "docs/img/fixes/start_lanterns.webp"],
+      roadmap: "docs/roadmap-all-games.html",
     },
     {
       id: "saeq-albatal",
@@ -1216,6 +1235,8 @@ window.PORTAL = {
       category: "games",
       url: "apps/saeq-albatal/",
       open: "inside",
+      cover: "assets/covers/saeq-albatal.webp", accent: "#fbbf24", genre: "قيادة • طيران",
+      tagline: "الطريق لك… والسما بعد",
       leaderboard: {
         boards: [
           { id: "saeq-3d", name: "🎮 رحّال 3D", unit: "نقطة" },
@@ -1234,6 +1255,8 @@ window.PORTAL = {
       category: "games",
       url: "apps/memory-game/",
       open: "inside",
+      cover: "assets/covers/memory-game.webp", accent: "#fb7185", genre: "ذكاء • عائلية",
+      tagline: "اقلب… وتذكّر",
       leaderboard: { unit: "محاولة", lowerIsBetter: true },
     },
   ],

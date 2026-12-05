@@ -2,92 +2,176 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
-  <title>برامج وتطبيقات عبدالله</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>" />
+  <meta name="theme-color" content="#05060b" />
+  <title>بوابة عبدالله</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%237cf6ff'/><stop offset='.5' stop-color='%238b7bff'/><stop offset='1' stop-color='%23ff6bd6'/></linearGradient></defs><rect width='120' height='120' rx='28' fill='%2305060b'/><path d='M60 14 98 36v48L60 106 22 84V36z' fill='none' stroke='url(%23g)' stroke-width='7'/><path d='M44 84V58a16 16 0 0 1 32 0v26' fill='none' stroke='url(%23g)' stroke-width='7'/><path d='m60 52 7 9-7 9-7-9z' fill='%23fff'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Changa:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=21" />
   <script src="config.js"></script>
 </head>
-<body>
-  <div class="blobs" aria-hidden="true"><span></span><span></span><span></span></div>
+<body class="booting">
+  <!-- شعار البوابة (يُستخدم بأكثر من مكان) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="gGate" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf6ff"/><stop offset=".5" stop-color="#8b7bff"/><stop offset="1" stop-color="#ff6bd6"/></linearGradient>
+      <symbol id="logo" viewBox="0 0 120 120">
+        <path class="lg-hex" d="M60 14 98 36v48L60 106 22 84V36z" fill="none" stroke="url(#gGate)" stroke-width="6" stroke-linejoin="round"/>
+        <path class="lg-arch" d="M44 84V58a16 16 0 0 1 32 0v26" fill="none" stroke="url(#gGate)" stroke-width="6" stroke-linecap="round"/>
+        <path class="lg-core" d="m60 52 7 9-7 9-7-9z" fill="#fff"/>
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+      <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-cast" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 21h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="currentColor"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    </defs>
+  </svg>
 
-  <header class="hero">
-    <div class="hero-top">
-      <div class="logo">🏡</div>
-      <div class="top-actions">
-        <button class="icon-btn" id="tvHomeBtn" aria-label="واجهة التلفزيون" title="واجهة التلفزيون (كونسول)">🕹️</button>
-        <button class="icon-btn cast-btn" id="castBtn" aria-label="الشاشة الكبيرة" title="الشاشة الكبيرة — الجوال يد تحكم">📺</button>
-        <button class="icon-btn bell-btn" id="newsBtn" aria-label="الإشعارات" title="الإشعارات">🔔<span class="dot" id="newsDot" hidden></span></button>
-        <button class="icon-btn" id="lbBtn" aria-label="المتصدرين" title="المتصدرين" hidden>🏆</button>
-        <button class="icon-btn account-btn" id="accountBtn" aria-label="حسابي" title="حسابي" hidden>👤</button>
-        <button class="icon-btn" id="settingsBtn" aria-label="تخصيص الواجهة" title="تخصيص الواجهة">🎨</button>
+  <!-- 🌌 الخلفية الحيّة (تاخذ ألوان اللعبة المختارة) -->
+  <div id="bg" aria-hidden="true">
+    <div class="bg-img" id="bgA"></div><div class="bg-img" id="bgB"></div>
+    <div class="bg-aurora"></div>
+    <canvas id="stars"></canvas>
+    <div class="bg-shade"></div><div class="bg-grain"></div>
+  </div>
+
+  <!-- ⚡ شاشة التشغيل -->
+  <div id="boot" role="status" aria-live="polite">
+    <div class="boot-core">
+      <div class="boot-ring"></div><div class="boot-ring r2"></div>
+      <svg class="boot-logo"><use href="#logo"/></svg>
+    </div>
+    <div class="boot-brand"><b id="bootName"></b><small id="bootEn"></small></div>
+    <div class="boot-bar"><i id="bootFill"></i></div>
+    <div class="boot-line"><span id="bootLine">تهيئة النواة…</span><span id="bootPct">0%</span></div>
+    <button class="boot-press" id="bootPress" type="button" hidden>اضغط للدخول</button>
+  </div>
+
+  <!-- 🏠 الواجهة -->
+  <div id="shell">
+    <header class="topbar">
+      <div class="brand"><svg class="brand-logo"><use href="#logo"/></svg><div><b id="brandName"></b><small id="brandEn"></small></div></div>
+      <div class="tb-tools">
+        <span class="clock" id="clock"></span>
+        <button class="tb-btn" id="searchBtn" aria-label="بحث" title="بحث"><svg><use href="#i-search"/></svg></button>
+        <button class="tb-btn" id="newsBtn" aria-label="الإشعارات" title="الإشعارات"><svg><use href="#i-bell"/></svg><span class="dot" id="newsDot" hidden></span></button>
+        <button class="tb-btn" id="lbBtn" aria-label="المتصدرين" title="المتصدرين" hidden><svg><use href="#i-trophy"/></svg></button>
+        <button class="tb-btn" id="castBtn" aria-label="الشاشة الكبيرة" title="الشاشة الكبيرة — الجوال يد تحكم"><svg><use href="#i-cast"/></svg></button>
+        <button class="tb-btn" id="settingsBtn" aria-label="الإعدادات" title="الإعدادات"><svg><use href="#i-gear"/></svg></button>
+        <div class="profile"><span class="prof-txt"><small id="greeting"></small><b id="profName">ضيف</b></span><button class="avatar-btn" id="accountBtn" aria-label="حسابي" title="حسابي" hidden>👤</button></div>
       </div>
+    </header>
+
+    <section class="hero" id="hero">
+      <div class="hero-art" id="heroArt"><img id="heroImg" alt="" /><div class="hero-art-fx"></div></div>
+      <div class="hero-info">
+        <div class="kicker"><span id="heroGenre"></span><span class="pill-new" id="heroBadge" hidden></span></div>
+        <h1 id="heroTitle"></h1>
+        <p class="hero-tag" id="heroTag"></p>
+        <p class="hero-desc" id="heroDesc"></p>
+        <div class="hero-meta" id="heroMeta"></div>
+        <div class="hero-actions">
+          <button class="btn-play" id="playBtn"><svg><use href="#i-play"/></svg><span>العب الآن</span></button>
+          <button class="btn-ghost" id="infoBtn"><svg><use href="#i-info"/></svg><span>صفحة اللعبة</span></button>
+          <button class="btn-round" id="favBtn" aria-label="المفضلة"><svg><use href="#i-star"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="shelf">
+      <div class="shelf-head"><h2 id="railTitle">مكتبتك</h2><span class="shelf-count" id="railCount"></span></div>
+      <div class="rail" id="rail" role="listbox" aria-label="الألعاب"></div>
+    </section>
+
+    <section class="shelf" id="newsShelf">
+      <div class="shelf-head"><h2>آخر التحديثات</h2><button class="link" id="allNews">الكل</button></div>
+      <div class="news-rail" id="newsRail"></div>
+    </section>
+
+    <section class="shelf">
+      <div class="shelf-head"><h2>كل الألعاب والمنتجات</h2></div>
+      <div class="lib-tools">
+        <nav class="chips" id="chips"></nav>
+        <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="ابحث عن لعبة أو برنامج…" autocomplete="off" /></label>
+      </div>
+      <div class="grid" id="grid"></div>
+      <p class="empty" id="empty" hidden>ما لقينا شي 🤔 جرّب كلمة ثانية</p>
+    </section>
+
+    <footer id="footer"></footer>
+    <div class="pad-hints" id="padHints"><span><kbd>◀ ▶</kbd> تنقّل</span><span><kbd>A</kbd> / <kbd>Enter</kbd> العب</span><span><kbd>Y</kbd> / <kbd>I</kbd> التفاصيل</span><span><kbd>B</kbd> / <kbd>Esc</kbd> رجوع</span></div>
+  </div>
+
+  <!-- 📄 صفحة اللعبة -->
+  <div class="detail" id="detail" hidden>
+    <div class="detail-banner"><img id="dImg" alt="" /><div class="detail-fx"></div>
+      <button class="d-back" id="dBack" aria-label="رجوع"><svg><use href="#i-back"/></svg></button>
     </div>
-    <p class="greeting" id="greeting"></p>
-    <h1 id="title"></h1>
-    <p class="subtitle" id="subtitle"></p>
-
-    <div class="search">
-      <span>🔍</span>
-      <input id="search" type="search" placeholder="ابحث عن لعبة أو برنامج..." autocomplete="off" />
+    <div class="detail-body">
+      <div class="kicker"><span id="dGenre"></span><span class="pill-new" id="dBadge" hidden></span></div>
+      <h1 id="dTitle"></h1>
+      <p class="hero-tag" id="dTag"></p>
+      <div class="hero-actions">
+        <button class="btn-play" id="dPlay"><svg><use href="#i-play"/></svg><span>العب الآن</span></button>
+        <button class="btn-ghost" id="dLb" hidden><svg><use href="#i-trophy"/></svg><span>المتصدرين</span></button>
+        <button class="btn-ghost" id="dMap" hidden><svg><use href="#i-map"/></svg><span>خارطة الطريق</span></button>
+        <button class="btn-round" id="dFav" aria-label="المفضلة"><svg><use href="#i-star"/></svg></button>
+      </div>
+      <nav class="tabs" id="dTabs">
+        <button data-tab="over" class="on">نظرة عامة</button><button data-tab="log">سجل التحديثات</button><button data-tab="shots">الصور</button>
+      </nav>
+      <div class="tab" data-tab="over" id="dOver"></div>
+      <div class="tab" data-tab="log" id="dLog" hidden></div>
+      <div class="tab" data-tab="shots" id="dShots" hidden></div>
     </div>
-  </header>
+  </div>
 
-  <main>
-    <nav class="chips" id="chips"></nav>
-    <section class="grid" id="grid"></section>
-    <p class="empty" id="empty" hidden>ما لقينا شي 🤔 جرّب كلمة ثانية</p>
-  </main>
-
-  <footer id="footer"></footer>
+  <!-- 🚀 شاشة تشغيل اللعبة -->
+  <div class="launch" id="launch" hidden>
+    <img id="lImg" alt="" />
+    <div class="launch-fx"></div>
+    <div class="launch-info"><svg class="launch-logo"><use href="#logo"/></svg><b id="lTitle"></b><small id="lSub">جاري التشغيل…</small><div class="launch-bar"><i></i></div></div>
+  </div>
 
   <!-- عارض التطبيقات داخل البوابة -->
   <div class="viewer" id="viewer" hidden>
     <div class="viewer-bar">
-      <button class="icon-btn" id="closeViewer" aria-label="رجوع">→</button>
+      <button class="vb" id="closeViewer" aria-label="رجوع للبوابة" title="رجوع للبوابة"><svg><use href="#i-back"/></svg><svg class="vb-logo"><use href="#logo"/></svg></button>
       <strong id="viewerTitle"></strong>
-      <button class="icon-btn cast-btn" id="castViewerBtn" aria-label="الشاشة الكبيرة" title="الجوال يد تحكم">📺</button>
-      <button class="icon-btn" id="fullViewer" aria-label="ملء الشاشة">⛶</button>
+      <button class="vb" id="castViewerBtn" aria-label="الشاشة الكبيرة" title="الجوال يد تحكم"><svg><use href="#i-cast"/></svg></button>
+      <button class="vb" id="fullViewer" aria-label="ملء الشاشة" title="ملء الشاشة"><svg><use href="#i-full"/></svg></button>
     </div>
     <iframe id="frame" title="التطبيق" allow="fullscreen; autoplay; gamepad; geolocation; screen-wake-lock" referrerpolicy="no-referrer"></iframe>
   </div>
 
-  <!-- لوحة التخصيص -->
+  <!-- لوحة الإعدادات -->
   <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
   <aside class="sheet" id="sheet" aria-hidden="true">
-    <h2>🎨 خصّص الواجهة</h2>
-    <label>لون الواجهة</label>
+    <h2>الإعدادات</h2>
+    <label>لون البوابة</label>
     <div class="themes" id="themes"></div>
-
-    <label>الوضع</label>
-    <div class="seg" id="modeSeg">
-      <button data-mode="light">☀️ فاتح</button>
-      <button data-mode="dark">🌙 داكن</button>
-      <button data-mode="auto">⚙️ تلقائي</button>
-    </div>
-
-    <label>حجم الخط</label>
-    <div class="seg" id="sizeSeg">
-      <button data-size="sm">صغير</button>
-      <button data-size="md">متوسط</button>
-      <button data-size="lg">كبير</button>
-    </div>
-
-    <label>شكل العرض</label>
-    <div class="seg" id="layoutSeg">
-      <button data-layout="grid">▦ مربعات</button>
-      <button data-layout="list">☰ قائمة</button>
-    </div>
-
+    <label>أصوات الواجهة</label>
+    <div class="seg" id="soundSeg"><button data-v="on">🔊 شغّالة</button><button data-v="off">🔇 مطفية</button></div>
+    <label>شاشة التشغيل</label>
+    <div class="seg" id="introSeg"><button data-v="full">⚡ كاملة</button><button data-v="short">⏩ سريعة</button><button data-v="off">✕ بدون</button></div>
+    <label>الحركة والمؤثرات</label>
+    <div class="seg" id="motionSeg"><button data-v="full">✨ كاملة</button><button data-v="low">🔋 خفيفة</button></div>
     <div id="nameField">
       <label for="nameInput">اسمك (للترحيب)</label>
       <input id="nameInput" class="text-input" maxlength="20" placeholder="مثلاً: نورة" />
     </div>
-
+    <button class="ghost-wide" id="tvHomeBtn" type="button">🕹️ وضع التلفزيون (ريموت)</button>
     <button class="primary" id="closeSheet">تم ✓</button>
   </aside>
 
@@ -113,9 +197,8 @@
       <button class="link-btn" id="forgot" type="button">نسيت كلمة المرور؟</button>
       <button class="link-btn strong" id="authSwitch" type="button">ما عندك حساب؟ سجّل الآن</button>
     </div>
-
     <div id="accountView" hidden>
-      <div class="profile">
+      <div class="profile-card">
         <div class="avatar" id="avatar"></div>
         <div><strong id="accountName"></strong><div class="muted" id="accountEmail" dir="ltr"></div></div>
       </div>
@@ -128,14 +211,14 @@
 
   <!-- إشعار منبثق -->
   <button class="toast" id="newsToast" type="button" hidden>
-    <span class="toast-icon">🎉</span>
+    <span class="toast-icon">✦</span>
     <span class="toast-text"><b id="toastTitle"></b><small>اضغط وشوف الجديد</small></span>
     <span class="toast-x" id="toastClose" aria-label="إغلاق">✕</span>
   </button>
 
   <!-- لوحة الإشعارات -->
   <aside class="sheet" id="newsSheet" aria-hidden="true">
-    <h2>🔔 الإشعارات</h2>
+    <h2>التحديثات</h2>
     <div id="newsList"></div>
     <button class="link-btn" data-close type="button">إغلاق</button>
   </aside>
@@ -163,10 +246,10 @@
       <button class="cast-close" id="castClose">إغلاق</button>
     </div>
   </div>
-  <script src="app.js"></script>
+  <script src="app.js?v=21"></script>
   <script src="lib/keep-awake.js?v=3"></script>
   <script src="cast.js?v=4"></script>
-  <script src="tvhome.js?v=1"></script>
+  <script src="tvhome.js?v=3"></script>
   <script type="module" src="auth.js"></script>
 </body>
 </html>
