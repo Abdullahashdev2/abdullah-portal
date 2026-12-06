@@ -40,7 +40,7 @@ export function addContestants(K, L, ctx) {
   const wy = M.waterY, LIM = 222, say = (t) => A && A.say(t), RING = 19;
   const guide = (g) => (L.guide ? L.guide(g) : say(g.short || g.ico + ' ' + g.title)); // 📖 شرح يوقّف اللعبة (أول مرة بس)
   const inPlaza = (x, z) => Math.hypot(x - M.spring.x, z - M.spring.z) < M.spring.r;
-  let tNow = 0, grace = 15, elims = 0;
+  let tNow = 0, grace = L.train ? 0 : 15, elims = 0; /* التدريب: بدون هدنة (ما فيه أحد) */
   // ⏱️ الإيقاع: تقريباً واحد يطيح كل ٤٥ ثانية (إذا الطيحات أسرع من كذا، يهدّون)
   const calm = () => elims > tNow / 45 + 1 + (tNow < 70 ? 3 : 0); // أول دقيقة: معركة الصناديق مسموحة
   // الماء موجود بس بمربع البحيرة وبركة الشلال — الحفر الناشفة برا مو ماء (كانوا يعلقون عندها)
@@ -57,7 +57,7 @@ export function addContestants(K, L, ctx) {
   /* ---------- المتسابقين ---------- */
   const C = []; let fi = 0, mi = 0;
   const lookF = ['cf1', 'cf2', 'cf3', 'cf4', 'cf5'], lookM = ['cm1', 'cm2', 'cm3', 'cm4', 'cm5'];
-  for (const [type, n, hp, aggr] of TYPES) for (let i = 0; i < n; i++) {
+  for (const [type, n, hp, aggr] of L.train ? [] : TYPES) for (let i = 0; i < n; i++) { /* 🎓 تدريب البقاء: بدون متسابقين */
     const fem = (C.length % 2 === 0) ? fi < NAMES_F.length : mi >= NAMES_M.length, name = fem ? NAMES_F[fi++] : NAMES_M[mi++];
     const slot = (C.length * 11) % 49 + 1, a = -Math.PI / 2 + slot / 50 * TAU, r = RING; // منصّته بالحلقة (المنصّة ٠ لك)
     C.push({ id: C.length, name, type, fem, look: fem ? lookF[C.length % 5] : lookM[C.length % 5], aggr, hp, maxHp: hp, x: Math.cos(a) * r, z: Math.sin(a) * r, y: 0, yaw: a + Math.PI, v: 0,
@@ -402,7 +402,7 @@ export function addContestants(K, L, ctx) {
   const cd = document.createElement('div'); cd.id = 'vCount'; cd.style.cssText = 'position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);z-index:30;pointer-events:none;text-align:center;font:900 84px system-ui,Tahoma,sans-serif;color:#fde68a;text-shadow:0 4px 18px #000,0 0 30px #f59e0b88;transition:opacity .4s';
   document.body.appendChild(cd); (L.onDispose = L.onDispose || []).push(() => cd.remove());
   let pre = 10, preShown = -1; const startPos = { x: 0, z: -RING };
-  L.started = false;
+  L.started = !!L.train; if (L.train) { cd.style.display = 'none'; cnt.style.display = 'none'; } /* 🎓 التدريب يبدأ على طول */
   function countdown(pl, dt) {
     if (pre === 10) guide({ id: 'v_start', ico: '🏁', title: 'لعبة «الحياة أو الموت»', short: '🏁 اثبت على منصّتك… الصناديق بالنص، والهدنة ١٥ ثانية برّا الساحة',
       lines: ['أنت على منصّتك حول «النبع»، ومعك ٤٩ متسابق. آخر واحد يبقى هو الفايز.',

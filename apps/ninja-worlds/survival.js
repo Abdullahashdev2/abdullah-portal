@@ -227,6 +227,6 @@ export function addSurvival(K, L, ctx) {
       canvas.style.transform = w > 0 ? `skewX(${(Math.sin(t * 1.7) * w * 1.2).toFixed(3)}deg) scale(${(1 + w * 0.02).toFixed(4)})` : '';
       canvas.style.filter = blur > 0 || w > 0 ? `blur(${(blur * 1.6).toFixed(2)}px) saturate(${(1 - blur * 0.4 + w * 0.3).toFixed(2)}) hue-rotate(${(w * 18).toFixed(1)}deg)` : ''; }
   });
-  L.survApi = { give: giveItem, say, tip, ITEMS, crate };
+  L.survApi = { give: giveItem, use: useItem, say, tip, ITEMS, crate, bagBtn: (k) => [...bag.children].find((b) => b.title === ITEMS[k].name) };
   drawBag();
 }

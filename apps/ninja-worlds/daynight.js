@@ -57,7 +57,7 @@ export function addDayNight(K, L, ctx) {
   /* ---------- ⏱️ كل إطار ---------- */
   let tagT = 0, envOff = false;
   L.anim.push((dt) => {
-    if (!L.started) { applyAt(clock.t); return; } // قبل الانطلاق الوقت واقف (صباح)
+    if (!L.started || L.train) { applyAt(clock.t); return; } // قبل الانطلاق الوقت واقف (صباح)
     clock.t += dt;
     if (clock.t >= CYCLE) { clock.t -= CYCLE; clock.day++; clock.lanternsDone = false; L.fallenToday = []; say('🌄 طلع الفجر… اليوم ' + AR(clock.day) + ' بدأ. الندى على الورد'); }
     const t = clock.t, d1 = DAY.day, d2 = d1 + DAY.dusk, d3 = d2 + DAY.dark, d4 = d3 + DAY.night;

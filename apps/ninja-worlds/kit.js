@@ -123,7 +123,7 @@ export class Level {
     return merged;
   }
   dispose() {
-    this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.userData.own) o.material.dispose(); });
+    this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) if (m && m.userData && m.userData.own) m.dispose(); }); /* بعض القطع لها أكثر من مادة (مصفوفة) */
     (this.detached || []).forEach((d) => d.traverse((o) => { if (o.geometry) o.geometry.dispose(); }));
     this.group.removeFromParent(); this.dead = true; (this.onDispose || []).forEach((f) => { try { f(); } catch (e) {} });
   }

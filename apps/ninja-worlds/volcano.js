@@ -299,6 +299,7 @@ export function addVolcano(K, L, ctx) {
     for (const o of glows) { o.pc.rotation.y += dt * 0.8; o.pc.position.y = 1.05 + Math.sin(t * 1.6 + o.ph) * 0.06; o.gl.material.opacity = 0.4 + Math.sin(t * 3 + o.ph) * 0.12; }
     if (heart) { heart.cr.rotation.y += dt; heart.cr.position.y = 1.1 + Math.sin(t * 2) * 0.1; }
     if (!L.started || !pl) return;
+    if (L.train) { const sh = shelterAt(pl.pos.x, pl.pos.z, pl.pos.y); st.safe = !!sh; return; } /* 🎓 التدريب: الجبل هادي، بس نعرف إذا أنت بمخبأ */
     st.t += dt; st.pt += dt; const ph = st.phase, g = pl.g;
     if (ph === 'calm' && st.t >= VOLC.warnAt) setPhase('warn');
     else if (ph === 'warn' && st.pt >= VOLC.warn) setPhase('erupt');

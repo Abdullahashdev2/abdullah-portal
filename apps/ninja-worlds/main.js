@@ -517,6 +517,7 @@ function showDone() {
 $('#doneBtn').onclick = () => { $('#done').classList.remove('on'); paused = false; goWorld('hub', cfg.id); };
 /* ---------- شاشة التحميل: رسمة للعالم + اسم + جملة تشويقية + شريط — بدل الشاشة السوداء ---------- */
 const WMETA = {
+  vtrain: { sub: 'تعلّم قبل «الحياة أو الموت»', tease: 'نفس الوادي… بدون متسابقين. تعلّم تعيش فيه', sky: ['#1e3a5f', '#f9a8d4', '#fde68a'] },
   dojo: { sub: 'تعلّم اللعب', tease: 'شوف البطل يسوّيها… وبعدين دورك', sky: ['#1e3a5f', '#60a5fa', '#fde68a'] },
   hub: { sub: 'مركز العوالم', tease: 'البوابات تنتظرك… أي عالم بتدخل اليوم؟', sky: ['#1e1b4b', '#7c3aed', '#f59e0b'] },
   w1: { sub: 'العالم الأول', tease: 'مكتبة قديمة… بلّوراتها تهمس بأسرار الظلال', sky: ['#1c1917', '#b45309', '#fde68a'] },
@@ -533,7 +534,7 @@ const WMETA = {
   w12: { sub: 'عالم الساموراي', tease: 'وادي الضباب الأحمر… ألف سيف ينتظرونك، وجيشك يحتاجك', sky: ['#2a0a0a', '#9b1c1c', '#f59e0b'] },
   w7: { sub: 'عالم التسلّل', tease: 'ليلة عاصفة… سفينة مليانة حراس، وبوصلة الظل مخبّاة فوق الجسر', sky: ['#020617', '#1e293b', '#64748b'] },
 };
-const WORLD_NAMES = { dojo: '🎓 ساحة التدريب', w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
+const WORLD_NAMES = { vtrain: '🌸 تدريب البقاء', dojo: '🎓 ساحة التدريب', w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
 const TIPS = ['💡 الجدار المضيء بالرونات تقدر تركض عليه.', '💡 اضغط قفز قدّام الجدار = تطلع عليه.', '💡 في السفينة: ادفع للجدار = تلتصق فيه وتطل من الزاوية.', '💡 السفينة: اقفز جنب الحاجز = تتعلّق برّا والحراس ما يشوفونك.', '💡 امسك الحارس من الخلف ⚔️ وارمه في البحر عند الحافة 🌊.', '💡 القنّاصة: احبس نفسك 🫁 عشان يثبت المنظار.', '💡 الموجة الكبيرة = الحراس يتمسكون وما يشوفون — استغلها!', '💡 اخنق حارس = تاخذ الراديو، وتقلّد صوت القائد 📻.', '💡 الكوينز تشتري فيها ترقيات من 🛒 المتجر.', '💡 لا تطوّل وأنت ماسك الحارس — بيفلت ويعلن الإنذار!'];
 function drawLoaderArt(id) {
   const cv = $('#ldArt'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = Math.round(innerWidth * dpr), H = cv.height = Math.round(innerHeight * dpr), g = cv.getContext('2d');
@@ -574,6 +575,7 @@ function drawLoaderArt(id) {
 let loading = false;
 function goWorld(id, from, viaNet) {
   if (net.role === 'guest' && net.on && !viaNet) { say('👥 صاحب العالم هو اللي يختار العالم — انتظر لين يتنقّل'); return; }
+  if (id === 'w13' && from !== 'vtrain' && !viaNet && !net.on && !(() => { try { return localStorage.getItem('nw_vtrain'); } catch (e) { return 1; } })()) { id = 'vtrain'; setTimeout(() => say('🌸 أول مرة بالوادي؟ نبدأ بـ«تدريب البقاء» (تقدر تتخطّاه)'), 1800); } /* 🎓 أول مرة: تدريب قبل المباراة */
   if (loading) return; loading = true;
   const L = $('#loader'), m = WMETA[id] || WMETA.hub, name = WORLD_NAMES[id] || '';
   L.classList.remove('boot', 'out'); drawLoaderArt(id);
@@ -1072,7 +1074,7 @@ function readInput() {
   vin.jump = vin.atk = vin.roll = vin.act = vin.sp = vin.aim = vin.prone = vin.throw = 0;
   if (G.demo) { /* 🎓 درس التدريب «شوف»: اللعبة تحرّك البطل بنفسها (مثل فيديو) وأزرار اللاعب ما تأثر */
     const d = G.demo() || {}, a = d.ix || 0, b = d.iy || 0, fw = new V(Math.sin(cam.yaw), 0, Math.cos(cam.yaw)), rt = new V(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)), m2 = fw.multiplyScalar(b).add(rt.multiplyScalar(a));
-    Object.assign(inp, { mx: m2.x, mz: m2.z, ix: a, iy: b, jumpP: !!d.jumpP, jumpH: !!d.jumpH, atkP: !!d.atkP, actP: !!d.actP, rollP: !!d.rollP, rollH: false, spP: false, aimP: false, throwP: false, proneP: false });
+    Object.assign(inp, { mx: m2.x, mz: m2.z, ix: a, iy: b, jumpP: !!d.jumpP, jumpH: !!d.jumpH, atkP: !!d.atkP, actP: !!d.actP, rollP: !!d.rollP, rollH: false, spP: false, aimP: false, throwP: false, proneP: !!d.proneP });
   }
   return inp;
 }
