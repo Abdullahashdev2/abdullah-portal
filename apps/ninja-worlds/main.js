@@ -222,6 +222,7 @@ const G = {
   onHeard: (e) => { if (Math.random() < 0.7) sfx.speak(['مين هناك؟', 'سمعت شي…', 'وش هالصوت؟', 'فيه أحد؟'][Math.floor(Math.random() * 4)], { pitch: 0.7, vol: Math.max(0.25, 1 - e.pos.distanceTo(player.pos) / 30) }); },
   onEdgeHang: () => { if (!level._edgeTip) { level._edgeTip = true; say('🧗 متعلّق برّا السفينة — الحراس ما يشوفونك! تحرّك يمين/يسار على طول الحافة، واقفز (أو ادفع للجدار) عشان تطلع.'); } },
   say: (t) => say(t), guide: (g) => guide(g), setPaused: (v) => { paused = !!v; },
+  demo: null, get cam() { return cam; }, tp: (pos, yaw) => { player.spawn(pos.clone(), yaw); player.vel.set(0, 0, 0); cam.yaw = yaw; scarf.init = false; }, go: (id) => goWorld(id, worldId),
   persist: () => persist(), addCoins: (n, at) => addCoins(n, at), noiseLv: () => stealth.noiseLv || 0,
   flashScreen: (c) => { const f = $('#osFlash'); if (!f) return; f.style.background = c; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   setOther: (on) => { // 🌀 أجواء الجانب الآخر: ضباب أحمر غامق، بدون شمس، ألوان ميتة
@@ -481,7 +482,7 @@ function finishStars() {
   if ((kind === 'nohit' && !level.hits) || (kind === 'noalarm' && !level.alarms) || (kind === 'ko' && G.crowd && G.crowd.ko >= 300)) giveStar(cfg.id, 2);
 }
 migrateStars();
-function banner(name, sub) { bannerShowT = 3.4; $('#bName').textContent = name; $('#bSub').textContent = sub || ''; const b = $('#banner'); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
+function banner(name, sub) { if (!started) return; /* ما يطلع فوق شاشة البداية */ bannerShowT = 3.4; $('#bName').textContent = name; $('#bSub').textContent = sub || ''; const b = $('#banner'); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
 function hudUpdate() {
   if (!player) return;
   $('#coins').textContent = '⭐ ' + starTotal(SAVE);
@@ -516,6 +517,7 @@ function showDone() {
 $('#doneBtn').onclick = () => { $('#done').classList.remove('on'); paused = false; goWorld('hub', cfg.id); };
 /* ---------- شاشة التحميل: رسمة للعالم + اسم + جملة تشويقية + شريط — بدل الشاشة السوداء ---------- */
 const WMETA = {
+  dojo: { sub: 'تعلّم اللعب', tease: 'شوف البطل يسوّيها… وبعدين دورك', sky: ['#1e3a5f', '#60a5fa', '#fde68a'] },
   hub: { sub: 'مركز العوالم', tease: 'البوابات تنتظرك… أي عالم بتدخل اليوم؟', sky: ['#1e1b4b', '#7c3aed', '#f59e0b'] },
   w1: { sub: 'العالم الأول', tease: 'مكتبة قديمة… بلّوراتها تهمس بأسرار الظلال', sky: ['#1c1917', '#b45309', '#fde68a'] },
   w2: { sub: 'العالم الثاني', tease: 'جزر معلّقة فوق الغيوم… لا تطالع تحت', sky: ['#0c4a6e', '#38bdf8', '#e0f2fe'] },
@@ -531,7 +533,7 @@ const WMETA = {
   w12: { sub: 'عالم الساموراي', tease: 'وادي الضباب الأحمر… ألف سيف ينتظرونك، وجيشك يحتاجك', sky: ['#2a0a0a', '#9b1c1c', '#f59e0b'] },
   w7: { sub: 'عالم التسلّل', tease: 'ليلة عاصفة… سفينة مليانة حراس، وبوصلة الظل مخبّاة فوق الجسر', sky: ['#020617', '#1e293b', '#64748b'] },
 };
-const WORLD_NAMES = { w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
+const WORLD_NAMES = { dojo: '🎓 ساحة التدريب', w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
 const TIPS = ['💡 الجدار المضيء بالرونات تقدر تركض عليه.', '💡 اضغط قفز قدّام الجدار = تطلع عليه.', '💡 في السفينة: ادفع للجدار = تلتصق فيه وتطل من الزاوية.', '💡 السفينة: اقفز جنب الحاجز = تتعلّق برّا والحراس ما يشوفونك.', '💡 امسك الحارس من الخلف ⚔️ وارمه في البحر عند الحافة 🌊.', '💡 القنّاصة: احبس نفسك 🫁 عشان يثبت المنظار.', '💡 الموجة الكبيرة = الحراس يتمسكون وما يشوفون — استغلها!', '💡 اخنق حارس = تاخذ الراديو، وتقلّد صوت القائد 📻.', '💡 الكوينز تشتري فيها ترقيات من 🛒 المتجر.', '💡 لا تطوّل وأنت ماسك الحارس — بيفلت ويعلن الإنذار!'];
 function drawLoaderArt(id) {
   const cv = $('#ldArt'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = Math.round(innerWidth * dpr), H = cv.height = Math.round(innerHeight * dpr), g = cv.getContext('2d');
@@ -771,11 +773,15 @@ $('#pTod').onclick = () => dropdown($('#pTod'), TIMES, weather.tod, (v) => { wea
 wxLabel();
 $('#pHQ').onclick = () => dropdown($('#pHQ'), [['ultra', '⚡ فائق: أعلى دقة بدون تعليق (مُوصى)'], ['auto', 'تلقائي (حسب جوالك)'], ...QL.map((q, i) => [i, q.name])], qMode, (v) => { qMode = v; dynS = 1; if (v === 'ultra') { try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} } try { localStorage.setItem('nw_q', String(qMode)); } catch (e) {} applyQuality(qMode === 'auto' || qMode === 'ultra' ? (LOW ? 2 : 1) : qMode); });
 $('#pUpg').onclick = () => { renderShop(); $('#upgList').classList.toggle('on'); };
+import('./dojo.js').then((m) => { const b = $('#dojoBtn'); if (b && !m.dojoDone()) b.classList.add('new'); });
+if ($('#dojoBtn')) $('#dojoBtn').onclick = (ev) => { ev.stopPropagation(); $('#startBtn').click(); RESUME = null; setTimeout(() => goWorld('dojo', worldId), 320); };
 $('#startBtn').onclick = () => {
   if (STREAM) { let pc = null; try { pc = window.parent.__padAudio; } catch (e) {} sfx.init(pc || undefined, true); } else sfx.init(); started = true; $('#title').classList.add('off'); setTimeout(() => $('#title').remove(), 900);
   sfx.music(cfg.music); sfx.ear = camera; sfx.amb(ambFor()); $('#hudWrap').classList.add('on'); if (TOUCH && !remote.on) $('#touch').classList.add('on');
   try { if (TOUCH && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
   if (RESUME && RESUME !== worldId) { const r = RESUME; RESUME = null; setTimeout(() => goWorld(r, null), 300); }
+  else if (!navigator.webdriver && !Object.keys(SAVE.done || {}).length && !(SAVE.shards || []).length && worldId === 'hub' && !(() => { try { return localStorage.getItem('nw_dojo'); } catch (e) { return 1; } })()) setTimeout(() => { if (worldId === 'hub') goWorld('dojo', 'hub'); }, 320); /* 🎓 أول مرة تلعب: نبدأ بساحة التدريب */
+  else setTimeout(() => banner(cfg.name, cfg.sub), 400);
   setTimeout(() => { const t = level.triggers.find((t) => !t.fired && Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z) < t.r); if (t) { t.fired = true; say(t.text); } }, 900);
 };
 
@@ -1064,6 +1070,10 @@ function readInput() {
     rollH: !!(keys.KeyK || keys.ShiftLeft || keys.ShiftRight || keys.KeyC) || held.roll || gr || remote.rollH || !!(__virt && __virt.rollH),
   };
   vin.jump = vin.atk = vin.roll = vin.act = vin.sp = vin.aim = vin.prone = vin.throw = 0;
+  if (G.demo) { /* 🎓 درس التدريب «شوف»: اللعبة تحرّك البطل بنفسها (مثل فيديو) وأزرار اللاعب ما تأثر */
+    const d = G.demo() || {}, a = d.ix || 0, b = d.iy || 0, fw = new V(Math.sin(cam.yaw), 0, Math.cos(cam.yaw)), rt = new V(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)), m2 = fw.multiplyScalar(b).add(rt.multiplyScalar(a));
+    Object.assign(inp, { mx: m2.x, mz: m2.z, ix: a, iy: b, jumpP: !!d.jumpP, jumpH: !!d.jumpH, atkP: !!d.atkP, actP: !!d.actP, rollP: !!d.rollP, rollH: false, spP: false, aimP: false, throwP: false, proneP: false });
+  }
   return inp;
 }
 let __virt = null, gpAwake = false;

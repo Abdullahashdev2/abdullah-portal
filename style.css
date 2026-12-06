@@ -40,6 +40,23 @@ h1, h2, h3 { font-family: var(--display); margin: 0; }
 #boot { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(60% 50% at 50% 45%, #10132a 0%, #05060b 70%); transition: opacity .7s var(--ease), visibility .7s; }
 #boot.out { opacity: 0; visibility: hidden; }
 #boot.out .boot-core { transform: scale(2.4); opacity: 0; }
+/* 🎬 لحظة الدخول: الشعار يشحن ← وميض + موجة ← الواجهة تطلع */
+#boot.charge .boot-core { transform: scale(1.14); transition: transform .9s cubic-bezier(.5, 0, .9, .4); }
+#boot.charge .boot-logo { filter: drop-shadow(0 0 34px rgba(160, 150, 255, 1)) brightness(1.35); transition: filter .9s; }
+#boot.charge .boot-ring { animation-duration: .9s; border-color: rgba(124, 246, 255, .7); }
+#boot.charge .boot-ring.r2 { animation-duration: 1.2s; border-color: rgba(255, 107, 214, .6); }
+#boot.charge .boot-brand, #boot.charge .boot-bar, #boot.charge .boot-line, #boot.charge .boot-press { opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; animation: none; }
+.boot-shock { position: absolute; inset: 20px; border-radius: 50%; border: 2px solid rgba(190, 230, 255, .9); opacity: 0; pointer-events: none; }
+#boot.hit .boot-shock { animation: shock 1s cubic-bezier(.1, .7, .3, 1) forwards; }
+#boot.hit .boot-shock.s2 { animation-delay: .12s; border-color: rgba(255, 130, 220, .8); }
+@keyframes shock { 0% { opacity: 1; transform: scale(.6); } 100% { opacity: 0; transform: scale(9); border-width: 0; } }
+#bootFlash { position: fixed; inset: 0; z-index: 101; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 42%, #fff 0, rgba(200, 190, 255, .75) 14vmax, rgba(120, 100, 255, .25) 32vmax, rgba(120, 100, 255, 0) 60vmax); }
+#bootFlash.on { animation: flash .9s ease-out forwards; }
+@keyframes flash { 0% { opacity: 0; } 8% { opacity: 1; } 100% { opacity: 0; } }
+.boot-stars { position: absolute; inset: 0; pointer-events: none; opacity: .55; background-image: radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 78% 14%, #cfe, transparent), radial-gradient(1.5px 1.5px at 64% 72%, #fdf, transparent), radial-gradient(1px 1px at 30% 80%, #fff, transparent), radial-gradient(1px 1px at 88% 58%, #fff, transparent), radial-gradient(1.5px 1.5px at 22% 52%, #cff, transparent), radial-gradient(1px 1px at 50% 8%, #fff, transparent), radial-gradient(1px 1px at 92% 88%, #fdf, transparent); animation: drift 18s linear infinite alternate; }
+@keyframes drift { to { transform: translate3d(0, -18px, 0) scale(1.04); } }
+.boot-streak { position: absolute; top: 0; bottom: 0; width: 38%; left: -40%; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(160, 200, 255, .08) 45%, rgba(255, 255, 255, .16) 50%, rgba(255, 160, 230, .08) 55%, transparent); animation: streak 1.6s .9s cubic-bezier(.4, 0, .2, 1) forwards; }
+@keyframes streak { to { left: 110%; } }
 .boot-core { position: relative; width: 150px; height: 150px; display: grid; place-items: center; transition: transform .8s var(--ease), opacity .7s; }
 .boot-logo { width: 110px; height: 110px; filter: drop-shadow(0 0 18px rgba(139, 123, 255, .65)); }
 .boot-logo .lg-hex, .boot-logo .lg-arch { stroke-dasharray: 300; stroke-dashoffset: 300; animation: draw 1.4s var(--ease) forwards; }
@@ -252,6 +269,16 @@ kbd { font: 700 11px var(--display); background: var(--glass2); border: 1px soli
 .launch-info b { display: block; font: 800 clamp(30px, 7vw, 60px) var(--display); text-shadow: 0 4px 30px rgba(0, 0, 0, .8); }
 .launch-info small { display: block; margin-top: 4px; color: var(--ink2); font-size: 13.5px; letter-spacing: .3px; }
 .launch-bar { width: 180px; height: 3px; margin: 16px auto 0; border-radius: 3px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+.launch-sweep { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .22) 50%, transparent 65%); transform: translateX(-100%); animation: lSweep .9s .45s cubic-bezier(.4, 0, .2, 1) forwards; pointer-events: none; }
+@keyframes lSweep { to { transform: translateX(100%); } }
+.launch-bars i { position: absolute; left: 0; right: 0; height: 13vh; background: #000; z-index: 1; animation: lBars .7s cubic-bezier(.2, .8, .2, 1) both; }
+.launch-bars i:first-child { top: 0; } .launch-bars i:last-child { bottom: 0; transform-origin: bottom; }
+@keyframes lBars { from { height: 50vh; } }
+.launch-info { z-index: 2; }
+.launch-info b { animation: lTitle .7s .45s cubic-bezier(.2, .9, .25, 1.2) both; letter-spacing: 1px; }
+@keyframes lTitle { from { opacity: 0; transform: scale(1.6); filter: blur(10px); letter-spacing: 14px; } }
+.launch-line { display: block; height: 2px; width: 220px; margin: 8px auto 2px; background: var(--grad); box-shadow: 0 0 14px var(--b2); transform: scaleX(0); animation: lLine .6s .7s var(--ease) forwards; }
+@keyframes lLine { to { transform: scaleX(1); } }
 .launch-bar i { display: block; width: 40%; height: 100%; background: var(--grad); animation: lBar 1s ease-in-out infinite; }
 @keyframes lBar { from { transform: translateX(160%); } to { transform: translateX(-260%); } }
 

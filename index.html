@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Changa:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=22" />
+  <link rel="stylesheet" href="style.css?v=23" />
   <script src="config.js"></script>
 </head>
 <body class="booting">
@@ -53,8 +53,11 @@
   </div>
 
   <!-- ⚡ شاشة التشغيل -->
+  <div id="bootFlash" aria-hidden="true"></div>
   <div id="boot" role="status" aria-live="polite">
+    <div class="boot-stars" aria-hidden="true"></div><div class="boot-streak" aria-hidden="true"></div>
     <div class="boot-core">
+      <div class="boot-shock"></div><div class="boot-shock s2"></div>
       <div class="boot-ring"></div><div class="boot-ring r2"></div>
       <svg class="boot-logo"><use href="#logo"/></svg>
     </div>
@@ -149,8 +152,8 @@
   <!-- 🚀 شاشة تشغيل اللعبة -->
   <div class="launch" id="launch" hidden>
     <img id="lImg" alt="" />
-    <div class="launch-fx"></div>
-    <div class="launch-info"><svg class="launch-logo"><use href="#logo"/></svg><b id="lTitle"></b><small id="lSub">جاري التشغيل…</small><div class="launch-bar"><i></i></div></div>
+    <div class="launch-fx"></div><div class="launch-sweep"></div><div class="launch-bars"><i></i><i></i></div>
+    <div class="launch-info"><svg class="launch-logo"><use href="#logo"/></svg><b id="lTitle"></b><span class="launch-line"></span><small id="lSub">جاري التشغيل…</small><div class="launch-bar"><i></i></div></div>
   </div>
 
   <!-- عارض التطبيقات داخل البوابة -->
@@ -288,7 +291,7 @@
     </div>
   </div>
   <script src="gate-extras.js?v=1"></script>
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
   <script src="lib/keep-awake.js?v=3"></script>
   <script src="cast.js?v=4"></script>
   <script src="tvhome.js?v=3"></script>

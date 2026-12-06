@@ -77,31 +77,76 @@
 
   // ---------- 🔊 أصوات الواجهة (مولّدة، بدون ملفات) ----------
   const Sfx = (() => {
-    let ctx = null, master = null;
+    /* 🎼 تصميم الصوت: نغمات ناعمة (sine/triangle) + صدى قاعة + منقّي، بدون ضجيج خشن ولا sawtooth.
+       كل الأصوات على سلّم واحد (D ماجور) عشان تحس إنها من نفس العائلة. */
+    let ctx = null, master = null, verb = null, dry = null;
     const ok = () => prefs.sound === "on";
-    function init() { if (ctx) return; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination); } catch {} }
-    function tone(f, t0, dur, type = "sine", vol = 0.08, f2) {
-      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
+    function impulse(sec, decay) {
+      const r = ctx.sampleRate, n = Math.floor(r * sec), b = ctx.createBuffer(2, n, r);
+      for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
+      return b;
     }
-    function noise(t0, dur, vol, from, to) {
-      const n = ctx.createBufferSource(), buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate), d = buf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; n.buffer = buf;
-      const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 1.2; f.frequency.setValueAtTime(from, t0); f.frequency.exponentialRampToValueAtTime(to, t0 + dur);
-      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      n.connect(f); f.connect(g); g.connect(master); n.start(t0);
+    function init() {
+      if (ctx) return;
+      try {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.connect(ctx.destination);
+        master = ctx.createGain(); master.gain.value = 0.55; master.connect(comp);
+        dry = ctx.createGain(); dry.gain.value = 1; dry.connect(master);
+        const cv = ctx.createConvolver(); cv.buffer = impulse(2.6, 3.2);
+        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 5200;
+        verb = ctx.createGain(); verb.gain.value = 0.5; verb.connect(cv); cv.connect(lp); lp.connect(master);
+      } catch { ctx = null; }
     }
-    const play = (fn) => { if (!ok()) return; init(); if (!ctx) return; if (ctx.state === "suspended") ctx.resume(); fn(ctx.currentTime); };
+    /* نغمة: هجوم ناعم + ذيل طويل، وجزء منها يروح للصدى */
+    function tone(f, t0, dur, { type = "sine", vol = 0.06, f2, att = 0.012, wet = 0.35, cut = 0, det = 0 } = {}) {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.detune.value = det;
+      o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur * 0.8);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      let out = g;
+      if (cut) { const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(cut, t0); lp.frequency.exponentialRampToValueAtTime(cut * 4, t0 + Math.min(dur, 1.4)); g.connect(lp); out = lp; }
+      o.connect(g); out.connect(dry); if (wet) { const w = ctx.createGain(); w.gain.value = wet; out.connect(w); w.connect(verb); }
+      o.start(t0); o.stop(t0 + dur + 0.05);
+    }
+    /* «وووش» ناعم: ضجيج وردي يمر من منقّي lowpass يفتح ويقفل (مو bandpass خشن) */
+    function whoosh(t0, dur, vol, lo, hi) {
+      const n = ctx.createBufferSource(), len = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b0 = 0.997 * b0 + w * 0.03; b1 = 0.985 * b1 + w * 0.032; b2 = 0.95 * b2 + w * 0.048; d[i] = (b0 + b1 + b2) * 1.6; }
+      n.buffer = buf;
+      const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.Q.value = 0.7;
+      f.frequency.setValueAtTime(lo, t0); f.frequency.exponentialRampToValueAtTime(hi, t0 + dur * 0.62); f.frequency.exponentialRampToValueAtTime(lo, t0 + dur);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      n.connect(f); f.connect(g); g.connect(dry); const w = ctx.createGain(); w.gain.value = 0.4; g.connect(w); w.connect(verb); n.start(t0);
+    }
+    /* ضربة عميقة دافية (مثل طبل سينما بعيد) */
+    function thump(t0, vol = 0.32) { tone(92, t0, 1.1, { vol, f2: 38, att: 0.018, wet: 0.25 }); tone(184, t0, 0.25, { type: "triangle", vol: vol * 0.22, f2: 70, att: 0.014, wet: 0.2 }); }
+    const play = (fn) => { if (!ok()) return; init(); if (!ctx) return; if (ctx.state === "suspended") ctx.resume(); fn(ctx.currentTime + 0.02); };
+    const D = [146.8, 220, 293.7, 370, 440, 554.4, 587.3, 659.3, 740, 880, 1108.7, 1174.7, 1480]; // نوتات D ماجور
     return {
       init,
-      move: () => play((t) => tone(1500, t, 0.05, "sine", 0.035, 1700)),
-      select: () => play((t) => { tone(660, t, 0.09, "triangle", 0.06); tone(990, t + 0.05, 0.14, "triangle", 0.05); }),
-      back: () => play((t) => tone(700, t, 0.1, "sine", 0.05, 420)),
-      boot: () => play((t) => { [261.6, 329.6, 392, 523.3, 659.3].forEach((f, i) => tone(f, t + i * 0.09, 1.6 - i * 0.12, "sine", 0.05)); noise(t, 1.2, 0.05, 300, 4000); }),
-      badge: () => play((t) => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, t + i * 0.07, 0.5, "triangle", 0.05)); tone(2349, t + 0.3, 0.7, "sine", 0.025); }),
-      launch: () => play((t) => { noise(t, 0.9, 0.12, 200, 6000); tone(110, t, 0.9, "sawtooth", 0.03, 440); tone(880, t + 0.55, 0.5, "triangle", 0.05, 1320); }),
+      move: () => play((t) => tone(1174.7, t, 0.07, { type: "triangle", vol: 0.04, wet: 0.15 })),
+      select: () => play((t) => { tone(740, t, 0.35, { type: "triangle", vol: 0.09 }); tone(1108.7, t + 0.06, 0.5, { vol: 0.07 }); }),
+      back: () => play((t) => { tone(880, t, 0.22, { vol: 0.07 }); tone(587.3, t + 0.07, 0.35, { vol: 0.07 }); }),
+      /* 🎬 مقدمة البوابة (٣٫٥ ث): نفَس يكبر ← ضربة مع ظهور الشعار ← كورد دافي ← لمعات فوق */
+      boot: () => play((t) => {
+        whoosh(t, 1.0, 0.16, 180, 2600);
+        tone(73.4, t, 1.2, { vol: 0.12, att: 0.9, wet: 0.1 });
+        thump(t + 0.9);
+        [D[0], D[1], D[3], D[5], D[7]].forEach((f, i) => { tone(f, t + 0.9, 3.4, { type: "triangle", vol: 0.05 - i * 0.006, att: 0.35, cut: 500, det: -6, wet: 0.5 }); tone(f, t + 0.9, 3.4, { vol: 0.03, att: 0.4, det: 7, wet: 0.5 }); });
+        [D[9], D[10], D[11], D[12], D[11]].forEach((f, i) => tone(f, t + 1.15 + i * 0.11, 1.4, { vol: 0.022, wet: 0.7 }));
+      }),
+      badge: () => play((t) => { [D[6], D[8], D[9], D[11]].forEach((f, i) => tone(f, t + i * 0.07, 0.7, { type: "triangle", vol: 0.08, wet: 0.5 })); }),
+      /* 🚀 تشغيل لعبة: وووش ناعم يصعد ← ضربة لما يطلع الاسم ← نغمتين */
+      launch: () => play((t) => {
+        whoosh(t, 0.75, 0.2, 220, 3200);
+        thump(t + 0.5, 0.26);
+        tone(D[2], t + 0.5, 1.6, { type: "triangle", vol: 0.05, att: 0.03, cut: 700 }); tone(D[4], t + 0.5, 1.6, { vol: 0.04, att: 0.03 });
+        tone(D[9], t + 0.62, 1.1, { vol: 0.025, wet: 0.7 }); tone(D[11], t + 0.74, 1.1, { vol: 0.02, wet: 0.7 });
+      }),
     };
   })();
+
+  window.PortalSfx = Sfx; // للاختبار
 
   // ---------- 🖼️ مساعدين ----------
   const isImg = (i) => /\.(png|jpe?g|svg|webp|gif)$/i.test(i || "") || /^https?:/.test(i || "");
@@ -329,11 +374,11 @@
     Sfx.launch(); $("#newsToast").hidden = true;
     if (a.open === "tab") { window.open(a.url, "_blank", "noopener"); return; }
     // شاشة التشغيل السينمائية
-    const L = $("#launch"); $("#lImg").src = coverOf(a) || ""; $("#lImg").hidden = !coverOf(a); $("#lTitle").textContent = a.name; $("#lSub").textContent = "جاري التشغيل…";
+    const L = $("#launch"); $("#lImg").src = coverOf(a) || ""; $("#lImg").hidden = !coverOf(a); $("#lTitle").textContent = a.name; $("#lSub").textContent = a.tagline || "جاري التشغيل…";
     L.style.background = `radial-gradient(circle at 50% 40%, ${accOf(a)}, #000 70%)`;
     L.classList.remove("out"); L.hidden = false;
     const t0 = Date.now(); let done = false;
-    const finish = () => { if (done) return; done = true; const wait = Math.max(0, 1100 - (Date.now() - t0)); setTimeout(() => { L.classList.add("out"); setTimeout(() => { L.hidden = true; }, 650); }, wait); };
+    const finish = () => { if (done) return; done = true; const wait = Math.max(0, 1700 - (Date.now() - t0)); setTimeout(() => { L.classList.add("out"); setTimeout(() => { L.hidden = true; }, 650); }, wait); };
     const fr = $("#frame"); const onl = () => { fr.removeEventListener("load", onl); finish(); }; fr.addEventListener("load", onl); setTimeout(finish, 5000);
     $("#viewerTitle").textContent = a.name;
     setTimeout(() => {
@@ -457,12 +502,19 @@
     $("#bootName").textContent = B.name; $("#bootEn").textContent = B.en || "";
     const booted = (() => { try { return sessionStorage.getItem("portal:booted"); } catch { return null; } })();
     const mode = prefs.intro === "off" ? "off" : booted || prefs.intro === "short" ? "short" : "full";
-    const enter = () => {
-      if (document.body.classList.contains("entered")) return;
+    let entering = false;
+    const enter = (gesture) => {
+      if (entering || document.body.classList.contains("entered")) return; entering = true;
       try { sessionStorage.setItem("portal:booted", "1"); } catch {}
-      Sfx.init(); Sfx.boot();
-      $("#boot").classList.add("out"); document.body.classList.remove("booting"); document.body.classList.add("entered");
-      setTimeout(() => { $("#boot").hidden = true; showToast(); GX("event", "entered"); }, 800);
+      const bt = $("#boot"), out = () => {
+        bt.classList.add("out"); document.body.classList.remove("booting"); document.body.classList.add("entered");
+        setTimeout(() => { bt.hidden = true; $("#bootFlash").classList.remove("on"); showToast(); GX("event", "entered"); }, 800);
+      };
+      if (mode !== "full" || !gesture) return out();
+      /* 🎬 لحظة الدخول: ٠٫٩ث شحن (مع نفَس الصوت) ← وميض + موجة مع الضربة ← الواجهة */
+      Sfx.init(); Sfx.boot(); bt.classList.add("charge");
+      setTimeout(() => { bt.classList.add("hit"); $("#bootFlash").classList.add("on"); if (navigator.vibrate) try { navigator.vibrate(30); } catch {} }, 880);
+      setTimeout(out, 1050);
     };
     if (mode === "off") { $("#boot").hidden = true; document.body.classList.remove("booting"); document.body.classList.add("entered"); showToast(); GX("event", "entered"); return; }
     // تحميل حقيقي: الخطوط + صور الأغلفة
@@ -477,15 +529,15 @@
       if (shown < 1) return requestAnimationFrame(step);
       if (mode === "short") return setTimeout(enter, 150);
       const pb = $("#bootPress"); pb.hidden = false; pb.focus();
-      setTimeout(enter, 6000); // ما ضغط؟ ندخل لحالنا
+      setTimeout(() => enter(false), 6000); // ما ضغط؟ ندخل لحالنا
     };
     urls.forEach((u) => { const im = new Image(); im.onload = im.onerror = () => done++; im.src = u; });
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => done++);
     setTimeout(() => { done = total; }, 6000); // ما نعلق لو النت بطيء
     requestAnimationFrame(step);
-    $("#bootPress").onclick = enter;
-    $("#boot").addEventListener("pointerdown", () => { if (!$("#bootPress").hidden) enter(); });
-    addEventListener("keydown", (e) => { if (!$("#bootPress").hidden && (e.key === "Enter" || e.key === " ")) enter(); });
+    $("#bootPress").onclick = () => enter(true);
+    $("#boot").addEventListener("pointerdown", () => { if (!$("#bootPress").hidden) enter(true); });
+    addEventListener("keydown", (e) => { if (!$("#bootPress").hidden && (e.key === "Enter" || e.key === " ")) enter(true); });
   }
 
   // ---------- واجهة لـ auth.js ----------

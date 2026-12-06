@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { textSprite } from './fx.js';
 import { w13 } from './valley.js';
+import { dojo } from './dojo.js';
 const V = THREE.Vector3;
 const zone = (x, z, w, d, y, pad = 1) => ({ x0: x - w / 2 + pad, x1: x + w / 2 - pad, z0: z - d / 2 + pad, z1: z + d / 2 - pad, y });
 
@@ -53,6 +54,7 @@ export function hub(K, L, S) {
   [[-4, -10.8], [4, -10.8], [-11, -2], [11, 3.5]].forEach(([x, z]) => K.brazier({ x, y: 0, z, light: x === -4 }));
   [[-3.6, 7.5], [3.6, 7.5]].forEach(([x, z]) => K.column({ x, y: 0, z, h: 4.2 }));
   K.mountains({ color: 0x8fa3c4, y: -60, hmin: 90, hmax: 190 }); K.clouds({ y: -26, n: 60 }); K.floaters({ center: new V(0, 0, 0), r: 140, color: 0x8a8097 });
+  K.portal({ x: -5.6, y: 0, z: 4.6, rot: Math.PI / 4, to: 'dojo', label: '🎓 ساحة التدريب', color: 0x34d399 }); // تعلّم اللعب (شوف ← سوّها)
   L.npcDef = { x: 3.2, y: 0, z: -4.5, yaw: -2.5 };
   K.trigger({ x: 0, z: -7, r: 3, text: S.done.w6 ? 'بطل العوالم الستة! 🏆 ارجع لأي عالم تجمع الشظايا الناقصة، وكل شظية تقرّبك لترقية.' : S.done.w3 ? '🌟 انفتحت منصة البوابات الثانية وراك (للخلف): الأعماق ← القلعة ← البركان!' : S.done.w3 ? 'خلّصت العوالم الثلاثة! 🏆 تقدر ترجع لأي عالم تجمع الشظايا الناقصة — وعوالم جديدة جاية.' : S.done.w2 ? 'البوابة الذهبية يمين انفتحت: حصن الرمال 🏜️ — فيه حركة جديدة: التأرجح على الأعمدة!' : S.done.w2 ? 'خلّصت العالمين! 🏆 عوالم جديدة قادمة… تقدر ترجع لأي عالم تجمع الشظايا الناقصة.' : S.done.w1 ? 'رجعت بطل! 🌟 البوابة البنفسجية (يسار) انفتحت: الجزر السماوية.' : 'هلا! 👋 قدّامك البوابة الذهبية — بس أول جرّب الحركات: يسارك جدار مضيء تركض عليه، ويمينك صخرة تتسلقها.' });
   K.trigger({ x: -8.4, z: -6.5, r: 2.6, text: '🧱 اركض بمحاذاة الجدار المضيء واقفز — بتركض عليه! (وأنت عليه اضغط قفز عشان تنط بعيد)' });
@@ -1136,4 +1138,4 @@ export function w12(K, L, S) {
   return cfg;
 }
 
-export const WORLDS = { hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };
+export const WORLDS = { dojo, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };
