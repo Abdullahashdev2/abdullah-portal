@@ -37,6 +37,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "trailers-506",
+      date: "2026-12-07",
+      title: "🎬 فيديو تعريفي لكل لعبة",
+      items: [
+        "🎬 كل لعبة صار لها فيديو قصير مصوّر من داخلها: وقّف على لعبة ثانيتين ونص والصورة تتحرّك",
+        "📄 بصفحة اللعبة الفيديو يشتغل فوق، وزر «🎬 الفيديو» يكبّره",
+        "🌌 عالم العوالم، 🚗 رحّال، ✏️ رسمات علي، 🧠 الذاكرة — كلها لها فيديو",
+      ],
+    },
+    {
       id: "vtrain-119",
       date: "2026-12-06",
       app: "ninja-worlds",
@@ -1265,6 +1275,7 @@ window.PORTAL = {
   apps: [
     {
       id: "ali-draws",
+      trailer: "assets/trailers/ali-draws.mp4", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
       cast: { menu: true },
       name: "رسمات علي",
       description: "رسمات علي تطلع من الورقة وتصير شخصيات حيّة ثلاثية الأبعاد ✏️✨",
@@ -1279,6 +1290,7 @@ window.PORTAL = {
     },
     {
       id: "ninja-worlds",
+      trailer: "assets/trailers/ninja-worlds.mp4", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
       name: "عالم العوالم",
       description: "عوالم كثيرة بلعبة وحدة: النينجا البطل، سفينة العاصفة وجانبها المظلم، ميدان الساموراي… والطقس بيدك 🌌",
       icon: "🌌",
@@ -1295,6 +1307,7 @@ window.PORTAL = {
     },
     {
       id: "saeq-albatal",
+      trailer: "assets/trailers/saeq-albatal.mp4", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
       // 📺 يد التحكم من الجوال: العصا = الأسهم (يمين/يسار تغيير المسار)
       cast: { stick: "arrows", buttons: [{ id: "brake", label: "🛑 فرامل", key: "ArrowDown" }, { id: "horn", label: "📯 بوري", key: "h" }] },
       name: "رحّال",
@@ -1317,6 +1330,7 @@ window.PORTAL = {
     },
     {
       id: "memory-game",
+      trailer: "assets/trailers/memory-game.mp4", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
       cast: { menu: true }, // 📺 بالجوال: العصا تتنقّل بين البطاقات و«اختيار» يقلبها
       name: "لعبة الذاكرة",
       description: "اقلب البطاقات وطابق الأزواج — تقوّي الذاكرة وممتعة للصغار والكبار",

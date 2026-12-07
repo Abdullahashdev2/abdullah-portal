@@ -427,3 +427,18 @@ select.text-input option { background: #141731; color: #fff; }
 .badge-toast .toast-icon { font-size: 20px; }
 @media (max-width: 560px) { .me-stats { grid-template-columns: repeat(2, 1fr); } .me-ring { width: 76px; height: 76px; } .me-ring b { font-size: 26px; } }
 @media (max-width: 420px) { #searchBtn, #lbBtn { display: none !important; } .brand b { font-size: 14px; } .brand-logo { width: 30px; height: 30px; } }
+
+/* 🎬 الفيديو التعريفي */
+video.trailer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s var(--ease); pointer-events: none; }
+video.trailer.on { opacity: 1; }
+.hero-art video.trailer { z-index: 0; }
+.hero-art .hero-art-fx, .detail-banner .detail-fx { z-index: 1; }
+.detail-banner video.trailer { z-index: 0; }
+.detail-banner .d-back { z-index: 2; }
+.tr-modal { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) 12px; background: rgba(3, 4, 8, .88); backdrop-filter: blur(8px); animation: trIn .3s var(--ease); }
+.tr-modal[hidden] { display: none; }
+.tr-box { position: relative; width: min(100%, calc((100vh - 40px) * 16 / 9), 1280px); }
+.tr-box video { display: block; width: 100%; aspect-ratio: 16/9; border-radius: 16px; background: #000; box-shadow: 0 30px 80px -10px rgba(0, 0, 0, .9), 0 0 0 1px var(--line2); }
+.tr-x { position: absolute; top: 10px; right: 10px; width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line2); background: rgba(5, 6, 11, .6); color: #fff; font-size: 18px; backdrop-filter: blur(8px); }
+@keyframes trIn { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { video.trailer { transition: none; } }

@@ -211,6 +211,7 @@
     const nn = GX("countFor", a.id); if (nn) chip("📝", AR(nn) + " ملاحظة مفتوحة");
     $("#favBtn").classList.toggle("on", favs.has(a.id));
     setBackdrop(a);
+    if (heroTrailer.cur !== a) { heroTrailer.cur = a; heroTrailer(a); }
   }
   function ago(t) { const m = Math.round((Date.now() - t) / 60000); return m < 2 ? "الحين" : m < 60 ? "قبل " + AR(m) + " د" : m < 1440 ? "قبل " + AR(Math.round(m / 60)) + " س" : "قبل " + AR(Math.round(m / 1440)) + " يوم"; }
 
@@ -313,6 +314,40 @@
     });
   }
 
+  // ---------- 🎬 الفيديو التعريفي (١٥ ثانية من داخل اللعبة) ----------
+  // يشتغل بدون صوت: بالبطل بعد ما توقف على لعبة شوي، وبصفحة اللعبة على طول، وزر «🎬 الفيديو» يكبّره.
+  // ما يشتغل تلقائي لو الجهاز طالب «حركة أقل» أو «توفير البيانات».
+  const trAuto = () => { try { return !matchMedia("(prefers-reduced-motion: reduce)").matches && !(navigator.connection && navigator.connection.saveData); } catch { return true; } };
+  function trStop(host) { const v = host.querySelector("video.trailer"); if (!v) return; v.classList.remove("on"); v.pause(); setTimeout(() => v.remove(), 450); }
+  function trPlay(host, a) {
+    trStop(host); if (!a.trailer) return;
+    const v = document.createElement("video"); v.className = "trailer";
+    Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, preload: "auto", src: a.trailer });
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true");
+    v.addEventListener("playing", () => v.classList.add("on"), { once: true });
+    v.addEventListener("error", () => v.remove(), { once: true });
+    host.insertBefore(v, host.querySelector("img").nextSibling);
+    const pr = v.play(); if (pr && pr.catch) pr.catch(() => {});
+  }
+  let heroTrT = 0;
+  function heroTrailer(a) {
+    clearTimeout(heroTrT); trStop($("#heroArt"));
+    if (!a || !a.trailer || !trAuto()) return;
+    heroTrT = setTimeout(() => { if ($("#viewer").hidden && $("#detail").hidden && !document.hidden && RAIL[sel] === a) trPlay($("#heroArt"), a); }, 2600);
+  }
+  function openTrailer(a) {
+    if (!a || !a.trailer) return;
+    const m = $("#trModal"), v = $("#trVid"); trStop($(".detail-banner"));
+    v.src = a.trailer; v.poster = a.trailer.replace(/\.mp4$/, ".webp"); m.hidden = false; Sfx.select();
+    const pr = v.play(); if (pr && pr.catch) pr.catch(() => {});
+    history.pushState({ trailer: true }, "");
+  }
+  function closeTrailer() { const m = $("#trModal"), v = $("#trVid"); if (m.hidden) return false; v.pause(); v.removeAttribute("src"); v.load(); m.hidden = true; if (detailApp && trAuto()) trPlay($(".detail-banner"), detailApp); return true; }
+  $("#trX").onclick = () => history.back();
+  $("#trModal").addEventListener("click", (e) => { if (e.target.id === "trModal") history.back(); });
+  $("#dWatch").onclick = () => detailApp && openTrailer(detailApp);
+  document.addEventListener("visibilitychange", () => document.querySelectorAll("video.trailer").forEach((v) => (document.hidden ? v.pause() : v.play().catch(() => {}))));
+
   // ---------- 📄 صفحة اللعبة ----------
   let detailApp = null;
   function openDetail(a, tab) {
@@ -326,6 +361,9 @@
     $("#dFav").classList.toggle("on", favs.has(a.id));
     $("#dLb").hidden = !a.leaderboard || $("#lbBtn").hidden;
     $("#dMap").hidden = !a.roadmap;
+    $("#dWatch").hidden = !a.trailer;
+    clearTimeout(heroTrT); trStop($("#heroArt")); heroTrailer.cur = null;
+    if (a.trailer && trAuto()) setTimeout(() => detailApp === a && trPlay($(".detail-banner"), a), 450); else trStop($(".detail-banner"));
     // نظرة عامة
     const over = $("#dOver"); over.innerHTML = "";
     const p = document.createElement("p"); p.className = "hero-desc"; p.textContent = a.description || ""; over.appendChild(p);
@@ -358,7 +396,7 @@
     document.querySelectorAll(".detail .tab").forEach((x) => (x.hidden = x.dataset.tab !== t));
   }
   document.querySelectorAll("#dTabs button").forEach((b) => (b.onclick = () => { Sfx.move(); setTab(b.dataset.tab); if (b.dataset.tab === "log" && detailApp) { markSeen(NEWS.filter((n) => n.app === detailApp.id).map((n) => n.id)); renderNewsState(); renderRail(); renderGrid(); } }));
-  function closeDetail() { $("#detail").hidden = true; detailApp = null; GX("closeDetail"); paintHero(true); }
+  function closeDetail() { trStop($(".detail-banner")); $("#detail").hidden = true; detailApp = null; GX("closeDetail"); paintHero(true); }
   $("#dBack").onclick = () => { Sfx.back(); history.back(); };
   $("#dPlay").onclick = () => detailApp && launch(detailApp);
   $("#dFav").onclick = () => detailApp && toggleFav(detailApp);
@@ -372,6 +410,7 @@
     if (!quiet && APPS.includes(a)) GX("event", "launch", a);
     if (!quiet && APPS.includes(a)) { recent = [{ id: a.id, t: Date.now() }, ...recent.filter((x) => x.id !== a.id)].slice(0, 8); store.set("recent", recent); }
     Sfx.launch(); $("#newsToast").hidden = true;
+    clearTimeout(heroTrT); document.querySelectorAll("video.trailer").forEach((v) => v.pause());
     if (a.open === "tab") { window.open(a.url, "_blank", "noopener"); return; }
     // شاشة التشغيل السينمائية
     const L = $("#launch"); $("#lImg").src = coverOf(a) || ""; $("#lImg").hidden = !coverOf(a); $("#lTitle").textContent = a.name; $("#lSub").textContent = a.tagline || "جاري التشغيل…";
@@ -394,12 +433,12 @@
     try { $("#frame").contentWindow.location.replace("about:blank"); } catch { $("#frame").src = "about:blank"; }
     window.PortalCast && window.PortalCast.clearApp();
     document.body.style.overflow = ""; Sfx.back();
-    sel = 0; renderRail(); paintHero(true);
+    sel = 0; heroTrailer.cur = null; renderRail(); paintHero(true);
   }
   window.PortalLaunch = (a) => launch(a);
   window.PortalViewerOpen = () => !$("#viewer").hidden;
   $("#closeViewer").onclick = () => history.back();
-  window.addEventListener("popstate", () => { if (!$("#viewer").hidden) closeViewer(); else if (!$("#detail").hidden) closeDetail(); });
+  window.addEventListener("popstate", () => { if (closeTrailer()) return; if (!$("#viewer").hidden) closeViewer(); else if (!$("#detail").hidden) closeDetail(); });
   $("#fullViewer").onclick = () => $("#viewer").requestFullscreen?.();
   $("#playBtn").onclick = () => RAIL[sel] && launch(RAIL[sel]);
   $("#infoBtn").onclick = () => { Sfx.select(); RAIL[sel] && openDetail(RAIL[sel]); };
@@ -458,6 +497,7 @@
   const busy = () => !$("#viewer").hidden || document.body.classList.contains("tvmode") || document.body.classList.contains("booting");
   const typing = () => { const t = document.activeElement; return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA"); };
   function back() {
+    if (!$("#trModal").hidden) { Sfx.back(); history.back(); return; }
     if (document.querySelector(".sheet.open")) { closeSheets(); Sfx.back(); return; }
     if (!$("#detail").hidden) { Sfx.back(); history.back(); }
   }
@@ -465,6 +505,7 @@
     if (busy()) return;
     if (e.key === "Escape") { back(); return; }
     if (typing() || document.querySelector(".sheet.open")) return;
+    if (!$("#trModal").hidden) return;
     if (!$("#detail").hidden) { if (e.key === "Enter" && detailApp) { e.preventDefault(); launch(detailApp); } return; }
     if (e.key === "ArrowLeft") { e.preventDefault(); focusTile(sel + 1); }
     else if (e.key === "ArrowRight") { e.preventDefault(); focusTile(sel - 1); }
@@ -482,7 +523,8 @@
     const now = { L: btn(14) || ax < -0.6, R: btn(15) || ax > 0.6, A: btn(0), B: btn(1), Y: btn(3) };
     const edge = (k) => now[k] && !padPrev[k];
     const repeat = (k) => now[k] && t - padT > 260;
-    if (!$("#detail").hidden) { if (edge("A") && detailApp) launch(detailApp); if (edge("B")) back(); }
+    if (!$("#trModal").hidden) { if (edge("B") || edge("A")) back(); }
+    else if (!$("#detail").hidden) { if (edge("A") && detailApp) launch(detailApp); if (edge("B")) back(); }
     else if (document.querySelector(".sheet.open")) { if (edge("B")) back(); }
     else {
       if (edge("L") || (repeat("L") && padPrev.L)) { focusTile(sel + 1); padT = t; }
