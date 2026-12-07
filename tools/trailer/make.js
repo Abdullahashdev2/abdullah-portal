@@ -70,12 +70,15 @@ async function main() {
       if (S.initScript) await ctx.addInitScript(S.initScript);
       if (sh.initScript) await ctx.addInitScript(sh.initScript, sh.initArg);
       const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+      // clockFirst: الوقت مزيّف من أول ما تفتح الصفحة (لألعاب تحسب الخطوة من وقت قديم وتطلع سالبة)
+      if (sh.clockFirst) await p.clock.install();
+      const wait = sh.clockFirst ? (ms) => p.clock.runFor(ms) : (ms) => p.waitForTimeout(ms);
       await p.goto(base + (sh.url || S.url), { waitUntil: 'load' });
-      if (sh.init) await sh.init(p, base);
+      if (sh.init) await sh.init(p, wait);
       const hide = [S.hide, sh.hide].filter(Boolean).join('\n'); if (hide) await p.addStyleTag({ content: hide });
       await capCaption(p, sh.cap || '', S.acc || '#8b5cf6');
       await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(200);
-      await p.clock.install(); // ⏱️ من هنا الوقت بيدنا
+      if (!sh.clockFirst) await p.clock.install(); // ⏱️ من هنا الوقت بيدنا
       if (sh.warm) await p.clock.runFor(sh.warm * 1000);
       const dir = path.join(tmp, 'shot' + k); fs.mkdirSync(dir);
       const n = Math.round(sh.dur * fps);
