@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trailer card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Changa:wght@500;700;800&display=block" rel="stylesheet">
+<style>
+  /* 🎬 بطاقة البداية والنهاية للفيديو التعريفي — تتحرك بـ setT(t) عشان كل فريم ثابت */
+  html, body { margin: 0; height: 100%; overflow: clip; background: #05060b; overflow: hidden; font-family: "Changa", system-ui, sans-serif; color: #fff; }
+  #bg { position: fixed; inset: 0; background-size: cover; background-position: center; filter: blur(14px) saturate(1.2) brightness(.45); transform: scale(1.15); }
+  #glow { position: absolute; inset: 0; background: radial-gradient(60% 70% at 50% 55%, var(--acc), transparent 70%); opacity: .35; mix-blend-mode: screen; }
+  #vig { position: absolute; inset: 0; background: radial-gradient(80% 80% at 50% 50%, transparent 40%, rgba(0,0,0,.75)); }
+  #box { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 6px; }
+  #ico { font-size: 64px; line-height: 1; filter: drop-shadow(0 6px 20px rgba(0,0,0,.6)); }
+  #name { font-size: 74px; font-weight: 800; line-height: 1.05; letter-spacing: .5px; text-shadow: 0 8px 40px rgba(0,0,0,.7); }
+  #line { height: 4px; width: 260px; margin: 6px auto 2px; border-radius: 4px; background: linear-gradient(90deg, transparent, var(--acc), #fff, var(--acc), transparent); }
+  #tag { font-size: 26px; font-weight: 500; color: #dfe3ff; text-shadow: 0 4px 20px rgba(0,0,0,.8); }
+  #cta { margin: 16px auto 0; padding: 10px 30px; border-radius: 999px; font-size: 26px; font-weight: 700; background: #fff; color: #0b0d18; box-shadow: 0 0 0 6px color-mix(in srgb, var(--acc) 45%, transparent), 0 16px 40px rgba(0,0,0,.5); }
+  #brand { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; font-size: 15px; letter-spacing: .4em; color: rgba(255,255,255,.55); direction: ltr; }
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="glow"></div><div id="vig"></div>
+<div id="box"><div id="ico"></div><div id="name"></div><div id="line"></div><div id="tag"></div><div id="cta" hidden>▶ العب الحين</div></div>
+<div id="brand">ABDULLAH · PORTAL</div>
+<script>
+  const q = new URLSearchParams(location.search), $ = (s) => document.querySelector(s);
+  const outro = q.get('mode') === 'outro';
+  document.documentElement.style.setProperty('--acc', q.get('acc') || '#8b5cf6');
+  $('#bg').style.backgroundImage = q.get('bg') ? `url("${q.get('bg')}")` : 'none';
+  $('#ico').textContent = q.get('ico') || ''; $('#name').textContent = q.get('name') || ''; $('#tag').textContent = q.get('tag') || '';
+  $('#cta').hidden = !outro;
+  const cl = (v) => Math.max(0, Math.min(1, v)), ease = (v) => 1 - Math.pow(1 - cl(v), 3);
+  const set = (el, k, dy, blur) => { el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * dy}px) scale(${0.94 + 0.06 * k})`; el.style.filter = blur ? `blur(${(1 - k) * blur}px)` : ''; };
+  window.setT = (t) => {
+    set($('#ico'), ease(t / 0.45), 30);
+    set($('#name'), ease((t - 0.15) / 0.55), 24, 18);
+    const L = ease((t - 0.45) / 0.5); $('#line').style.opacity = L; $('#line').style.width = 40 + 220 * L + 'px';
+    set($('#tag'), ease((t - 0.6) / 0.5), 16);
+    if (outro) { const c = ease((t - 0.8) / 0.45); set($('#cta'), c, 20); $('#cta').style.transform += ` scale(${1 + 0.04 * Math.sin(t * 6) * c})`; }
+    $('#bg').style.transform = `scale(${1.15 + t * 0.03})`;
+    $('#glow').style.opacity = 0.25 + 0.15 * Math.sin(t * 2.2);
+  };
+  setT(0);
+</script>
+</body>
+</html>
