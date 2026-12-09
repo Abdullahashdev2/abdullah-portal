@@ -21,6 +21,8 @@ module.exports = {
   hide: 'body > :not(#gl):not(#__trcap):not(#__trvig){display:none!important}',
   shots: [
     { cap: '١٣ عالم… من بوابة وحدة', dur: 2.6, init: W('hub'), frame: orbit(0.014) },
+    // 🕳️ العالم المخفي: الطيحة الكبيرة من فتحة الساحة (المشهد يبدأ مع أول فريم مصوّر عشان الوقت يكون بيدنا)
+    { cap: 'وتحت الساحة… عالم مخفي 🕳️', dur: 3.9, init: W('hub'), frame: async (p, t, i) => { if (i === 0) await p.evaluate(() => __G.load('w14', 'hub')); } },
     { cap: 'اقفز فوق الحمم', dur: 2.5, init: W('w6'), frame: async (p, t, i) => { await orbit(-0.01)(p); await tap('Space', 0.8, 0.1)(p, t, i); } },
     { cap: 'تسلّل بين الحراس', dur: 2.5, init: W('w7', hold('KeyW')), frame: orbit(0.004) },
     { cap: 'مدينة النيون بالليل', dur: 2.4, init: W('w8'), frame: orbit(-0.008) },

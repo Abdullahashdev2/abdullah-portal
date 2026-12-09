@@ -35,8 +35,9 @@ const FPS = (process.env.NW_FPS || '20,60,120').split(',').map(Number);
     const c = await clock(4000);
     // ٢) سرعة الجري: نمشي قدّام ٣ث ونقيس آخر ٢ث
     const run = await p.evaluate(async () => {
-      // الساحة فيها كريستالة بالنص: نركض على خط مفتوح داخل حلقة البوابات (z=6 من x=-9 لين +9)
-      __G.tp(-9, 0, 6, Math.PI / 2);
+      // الساحة فيها كريستالة بالنص: نركض على خط مفتوح داخل حلقة البوابات (z=6 من x=-9 لين +9).
+      // my=-1 = عكس اتجاه الكاميرا، فالكاميرا تطالع ‎-x‎ عشان نركض لـ ‎+x‎ (ما نطيح من حافة الساحة)
+      __G.tp(-9, 0, 6, -Math.PI / 2);
       const P = __G.player; __G.virt({ mx: 0, my: -1 }); await new Promise((r) => setTimeout(r, 1000)); // my=-1 = قدّام (العصا لفوق)
       const x0 = P.pos.x, z0 = P.pos.z, t0 = performance.now(); await new Promise((r) => setTimeout(r, 2000));
       const d = Math.hypot(P.pos.x - x0, P.pos.z - z0), s = (performance.now() - t0) / 1000; __G.virt(null); return d / s;

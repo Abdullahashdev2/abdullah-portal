@@ -37,6 +37,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "tunnels-121",
+      date: "2026-12-09",
+      app: "ninja-worlds",
+      title: "🕳️ عالم العوالم 12.1: فيه عالم مخفي… دوّره!",
+      items: [
+        "🌬️ بالساحة فيه مكان يطلع منه هوا بارد ونور أزرق… لقيته؟",
+        "🎬 لو لقيته: طيحة كرتونية بالنفق — لفّ، صفير، و«بووووم!»",
+        "🔔 جسر من نور يختفي، 🍄 فطر يرميك لفوق، 🪨 صخور تطيح من السقف",
+        "🪨 لغز جديد: «حجارة الصدى» — وفيه حجر فخ!",
+      ],
+    },
+    {
       id: "onegate-120",
       date: "2026-12-09",
       app: "ninja-worlds",
@@ -1310,7 +1322,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "12.0",
+      version: "12.1",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

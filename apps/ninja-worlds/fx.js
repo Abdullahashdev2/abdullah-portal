@@ -16,6 +16,7 @@ const SURF = {
   sand: { c: [200, 164, 116], mortar: [112, 90, 66], bricks: [4, 2], moss: [96, 120, 60], mossAmt: 0.25 },
   dark: { c: [108, 114, 134], mortar: [52, 54, 66], bricks: [4, 2], moss: [72, 104, 86], mossAmt: 0.18 },
   rock: { c: [124, 108, 96], rock: true, moss: [88, 116, 62], mossAmt: 0.4 },
+  cave: { c: [84, 80, 96], rock: true, moss: [40, 150, 160], mossAmt: 0.32 },
   marble: { c: [220, 220, 234], tiles: 2, vein: [150, 138, 196] },
   gold: { c: [186, 146, 76], tiles: 4, vein: [246, 210, 120] },
   wood: { c: [120, 78, 44], wood: true },
@@ -177,6 +178,7 @@ const MUSIC = {
   w5: { bpm: 78, chords: [[45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 58], [40, 47, 52, 56]], scale: [57, 59, 60, 64, 65, 69], arp: 0.35, lead: 0.2, drum: true },
   w6: { bpm: 118, chords: [[40, 47, 52, 55], [41, 48, 53, 56], [43, 50, 55, 58], [38, 45, 50, 53]], scale: [52, 53, 55, 58, 59, 62, 64], arp: 0.95, lead: 0.5, drum: true },
   w7: { bpm: 86, chords: [[45, 52, 57, 60], [44, 51, 56, 59], [41, 48, 53, 57], [43, 50, 55, 58]], scale: [57, 59, 60, 62, 64, 65, 68], arp: 0.45, lead: 0.12, drum: true },
+  w14: { bpm: 70, chords: [[38, 45, 50, 53, 57], [41, 48, 53, 56], [36, 43, 48, 52, 55], [40, 47, 52, 55]], scale: [62, 64, 65, 69, 71, 74], arp: 0.4, lead: 0.18, drum: true },
   w2: { bpm: 84, chords: [[52, 59, 64, 67], [48, 55, 60, 64], [55, 62, 67, 71], [50, 57, 62, 66]], scale: [64, 66, 67, 71, 74, 76, 79], arp: 0.7, lead: 0.3, drum: true },
 };
 const SFX_FILES = ["bell0", "bell1", "bell2", "bell3", "bell4", "belt_handle_1", "chop", "cloth1", "cloth2", "cloth3", "cloth4", "cloth_belt", "creak1", "creak2", "creak3", "dg_pep_sound_2", "dg_phase_jump_2", "dg_power_up_11", "dg_power_up_3", "dg_power_up_7", "dg_three_tone_1", "dg_tone_1", "dg_zap_two_tone", "door_c1", "door_c2", "door_c3", "door_o1", "door_o2", "door_o3", "drop_leather", "handle_coins", "handle_coins_2", "metal_click", "metal_h0", "metal_h1", "metal_h2", "metal_h3", "metal_h4", "metal_l0", "metal_l1", "metal_l2", "metal_l3", "metal_l4", "metal_latch", "metal_m0", "metal_m1", "metal_m2", "metal_m3", "metal_m4", "metal_pot_1", "mine0", "mine1", "mine2", "mine3", "mine4", "nf_big_kill", "nf_coin", "nf_confirm", "nf_dash", "nf_gem", "nf_hurt", "nf_kill", "nf_land", "nf_level_up", "punch_h0", "punch_h1", "punch_h2", "punch_h3", "punch_m0", "punch_m1", "punch_m2", "punch_m3", "sf_computer_noise_000", "sf_computer_noise_002", "sf_door_close_000", "sf_door_open_000", "sf_engine_circular_000", "sf_explosion_crunch_000", "sf_force_field_000", "sf_force_field_002", "sf_laser_small_000", "sf_low_frequency_explosion_000", "sf_space_engine_low_000", "sf_thruster_fire_000", "sf_thruster_fire_002", "soft_h0", "soft_h1", "soft_h2", "soft_h3", "soft_h4", "st_conc0", "st_conc1", "st_conc2", "st_conc3", "st_conc4", "st_grass0", "st_grass1", "st_grass2", "st_grass3", "st_grass4", "st_metal0", "st_metal1", "st_metal2", "st_metal3", "st_metal4", "st_snow0", "st_snow1", "st_snow2", "st_snow3", "st_snow4", "st_wood0", "st_wood1", "st_wood2", "st_wood3", "st_wood4", "swish0", "swish1", "swish2", "swish3", "swish4", "vo_call_for_backup", "vo_congratulations", "vo_cover_me", "vo_get_down", "vo_go", "vo_go_go_go", "vo_hold", "vo_look_out", "vo_medic", "vo_mission_completed", "vo_objective_achieved", "vo_power_up", "vo_ready", "vo_reloading", "vo_sniper", "vo_suppressing_fire", "vo_target_engaged", "vo_watch_my_back", "wood_h0", "wood_h1", "wood_h2", "wood_h3", "wood_h4"];
@@ -263,6 +265,7 @@ export class Sound {
       case 'night': wind(0.12); { const c1 = osc('sine', 4200, 0.004); lfo(c1.gg.gain, 7, 0.004); const c2 = osc('sine', 3800, 0.003); lfo(c2.gg.gain, 5.3, 0.003); } break; // صراصير خفيفة
       case 'dive': { const a1 = noise('lowpass', 220, 0.6, 0.45); lfo(a1.gg.gain, 0.07, 0.15); const b1 = noise('bandpass', 700, 0.8, 0.05); lfo(b1.gg.gain, 0.3, 0.04); } break;
       case 'fire': wind(0.3); noise('highpass', 2500, 0.5, 0.06); { const r = noise('lowpass', 90, 1, 0.35); lfo(r.gg.gain, 0.2, 0.15); } break;
+      case 'cave': { const r = noise('lowpass', 110, 1, 0.3); lfo(r.gg.gain, 0.05, 0.12); const h = noise('bandpass', 420, 6, 0.07); lfo(h.f.frequency, 0.07, 140); lfo(h.gg.gain, 0.11, 0.05); osc('sine', 49, 0.025); } break; // كهف: هدير بعيد + صفير هوا بالأنفاق
       case 'scary': osc('sine', 55, 0.06); osc('sine', 58.3, 0.05); wind(0.25); break;
       case 'city': noise('lowpass', 140, 1, 0.45); osc('sine', 52, 0.03); noise('bandpass', 900, 0.4, 0.05); wind(0.12); break; // زحمة بعيدة
       default: wind(0.2);
