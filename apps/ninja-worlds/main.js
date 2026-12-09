@@ -573,10 +573,11 @@ function drawLoaderArt(id) {
   }
 }
 let loading = false;
+let mpPortal = null; // 🚪 البوابة اللي مفتوح اختيارها الحين
 function goWorld(id, from, viaNet) {
   if (net.role === 'guest' && net.on && !viaNet) { say('👥 صاحب العالم هو اللي يختار العالم — انتظر لين يتنقّل'); return; }
-  if (id === 'w13' && from !== 'vtrain' && !viaNet && !net.on && !(() => { try { return localStorage.getItem('nw_vtrain'); } catch (e) { return 1; } })()) { id = 'vtrain'; setTimeout(() => say('🌸 أول مرة بالوادي؟ نبدأ بـ«تدريب البقاء» (تقدر تتخطّاه)'), 1800); } /* 🎓 أول مرة: تدريب قبل المباراة */
   if (loading) return; loading = true;
+  if (mpPortal || $('#modePick').classList.contains('on')) { $('#modePick').classList.remove('on'); mpPortal = null; paused = false; holdAudio(false); }
   const L = $('#loader'), m = WMETA[id] || WMETA.hub, name = WORLD_NAMES[id] || '';
   L.classList.remove('boot', 'out'); drawLoaderArt(id);
   $('#ldSub').textContent = m.sub; $('#ldTitle').textContent = name; $('#ldTease').textContent = m.tease; $('#ldTip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
@@ -601,11 +602,11 @@ function fadeTo(fn) { const f = $('#fade'); f.classList.add('on'); setTimeout(()
 // ⏸️ الإيقاف يوقف كل الأصوات (المطر، الموسيقى، الأجواء، كلام الحراس) — مو بس الحركة
 function holdAudio(on) { try { if (sfx.ctx) on ? sfx.ctx.suspend() : sfx.ctx.resume(); if (on) speechSynthesis.cancel(); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (document.hidden) holdAudio(true); else if (!paused) holdAudio(false); });
-function togglePause(v) { if (!started || $('#done').classList.contains('on')) return; paused = v ?? !paused; $('#pause').classList.toggle('on', paused); holdAudio(paused); document.querySelectorAll('.dd').forEach((d) => d.remove()); document.querySelectorAll('.ddOpen').forEach((b) => b.classList.remove('ddOpen')); $('#pHub').hidden = worldId === 'hub'; navIdx = 0; if (paused) setTimeout(() => menuNav(0), 30); }
+function togglePause(v) { if ($('#modePick').classList.contains('on')) { mpClose(true); return; } if (!started || $('#done').classList.contains('on')) return; paused = v ?? !paused; $('#pause').classList.toggle('on', paused); holdAudio(paused); document.querySelectorAll('.dd').forEach((d) => d.remove()); document.querySelectorAll('.ddOpen').forEach((b) => b.classList.remove('ddOpen')); $('#pHub').hidden = worldId === 'hub'; navIdx = 0; if (paused) setTimeout(() => menuNav(0), 30); }
 /* ---------- console-style menu navigation (phone controller / gamepad): stick moves, jump selects, roll goes back ---------- */
 let navIdx = 0, navCool = 0;
 function activeMenu() {
-  for (const s of ['#keypad', '#volSheet', '#codeSheet', '#ctlSheet', '#prog', '#radio', '#tv', '#done', '#pause']) { const e = $(s); if (e && e.classList.contains('on')) return e; }
+  for (const s of ['#modePick', '#keypad', '#volSheet', '#codeSheet', '#ctlSheet', '#prog', '#radio', '#tv', '#done', '#pause']) { const e = $(s); if (e && e.classList.contains('on')) return e; }
   const t = document.getElementById('title'); if (t && !t.classList.contains('off')) return t;
   return null;
 }
@@ -617,7 +618,7 @@ function menuNav(dir) {
   bs[navIdx].classList.add('navfocus'); try { bs[navIdx].scrollIntoView({ block: 'nearest' }); } catch (e) {}
 }
 function menuSelect() { const m = activeMenu(); if (!m) return; const bs = menuButtons(m); const b = bs[Math.min(navIdx, bs.length - 1)]; if (b) { b.click(); setTimeout(() => { if (activeMenu()) menuNav(0); }, 60); } }
-function menuBack() { if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
+function menuBack() { if ($('#modePick').classList.contains('on')) mpClose(true); else if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
 let gpPrev = {};
 function menuPoll(dt) {
   navCool = Math.max(0, navCool - dt);
@@ -782,7 +783,6 @@ $('#startBtn').onclick = () => {
   sfx.music(cfg.music); sfx.ear = camera; sfx.amb(ambFor()); $('#hudWrap').classList.add('on'); if (TOUCH && !remote.on) $('#touch').classList.add('on');
   try { if (TOUCH && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
   if (RESUME && RESUME !== worldId) { const r = RESUME; RESUME = null; setTimeout(() => goWorld(r, null), 300); }
-  else if (!navigator.webdriver && !Object.keys(SAVE.done || {}).length && !(SAVE.shards || []).length && worldId === 'hub' && !(() => { try { return localStorage.getItem('nw_dojo'); } catch (e) { return 1; } })()) setTimeout(() => { if (worldId === 'hub') goWorld('dojo', 'hub'); }, 320); /* 🎓 أول مرة تلعب: نبدأ بساحة التدريب */
   else setTimeout(() => banner(cfg.name, cfg.sub), 400);
   setTimeout(() => { const t = level.triggers.find((t) => !t.fired && Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z) < t.r); if (t) { t.fired = true; say(t.text); } }, 900);
 };
@@ -1326,8 +1326,32 @@ function enterPortal(P) {
     if (level.complete) { fading = true; setTimeout(() => { fading = false; showDone(); }, 300); return; }
     goWorld('hub', cfg.id); return;
   }
+  if (P.modes && !net.on) { if (!loading && !mpPortal) pickMode(P); return; } // 🚪 بوابة وحدة بخيارات: عادي أو تدريب
   goWorld(P.to, 'hub');
 }
+/* ---------- 🚪 اختيار الوضع لما تدخل بوابة فيها أكثر من خيار ---------- */
+function pickMode(P) {
+  mpPortal = P; paused = true; holdAudio(true);
+  $('#mpTitle').textContent = P.name.replace(/^✓\s*/, '');
+  const list = $('#mpList'); list.innerHTML = '';
+  P.modes.forEach((m, k) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mpOpt' + (k === 0 ? ' main' : '');
+    b.innerHTML = '<i></i><span><b></b><small></small></span>' + (m.rec ? '<em>⭐ ننصحك أول مرة</em>' : '');
+    b.querySelector('i').textContent = m.ico; b.querySelector('b').textContent = m.t; b.querySelector('small').textContent = m.s;
+    b.onclick = () => { mpClose(); goWorld(m.to, 'hub'); };
+    list.appendChild(b);
+  });
+  $('#modePick').classList.add('on'); navIdx = 0; menuNav(0);
+}
+function mpClose(cancel) {
+  $('#modePick').classList.remove('on'); paused = false; holdAudio(false);
+  const P = mpPortal; mpPortal = null;
+  if (cancel && P) { // رجوع: نبعدك عن البوابة شوي عشان ما تدخلها مرة ثانية
+    const d = new V(player.pos.x - P.pos.x, 0, player.pos.z - P.pos.z); if (d.lengthSq() < 0.01) d.set(-P.pos.x, 0, -P.pos.z); d.normalize();
+    player.pos.set(P.pos.x + d.x * 3, player.pos.y, P.pos.z + d.z * 3); player.vel.set(0, 0, 0);
+  }
+}
+$('#mpX').onclick = () => mpClose(true);
 
 /* ---------------- animation helpers ---------------- */
 const tmpA = new V(), tmpB = new V();
@@ -1444,7 +1468,7 @@ requestAnimationFrame(frame);
 let clockReal = 0;
 window.__G = { get clock() { return { game: tNow, real: clockReal, paused, started }; }, scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
   get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
-  load: (id) => loadWorld(id, null), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
+  load: (id, from = null) => loadWorld(id, from), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },
   manual: (v) => { manual = v; },
   // run the simulation deterministically for `sec` seconds (or until fn() is true); returns true if fn fired

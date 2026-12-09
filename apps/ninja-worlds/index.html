@@ -165,6 +165,11 @@ body.shipmode .btns button small{border-radius:4px;font-family:ui-monospace,Menl
 /* sheets */
 .sheet{position:fixed;inset:0;z-index:30;display:none;align-items:safe center;justify-content:center;background:rgba(3,4,12,.6);backdrop-filter:blur(6px);padding:20px}
 .sheet.on{display:flex}
+/* 🚪 اختيار وضع البوابة (عادي / تدريب) */
+#modePick .card{width:min(460px,100%)}#modePick h2{margin-bottom:2px}.mpQ{margin:0 0 10px;color:#94a3b8;font-weight:700}
+.card button.mpOpt{display:flex;align-items:center;gap:12px;text-align:start;padding:12px 14px;position:relative}
+.mpOpt i{font-style:normal;font-size:30px;line-height:1;flex:none}.mpOpt span{display:flex;flex-direction:column;gap:2px}.mpOpt b{font-size:17px}.mpOpt small{font-weight:600;font-size:13px;opacity:.8}
+.mpOpt em{position:absolute;top:-8px;inset-inline-end:10px;font-style:normal;font-size:11px;font-weight:900;padding:2px 8px;border-radius:99px;background:#34d399;color:#05261a}
 .card{width:min(440px,100%);max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,#141a33,#0d1024);border:1px solid var(--line);border-radius:24px;padding:22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .card h2{margin:0 0 14px;font-size:24px}
 .card button{display:block;width:100%;margin:8px 0;padding:13px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
@@ -414,6 +419,11 @@ body.th-sakura .btns button small{background:rgba(80,7,36,.85);border-color:#f9a
   </div>
 </div></div>
 
+<div class="sheet" id="modePick"><div class="card">
+  <h2 id="mpTitle"></h2><p class="mpQ">كيف تبي تدخل؟</p>
+  <div id="mpList"></div>
+  <button id="mpX">↩️ رجوع</button>
+</div></div>
 <div class="sheet" id="done"><div class="card">
   <h2 id="doneTitle"></h2>
   <div id="doneStars"></div><div id="doneStats"></div>

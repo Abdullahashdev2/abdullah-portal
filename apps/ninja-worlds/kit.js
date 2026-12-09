@@ -341,7 +341,7 @@ export function makeKit(L) {
     };
     return gate;
   };
-  K.portal = ({ x, y, z, rot = 0, to, label, color = 0xffc94d, active = true, locked }) => {
+  K.portal = ({ x, y, z, rot = 0, to, label, color = 0xffc94d, active = true, locked, modes }) => {
     const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; L.add(g);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.16, 12, 48), mat('gold')); ring.position.y = 1.7; ring.castShadow = true; g.add(ring);
     [-1, 1].forEach((s) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.6), mat('dark')); p.position.set(s * 1.45, 0.3, 0); g.add(p); });
@@ -354,7 +354,7 @@ export function makeKit(L) {
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.32, 48), um); disc.position.y = 1.7; g.add(disc);
     const gl = glowSprite(color, 5, active ? 0.6 : 0.1); gl.position.y = 1.7; g.add(gl);
     const lab = textSprite(label + (L.starsOf && to && to !== 'hub' && active ? '  ' + L.starsOf(to) : ''), { scale: 0.85, glow: '#' + new THREE.Color(color).getHexString() }); lab.position.y = 3.75; g.add(lab);
-    const P = { pos: new V(x, y, z), to, active, locked, um, gl, label: lab, color };
+    const P = { pos: new V(x, y, z), to, active, locked, um, gl, label: lab, color, modes, name: label }; // modes: بوابة وحدة وفيها خيارات (عادي / تدريب)
     P.setActive = (v) => { P.active = v; um.uniforms.on.value = v ? 1 : 0; gl.material.opacity = v ? 0.6 : 0.1; };
     L.portals.push(P);
     L.anim.push((dt, t) => { um.uniforms.t.value = t; });

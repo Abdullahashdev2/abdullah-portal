@@ -2,65 +2,64 @@
 import * as THREE from 'three';
 import { textSprite } from './fx.js';
 import { w13 } from './valley.js';
-import { dojo } from './dojo.js';
-import { vtrain } from './vtrain.js';
+import { dojo, dojoDone } from './dojo.js';
+import { vtrain, vtrainDone } from './vtrain.js';
 const V = THREE.Vector3;
 const zone = (x, z, w, d, y, pad = 1) => ({ x0: x - w / 2 + pad, x1: x + w / 2 - pad, z0: z - d / 2 + pad, z1: z + d / 2 - pad, y });
 
 /* ===================== HUB ===================== */
 export function hub(K, L, S) {
-  const from = S._from;
+  // 🌀 ساحة البوابات: حلقة وحدة مرتّبة — ١٠ بوابات حول البلّورة بترتيب التقدّم، كل وحدة تواجه النص.
+  // التدريب مو بوابة منفصلة: البوابة نفسها تعطيك خيارين (عادي / تدريب) لما تدخلها.
+  const from = S._from, R = 12.5;
+  const lock = (need, nm) => ({ open: !need || !!S.done[need], msg: need && `خلّص «${nm}» أول عشان تنفتح هالبوابة 🔒` });
+  const RING = [
+    { id: 'w1', nm: 'أطلال المكتبة البلورية', col: 0xffc94d, modes: [{ to: 'w1', ico: '📚', t: 'العب', s: 'أطلال المكتبة البلورية — أول مغامرة' }, { to: 'dojo', ico: '🎓', t: 'تعلّم الحركات أول', s: '٨ دروس قصيرة: 👀 شوف ← 🎮 سوّها', rec: !dojoDone() }] },
+    { id: 'w2', nm: 'الجزر السماوية', col: 0xc084fc, ...lock('w1', 'أطلال المكتبة') },
+    { id: 'w3', nm: 'حصن الرمال الذهبية', col: 0xffb020, ...lock('w2', 'الجزر السماوية') },
+    { id: 'w4', nm: 'الأعماق الزرقاء', col: 0x22d3ee, ...lock('w3', 'حصن الرمال') },
+    { id: 'w5', nm: 'قلعة الظلال الليلية', col: 0xa78bfa, ...lock('w4', 'الأعماق الزرقاء') },
+    { id: 'w6', nm: 'قلب البركان', col: 0xff7a1a, ...lock('w5', 'قلعة الظلال') },
+    { id: 'w7', nm: 'سفينة العاصفة 🌧️', col: 0x38bdf8, ...lock('w1', 'أطلال المكتبة') },
+    { id: 'w8', nm: 'مدينة النيون 🚗', col: 0xf472b6, ...lock('w1', 'أطلال المكتبة') },
+    { id: 'w12', nm: 'ميدان الألف سيف ⚔️', col: 0xef4444 },
+    { id: 'w13', nm: 'وادي الأزهار 🌸', col: 0xf9a8d4, modes: [{ to: 'w13', ico: '🏁', t: 'المباراة', s: '«الحياة أو الموت»: ٤٩ متسابق… واحد يبقى' }, { to: 'vtrain', ico: '🌸', t: 'تدريب البقاء', s: 'نفس الوادي بدون متسابقين: ٧ دروس', rec: !vtrainDone() }] },
+  ];
+  RING.forEach((w, i) => { w.a = (i / RING.length) * Math.PI * 2; w.x = Math.sin(w.a) * R; w.z = Math.cos(w.a) * R; });
+  // الرجوع: تطلع قدّام البوابة اللي جيت منها ووجهك للنص (العوالم الفرعية ترجع عند بوابة أمّها)
+  const PARENT = { dojo: 'w1', vtrain: 'w13', w9: 'w8', w10: 'w8', w11: 'w8' };
+  const back = RING.find((w) => w.id === (PARENT[from] || from));
   const cfg = {
     id: 'hub', name: 'ساحة البوابات', sub: 'مركز العوالم', music: 'hub', killY: -25, motes: 0xfff3c4,
     sky: { elev: 26, azim: 160, turb: 5, ray: 1.4, mie: 0.004, mieG: 0.8 }, exposure: 0.5, env: 0.3, fog: [0xb4cbe6, 0.0035], sun: [0xfff1d6, 2.8], hemi: [0xcfe8ff, 0x6b5a4a, 0.9],
-    spawn: from === 'w7' ? { pos: new V(-8, 0, -16), yaw: -Math.PI / 2 } : from === 'w8' ? { pos: new V(8, 0, -16), yaw: Math.PI / 2 } : (from === 'w4' || from === 'w5' || from === 'w6') ? { pos: new V({ w4: -7, w5: 0, w6: 7 }[from], 0, -19), yaw: 0 } : from === 'w3' ? { pos: new V(6.5, 0.3, 0), yaw: -Math.PI / 2 } : from === 'w1' ? { pos: new V(0, 0.3, 6.5), yaw: Math.PI } : from === 'w2' ? { pos: new V(-6.5, 0.3, 0), yaw: Math.PI / 2 } : { pos: new V(0, 0, -7), yaw: 0 },
+    spawn: back ? { pos: new V(Math.sin(back.a) * (R - 6), 0, Math.cos(back.a) * (R - 6)), yaw: back.a + Math.PI } : { pos: new V(0, 0, 7.2), yaw: 0 },
   };
-  K.plat({ x: 0, y: 0, z: 0, w: 24, d: 24, h: 1.5, m: 'marble', tile: 3, rockDepth: 18 });
-  K.plat({ x: 0, y: 0.3, z: 9.5, w: 6, d: 4, h: 0.3, m: 'gold', rock: false });
-  K.plat({ x: -9.5, y: 0.3, z: 0, w: 4, d: 6, h: 0.3, m: 'gold', rock: false });
-  K.plat({ x: 9.5, y: 0.3, z: 0, w: 4, d: 6, h: 0.3, m: 'gold', rock: false });
-  K.portal({ x: 0, y: 0.3, z: 10.4, rot: 0, to: 'w1', label: S.done.w1 ? '✓ أطلال المكتبة البلورية' : 'أطلال المكتبة البلورية', color: 0xffc94d });
-  const w2open = !!S.done.w1;
-  K.portal({ x: -10.4, y: 0.3, z: 0, rot: Math.PI / 2, to: 'w2', label: w2open ? (S.done.w2 ? '✓ الجزر السماوية' : 'الجزر السماوية') : '🔒 الجزر السماوية', color: 0xc084fc, active: w2open, locked: !w2open && 'خلّص «أطلال المكتبة» أول عشان تنفتح هالبوابة 🔒' });
-  const w3open = !!S.done.w2;
-  K.portal({ x: 10.4, y: 0.3, z: 0, rot: -Math.PI / 2, to: 'w3', label: w3open ? (S.done.w3 ? '✓ حصن الرمال الذهبية' : 'حصن الرمال الذهبية') : '🔒 حصن الرمال الذهبية', color: 0xffb020, active: w3open, locked: !w3open && 'خلّص «الجزر السماوية» أول عشان تنفتح هالبوابة 🔒' });
-  K.plat({ x: 0, y: 0, z: -18, w: 24, d: 12, h: 1.5, m: 'marble', tile: 3, rockDepth: 14 });
-  [[-7, 'w4', 'الأعماق الزرقاء', 0x22d3ee, 'w3'], [0, 'w5', 'قلعة الظلال الليلية', 0xa78bfa, 'w4'], [7, 'w6', 'قلب البركان', 0xff7a1a, 'w5']].forEach(([x, id, nm, col, need]) => {
-    const open = !!S.done[need];
-    K.plat({ x, y: 0.3, z: -22.2, w: 4, d: 3, h: 0.3, m: 'gold', rock: false });
-    K.portal({ x, y: 0.3, z: -22.6, rot: Math.PI, to: id, label: open ? (S.done[id] ? '✓ ' : '') + nm : '🔒 ' + nm, color: col, active: open, locked: !open && 'هالبوابة تنفتح بعد ما تخلّص العالم اللي قبله 🔒' });
+  K.plat({ x: 0, y: 0, z: 0, w: 36, d: 36, h: 1.5, m: 'marble', tile: 3, rockDepth: 18 });
+  // حلقة ذهبية على الأرض تربط البوابات (زينة بس)
+  const ringMesh = new THREE.Mesh(new THREE.RingGeometry(R - 2.3, R - 1.9, 96), new THREE.MeshStandardMaterial({ color: 0xd4a72c, metalness: 0.8, roughness: 0.35 }));
+  ringMesh.material.userData.own = true; ringMesh.rotation.x = -Math.PI / 2; ringMesh.position.y = 0.02; ringMesh.receiveShadow = true; L.add(ringMesh);
+  const inner = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.5, 64), ringMesh.material); inner.rotation.x = -Math.PI / 2; inner.position.y = 0.02; L.add(inner);
+  RING.forEach((w) => {
+    const open = w.open !== false;
+    K.portal({ x: w.x, y: 0, z: w.z, rot: w.a, to: w.id, color: w.col, active: open, locked: !open && w.msg, modes: w.modes,
+      label: open ? (S.done[w.id] ? '✓ ' : '') + w.nm : '🔒 ' + w.nm });
+    // مشعل بين كل بوابتين
+    const b = w.a + Math.PI / RING.length; K.brazier({ x: Math.sin(b) * (R + 0.6), y: 0, z: Math.cos(b) * (R + 0.6), light: false });
   });
-  const w7open = !!S.done.w1;
-  const w8open = !!S.done.w1;
-  K.plat({ x: 10.4, y: 0.3, z: -16, w: 3, d: 4, h: 0.3, m: 'gold', rock: false });
-  K.portal({ x: 10.9, y: 0.3, z: -16, rot: -Math.PI / 2, to: 'w8', label: w8open ? (S.done.w8 ? '✓ ' : '') + 'مدينة النيون 🚗' : '🔒 مدينة النيون', color: 0xf472b6, active: w8open, locked: !w8open && 'خلّص «أطلال المكتبة» أول عشان تنفتح بوابة المدينة 🔒' });
-  K.plat({ x: -10.4, y: 0.3, z: -16, w: 3, d: 4, h: 0.3, m: 'gold', rock: false });
-  K.portal({ x: -10.9, y: 0.3, z: -16, rot: Math.PI / 2, to: 'w7', label: w7open ? (S.done.w7 ? '✓ ' : '') + 'سفينة العاصفة 🌧️' : '🔒 سفينة العاصفة', color: 0x38bdf8, active: w7open, locked: !w7open && 'خلّص «أطلال المكتبة» أول عشان تنفتح بوابة السفينة 🔒' });
-  K.plat({ x: 9.5, y: 0.3, z: 8, w: 4, d: 4, h: 0.3, m: 'gold', rock: false });
-  K.portal({ x: 10.4, y: 0.3, z: 8, rot: -Math.PI / 2, to: 'w12', label: (S.done.w12 ? '✓ ' : '') + 'ميدان الألف سيف ⚔️', color: 0xef4444 });
-  K.plat({ x: -9.5, y: 0.3, z: 8, w: 4, d: 4, h: 0.3, m: 'gold', rock: false });
-  K.portal({ x: -10.4, y: 0.3, z: 8, rot: Math.PI / 2, to: 'w13', label: (S.done.w13 ? '✓ ' : '') + 'وادي الأزهار 🌸', color: 0xf472b6 });
-  K.banner({ x: -11, y: 4, z: -23.4, color: 0x0e7490 }); K.banner({ x: 11, y: 4, z: -23.4, color: 0x9a3412 });
-  // centre monument
+  // البلّورة بالنص
   K.plat({ x: 0, y: 0.5, z: 0, w: 3.2, d: 3.2, h: 0.5, m: 'dark', rock: false });
-  K.crystal({ x: 0, y: 0.5, z: 0, color: 0x7dd3fc, s: 1.6, light: true, n: 7 });
-  // practice corner (wall-run + wall-climb + ledge)
-  K.wall({ x: -9.6, y: 4.5, z: -6.5, w: 0.6, d: 8, h: 4.5, m: 'dark', run: true });
-  K.plat({ x: 8, y: 3.8, z: -8.5, w: 3, d: 3, h: 3.8, m: 'dark', rock: false, run: true, runFaces: ['-x', '-z'] });
-  K.crystal({ x: 8, y: 3.8, z: -8.5, color: 0xfacc15, s: 0.7 });
-  K.plat({ x: 8, y: 3.4, z: -3.5, w: 3, d: 2.6, h: 3.4, m: 'sand', rock: false });
-  K.banner({ x: 8, y: 3.3, z: -2.15, color: 0x1d4ed8, h: 2.2 });
-  // dressing
-  [[-10.5, -10.5], [10.5, 10.5], [-10.5, 10.5], [10.5, -10.5]].forEach(([x, z]) => K.tree({ x, y: 0, z, s: 1.1 }));
-  [[-4, -10.8], [4, -10.8], [-11, -2], [11, 3.5]].forEach(([x, z]) => K.brazier({ x, y: 0, z, light: x === -4 }));
-  [[-3.6, 7.5], [3.6, 7.5]].forEach(([x, z]) => K.column({ x, y: 0, z, h: 4.2 }));
+  K.crystal({ x: 0, y: 0.5, z: 0, color: 0x7dd3fc, s: 1.15, light: true, n: 7 });
+  // ركن التمرين بالزوايا (برّا الحلقة): جدار الركض وجدار التسلّق
+  K.wall({ x: -16.2, y: 4.5, z: -12.5, w: 0.6, d: 8, h: 4.5, m: 'dark', run: true });
+  K.plat({ x: 15, y: 3.8, z: -15, w: 3, d: 3, h: 3.8, m: 'dark', rock: false, run: true, runFaces: ['-x', '+z'] });
+  K.crystal({ x: 15, y: 3.8, z: -15, color: 0xfacc15, s: 0.7 });
+  [[-15.5, 15.5], [15.5, 15.5]].forEach(([x, z]) => K.tree({ x, y: 0, z, s: 1.2 }));
+  K.banner({ x: -17.6, y: 4, z: 15, color: 0x0e7490, rot: Math.PI / 2 }); K.banner({ x: 17.6, y: 4, z: 15, color: 0x9a3412, rot: -Math.PI / 2 });
   K.mountains({ color: 0x8fa3c4, y: -60, hmin: 90, hmax: 190 }); K.clouds({ y: -26, n: 60 }); K.floaters({ center: new V(0, 0, 0), r: 140, color: 0x8a8097 });
-  K.portal({ x: -5.6, y: 0, z: 4.6, rot: Math.PI / 4, to: 'dojo', label: '🎓 ساحة التدريب', color: 0x34d399 }); // تعلّم اللعب (شوف ← سوّها)
-  K.portal({ x: -6.2, y: 0, z: 10.2, rot: Math.PI, to: 'vtrain', label: '🌸 تدريب البقاء', color: 0xf9a8d4 }); // قبل «الحياة أو الموت»
-  L.npcDef = { x: 3.2, y: 0, z: -4.5, yaw: -2.5 };
-  K.trigger({ x: 0, z: -7, r: 3, text: S.done.w6 ? 'بطل العوالم الستة! 🏆 ارجع لأي عالم تجمع الشظايا الناقصة، وكل شظية تقرّبك لترقية.' : S.done.w3 ? '🌟 انفتحت منصة البوابات الثانية وراك (للخلف): الأعماق ← القلعة ← البركان!' : S.done.w3 ? 'خلّصت العوالم الثلاثة! 🏆 تقدر ترجع لأي عالم تجمع الشظايا الناقصة — وعوالم جديدة جاية.' : S.done.w2 ? 'البوابة الذهبية يمين انفتحت: حصن الرمال 🏜️ — فيه حركة جديدة: التأرجح على الأعمدة!' : S.done.w2 ? 'خلّصت العالمين! 🏆 عوالم جديدة قادمة… تقدر ترجع لأي عالم تجمع الشظايا الناقصة.' : S.done.w1 ? 'رجعت بطل! 🌟 البوابة البنفسجية (يسار) انفتحت: الجزر السماوية.' : 'هلا! 👋 قدّامك البوابة الذهبية — بس أول جرّب الحركات: يسارك جدار مضيء تركض عليه، ويمينك صخرة تتسلقها.' });
-  K.trigger({ x: -8.4, z: -6.5, r: 2.6, text: '🧱 اركض بمحاذاة الجدار المضيء واقفز — بتركض عليه! (وأنت عليه اضغط قفز عشان تنط بعيد)' });
-  K.trigger({ x: 6, z: -7.5, r: 2.4, text: '⬆️ واجه الجدار المضيء واقفز — تطلع عليه وتتمسك بالحافة. بعدين اضغط لقدّام أو قفز عشان تطلع فوق.' });
+  L.npcDef = { x: 3, y: 0, z: -3.6, yaw: -2.5 };
+  K.trigger({ x: 0, z: 7.2, r: 3.2, text: S.done.w6 ? 'بطل العوالم الستة! 🏆 ارجع لأي عالم تجمع الشظايا الناقصة.' : '🌀 البوابات حلقة وحدة بترتيب المغامرة. ابدأ بالذهبية قدّامك «أطلال المكتبة» — وفيها خيار «🎓 تعلّم الحركات» لو تبي.' });
+  K.trigger({ x: -14.6, z: -12.5, r: 2.6, text: '🧱 اركض بمحاذاة الجدار المضيء واقفز — بتركض عليه! (وأنت عليه اضغط قفز عشان تنط بعيد)' });
+  K.trigger({ x: 13, z: -14, r: 2.4, text: '⬆️ واجه الجدار المضيء واقفز — تطلع عليه وتتمسك بالحافة. بعدين اضغط لقدّام أو قفز عشان تطلع فوق.' });
   return cfg;
 }
 
