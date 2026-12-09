@@ -6,7 +6,7 @@ import { buildHero, blendPose, BASE, Scarf, Trail, setSpy, setDisguise, armIK } 
 import { Player } from './player.js';
 import { Enemies } from './enemies.js';
 import { Level, makeKit } from './kit.js';
-import { WORLDS } from './worlds.js';
+import { WORLDS, allowed } from './worlds.js';
 import { Stealth } from './stealth.js';
 import { Cars } from './cars.js';
 import { Crowd } from './battle/crowd.js';
@@ -319,6 +319,7 @@ function applyGrade(id) {
 }
 let checkpoint = null, cfg = null, radioPaused = false;
 function loadWorld(id, from) {
+  if (!allowed(id)) { from = id; id = 'hub'; } /* 🔒 رجوع محفوظ لعالم صار مقفل → الساحة */
   if (level) level.dispose(); enemies.clear(); G.crowd.clear(); $('#battleHud').classList.remove('on'); if (cars) cars.clear(); if (player) player.driving = null; sparks.clear(); dust.clear(); motes.clear();
   if (npc) { npc.root.removeFromParent(); npc = null; }
   level = new Level(scene); worldId = id; SAVE._from = from; SAVE._lite = LITE || LOW; $('#timer').classList.remove('on');
@@ -578,7 +579,9 @@ let loading = false;
 let mpPortal = null; // 🚪 البوابة اللي مفتوح اختيارها الحين
 function goWorld(id, from, viaNet) {
   if (net.role === 'guest' && net.on && !viaNet) { say('👥 صاحب العالم هو اللي يختار العالم — انتظر لين يتنقّل'); return; }
-  if (loading) return; loading = true;
+  if (loading) return;
+  if (!allowed(id)) { say('🔒 هذا العالم مقفل — افتحه من البوابة: حسابي ← 🔑 عندك كود؟'); return; } /* 🔒 الأقفال (لو شغّالة) */
+  loading = true;
   if (mpPortal || $('#modePick').classList.contains('on')) { $('#modePick').classList.remove('on'); mpPortal = null; paused = false; holdAudio(false); }
   const L = $('#loader'), m = WMETA[id] || WMETA.hub, name = WORLD_NAMES[id] || '';
   L.classList.remove('boot', 'out'); drawLoaderArt(id);

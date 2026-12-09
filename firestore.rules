@@ -7,6 +7,24 @@ service cloud.firestore {
       allow write: if request.auth != null && request.auth.uid == uid
                    && request.resource.data.size() < 50;
     }
+    // 🔒 الصلاحيات (اشتراك «عالمي+» والعوالم الخاصة): صاحبها يقرأها بس — والكتابة من السيرفر فقط (/api/redeem بحساب الخدمة)
+    match /entitlements/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    // 🌍 العوالم كملفات (المرحلة ٥٥): «free» للكل، «plus» للمشترك، وغيرها (عالم خاص بعميل) لصاحبه بس
+    function ent() { return get(/databases/$(database)/documents/entitlements/$(request.auth.uid)).data; }
+    function hasEnt() { return request.auth != null && exists(/databases/$(database)/documents/entitlements/$(request.auth.uid)); }
+    match /worlds/{wid} {
+      allow read: if resource.data.tier == 'free'
+                  || (hasEnt() && (('ninja-worlds/' + wid) in ent().items
+                                   || (resource.data.tier == 'plus' && ent().plusUntil > request.time.toMillis())));
+      allow write: if false;
+    }
+    // 🔑 الأكواد: محد يوصل لها من المتصفح أبداً (محفوظة ببصمتها، والسيرفر بس يقراها)
+    match /codes/{hash} {
+      allow read, write: if false;
+    }
     // المتصدرين: كل المسجّلين يشوفونها، وكل شخص يكتب نتيجته هو بس
     match /leaderboards/{gameId}/scores/{uid} {
       allow read: if request.auth != null;

@@ -43,6 +43,34 @@
   };
   window.PortalSave = PortalSave;
 
+  // ---------- 🔒 الأقفال والصلاحيات (اشتراك «عالمي+» والعوالم الخاصة) ----------
+  // المفتاح الرئيسي PORTAL.access.paywall: لو مطفّي كل شي مفتوح. الصلاحيات الحقيقية تنكتب من السيرفر بس (/api/redeem)،
+  // وهنا نسخة للعرض. (القفل بالمتصفح يمنع العادي — المحتوى المدفوع الحقيقي ينحفظ بـ Firestore ويقراه صاحبه بس)
+  const PortalAccess = {
+    ent: store.get("access", { plusUntil: 0, items: [] }),
+    get paywall() { return !!((window.PORTAL.access || {}).paywall) || /[?&]paywall=1\b/.test(location.search); },
+    plus() { return (this.ent.plusUntil || 0) > Date.now(); },
+    has(item, tier = "plus") {
+      if (!this.paywall || !tier || tier === "free") return true;
+      if ((this.ent.items || []).includes(item)) return true;
+      return tier === "plus" && this.plus();
+    },
+    info() { return { paywall: this.paywall, plus: this.plus(), plusUntil: this.ent.plusUntil || 0, items: [...(this.ent.items || [])], plan: (window.PORTAL.access || {}).plus || {} }; },
+    set(ent) { this.ent = { plusUntil: (ent && ent.plusUntil) || 0, items: (ent && ent.items) || [] }; store.set("access", this.ent); this.onChange.forEach((f) => { try { f(this.info()); } catch (e) {} }); },
+    onChange: [],
+    // يحتاج تسجيل دخول: يرسل الكود للسيرفر، والسيرفر يتحقق ويكتب الصلاحية
+    async redeem(code) {
+      const tk = window.PortalAuth && (await window.PortalAuth.getIdToken());
+      if (!tk) return { error: "سجّل دخول أول عشان الكود ينحفظ بحسابك" };
+      try {
+        const r = await fetch("/api/redeem", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken: tk, code }) });
+        const d = await r.json().catch(() => ({ error: "السيرفر ما رد — جرّب بعدين" }));
+        if (r.ok && d.ent) this.set(d.ent); return d;
+      } catch (e) { return { error: "تأكد من الإنترنت" }; }
+    },
+  };
+  window.PortalAccess = PortalAccess;
+
   // ---------- التفضيلات ----------
   const THEMES = { aurora: ["#7cf6ff", "#ff6bd6"], ember: ["#ffd27a", "#ff4d6d"], emerald: ["#b6ffcf", "#14b8a6"], royal: ["#c7d2fe", "#a855f7"], ice: ["#ffffff", "#60a5fa"] };
   let prefs = {

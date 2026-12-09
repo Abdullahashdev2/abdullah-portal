@@ -8,6 +8,13 @@ import { w14 } from './tunnels.js';
 const V = THREE.Vector3;
 const zone = (x, z, w, d, y, pad = 1) => ({ x0: x - w / 2 + pad, x1: x + w / 2 - pad, z0: z - d / 2 + pad, z1: z + d / 2 - pad, y });
 
+/* ===================== 🔒 الأقفال ===================== */
+// أي عالم مو مذكور هنا = مجاني. «plus» = مع اشتراك «عالمي+». «custom» = عالم خاص بعميل (يظهر لصاحبه بس).
+// ما يشتغل شي من هذا إلا لما PORTAL.access.paywall = true (أو ?paywall=1 للتجربة).
+export const TIERS = { w7: 'plus', w8: 'plus', w9: 'plus', w10: 'plus', w11: 'plus', w12: 'plus' };
+export const access = () => { try { return window.Game && Game.access ? Game.access() : null; } catch (e) { return null; } };
+export const allowed = (id, acc = access()) => !acc || acc.has('ninja-worlds/' + id, TIERS[id] || 'free');
+
 /* ===================== HUB ===================== */
 export function hub(K, L, S) {
   // 🌀 ساحة البوابات: حلقة وحدة مرتّبة — ١٠ بوابات حول البلّورة بترتيب التقدّم، كل وحدة تواجه النص.
@@ -26,6 +33,9 @@ export function hub(K, L, S) {
     { id: 'w12', nm: 'ميدان الألف سيف ⚔️', col: 0xef4444 },
     { id: 'w13', nm: 'وادي الأزهار 🌸', col: 0xf9a8d4, modes: [{ to: 'w13', ico: '🏁', t: 'المباراة', s: '«الحياة أو الموت»: ٤٩ متسابق… واحد يبقى' }, { to: 'vtrain', ico: '🌸', t: 'تدريب البقاء', s: 'نفس الوادي بدون متسابقين: ٧ دروس', rec: !vtrainDone() }] },
   ];
+  // 🔒 عوالم «عالمي+» لو الأقفال شغّالة وما عندك اشتراك: البوابة تبين مقفلة بنجمة وتقول لك كيف تفتحها
+  const acc = access(), plan = (acc && acc.plan) || {};
+  RING.forEach((w) => { if (w.open !== false && !allowed(w.id, acc)) { w.open = false; w.paid = true; w.msg = `${plan.ico || '⭐'} «${w.nm}» مع اشتراك «${plan.name || 'عالمي+'}» — ${plan.pitch || 'عوالم إضافية'}. تفعّله من البوابة: حسابي ← 🔑 عندك كود؟`; } });
   RING.forEach((w, i) => { w.a = (i / RING.length) * Math.PI * 2; w.x = Math.sin(w.a) * R; w.z = Math.cos(w.a) * R; });
   // الرجوع: تطلع قدّام البوابة اللي جيت منها ووجهك للنص (العوالم الفرعية ترجع عند بوابة أمّها)
   const PARENT = { dojo: 'w1', vtrain: 'w13', w9: 'w8', w10: 'w8', w11: 'w8' };
@@ -43,7 +53,7 @@ export function hub(K, L, S) {
   RING.forEach((w) => {
     const open = w.open !== false;
     K.portal({ x: w.x, y: 0, z: w.z, rot: w.a, to: w.id, color: w.col, active: open, locked: !open && w.msg, modes: w.modes,
-      label: open ? (S.done[w.id] ? '✓ ' : '') + w.nm : '🔒 ' + w.nm });
+      label: open ? (S.done[w.id] ? '✓ ' : '') + w.nm : (w.paid ? (plan.ico || '⭐') + ' ' : '🔒 ') + w.nm });
     // مشعل بين كل بوابتين
     const b = w.a + Math.PI / RING.length; K.brazier({ x: Math.sin(b) * (R + 0.6), y: 0, z: Math.cos(b) * (R + 0.6), light: false });
   });
