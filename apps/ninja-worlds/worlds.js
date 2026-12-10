@@ -5,6 +5,7 @@ import { w13 } from './valley.js';
 import { dojo, dojoDone } from './dojo.js';
 import { vtrain, vtrainDone } from './vtrain.js';
 import { w14 } from './tunnels.js';
+import { runLessons, walkTo, steerTo } from './lessons.js';
 const V = THREE.Vector3;
 const zone = (x, z, w, d, y, pad = 1) => ({ x0: x - w / 2 + pad, x1: x + w / 2 - pad, z0: z - d / 2 + pad, z1: z + d / 2 - pad, y });
 
@@ -82,7 +83,35 @@ export function hub(K, L, S) {
       let k = 0; L.anim.push((dt) => { if (k >= 1) return; k = Math.min(1, k + dt / 0.9); slab.position.x = hx + 0.5 + k * 1.2; slab.rotation.z = -k * 0.5; });
       setTimeout(() => L.go('w14'), found ? 500 : 1500);
     } });
-    K.trigger({ x: hx, z: hz, r: 3.6, text: found ? '🕳️ الشق اللي ينزل للأنفاق المنسية…' : '🌬️ هوا بارد طالع من الأرض… ونور أزرق خفيف من تحت حجر. وش هذا؟' });
+    K.trigger({ x: hx, z: hz, r: 3.6, text: found ? '🕳️ الشق اللي ينزل للأنفاق المنسية…' : '🌬️ هوا بارد طالع من الأرض… ونور أزرق خفيف من تحت حجر. وش هذا؟ قرّب واضغط ✋' });
+    /* 🎓 «وريني الطريق» (12.4، من طلب عبدالله: ما عرف يدخل): درسين «👀 شوف ← 🎮 دورك» — امشِ ورا بوابة البركان، وبعدين ✋ على الشق
+       الطريق جنب البوابة (x=2.6) مو من داخلها، والمشاعل على x=±4 */
+    const A = new V(2.6, 0, -14.4), B = new V(1.1, 0, -15.5), CR = new V(hx, 0, hz);
+    L.secretLesson = () => {
+      if (L._lessonOn) return; L._lessonOn = true;
+      runLessons(L, {
+        key: 'nw_secret_lesson', skipTo: 'hub', noHurt: true,
+        lessons: [
+          { ico: '🌋', name: 'روح ورا بوابة البركان', start: [2.6, 0, -5.5, Math.PI], goal: [B.x, 0, B.z], ghost: 'joy', maxT: 12, idleT: 7,
+            see: 'العالم المخفي ما له بوابة! مكانه ورا «بوابة البركان» الحمرا. شوف: البطل يمشي جنب البوابة (مو من داخلها) لين الحلقة الصفرا 🟡',
+            see_k: 'العالم المخفي ما له بوابة! مكانه ورا «بوابة البركان» الحمرا. شوف: البطل يمشي (W) جنب البوابة — مو من داخلها — لين الحلقة الصفرا 🟡',
+            doit: 'دورك: امشِ جنب بوابة البركان لين الحلقة الصفرا 🟡 اللي وراها (لا تدخل البوابة نفسها)',
+            demo: (t, p, G, st) => { if (t < 0.7) return {}; if (!st.b && Math.hypot(p.pos.x - A.x, p.pos.z - A.z) < 0.9) st.b = true; return walkTo(p, G, st.b ? B : A, 0.6) || {}; } },
+          { ico: '✋', name: 'افتح الشق', start: [B.x, 0, B.z, steerTo(B, CR)], goal: null, ghost: 'actBtn', maxT: 3.6, idleT: 6,
+            see: 'شايف الهوا البارد والنور الأزرق تحت الحجر؟ هذا الشق! وأنت واقف عنده اضغط زر اليد ✋ — والأرض تنهار 😮',
+            see_k: 'شايف الهوا البارد والنور الأزرق تحت الحجر؟ هذا الشق! وأنت واقف عنده اضغط E (زر اليد ✋) — والأرض تنهار 😮',
+            doit: 'دورك: اضغط زر اليد ✋ (أو E) — وجهّز نفسك للطيحة! 🕳️',
+            /* اليد الشفافة تبيّن الزر بس — ما نضغطه فعلاً عشان ما تطيح وأنت تتفرّج */
+            demo: (t) => (t > 0.9 && t < 3.2 && (t % 1) < 0.5 ? { tap: 'actBtn' } : {}), check: () => false },
+        ],
+        end: { title: '🕳️ يالله انزل!', text: 'وقّف عند الشق واضغط ✋', btn: 'رجوع للساحة', to: 'hub' },
+      });
+    };
+    if (S._lesson === 'w14') { delete S._lesson; setTimeout(() => L.secretLesson(), 700); }
+    else if (!found && (from || Object.values(S.done || {}).some(Boolean))) setTimeout(() => L.guide({
+      id: 'w14_secret', ico: '🕳️', title: 'فيه عالم مخفي تحت الساحة!', short: '🕳️ فيه عالم مخفي ورا بوابة البركان — ما لقيته؟ ⏸️ ← «🕳️ وريني الطريق»',
+      lines: ['عالم سرّي جديد: «الأنفاق المنسية» — وما له بوابة!', '🌋 مكانه ورا «بوابة البركان» (الحمرا بالحلقة).', '🌬️ دوّر على هوا بارد ونور أزرق طالع من الأرض تحت حجر.', '✋ وقّف عنده واضغط زر اليد — والأرض تنهار!', 'تبي أوريك؟ اضغط «👀 وريني الطريق».'],
+      act: { label: '👀 وريني الطريق', fn: () => L.secretLesson() } }), 1600);
   }
   L.npcDef = { x: 3, y: 0, z: -3.6, yaw: -2.5 };
   K.trigger({ x: 0, z: 7.2, r: 3.2, text: S.done.w6 ? 'بطل العوالم الستة! 🏆 ارجع لأي عالم تجمع الشظايا الناقصة.' : '🌀 البوابات حلقة وحدة بترتيب المغامرة. ابدأ بالذهبية قدّامك «أطلال المكتبة» — وفيها خيار «🎓 تعلّم الحركات» لو تبي.' });
