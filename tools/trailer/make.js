@@ -71,14 +71,20 @@ async function main() {
       if (sh.initScript) await ctx.addInitScript(sh.initScript, sh.initArg);
       const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
       // clockFirst: الوقت مزيّف من أول ما تفتح الصفحة (لألعاب تحسب الخطوة من وقت قديم وتطلع سالبة)
-      if (sh.clockFirst) await p.clock.install();
+      // ⏸️ install وحده يخلّي الوقت يمشي طبيعي فوق runFor (الفيديو يطلع أسرع من الحقيقة) — لازم نوقفه: الوقت يمشي بـ runFor بس
+      // الجهاز البطيء ممكن يتأخر أكثر من الهامش فيطلع «Cannot fast-forward to the past» — نعيد بهامش أكبر
+      const freeze = async () => {
+        await p.clock.install();
+        for (const m of [400, 1500, 4000]) { try { await p.clock.pauseAt((await p.evaluate(() => Date.now())) + m); return; } catch (e) { if (m === 4000) throw e; } }
+      };
+      if (sh.clockFirst) await freeze();
       const wait = sh.clockFirst ? (ms) => p.clock.runFor(ms) : (ms) => p.waitForTimeout(ms);
       await p.goto(base + (sh.url || S.url), { waitUntil: 'load' });
       if (sh.init) await sh.init(p, wait);
       const hide = [S.hide, sh.hide].filter(Boolean).join('\n'); if (hide) await p.addStyleTag({ content: hide });
       await capCaption(p, sh.cap || '', S.acc || '#8b5cf6');
       await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(200);
-      if (!sh.clockFirst) await p.clock.install(); // ⏱️ من هنا الوقت بيدنا
+      if (!sh.clockFirst) await freeze(); // ⏱️ من هنا الوقت بيدنا
       if (sh.warm) await p.clock.runFor(sh.warm * 1000);
       const dir = path.join(tmp, 'shot' + k); fs.mkdirSync(dir);
       const n = Math.round(sh.dur * fps);

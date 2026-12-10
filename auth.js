@@ -213,6 +213,29 @@ async function init() {
     P.setUserName(name);
   }
 
+  // ---------- 🔒 الصلاحيات: نقراها من Firestore (للقراءة بس — الكتابة من السيرفر) ----------
+  const PA = window.PortalAccess;
+  const accessText = () => {
+    const i = PA.info(), plan = i.plan.name || "عالمي+", el = $("#accessInfo"); if (!el) return;
+    const days = i.plus ? Math.ceil((i.plusUntil - Date.now()) / 86400000) : 0;
+    el.textContent = (i.plus ? `${i.plan.ico || "⭐"} مشترك بـ«${plan}» — باقي ${days} يوم` : `ما عندك اشتراك «${plan}» حالياً`) + (i.items.length ? ` · ${i.items.length} عالم خاص` : "");
+  };
+  async function loadAccess(user) {
+    try { const d = await F.getDoc(F.doc(db, "entitlements", user.uid)); PA.set(d.exists() ? d.data() : null); }
+    catch (e) { console.warn("access load", e); }
+    accessText();
+  }
+  PA.onChange.push(accessText);
+  const rf = $("#redeemForm");
+  if (rf) rf.addEventListener("submit", async (e) => {
+    e.preventDefault(); const inp = $("#redeemCode"), m = $("#redeemMsg"), btn = rf.querySelector("button");
+    const code = inp.value.trim(); if (!code) return;
+    btn.disabled = true; m.className = "auth-msg"; m.textContent = "⏳ نتحقق…";
+    const r = await PA.redeem(code); btn.disabled = false;
+    if (r.ok) { m.className = "auth-msg ok"; m.textContent = "✅ تفعّل" + (r.label ? ": " + r.label : "") + " — افتح اللعبة من جديد"; inp.value = ""; }
+    else m.textContent = r.error || "ما زبط، جرّب مرة ثانية";
+  });
+
   A.getRedirectResult(auth).catch(fail);
   A.onAuthStateChanged(auth, async (user) => {
     $("#loginView").hidden = !!user;
@@ -221,10 +244,12 @@ async function init() {
       showAccount(user);
       P.closeSheets();
       window.PortalSave.cloud = cloud;
+      loadAccess(user);
       await sync();
       P.renderProgress();
     } else {
       window.PortalSave.cloud = null;
+      if (window.PortalAccess) window.PortalAccess.set(null);
       const btn = $("#accountBtn");
       btn.classList.remove("signed"); btn.textContent = "👤";
       P.setUserName(null);

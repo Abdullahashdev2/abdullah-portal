@@ -18,7 +18,7 @@ export class Weather {
   get custom() { return this.wx !== 'auto' || this.tod !== 'auto'; }
   /* نعدّل أجواء العالم (نسخة) حسب الطقس والوقت */
   eff(cfg) {
-    if (!this.custom) return cfg;
+    if (!this.custom || cfg.cave) return cfg; // 🕳️ تحت الأرض ما فيه طقس
     const c = { ...cfg, sky: { ...cfg.sky }, fog: [...cfg.fog], sun: [...cfg.sun], hemi: [...cfg.hemi] }, mix = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k).getHex();
     if (this.tod === 'day') { c.sky.elev = 42; c.exposure = Math.max(c.exposure, 0.55); c.sun = [0xfff4e0, 2.8]; c.hemi = [0xd9ecff, mix(c.hemi[1], 0x6b5a4a, 0.5), 1.1]; c.fog = [mix(c.fog[0], 0xbcd2e8, 0.6), c.fog[1]]; }
     if (this.tod === 'sunset') { c.sky.elev = 3; c.sky.ray = 2.4; c.sky.mie = 0.012; c.sun = [0xffa060, 2.4]; c.hemi = [0xffc7a0, 0x4a3524, 1.0]; c.fog = [mix(c.fog[0], 0xd08860, 0.6), c.fog[1] * 1.2]; }

@@ -4,8 +4,16 @@ import { textSprite } from './fx.js';
 import { w13 } from './valley.js';
 import { dojo, dojoDone } from './dojo.js';
 import { vtrain, vtrainDone } from './vtrain.js';
+import { w14 } from './tunnels.js';
 const V = THREE.Vector3;
 const zone = (x, z, w, d, y, pad = 1) => ({ x0: x - w / 2 + pad, x1: x + w / 2 - pad, z0: z - d / 2 + pad, z1: z + d / 2 - pad, y });
+
+/* ===================== 🔒 الأقفال ===================== */
+// أي عالم مو مذكور هنا = مجاني. «plus» = مع اشتراك «عالمي+». «custom» = عالم خاص بعميل (يظهر لصاحبه بس).
+// ما يشتغل شي من هذا إلا لما PORTAL.access.paywall = true (أو ?paywall=1 للتجربة).
+export const TIERS = { w7: 'plus', w8: 'plus', w9: 'plus', w10: 'plus', w11: 'plus', w12: 'plus' };
+export const access = () => { try { return window.Game && Game.access ? Game.access() : null; } catch (e) { return null; } };
+export const allowed = (id, acc = access()) => !acc || acc.has('ninja-worlds/' + id, TIERS[id] || 'free');
 
 /* ===================== HUB ===================== */
 export function hub(K, L, S) {
@@ -25,6 +33,9 @@ export function hub(K, L, S) {
     { id: 'w12', nm: 'ميدان الألف سيف ⚔️', col: 0xef4444 },
     { id: 'w13', nm: 'وادي الأزهار 🌸', col: 0xf9a8d4, modes: [{ to: 'w13', ico: '🏁', t: 'المباراة', s: '«الحياة أو الموت»: ٤٩ متسابق… واحد يبقى' }, { to: 'vtrain', ico: '🌸', t: 'تدريب البقاء', s: 'نفس الوادي بدون متسابقين: ٧ دروس', rec: !vtrainDone() }] },
   ];
+  // 🔒 عوالم «عالمي+» لو الأقفال شغّالة وما عندك اشتراك: البوابة تبين مقفلة بنجمة وتقول لك كيف تفتحها
+  const acc = access(), plan = (acc && acc.plan) || {};
+  RING.forEach((w) => { if (w.open !== false && !allowed(w.id, acc)) { w.open = false; w.paid = true; w.msg = `${plan.ico || '⭐'} «${w.nm}» مع اشتراك «${plan.name || 'عالمي+'}» — ${plan.pitch || 'عوالم إضافية'}. تفعّله من البوابة: حسابي ← 🔑 عندك كود؟`; } });
   RING.forEach((w, i) => { w.a = (i / RING.length) * Math.PI * 2; w.x = Math.sin(w.a) * R; w.z = Math.cos(w.a) * R; });
   // الرجوع: تطلع قدّام البوابة اللي جيت منها ووجهك للنص (العوالم الفرعية ترجع عند بوابة أمّها)
   const PARENT = { dojo: 'w1', vtrain: 'w13', w9: 'w8', w10: 'w8', w11: 'w8' };
@@ -32,7 +43,7 @@ export function hub(K, L, S) {
   const cfg = {
     id: 'hub', name: 'ساحة البوابات', sub: 'مركز العوالم', music: 'hub', killY: -25, motes: 0xfff3c4,
     sky: { elev: 26, azim: 160, turb: 5, ray: 1.4, mie: 0.004, mieG: 0.8 }, exposure: 0.5, env: 0.3, fog: [0xb4cbe6, 0.0035], sun: [0xfff1d6, 2.8], hemi: [0xcfe8ff, 0x6b5a4a, 0.9],
-    spawn: back ? { pos: new V(Math.sin(back.a) * (R - 6), 0, Math.cos(back.a) * (R - 6)), yaw: back.a + Math.PI } : { pos: new V(0, 0, 7.2), yaw: 0 },
+    spawn: from === 'w14' ? { pos: new V(2.6, 0, -16.2), yaw: -Math.PI / 2 } : back ? { pos: new V(Math.sin(back.a) * (R - 6), 0, Math.cos(back.a) * (R - 6)), yaw: back.a + Math.PI } : { pos: new V(0, 0, 7.2), yaw: 0 },
   };
   K.plat({ x: 0, y: 0, z: 0, w: 36, d: 36, h: 1.5, m: 'marble', tile: 3, rockDepth: 18 });
   // حلقة ذهبية على الأرض تربط البوابات (زينة بس)
@@ -42,7 +53,7 @@ export function hub(K, L, S) {
   RING.forEach((w) => {
     const open = w.open !== false;
     K.portal({ x: w.x, y: 0, z: w.z, rot: w.a, to: w.id, color: w.col, active: open, locked: !open && w.msg, modes: w.modes,
-      label: open ? (S.done[w.id] ? '✓ ' : '') + w.nm : '🔒 ' + w.nm });
+      label: open ? (S.done[w.id] ? '✓ ' : '') + w.nm : (w.paid ? (plan.ico || '⭐') + ' ' : '🔒 ') + w.nm });
     // مشعل بين كل بوابتين
     const b = w.a + Math.PI / RING.length; K.brazier({ x: Math.sin(b) * (R + 0.6), y: 0, z: Math.cos(b) * (R + 0.6), light: false });
   });
@@ -56,6 +67,23 @@ export function hub(K, L, S) {
   [[-15.5, 15.5], [15.5, 15.5]].forEach(([x, z]) => K.tree({ x, y: 0, z, s: 1.2 }));
   K.banner({ x: -17.6, y: 4, z: 15, color: 0x0e7490, rot: Math.PI / 2 }); K.banner({ x: 17.6, y: 4, z: 15, color: 0x9a3412, rot: -Math.PI / 2 });
   K.mountains({ color: 0x8fa3c4, y: -60, hmin: 90, hmax: 190 }); K.clouds({ y: -26, n: 60 }); K.floaters({ center: new V(0, 0, 0), r: 140, color: 0x8a8097 });
+  // 🕳️ سرّ الساحة (المرحلة ٥٢): شق بالأرض ورا بوابة البركان — هوا بارد ونور أزرق طالع منه. تضغطه ✋ → تطيح للأنفاق المنسية
+  { const hx = 0, hz = -16.2, found = !!(S.done.w14 || S.w14Found);
+    const crack = new THREE.Mesh(new THREE.CircleGeometry(1.1, 7), new THREE.MeshBasicMaterial({ color: 0x020409 })); crack.material.userData.own = true;
+    crack.rotation.x = -Math.PI / 2; crack.scale.set(1.3, 0.55, 1); crack.position.set(hx, 0.025, hz); L.add(crack);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 0.9), new THREE.MeshStandardMaterial({ color: 0xb8b8c8, roughness: 0.6 })); slab.material.userData.own = true;
+    slab.position.set(hx + 0.5, 0.09, hz + 0.1); slab.rotation.y = 0.35; L.add(slab); slab.userData.dyn = true;
+    const sp = new THREE.PointLight(0x38bdf8, found ? 2.5 : 1.2, 4, 2); sp.position.set(hx, 0.4, hz); L.add(sp);
+    let busy = false;
+    L.anim.push((dt, t) => { sp.intensity = (found ? 2.5 : 1.2) * (0.6 + 0.4 * Math.sin(t * 1.7)); if (L.emit && Math.random() < dt * 2.5) L.emit(new V(hx + (Math.random() - 0.5), 0.2, hz + (Math.random() - 0.5) * 0.5), { color: 0x7dd3fc, count: 1, speed: 0.4, up: 1.6, life: 1.2, size: 0.18, grav: -0.6 }); });
+    K.usable({ pos: new V(hx, 0, hz), r: 1.7, label: found ? '🕳️ انزل للأنفاق' : '🪨 فيه شق تحت الحجر؟', use: () => {
+      if (busy) return; busy = true; S.w14Found = true; L.shake(0.45); L.sfx('crumble'); L.tone(110, 1.2, 0, 0.12);
+      L.say(found ? '🕳️ نازل للأنفاق المنسية…' : '😮 الحجر انزاح… فيه نفق تحت الساحة!! الأرض تنهار —');
+      let k = 0; L.anim.push((dt) => { if (k >= 1) return; k = Math.min(1, k + dt / 0.9); slab.position.x = hx + 0.5 + k * 1.2; slab.rotation.z = -k * 0.5; });
+      setTimeout(() => L.go('w14'), found ? 500 : 1500);
+    } });
+    K.trigger({ x: hx, z: hz, r: 3.6, text: found ? '🕳️ الشق اللي ينزل للأنفاق المنسية…' : '🌬️ هوا بارد طالع من الأرض… ونور أزرق خفيف من تحت حجر. وش هذا؟' });
+  }
   L.npcDef = { x: 3, y: 0, z: -3.6, yaw: -2.5 };
   K.trigger({ x: 0, z: 7.2, r: 3.2, text: S.done.w6 ? 'بطل العوالم الستة! 🏆 ارجع لأي عالم تجمع الشظايا الناقصة.' : '🌀 البوابات حلقة وحدة بترتيب المغامرة. ابدأ بالذهبية قدّامك «أطلال المكتبة» — وفيها خيار «🎓 تعلّم الحركات» لو تبي.' });
   K.trigger({ x: -14.6, z: -12.5, r: 2.6, text: '🧱 اركض بمحاذاة الجدار المضيء واقفز — بتركض عليه! (وأنت عليه اضغط قفز عشان تنط بعيد)' });
@@ -1139,4 +1167,4 @@ export function w12(K, L, S) {
   return cfg;
 }
 
-export const WORLDS = { dojo, vtrain, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };
+export const WORLDS = { w14, dojo, vtrain, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };
