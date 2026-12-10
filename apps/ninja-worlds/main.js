@@ -455,6 +455,7 @@ function nextGuide() {
   $('#gIco').textContent = g.ico || '📖'; $('#gTitle').textContent = g.title;
   const ul = $('#gLines'); ul.innerHTML = ''; (g.lines || []).forEach((t) => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
   $('#gCount').textContent = guideQ.length ? '+' + guideQ.length + ' بعدها' : '';
+  const ga = $('#gAct'); if (ga) { ga.hidden = !g.act; ga.textContent = g.act ? g.act.label : ''; } /* زر فعل اختياري: «👀 وريني» */
   $('#toast').classList.remove('on'); toastT = 0;
   $('#guide').classList.add('on'); holdAudio(true); sfx.click && sfx.click();
   guideReady = performance.now() + 650; $('#gOk').classList.add('wait'); setTimeout(() => $('#gOk').classList.remove('wait'), 650); // ما تنقفل بالغلط من ضغطة كانت للعب
@@ -468,6 +469,7 @@ function closeGuide(off) {
 }
 function syncGuideBtn() { const b = $('#pGuides'); if (b) b.textContent = '📖 شروحات اللعبة: ' + (guideOff ? 'مطفية' : 'تظهر (وتوقّف اللعبة)'); }
 $('#gOk').addEventListener('click', () => closeGuide());
+if ($('#gAct')) $('#gAct').addEventListener('click', () => { const a = guideOn && guideOn.act; if (!a || performance.now() < guideReady) return; closeGuide(); a.fn(); });
 $('#gOff').addEventListener('click', () => closeGuide(true));
 addEventListener('keydown', (e) => { if (!guideOn) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape' || e.key === 'e' || e.key === 'E') closeGuide(); }, true);
 let guidePad = true;
@@ -644,6 +646,8 @@ function menuPoll(dt) {
 }
 $('#pauseBtn').onclick = () => togglePause(true);
 $('#pResume').onclick = () => togglePause(false);
+/* 🕳️ «وريني الطريق»: درس «شوف ← سوّها» يوديك للشق السرّي بالساحة (لو أنت بعالم ثاني نرجّعك للساحة أول) */
+if ($('#pSecret')) $('#pSecret').onclick = () => { togglePause(false); if (cfg && cfg.id === 'hub' && level.secretLesson) level.secretLesson(); else { SAVE._lesson = 'w14'; goWorld('hub', cfg && cfg.id); } };
 $('#pCheck').onclick = () => { togglePause(false); respawn('manual'); };
 $('#pHub').onclick = () => { togglePause(false); goWorld('hub', null); };
 $('#pSound').onclick = () => dropdown($('#pSound'), [[true, '🔊 شغّال'], [false, '🔇 مطفي']], sfx.on, (v) => { if (v !== sfx.on) sfx.toggle(); $('#pSound').textContent = sfx.on ? '🔊 الصوت: شغّال ▾' : '🔇 الصوت: مطفي ▾'; });

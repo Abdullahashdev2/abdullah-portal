@@ -47,6 +47,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "secret-guide-124",
+      date: "2026-12-10",
+      app: "ninja-worlds",
+      title: "🎓 عالم العوالم 12.4: ما لقيت العالم المخفي؟ نوريك!",
+      items: [
+        "🕳️ بالساحة بطاقة تقول لك وين العالم المخفي، وفيها «👀 وريني الطريق»",
+        "👀 البطل يمشي قدّامك ورا بوابة البركان، وبعدين 🎮 دورك: تمشي أنت وتضغط ✋",
+        "⏸️ وبأي وقت: الإيقاف ← «🕳️ وريني الطريق للعالم المخفي»",
+      ],
+    },
+    {
       id: "wardrobe-123",
       date: "2026-12-10",
       app: "ninja-worlds",
@@ -1355,7 +1366,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "12.3",
+      version: "12.4",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

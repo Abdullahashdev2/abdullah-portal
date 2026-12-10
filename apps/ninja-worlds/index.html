@@ -93,6 +93,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0b16;color:#fff;fon
 #gLines{margin:0 0 14px;padding:0 20px 0 0;display:grid;gap:7px;font-size:15.5px;line-height:1.65;color:#e2e8f0}#gLines li::marker{color:#7dd3fc}
 #gOk{display:block;width:100%;padding:13px;border:0;border-radius:15px;background:linear-gradient(135deg,#7dd3fc,#a78bfa);color:#0b1020;font-weight:900;font-size:17px;font-family:inherit;transition:opacity .3s}#gOk.wait{opacity:.45}
 #gCount{font-size:12px;font-weight:700;opacity:.7}
+#gAct{display:block;width:100%;padding:12px;margin-bottom:8px;border:0;border-radius:15px;background:linear-gradient(135deg,#fde047,#fb923c);color:#1a1205;font-weight:900;font-size:17px;font-family:inherit}#gAct[hidden]{display:none}
 #gOff{display:block;margin:8px auto 0;background:none;border:0;color:#94a3b8;font-weight:600;font-size:12.5px;font-family:inherit;text-decoration:underline}
 @media (max-height:500px){#guide .gcard{padding:12px 14px 10px}#gLines{font-size:14px;gap:4px;margin-bottom:10px}#gIco{flex-basis:40px;height:40px;font-size:22px}#guide h3{font-size:17px}#gOk{padding:10px}}
 #toast .av{flex:0 0 40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:24px;background:rgba(125,211,252,.15)}
@@ -378,6 +379,7 @@ body.th-sakura .btns button small{background:rgba(80,7,36,.85);border-color:#f9a
 <div id="guide" role="dialog" aria-modal="true" aria-labelledby="gTitle"><div class="gcard">
   <div class="gtop"><span id="gIco">📖</span><div><small>اللعبة واقفة — خذ وقتك</small><h3 id="gTitle"></h3></div></div>
   <ul id="gLines"></ul>
+  <button id="gAct" type="button" hidden></button>
   <button id="gOk" type="button">فهمت ▶ <span id="gCount"></span></button>
   <button id="gOff" type="button">ما أبي شروحات (ترجعها من قائمة الاستراحة)</button>
 </div></div>
@@ -397,6 +399,7 @@ body.th-sakura .btns button small{background:rgba(80,7,36,.85);border-color:#f9a
   <button id="pTVmode">📺 وضع التلفزيون</button>
   <button id="pChar">🧑‍🤝‍🧑 الشخصية ▾</button>
   <button id="pOutfit">👕 الخزانة ▾</button>
+  <button id="pSecret">🕳️ وريني الطريق للعالم المخفي</button>
   <button id="pWx">🌦️ الطقس ▾</button>
   <button id="pTod">🕒 الوقت ▾</button>
   <button id="pCode">🔑 كلمة سر</button>
