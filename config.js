@@ -47,6 +47,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "wardrobe-123",
+      date: "2026-12-10",
+      app: "ninja-worlds",
+      title: "👕 عالم العوالم 12.3: الخزانة",
+      items: [
+        "⏸️ بقائمة الإيقاف صار فيه «👕 الخزانة»",
+        "🌍 تلقائي: كل عالم تلبس لبسه — أو 🚫 بدون — أو اختار لبسك المفضّل وتلبسه بكل العوالم",
+        "🔒 كل لبس ينفتح أول ما تدخل عالمه… جمّعها كلها!",
+      ],
+    },
+    {
       id: "outfits-122",
       date: "2026-12-10",
       app: "ninja-worlds",
@@ -1344,7 +1355,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "12.2",
+      version: "12.3",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
