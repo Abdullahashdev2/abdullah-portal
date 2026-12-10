@@ -776,8 +776,9 @@ $('#pBtnTheme').onclick = () => dropdown($('#pBtnTheme'), THEMES, BTHEME, (v) =>
 });
 $('#pBtnStyle').onclick = () => dropdown($('#pBtnStyle'), [['classic', 'كلاسيكي (أيقونة + وصف)'], ['sym', 'رموز ✕ ○ □ △ (تصميمنا)'], ['symlab', 'رموز + وصف صغير']], BSTYLE, (v) => { BSTYLE = v; try { localStorage.setItem('nw_bstyle', v); } catch (e) {} applyBStyle(); say(v === 'classic' ? '🎮 رجعت الأزرار الكلاسيكية' : '🎮 ✕ قفز • □ ضرب • ○ تدحرج • △ تفاعل — والأزرار تتغير حسب الموقف بنفس الرمز'); });
 $('#pChar').onclick = () => dropdown($('#pChar'), CHAR_OPTS(), charOf(SAVE.char).id, pickChar);
+if ($('#pOutfit')) $('#pOutfit').onclick = () => dropdown($('#pOutfit'), OUTFIT_OPTS(), SAVE.outfit || 'auto', pickOutfit);
 if ($('#titleChar')) $('#titleChar').onclick = (ev) => { ev.stopPropagation(); dropdown($('#titleChar'), CHAR_OPTS(), charOf(SAVE.char).id, pickChar); };
-charLabel();
+charLabel(); outfitLabel();
 $('#pWx').onclick = () => dropdown($('#pWx'), WEATHERS, weather.wx, (v) => { weather.wx = v; weather.save(); applyWeather(); say('🌦️ ' + WEATHERS.find((w) => w[0] === v)[1] + (v === 'rain' || v === 'storm' ? ' — المطر يغطي صوت خطواتك' : v === 'fog' ? ' — الضباب يقصّر نظر الحراس' : '')); });
 $('#pTod').onclick = () => dropdown($('#pTod'), TIMES, weather.tod, (v) => { weather.tod = v; weather.save(); applyWeather(); });
 wxLabel();
@@ -1202,11 +1203,32 @@ async function wearHero(c) { // 🦸 نلبس البطل ثلاثي الأبعا
   } catch (e) { console.warn(e); say('⚠️ ما قدرت أحمّل شكل «' + c.name + '» — النت ضعيف؟ بنكمل بالشكل الكلاسيكي'); }
 }
 /* 👕 المرحلة ٥٣: لبس العالم (خوذة المنجم، نظارة الطيران…) — أول مرة بكل عالم يقول لك وش لبست */
+/* 👕 53.5 الخزانة: «تلقائي» = لبس العالم، أو «بدون»، أو لبس معيّن بكل العوالم. اللبس ينفتح أول ما تدخل عالمه */
 const outfitSeen = {};
+const OUTFIT_WORLD = Object.fromEntries(Object.entries(WORLD_OUTFIT).map(([w, k]) => [k, w]));
 function skinModel() { return skin && skin.active && skin.inner ? skin.inner.children[0] : null; }
+function outfitFor() {
+  if (!cfg || cfg.ship || cfg.city || cfg.outfit) return null; /* عوالم لها لبسها الخاص (تسلّل/غوص/شارع) */
+  const ch = SAVE.outfit || 'auto';
+  if (ch === 'none') return null;
+  if (ch !== 'auto' && (SAVE.outfits || []).includes(ch)) return ch;
+  return WORLD_OUTFIT[cfg.id] || null;
+}
 function wearWorldOutfit(announce) {
-  const k = (cfg && WORLD_OUTFIT[cfg.id]) || null; wearOutfit(hero, skinModel(), k);
-  if (announce && k && !outfitSeen[cfg.id]) { outfitSeen[cfg.id] = true; setTimeout(() => say('👕 لبست ' + OUTFIT_NAME[k] + ' — لبس هذا العالم'), 2600); }
+  const own = (cfg && WORLD_OUTFIT[cfg.id]) || null, k = outfitFor(); wearOutfit(hero, skinModel(), k);
+  if (announce && own && !(SAVE.outfits || []).includes(own)) {
+    SAVE.outfits = [...(SAVE.outfits || []), own]; persist();
+    setTimeout(() => say('👕 ' + OUTFIT_NAME[own] + ' — صار عندك بالخزانة (⏸️ ← 👕 الخزانة)'), 2600);
+  } else if (announce && k && !outfitSeen[cfg.id]) { outfitSeen[cfg.id] = true; setTimeout(() => say('👕 لابس ' + OUTFIT_NAME[k]), 2600); }
+}
+const OUTFIT_OPTS = () => [['auto', '🌍 تلقائي — لبس كل عالم'], ['none', '🚫 بدون لبس'], ...Object.keys(OUTFIT_NAME).map((k) => {
+  const has = (SAVE.outfits || []).includes(k); return [k, has ? OUTFIT_NAME[k] + ' — بكل العوالم' : '🔒 ' + OUTFIT_NAME[k].replace(/^\S+\s/, '') + ' — ادخل «' + (WORLD_NAMES[OUTFIT_WORLD[k]] || '؟') + '»'];
+})];
+function outfitLabel() { const b = $('#pOutfit'); if (!b) return; const ch = SAVE.outfit || 'auto'; b.textContent = '👕 الخزانة: ' + (ch === 'auto' ? 'تلقائي' : ch === 'none' ? 'بدون' : OUTFIT_NAME[ch]) + ' ▾'; }
+function pickOutfit(v) {
+  if (v !== 'auto' && v !== 'none' && !(SAVE.outfits || []).includes(v)) { say('🔒 هذا اللبس تلقاه في «' + (WORLD_NAMES[OUTFIT_WORLD[v]] || '؟') + '» — ادخله مرة وينفتح لك'); return; }
+  SAVE.outfit = v; persist(); outfitLabel(); wearWorldOutfit(false);
+  if (v !== 'auto' && v !== 'none' && cfg && (cfg.ship || cfg.city || cfg.outfit)) say('👕 هذا العالم له لبسه الخاص — بتلبسه بالعوالم الثانية');
 }
 function pickChar(v) { const need = HERO_NEED[v] || 0; if (starTotal(SAVE) < need) { say('🔒 «' + charOf(v).name + '» يحتاج ' + need + ' ⭐ — عندك ' + starTotal(SAVE) + '. اجمع نجوم من العوالم: خلّصها، وحل ألغازها، ونجح بتحدّياتها'); return; } if (customSkin) { customSkin = false; clearSkinFile(); $('#pSkinOff').hidden = true; skin.clear(); } SAVE.char = v; persist(); wearOutfit(hero, null, null); const c = applyChar(hero, v); wearHero(c); wearWorldOutfit(false); computeUpg(); player.hp = Math.min(player.hp, player.maxHp); hudUpdate(); charLabel(); say(c.em + ' صرت «' + c.name + '» — ' + c.perk); sendTV && sendTV({ vib: [20, 30, 20] }); }
 const CHAR_OPTS = () => CHARS.map((c) => { const need = HERO_NEED[c.id] || 0, lock = starTotal(SAVE) < need; return [c.id, (lock ? '🔒 ' : c.em + ' ') + c.name + (lock ? ' — يحتاج ' + need + ' ⭐ (عندك ' + starTotal(SAVE) + ')' : ' — ' + c.perk)]; });
