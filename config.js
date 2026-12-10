@@ -47,6 +47,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "outfits-122",
+      date: "2026-12-10",
+      app: "ninja-worlds",
+      title: "👕 عالم العوالم 12.2: بطلك يلبس لبس كل عالم",
+      items: [
+        "⛑️ بالأنفاق: خوذة منجم بكشّاف يضوي، وحبل وفاس على ظهرك",
+        "🥽 بالجزر السماوية نظارة طيران وشنطة جناح — 🧣 بالرمال لفّة وزمزمية — 🔥 بالبركان قناع حرارة وخزانين تبريد",
+        "🧍 يركب على كل الأبطال، ويمشي ويتحرّك مع جسمك",
+        "⭐ بصفحة «حسابي» صار فيه «اشتراكي» وخانة كود تفعيل (للعوالم الإضافية الجاية)",
+      ],
+    },
+    {
       id: "tunnels-121",
       date: "2026-12-09",
       app: "ninja-worlds",
@@ -1332,7 +1344,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "12.1",
+      version: "12.2",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

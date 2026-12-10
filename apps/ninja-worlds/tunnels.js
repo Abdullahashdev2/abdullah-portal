@@ -63,6 +63,8 @@ export function w14(K, L, S) {
   // عمود النور من الفتحة اللي طحت منها
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.4, 40, 16, 1, true), own(new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
   beam.position.set(0, 20, -1.5); L.add(beam); beam.userData.dyn = true;
+  /* النور أقوى عند الفتحة ويخف لين يذوب قرب الأرض (بدل ما يبان مثل صندوق أبيض) */
+  { const g = beam.geometry, pos = g.attributes.position, col = []; for (let i = 0; i < pos.count; i++) { const t = (pos.getY(i) + 20) / 40, c = 0.15 + 0.85 * t * t; col.push(c, c, c); } g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); beam.material.vertexColors = true; beam.material.opacity = 0.14; }
   { const gl = glowSprite(0xbfe6ff, 6, 0.35); gl.position.set(0, 0.1, -1.5); L.add(gl); }
   // جذور البلّورة: نازلة من السقف وتمشي على الأرض (نفس لون بلّورة الساحة)
   const rootMat = glowMat(0x38bdf8, 1.1), roots = [];
@@ -283,10 +285,14 @@ function introFall(L, P, R) {
     if (cs.ph === 'done') return false;
     const p = P(); if (!p) return false;
     const tgt = p.pos.clone().add(new V(0, cs.ph === 'fall' ? 0.9 : 1.0, 0));
+    /* وهو طايح: الكاميرا تطيح معه داخل البئر تحته بشوي وتطالعه فوق، فيكبر وهو جاي عليك — ولما توصل الأرض توقف وتطالعه ينزل */
+    if (cs.ph === 'fall') { const k = THREE.MathUtils.clamp((7 - p.pos.y) / 7, 0, 1), e = k * k * (3 - 2 * k); cs.camP.set(LAND.x + 0.9 + 1.9 * e, Math.max(1.3, p.pos.y - 2.6), LAND.z + 0.95 + 1.9 * e); /* قرب الأرض تطلع برّا العمود عشان تشوف الارتطام كامل */ }
     if (cs.ph === 'hit') { const k = Math.min(1, cs.t / 1.2); cs.camP.lerp(new V(LAND.x + 2.9 - k * 0.3, 1.05 + k * 0.3, LAND.z + 2.9 - k * 0.3), 1 - Math.exp(-dt * 3)); /* برّا عمود النور (نصف قطره ٢٫٤) */ }
     camera.position.copy(cs.camP);
     if (cs.ph === 'hit' && cs.t < 0.5) camera.position.add(new V((R() - 0.5) * 0.25 * (0.5 - cs.t), (R() - 0.5) * 0.25 * (0.5 - cs.t), 0));
-    cs.look.lerp(tgt, cs.look.lengthSq() ? 1 - Math.exp(-dt * 10) : 1); camera.lookAt(cs.look);
+    /* وهو طايح يطيح ٢٠ م/ث: النظرة تلحقه مباشرة، وبعد الارتطام تنعّم */
+    if (cs.ph === 'fall' || !cs.look.lengthSq()) cs.look.copy(tgt); else cs.look.lerp(tgt, 1 - Math.exp(-dt * 10));
+    camera.lookAt(cs.look);
     cam.target.copy(tgt); cam.yaw = 0; cam.pitch = 0.32; return true;
   };
   L.anim.push((dt) => {

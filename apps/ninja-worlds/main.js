@@ -7,6 +7,7 @@ import { Player } from './player.js';
 import { Enemies } from './enemies.js';
 import { Level, makeKit } from './kit.js';
 import { WORLDS, allowed } from './worlds.js';
+import { dressDrawn, dressModel, wearOutfit, WORLD_OUTFIT, OUTFIT_NAME } from './outfits.js';
 import { Stealth } from './stealth.js';
 import { Cars } from './cars.js';
 import { Crowd } from './battle/crowd.js';
@@ -36,7 +37,7 @@ function persist() {
   const n = SAVE.shards.length, w = Object.keys(SAVE.done).filter((k) => SAVE.done[k]).length;
   try { window.Game && Game.save('ninja-worlds', { ...SAVE, score: n, scores: { 'ninja-worlds': n }, summary: `🌍 ${w} عوالم • 💎 ${n} • 🪙 ${SAVE.coins || 0}` }); } catch (e) {}
 }
-(async () => { try { const c = window.Game && (await Game.load('ninja-worlds')); if (c && c.shards && c.shards.length > SAVE.shards.length) { SAVE = { ...SAVE, ...c }; migrateStars(); hudUpdate(); if (hero) { applyChar(hero, SAVE.char); wearHero(charOf(SAVE.char)); computeUpg(); charLabel(); } } } catch (e) {} })();
+(async () => { try { const c = window.Game && (await Game.load('ninja-worlds')); if (c && c.shards && c.shards.length > SAVE.shards.length) { SAVE = { ...SAVE, ...c }; migrateStars(); hudUpdate(); if (hero) { wearOutfit(hero, null, null); applyChar(hero, SAVE.char); wearHero(charOf(SAVE.char)); wearWorldOutfit(false); computeUpg(); charLabel(); } } } catch (e) {} })();
 
 /* ---------------- renderer / scene ---------------- */
 const canvas = $('#gl');
@@ -281,7 +282,7 @@ function buy(key) {
   SAVE.coins -= price; SAVE.upg[key] = lv + 1; computeUpg(); if (key === 'hearts') player.hp = Math.min(player.maxHp, player.hp + 1);
   persist(); hudUpdate(); renderShop(); sfx.win(); say('🎁 اشتريت: ' + it.name);
 }
-hero = buildHero('ninja'); scene.add(hero.root); applyChar(hero, SAVE.char);
+hero = buildHero('ninja'); scene.add(hero.root); applyChar(hero, SAVE.char); dressDrawn(hero);
 /* 🌑 ظل ناعم تحت القدمين: البطل «واقف» على الأرض مو طاير */
 const blob = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(0.55, 'rgba(0,0,0,.25)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.userData.dyn = true; scene.add(m); return m; })();
@@ -328,6 +329,7 @@ function loadWorld(id, from) {
   // السفينة أثقل عالم: على الجوال نبدأ فيها بجودة «متوسطة» (بدون bloom وMSAA) والتلقائي يرفعها لو الجوال قدر
   sfx.ear = camera; sfx.surface = SURF[cfg.id] || 'conc'; sfx.room = ROOM[cfg.id] || 0; if (sfx.ctx) { sfx.amb(ambFor()); }
   setSpy(hero, !!(cfg.ship || cfg.city || cfg.outfit), cfg.outfit || (cfg.city ? 'street' : 'spy')); player.spy = !!cfg.ship; hero.sword.visible = !(cfg.ship || cfg.city || cfg.outfit === 'diver');
+  wearWorldOutfit(true);
   for (const d of level.carDefs || []) cars.spawn(d); // في السفينة: بدلة تجسس وقتال بالأيدي
   if (cfg.ship && matchMedia('(pointer: coarse)').matches && qMode === 'auto' && !LITE && qLevel < 2) applyQuality(2);
   level.emit = (p, o) => sparks.emit(p, o); level.alarms = 0;
@@ -1196,9 +1198,17 @@ async function wearHero(c) { // 🦸 نلبس البطل ثلاثي الأبعا
       for (const k of [-1, 1]) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 0.24), M); t.rotation.set(-0.45, 0, k * 0.22); attachWorld(g.scene, 'Head', t, new THREE.Vector3(k * 0.022, 0.03, -0.1)); } // ذيول العصابة ورا الراس
       attachWorld(g.scene, 'Head', band, new THREE.Vector3(0, 0.135, 0.012)); }
     skin.set(g.scene, g.anims, { cached: true, ownWeapon: false, clips: c.real.clips, attacks: c.real.attacks, h: c.real.h });
+    dressModel(g.scene); wearWorldOutfit(false); /* 👕 لبس العالم على البطل ثلاثي الأبعاد (بعد ما ينضبط مقاسه) */
   } catch (e) { console.warn(e); say('⚠️ ما قدرت أحمّل شكل «' + c.name + '» — النت ضعيف؟ بنكمل بالشكل الكلاسيكي'); }
 }
-function pickChar(v) { const need = HERO_NEED[v] || 0; if (starTotal(SAVE) < need) { say('🔒 «' + charOf(v).name + '» يحتاج ' + need + ' ⭐ — عندك ' + starTotal(SAVE) + '. اجمع نجوم من العوالم: خلّصها، وحل ألغازها، ونجح بتحدّياتها'); return; } if (customSkin) { customSkin = false; clearSkinFile(); $('#pSkinOff').hidden = true; skin.clear(); } SAVE.char = v; persist(); const c = applyChar(hero, v); wearHero(c); computeUpg(); player.hp = Math.min(player.hp, player.maxHp); hudUpdate(); charLabel(); say(c.em + ' صرت «' + c.name + '» — ' + c.perk); sendTV && sendTV({ vib: [20, 30, 20] }); }
+/* 👕 المرحلة ٥٣: لبس العالم (خوذة المنجم، نظارة الطيران…) — أول مرة بكل عالم يقول لك وش لبست */
+const outfitSeen = {};
+function skinModel() { return skin && skin.active && skin.inner ? skin.inner.children[0] : null; }
+function wearWorldOutfit(announce) {
+  const k = (cfg && WORLD_OUTFIT[cfg.id]) || null; wearOutfit(hero, skinModel(), k);
+  if (announce && k && !outfitSeen[cfg.id]) { outfitSeen[cfg.id] = true; setTimeout(() => say('👕 لبست ' + OUTFIT_NAME[k] + ' — لبس هذا العالم'), 2600); }
+}
+function pickChar(v) { const need = HERO_NEED[v] || 0; if (starTotal(SAVE) < need) { say('🔒 «' + charOf(v).name + '» يحتاج ' + need + ' ⭐ — عندك ' + starTotal(SAVE) + '. اجمع نجوم من العوالم: خلّصها، وحل ألغازها، ونجح بتحدّياتها'); return; } if (customSkin) { customSkin = false; clearSkinFile(); $('#pSkinOff').hidden = true; skin.clear(); } SAVE.char = v; persist(); wearOutfit(hero, null, null); const c = applyChar(hero, v); wearHero(c); wearWorldOutfit(false); computeUpg(); player.hp = Math.min(player.hp, player.maxHp); hudUpdate(); charLabel(); say(c.em + ' صرت «' + c.name + '» — ' + c.perk); sendTV && sendTV({ vib: [20, 30, 20] }); }
 const CHAR_OPTS = () => CHARS.map((c) => { const need = HERO_NEED[c.id] || 0, lock = starTotal(SAVE) < need; return [c.id, (lock ? '🔒 ' : c.em + ' ') + c.name + (lock ? ' — يحتاج ' + need + ' ⭐ (عندك ' + starTotal(SAVE) + ')' : ' — ' + c.perk)]; });
 function nearUsable() { const P = player.pos; return (level.usables || []).find((U) => !U.off && Math.hypot(U.pos.x - P.x, U.pos.z - P.z) < U.r && Math.abs(U.pos.y - P.y) < 1.4); }
 function starPickups() { for (const S of level.puzzleStars || []) if (!S.got && S.pos.distanceTo(player.pos.clone().setY(player.pos.y + 1)) < 1.4) { S.got = true; S.m.visible = false; giveStar(cfg.id, 1); } }

@@ -72,7 +72,11 @@ async function main() {
       const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
       // clockFirst: الوقت مزيّف من أول ما تفتح الصفحة (لألعاب تحسب الخطوة من وقت قديم وتطلع سالبة)
       // ⏸️ install وحده يخلّي الوقت يمشي طبيعي فوق runFor (الفيديو يطلع أسرع من الحقيقة) — لازم نوقفه: الوقت يمشي بـ runFor بس
-      const freeze = async () => { await p.clock.install(); await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 400); };
+      // الجهاز البطيء ممكن يتأخر أكثر من الهامش فيطلع «Cannot fast-forward to the past» — نعيد بهامش أكبر
+      const freeze = async () => {
+        await p.clock.install();
+        for (const m of [400, 1500, 4000]) { try { await p.clock.pauseAt((await p.evaluate(() => Date.now())) + m); return; } catch (e) { if (m === 4000) throw e; } }
+      };
       if (sh.clockFirst) await freeze();
       const wait = sh.clockFirst ? (ms) => p.clock.runFor(ms) : (ms) => p.waitForTimeout(ms);
       await p.goto(base + (sh.url || S.url), { waitUntil: 'load' });
