@@ -198,7 +198,7 @@ const G = {
   fx: { emit: (p, o) => sparks.emit(p, o) },
   shake: (a) => { shakeAmt = Math.max(shakeAmt, a); if (a > 0.25 && navigator.vibrate) try { navigator.vibrate(30); } catch (e) {} },
   hitstop: (t) => { stopT = Math.max(stopT, t); },
-  get sightMul() { return weather.sightMul * (G.mods.sight || 1) * (CHEAT.on ? 1.5 : 1); },
+  get sightMul() { return weather.sightMul * (G.mods.sight || 1) * (CHEAT.on ? 1.5 : 1) * ((level && level.sightK) || 1); },
   get cheat() { return CHEAT; },
   get spdMul() { return (VIS.spd || 0.7) * ((level && level.survSpeed) || 1); },
   mods: {},
@@ -224,7 +224,7 @@ const G = {
   onEdgeHang: () => { if (!level._edgeTip) { level._edgeTip = true; say('🧗 متعلّق برّا السفينة — الحراس ما يشوفونك! تحرّك يمين/يسار على طول الحافة، واقفز (أو ادفع للجدار) عشان تطلع.'); } },
   say: (t) => say(t), guide: (g) => guide(g), setPaused: (v) => { paused = !!v; },
   demo: null, get cam() { return cam; }, tp: (pos, yaw) => { player.spawn(pos.clone(), yaw); player.vel.set(0, 0, 0); cam.yaw = yaw; scarf.init = false; }, go: (id) => goWorld(id, worldId),
-  persist: () => persist(), addCoins: (n, at) => addCoins(n, at), noiseLv: () => stealth.noiseLv || 0,
+  persist: () => persist(), banner: (a, b) => banner(a, b), addCoins: (n, at) => addCoins(n, at), noiseLv: () => stealth.noiseLv || 0,
   flashScreen: (c) => { const f = $('#osFlash'); if (!f) return; f.style.background = c; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   setOther: (on) => { // 🌀 أجواء الجانب الآخر: ضباب أحمر غامق، بدون شمس، ألوان ميتة
     if (on) { const c = { ...effCfg, sky: { ...effCfg.sky, elev: -6, turb: 18 }, fog: [0x2a0c18, 0.032], sun: [0xa04050, 0.5], hemi: [0x6a2a44, 0x120408, 0.9], storm: true, night: true }; applyAtmo(c); otherCfg = c; GRADE = OTHER_GRADE; const v = $('#grade'); if (v) { v.style.setProperty('--mood', OTHER_GRADE.mood); v.style.setProperty('--vig', OTHER_GRADE.vig); } if (post && post.comp) { post.comp.uniforms.sat.value = OTHER_GRADE.sat; post.comp.uniforms.con.value = OTHER_GRADE.con; post.comp.uniforms.tint.value.setRGB(...OTHER_GRADE.tint); } if (level.rainMesh) level.rainMesh.visible = false; }
@@ -973,7 +973,7 @@ const keys = {}, prev = {};
 const vin = { jump: 0, atk: 0, roll: 0, act: 0, sp: 0, aim: 0 }, held = { jump: false, roll: false };
 const virt = { mx: 0, my: 0 }; // joystick
 const cam = { yaw: 0, pitch: 0.32, dist: 6.4, want: 6.4, target: new V(), lastManual: -9, dx: 0, dy: 0 };
-const stealth = new Stealth({ onCaptainDown: (e, how) => captainDown(e, how), setDisguise: (on) => setDisguise(hero, on), pauseFor: (v) => { if (v) { if (!paused) { paused = true; radioPaused = true; } } else if (radioPaused) { paused = false; radioPaused = false; } }, camera, cam, scene, sfx, sparks, say: (t) => say(t), mods: () => G.mods, wxNoise: () => (weather.custom && weather.wx !== 'auto' ? weather.noiseMul : 0.75), shake: (a) => G.shake(a), onSpotted: (e) => G.onSpotted(e), addCoins: (n, at) => addCoins(n, at), level: () => level, upg: () => G.upg, get player() { return player; }, get enemies() { return enemies; }, get hero() { return hero; } });
+const stealth = new Stealth({ onCaptainDown: (e, how) => captainDown(e, how), setDisguise: (on) => setDisguise(hero, on), pauseFor: (v) => { if (v) { if (!paused) { paused = true; radioPaused = true; } } else if (radioPaused) { paused = false; radioPaused = false; } }, camera, cam, scene, sfx, sparks, say: (t) => say(t), mods: () => G.mods, wxNoise: () => (weather.custom && weather.wx !== 'auto' ? weather.noiseMul : 0.75) * (level && level.noiseK != null ? level.noiseK : 1), shake: (a) => G.shake(a), onSpotted: (e) => G.onSpotted(e), addCoins: (n, at) => addCoins(n, at), level: () => level, upg: () => G.upg, get player() { return player; }, get enemies() { return enemies; }, get hero() { return hero; } });
 let stormT = 4, flash = 0;
 addEventListener('keydown', (e) => {
   /* TV remote / keyboard menu navigation: arrows move, OK/Enter selects, Back returns */
@@ -1173,10 +1173,10 @@ function captainLogic() {
 function waveLogic(dt) {
   if (!cfg || !cfg.ship || !started) { level && (level.waveHit = 0); return; }
   swellT += dt;
-  if (waveWarn > 0) { waveWarn -= dt; if (waveWarn <= 0) { waveHit = 1.8; G.shake(0.5); sfx.voice(Math.random() < 0.5 ? 'hold' : 'get_down', player.pos, 0.6); sfx.S('soft_h', 1, { rate: 0.5 }); sfx.S('metal_h', 0.6, { rate: 0.5, delay: 0.1 }); sfx.noise(1.6, 180, 0.5, 0.35, 'lowpass'); sfx.noise(1.2, 900, 0.4, 0.12, 'bandpass', 0.2);
+  if (waveWarn > 0) { waveWarn -= dt; if (waveWarn <= 0) { waveHit = 1.8; G.shake(0.5); level.onWave && level.onWave(); sfx.voice(Math.random() < 0.5 ? 'hold' : 'get_down', player.pos, 0.6); sfx.S('soft_h', 1, { rate: 0.5 }); sfx.S('metal_h', 0.6, { rate: 0.5, delay: 0.1 }); sfx.noise(1.6, 180, 0.5, 0.35, 'lowpass'); sfx.noise(1.2, 900, 0.4, 0.12, 'bandpass', 0.2);
       for (let i = 0; i < 4; i++) sparks.emit(new V(Math.sign(Math.random() - 0.5) * 15.5, 1.5, player.pos.z + (Math.random() - 0.5) * 20), { color: 0xe0f2fe, count: 30, speed: 7, up: 7, life: 1, size: 0.4, grav: 8 }); } }
   else if (waveHit > 0) waveHit -= dt;
-  else if ((waveNext -= dt) <= 0) { waveNext = 45 + Math.random() * 30; waveWarn = 2.4; say('🌊 موجة كبيرة جاية! تمسّك… أو استغلها: الحراس على السطح بيتمسكون وما بيشوفون شي'); sfx.tone(90, 60, 2.2, 'sine', 0.12); }
+  else if ((waveNext -= dt) <= 0) { waveNext = level.waveGap ? level.waveGap() : 45 + Math.random() * 30; waveWarn = 2.4; level.waves = (level.waves || 0) + 1; say(level.waves <= 2 ? '🌊 موجة كبيرة جاية! تمسّك… أو استغلها: الحراس على السطح بيتمسكون وما بيشوفون شي' : '🌊 موجة!'); sfx.tone(90, 60, 2.2, 'sine', 0.12); }
   level.waveHit = waveHit;
   // تدفّك الموجة وأنت على السطح المكشوف
   if (waveHit > 0 && player.onGround && shipDeckOutdoor(player.pos) && !player.inLocker && player.state !== 'hug') {
@@ -1260,8 +1260,9 @@ function worldLogic(dt) {
   // keycards
   for (const C of level.cards || []) if (!C.taken && C.pos.distanceTo(new V(p.x, p.y + 0.8, p.z)) < 1.3) { C.taken = true; C.g.removeFromParent(); level.keys[C.name] = true; sfx.keycard(); say('🗝️ أخذت «' + C.name + '»'); }
   if (level.snowMesh) level.snowMesh.position.set(p.x, p.y - 4, p.z);
-  const AC = otherCfg || effCfg; if (AC && AC.storm) { stormT -= dt; if (stormT < 0) { stormT = 6 + Math.random() * 9; flash = 1; setTimeout(() => sfx.thunder(), 400 + Math.random() * 900); }
+  const AC = otherCfg || effCfg; if (AC && AC.storm) { stormT -= dt; if (stormT < 0) { const L0 = level; stormT = L0.flashGap ? L0.flashGap() : 6 + Math.random() * 9; flash = 1; L0.onFlash && L0.onFlash(); setTimeout(() => { sfx.thunder(); if (level === L0 && L0.onThunder) L0.onThunder(); }, 400 + Math.random() * 900); }
     flash = Math.max(0, flash - dt * 5); hemi.intensity = AC.hemi[2] * (1 + 4 * flash * (flash > 0.6 || flash < 0.35 ? 1 : 0.3));
+    if (level.fogK && scene.fog && scene.fog.density != null && !weather.custom && !otherCfg) scene.fog.density = AC.fog[1] * level.fogK; /* 🌧️ العاصفة الحيّة (54): الضباب يتغيّر مع قوتها */
     if (level.rainMesh) { level.rainMesh.position.set(p.x, p.y - 4, p.z); level.rainMesh.visible = !weather.custom && !otherCfg && !cam.roof && !underRoof(); } }
   // checkpoints
   for (const c of level.checkpoints) if (!c.on && Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < 1.8 && Math.abs(c.pos.y - p.y) < 2) {

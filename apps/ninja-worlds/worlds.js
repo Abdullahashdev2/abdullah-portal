@@ -6,6 +6,7 @@ import { dojo, dojoDone } from './dojo.js';
 import { vtrain, vtrainDone } from './vtrain.js';
 import { w14 } from './tunnels.js';
 import { runLessons, walkTo, steerTo } from './lessons.js';
+import { ship2 } from './ship2.js';
 const V = THREE.Vector3;
 const zone = (x, z, w, d, y, pad = 1) => ({ x0: x - w / 2 + pad, x1: x + w / 2 - pad, z0: z - d / 2 + pad, z1: z + d / 2 - pad, y });
 
@@ -613,7 +614,9 @@ export function w7(K, L, S) {
   K.slab({ x0: -15, x1: 15, z0: 0, z1: 118, y: -6, h: 0.5 }); // lower deck floor
   // main deck with two stairwell holes (H1 stern: x 9.2..12.8, z 21.6..30 ; H2 cargo: x -12.8..-9.2, z 100..108.4)
   const deck = (x0, x1, z0, z1, h = 0.5) => K.slab({ x0, x1, z0, z1, y: 0, h, m: 'deck' });
-  deck(-15, 15, 0, 21.6); deck(-15, 9.2, 21.6, 30); deck(12.8, 15, 21.6, 30); deck(-15, 15, 30, 100); deck(-15, -12.8, 100, 108.4); deck(-9.2, 15, 100, 108.4); deck(-15, 15, 108.4, 118); deck(-15, 15, 118, 244, 6);
+  deck(-15, 15, 0, 21.6); deck(-15, 9.2, 21.6, 30); deck(12.8, 15, 21.6, 30); deck(-15, 15, 30, 100); deck(-15, -12.8, 100, 108.4); deck(-9.2, 15, 100, 108.4); deck(-15, 15, 108.4, 118);
+  /* ⛓️ 54: تحت السطح z 118→244 صار طابق السجن (قبل: كتلة مصمتة) — فتحة درج ورا مبنى الطاقم x −7.6..−4 */
+  deck(-15, 15, 118, 159.6); deck(-15, -7.6, 159.6, 168); deck(-4, 15, 159.6, 168); deck(-15, 15, 168, 244);
   K.railing({ x0: 9.2, x1: 9.2, z0: 21.6, z1: 30 }); K.railing({ x0: 9.2, x1: 12.8, z0: 30, z1: 30 }); K.railing({ x0: 12.8, x1: 12.8, z0: 21.6, z1: 30 });
   K.railing({ x0: -9.2, x1: -9.2, z0: 100, z1: 108.4 }); K.railing({ x0: -12.8, x1: -9.2, z0: 100, z1: 100 }); K.railing({ x0: -12.8, x1: -12.8, z0: 100, z1: 108.4 });
   K.stairs({ x: 11, z: 30, w: 3.6, y0: -6, y1: 0, dir: '-z' });
@@ -836,6 +839,7 @@ export function w7(K, L, S) {
   K.note({ x: 6, y: 0, z: 228, title: 'ورقة ٤', text: 'الرقم الأخير: ١' });
   K.trigger({ x: 0, z: 418, r: 6, text: '🚁 المهبط الأخير — المروحية تنتظرك… بس القائد «عاصفة» هنا!' });
   L.reinforce.push({ y: 0, zone: MID, points: [[-3, 300], [3, 300]] }, { y: -6, zone: LAB, points: [[0, 300], [3, 300]] });
+  ship2(K, L, S); /* 🚢 54: عاصفة حيّة + طابق السجن + مهام جانبية */
   // 🛡️ حراس مدرّعين (بعض الدوريات) + 🎯 قنّاص على سطح الجسر + 🐕 كلاب حراسة
   L.enemyDefs.filter((d) => d.type === 'guard' && !d.group).forEach((d, i) => { if (i % 6 === 4) d.heavy = true; });
   K.enemy({ x: 0.8, y: 12, z: 155.2, type: 'guard', path: [[0.8, 155.2]], zone: { x0: 0, x1: 1.6, z0: 154.6, z1: 155.6 }, sniper: true, yaw: 0 });

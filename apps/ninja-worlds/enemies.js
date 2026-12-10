@@ -262,10 +262,20 @@ export class Enemies {
   }
   patrol(e, dt, pl, d, dy, dx, dz) {
     const path = e.def.path || [[e.def.x, e.def.z]]; let anim = 'idle';
-    if (e.wait > 0) { e.wait -= dt; e.yaw += Math.sin(e.t * 1.7) * dt * 1.2; }
-    else {
+    if (e.wait > 0) {
+      /* 54: وقفة حقيقية — يمسح بنظره يمين ويسار حول اتجاهه (±٠٫٩ راديان) بدل رجفة صغيرة */
+      if (!e.waiting) { e.waiting = true; e.lookB = e.yaw + (e.glance ? Math.PI : 0); e.lookT = 0; e.glance = false; }
+      e.wait -= dt; e.lookT += dt; const tgt = e.lookB + Math.sin(e.lookT * 1.5) * (e.lookAmp ?? 0.9);
+      if (e.sus < 0.15) e.yaw += angDiff(e.yaw, tgt) * Math.min(1, dt * 4); /* وهو شاك فيك: يركّز عليك بدل المسح */
+    } else {
+      e.waiting = false;
       const [tx, tz] = path[e.pi % path.length], vx = tx - e.pos.x, vz = tz - e.pos.z, l = Math.hypot(vx, vz);
-      if (l < 0.3) { e.pi++; e.wait = 1.1; } else { e.pos.x += (vx / l) * 1.8 * dt; e.pos.z += (vz / l) * 1.8 * dt; e.yaw += angDiff(e.yaw, Math.atan2(vx, vz)) * Math.min(1, dt * 5); anim = 'walk'; }
+      if (l < 0.3) { e.pi++; e.wait = path.length > 1 ? 1.4 + Math.random() * 1.8 : 2.5; e.lookAmp = 0.9; }
+      else {
+        e.pos.x += (vx / l) * 1.8 * dt; e.pos.z += (vz / l) * 1.8 * dt; e.yaw += angDiff(e.yaw, Math.atan2(vx, vz)) * Math.min(1, dt * 5); anim = 'walk';
+        /* 54: حراس السفينة أحياناً يوقفون ويلتفتون وراهم — لا تمشي لاصق فيهم */
+        if (e.ship && l > 3) { e.glanceCd = (e.glanceCd ?? 6 + Math.random() * 8) - dt; if (e.glanceCd <= 0) { e.glanceCd = 9 + Math.random() * 9; if (Math.random() < 0.45) { e.glance = true; e.wait = 1.3; e.lookAmp = 0.35; } } }
+      }
     }
     const s = pl.hp > 0 ? this.sees(e, pl, d, dy, dx, dz) : 0;
     if (s) { e.sus += dt * 1.6 * s; e.yaw += angDiff(e.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 2 * e.sus); e.wait = Math.max(e.wait, 0.3); }

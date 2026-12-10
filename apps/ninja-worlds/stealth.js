@@ -420,7 +420,8 @@ export class Stealth {
     if (ph === 'alert' && prev !== 'alert') {
       L.alarms = (L.alarms || 0) + 1; const s = this.c.sfx; s.tone(880, 880, 0.12, 'square', 0.14); s.tone(1175, 1175, 0.12, 'square', 0.14, 0.13); s.tone(880, 880, 0.12, 'square', 0.14, 0.26);
       // reinforcements
-      for (const r of L.reinforce || []) if (!r.used) { r.used = true; for (const p of r.points) this.c.enemies.spawn({ x: p[0], y: r.y, z: p[1], type: 'guard', alert: true, zone: r.zone }, true); this.c.say('📻 طلبوا دعم! فرقة جديدة جاية — اختفِ!'); break; }
+      if (L.radioCut) this.c.say('📻 حاولوا يطلبون دعم… بس الراديو مقطوع 😎 ما فيه أحد جاي');
+      else for (const r of L.reinforce || []) if (!r.used) { r.used = true; for (const p of r.points) this.c.enemies.spawn({ x: p[0], y: r.y, z: p[1], type: 'guard', alert: true, zone: r.zone }, true); this.c.say('📻 طلبوا دعم! فرقة جديدة جاية — اختفِ!'); break; }
     }
     if (ph === 'normal' && prev !== 'normal') this.c.say('😮‍💨 هدأت الأوضاع — رجعوا لدورياتهم.');
   }
