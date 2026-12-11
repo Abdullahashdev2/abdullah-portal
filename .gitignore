@@ -2,3 +2,5 @@ screenshots/
 *.zip
 private-worlds/
 node_modules/
+.dev.vars
+.wrangler/

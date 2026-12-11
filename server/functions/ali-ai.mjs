@@ -1,6 +1,6 @@
 /* =====================================================================
    🪄 «رسمات علي»: إعادة رسم الرسمة بالذكاء الاصطناعي (Google Gemini)
-   - المفتاح محفوظ في متغيّر البيئة GEMINI_API_KEY في Netlify (ما يظهر للمتصفح)
+   - المفتاح محفوظ في متغيّر البيئة GEMINI_API_KEY في Cloudflare كـSecret (ما يظهر للمتصفح)
    - ما يقبل إلا أفراد العائلة المسجّلين في البوابة (نتحقق من رمز Firebase)
    - اختياري: ALLOWED_EMAILS = قائمة إيميلات مسموحة (مفصولة بفواصل)
    - اختياري: GEMINI_IMAGE_MODEL لتغيير النموذج
@@ -43,7 +43,7 @@ export default async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'POST only' });
   // tolerate the usual paste mistakes: spaces, new lines, quotes, "GEMINI_API_KEY=" prefix
   const key = String(process.env.GEMINI_API_KEY || '').replace(/^\s*GEMINI_API_KEY\s*=\s*/i, '').replace(/["'`\s]/g, '');
-  if (!key) return json(503, { error: 'المفتاح GEMINI_API_KEY مو مضاف في إعدادات Netlify بعد' });
+  if (!key) return json(503, { error: 'المفتاح GEMINI_API_KEY مو مضاف بعد: Cloudflare ← Settings ← Variables and Secrets' });
   const keyHint = !/^AIza/.test(key) ? `القيمة المحفوظة تبدأ بـ «${key.slice(0, 4)}» وطولها ${key.length} — هذا مو المفتاح${/^gen-|^proj/i.test(key) ? ' (هذا اسم المشروع)' : /^gemini/i.test(key) ? ' (هذا اسم المفتاح)' : ''}. المفتاح الصحيح يبدأ بـ AIza وطوله 39` : key.length !== 39 ? `المفتاح المحفوظ طوله ${key.length} حرف والمفروض 39 — يمكن انقص أو زاد عند النسخ` : key.includes('.') ? 'المفتاح فيه نقاط — يمكن نسخت النسخة المختصرة من القائمة' : '';
   let body; try { body = await req.json(); } catch (e) { return json(400, { error: 'bad json' }); }
   const user = await verifyUser(body.idToken).catch(() => null);
@@ -59,7 +59,7 @@ export default async (req) => {
     for (const withRatio of [true, false]) {
       try { const r = await callGemini(key, model, m[3], m[1], prompt, withRatio); if (r.image) return json(200, { image: `data:${r.mime};base64,${r.image}`, model }); last = r;
         if (r.status === 404) break;
-        if (/api key/i.test(r.error || '')) return json(401, { error: 'مفتاح Gemini مرفوض من Google. ' + (keyHint || 'انسخه من جديد كامل من aistudio.google.com وحطه في Netlify بدون مسافات، وبعدين Trigger deploy') });
+        if (/api key/i.test(r.error || '')) return json(401, { error: 'مفتاح Gemini مرفوض من Google. ' + (keyHint || 'انسخه من جديد كامل من aistudio.google.com وحطه كـSecret بـCloudflare بدون مسافات') });
         if (r.status !== 400) return json(r.status || 502, { error: r.error }); }
       catch (e) { last = { error: e.name === 'AbortError' ? 'الذكاء الاصطناعي تأخر كثير، جرّب مرة ثانية' : String(e.message || e) }; return json(504, last); }
     }

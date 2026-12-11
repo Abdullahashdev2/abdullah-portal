@@ -1,6 +1,7 @@
 // Custom 3D character: load a rigged .glb (Meshy / Tripo / Mixamo…) and drive its animation clips from the player state
 import * as THREE from 'three';
 import { GLTFLoader } from 'gltf';
+import { MeshoptDecoder } from '../saeq-albatal/lib/libs/meshopt_decoder.module.js';
 import { clone as skClone } from '../saeq-albatal/lib/utils/SkeletonUtils.js';
 import { BASE, applyPose } from './hero.js';
 
@@ -31,7 +32,9 @@ function spr(o, tgt, K, D, dt) { let t = Math.min(dt, 0.1); while (t > 1e-5) { c
 // الحوض: نثبّت الحركة الأفقية ونخلي النزول بس (قرفصة/سقوط). محور «فوق» يختلف بين الهياكل (Y أو Z) = أكبر قيمة بأول فريم
 export function flatHips(v) { const ax = [0, 1, 2].reduce((a, i) => (Math.abs(v[i]) > Math.abs(v[a]) ? i : a), 0), s = Math.sign(v[ax]) || 1;
   for (let k = 0; k < v.length; k += 3) for (let i = 0; i < 3; i++) v[k + i] = i === ax ? (s > 0 ? Math.min(v[k + i], v[i]) : Math.max(v[k + i], v[i])) : v[i]; }
-const getGLB = (url) => (CACHE[url] = CACHE[url] || new GLTFLoader().loadAsync(url));
+/* ⚡ الموديلات مضغوطة (meshopt): نص الحجم، وفك الضغط سريع بـWebAssembly */
+const gltfLoader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const getGLB = (url) => (CACHE[url] = CACHE[url] || gltfLoader().loadAsync(url));
 // 🧍 أبطال واقعيين (Quaternius Universal — CC0): نركّب البطل من قطع (راس + لبس + شعر) على هيكل واحد، وحركات مشتركة
 export async function loadRealHero(def) {
   const D = 'models/real/';
@@ -73,7 +76,7 @@ export class Skin {
   constructor(hero) { this.hero = hero; this.wrap = null; this.mixer = null; this.clips = {}; this.cur = null; this.curName = ''; this.atkKey = ''; this.swordHome = hero.sword.parent; }
   get active() { return !!this.wrap; }
   async load(buf) {
-    const gltf = await new GLTFLoader().parseAsync(buf, '');
+    const gltf = await gltfLoader().parseAsync(buf, '');
     this.set(gltf.scene, gltf.animations || []);
     return this.mode === 'clips' ? Object.keys(this.clips) : [];
   }

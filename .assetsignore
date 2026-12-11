@@ -2,7 +2,7 @@
 .git/
 .github
 node_modules
-netlify
+server
 tools
 screenshots
 *.zip
@@ -10,10 +10,11 @@ wrangler.jsonc
 .assetsignore
 .gitignore
 netlify.toml
-vercel.json
 firestore.rules
 README.md
 private-worlds
 worker.js
 package.json
 package-lock.json
+.dev.vars
+.wrangler

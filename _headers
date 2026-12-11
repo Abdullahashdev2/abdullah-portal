@@ -4,3 +4,14 @@
   Referrer-Policy: no-referrer
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-cache
+
+# 🖼️ صور وأصوات ثابتة: المتصفح يعرضها من الذاكرة فوراً ويتأكد بالخلفية (ما ننتظر الشبكة كل مرة)
+/assets/covers/*
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/assets/shots/*
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/assets/trailers/*.webp
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800

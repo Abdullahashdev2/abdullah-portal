@@ -4,7 +4,7 @@
    - نتحقق من الحساب (رمز Firebase) — لازم يكون مسجّل دخول
    - الكود ما ينحفظ نصّه بأي مكان: نحفظ بصمته (sha256) بس، بـ codes/{بصمة}
    - المتصفح ما يقدر يكتب صلاحياته بنفسه (قواعد Firestore)؛ الكتابة من هنا بحساب الخدمة
-   - يحتاج متغيّر البيئة FIREBASE_SERVICE_ACCOUNT في Netlify (انظر docs/ACCESS.md)
+   - يحتاج متغيّر البيئة FIREBASE_SERVICE_ACCOUNT كـSecret في Cloudflare (انظر docs/ACCESS.md)
    ===================================================================== */
 import { serviceAccount, firestore, sha256, normCode, applyGrants, codeProblem } from '../lib/gcp.mjs';
 

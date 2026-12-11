@@ -6,6 +6,7 @@
 // كل انفزاع ينسجل بـ L.alarm (بالخطوة ٤٩.٥ المتسابقين يشوفون الحيوانات الهاربة ويعرفون وينك).
 import * as THREE from 'three';
 import { GLTFLoader } from 'gltf';
+import { MeshoptDecoder } from '../saeq-albatal/lib/libs/meshopt_decoder.module.js';
 import { clone as skClone } from '../saeq-albatal/lib/utils/SkeletonUtils.js';
 import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
 
@@ -17,7 +18,7 @@ const own = (m) => { m.userData.own = true; return m; };
 const GLB = {};
 function loadKind(name) {
   if (GLB[name]) return GLB[name];
-  return (GLB[name] = new GLTFLoader().loadAsync('models/animals/' + name + '.glb').then((g) => {
+  return (GLB[name] = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('models/animals/' + name + '.glb').then((g) => {
     // نجمع كل أجزاء الحيوان (لون الجسم، الحوافر، العيون…) بقطعة وحدة بألوان النقاط = رسمة وحدة بدل ٧
     const skinned = []; g.scene.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
     const geos = skinned.map((m) => { const gg = m.geometry.clone(); for (const k of Object.keys(gg.attributes)) if (!['position', 'normal', 'skinIndex', 'skinWeight'].includes(k)) gg.deleteAttribute(k);
