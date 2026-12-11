@@ -34,6 +34,7 @@ const CHEAT = { on: false, speed: 1, fly: false, used: [] };
 let SAVE = { done: {}, shards: [], falls: 0, best: {}, stars: {} };
 try { Object.assign(SAVE, JSON.parse(localStorage.getItem(SKEY)) || {}); } catch (e) {}
 function persist() {
+  if (window.__storyOn) return; /* 📖 «احكي قصتك» ما يغيّر تقدّمك (عملات/نجوم من مشاهد القصة) */
   try { localStorage.setItem(SKEY, JSON.stringify(SAVE)); } catch (e) {}
   const n = SAVE.shards.length, w = Object.keys(SAVE.done).filter((k) => SAVE.done[k]).length;
   try { window.Game && Game.save('ninja-worlds', { ...SAVE, score: n, scores: { 'ninja-worlds': n }, summary: `🌍 ${w} عوالم • 💎 ${n} • 🪙 ${SAVE.coins || 0}` }); } catch (e) {}
@@ -71,6 +72,7 @@ let post = null, HQ = !LOW, bloomSamples = 2;
 /* ---------- 📺 TV mode: built for weak smart-TV browsers (render small + upscale, cheap materials, no sky/shadows/glow, 30 fps lock) ---------- */
 const TVUA = /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|Android ?TV|AFT[A-Z]|CrKey|GoogleTV|VIDAA|Hisense|TV Safari|Opera TV|Viera|AQUOS|Philips|Roku/i.test(navigator.userAgent);
 const STREAM_MODE = new URLSearchParams(location.search).has('stream');
+const STORY_MODE = new URLSearchParams(location.search).has('story'); /* 📖 «احكي قصتك» */
 let LITE = TVUA && !STREAM_MODE; try { const v = localStorage.getItem('nw_tv'); if (v != null && !STREAM_MODE) LITE = v === '1'; } catch (e) {}
 const LITE_W = [960, 800, 680, 560, 440]; let liteLvl = 1, lock30 = false, skipFrame = false;
 const liteCache = new Map();
@@ -450,7 +452,7 @@ const guideSeen = (() => { try { return JSON.parse(localStorage.getItem('nw_guid
 let guideQ = [], guideOn = null, guideReady = 0, guideOff = (() => { try { return localStorage.getItem('nw_guides_off') === '1'; } catch (e) { return false; } })();
 const guideSave = () => { try { localStorage.setItem('nw_guides', JSON.stringify(guideSeen)); localStorage.setItem('nw_guides_off', guideOff ? '1' : '0'); } catch (e) {} };
 function guide(g) {
-  if (!g || !g.id) return;
+  if (!g || !g.id || G.storyOn) return; /* 📖 القصة: بدون بطاقات شرح (ولا تنحسب مقروءة) */
   if (!g.force && (guideSeen[g.id] || guideOff)) { /* force: اللاعب طلبه بنفسه (مثل «لوح الجبل») */ if (g.short) say(g.short); else if (guideOff && !guideSeen[g.id]) say(g.ico + ' ' + g.title + ' — ' + (g.lines || [])[0]); guideSeen[g.id] = 1; guideSave(); return; }
   if ((guideOn && guideOn.id === g.id) || guideQ.some((q) => q.id === g.id)) return;
   guideQ.push(g); if (!guideOn) nextGuide();
@@ -618,7 +620,7 @@ function fadeTo(fn) { const f = $('#fade'); f.classList.add('on'); setTimeout(()
 // ⏸️ الإيقاف يوقف كل الأصوات (المطر، الموسيقى، الأجواء، كلام الحراس) — مو بس الحركة
 function holdAudio(on) { try { if (sfx.ctx) on ? sfx.ctx.suspend() : sfx.ctx.resume(); if (on) speechSynthesis.cancel(); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (document.hidden) holdAudio(true); else if (!paused) holdAudio(false); });
-function togglePause(v) { if ($('#modePick').classList.contains('on')) { mpClose(true); return; } if (!started || $('#done').classList.contains('on')) return; paused = v ?? !paused; $('#pause').classList.toggle('on', paused); holdAudio(paused); document.querySelectorAll('.dd').forEach((d) => d.remove()); document.querySelectorAll('.ddOpen').forEach((b) => b.classList.remove('ddOpen')); $('#pHub').hidden = worldId === 'hub'; navIdx = 0; if (paused) setTimeout(() => menuNav(0), 30); }
+function togglePause(v) { if (G.storyPause) { G.storyPause(v); return; } if ($('#modePick').classList.contains('on')) { mpClose(true); return; } if (!started || $('#done').classList.contains('on')) return; paused = v ?? !paused; $('#pause').classList.toggle('on', paused); holdAudio(paused); document.querySelectorAll('.dd').forEach((d) => d.remove()); document.querySelectorAll('.ddOpen').forEach((b) => b.classList.remove('ddOpen')); $('#pHub').hidden = worldId === 'hub'; navIdx = 0; if (paused) setTimeout(() => menuNav(0), 30); }
 /* ---------- console-style menu navigation (phone controller / gamepad): stick moves, jump selects, roll goes back ---------- */
 let navIdx = 0, navCool = 0;
 function activeMenu() {
@@ -1113,6 +1115,7 @@ function underRoof() {
   return (roofV = a || b);
 }
 function updateCamera(dt) {
+  if (G.storyCam && G.storyCam(dt, camera, cam)) return; /* 📖 كاميرا «احكي قصتك» */
   if (level && level.camFn && level.camFn(dt, camera, cam)) return; /* 🎬 كاميرا المشهد */
   if (stealth.camera(dt, cam)) { if (shakeAmt > 0) { camera.position.x += (Math.random() - 0.5) * shakeAmt * 0.3; shakeAmt = Math.max(0, shakeAmt - dt * 1.6); } return; }
   const p = player.pos, tgt = new V(p.x, p.y + 1.5 * ((skin && skin.active ? skin.es : hero && hero.bs) || 1), p.z);
@@ -1474,6 +1477,10 @@ function simulate(dt) {
 }
 loadWorld('hub', null);
 applyQuality(qLevel);
+/* 📖 «احكي قصتك» (?story): تكتب قصة واللعبة تمثّلها بعوالمنا — الملف يتحمّل بس بهالوضع */
+if (STORY_MODE) { RESUME = null; import('./story.js').then((m) => m.initStory({ G, THREE, $, sfx, weather, camera, cam, allowed, holdAudio, say,
+  applyWeather: () => applyWeather(), load: (id) => loadWorld(id, null), start: () => $('#startBtn').click(), setPaused: (v) => { paused = v; holdAudio(v); },
+  get paused() { return paused; }, get started() { return started; }, get player() { return player; }, get level() { return level; }, get cars() { return cars; }, get enemies() { return enemies; }, get worldId() { return worldId; } })).catch((e) => console.error('story', e)); }
 /* 📄 55: عالم من ملف بيانات — ?w=<اسم> يقرأ data/<اسم>.json (مصنع العوالم: رابط خاص لكل طلب) */
 const WFILE = (new URLSearchParams(location.search).get('w') || '').toLowerCase();
 async function loadDataWorld(name) {
@@ -1506,6 +1513,7 @@ function frame(now) {
   last = now; clockReal += dt; ikDt = dt; qTick(dt);
   guidePoll();
   if (!paused && !guideOn && started && !manual) simulate(dt); // 📖 بطاقة الشرح توقّف كل شي
+  if (G.storyTick && !paused && started) G.storyTick(dt); /* 📖 مخرج القصة */
   else if (!started) {
     // title: slow orbit around the plaza
     tNow += dt; cam.yaw += dt * 0.08; level.update(dt, player);
