@@ -7,7 +7,7 @@
    node tools/requests.mjs publish <رقم>         ← يفحص private-worlds/req-<رقم>.json ويرفعه لـ worlds/ ويعطي صاحب الطلب صلاحيته ويخلي الطلب «جاهز»
    ⚠️ عوالم العملاء ما تنحط في apps/ninja-worlds/data (الريبو عام، وفيها اسم الطفل) — تنحفظ في Firestore بس */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { serviceAccount, accessToken, toFs, fromFs } from '../netlify/lib/gcp.mjs';
+import { serviceAccount, accessToken, toFs, fromFs } from '../server/lib/gcp.mjs';
 import { checkWorld } from '../apps/ninja-worlds/worldcheck.js';
 
 const [cmd = 'list', idArg, extra] = process.argv.slice(2);

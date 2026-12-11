@@ -34,7 +34,7 @@
 2. **حساب الخدمة:**
    - Firebase Console ← Project settings ← Service accounts ← **Generate new private key** (ينزل ملف JSON).
    - ⚠️ هذا الملف سرّي جداً. لا ترفعه للمستودع (المستودع عام).
-3. **في Netlify:** Site settings ← Environment variables ← أضف `FIREBASE_SERVICE_ACCOUNT`، وقيمته محتوى ملف الـ JSON كامل.
+3. **في Cloudflare:** Workers ← abdullah-portal ← Settings ← Variables and Secrets ← Add ← النوع **Secret**، الاسم `FIREBASE_SERVICE_ACCOUNT`، والقيمة محتوى ملف الـ JSON كامل. (`worker.js` يشغّل `/api/redeem` من `server/functions/redeem.mjs`)
 4. **اختبر:**
    - اعمل كود: `FIREBASE_SERVICE_ACCOUNT="$(cat key.json)" node tools/access-code.mjs --grant plus:30 --label "تجربة"`
    - فعّله من حسابك: البوابة ← 👤 ← «🔑 عندك كود؟».

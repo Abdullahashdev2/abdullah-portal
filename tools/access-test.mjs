@@ -3,7 +3,7 @@
    نزيّف Google (رمز الدخول + Firestore + التحقق من الحساب) بـ fetch وهمي — المفتاح RSA حقيقي والتوقيع حقيقي.
    تشغيل: node tools/access-test.mjs */
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { sha256, normCode, applyGrants, codeProblem, toFs, fromFs } from '../netlify/lib/gcp.mjs';
+import { sha256, normCode, applyGrants, codeProblem, toFs, fromFs } from '../server/lib/gcp.mjs';
 
 let fail = 0; const ok = (name, cond, info = '') => { console.log((cond ? '✅ ' : '❌ ') + name + (info ? '  ' + info : '')); if (!cond) fail++; };
 
@@ -36,7 +36,7 @@ globalThis.fetch = async (url, o = {}) => {
   if (q.get('currentDocument.exists') === 'false' && cur) return J(409, {});
   store.set(path, { fields: JSON.parse(o.body).fields, updateTime: 't' + clock++ }); return J(200, {});
 };
-const { default: redeem } = await import('../netlify/functions/redeem.mjs');
+const { default: redeem } = await import('../server/functions/redeem.mjs');
 const call = async (idToken, code) => { const r = await redeem(new Request('http://x/api/redeem', { method: 'POST', body: JSON.stringify({ idToken, code }) })); return { status: r.status, ...(await r.json()) }; };
 const putCode = (code, doc) => store.set('codes/' + sha256(normCode(code)), { fields: toFs(doc).mapValue.fields, updateTime: 't0' });
 

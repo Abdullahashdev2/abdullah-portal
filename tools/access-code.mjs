@@ -8,7 +8,7 @@
    - مع FIREBASE_SERVICE_ACCOUNT: يكتبها في Firestore مباشرة
    - الكود نفسه ما ينحفظ بأي مكان: انسخه وعطه للعميل (لو ضاع، اعمل واحد جديد)
 */
-import { serviceAccount, firestore, sha256, normCode, newCode } from '../netlify/lib/gcp.mjs';
+import { serviceAccount, firestore, sha256, normCode, newCode } from '../server/lib/gcp.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const grants = args.flatMap((a, i) => (a === '--grant' ? [args[i + 1]] : []));

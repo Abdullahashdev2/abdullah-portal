@@ -47,6 +47,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "speed-132",
+      date: "2026-12-11",
+      app: "ninja-worlds",
+      title: "⚡ اللعبة تفتح أسرع",
+      items: [
+        "🧍 الأبطال والحيوانات صاروا نص الحجم — بنفس الشكل بالضبط",
+        "🖼️ الصور تطلع فوراً من ذاكرة جهازك",
+        "🪄 «رسمات علي» وتفعيل الأكواد رجعوا يشتغلون على الموقع الجديد",
+      ],
+    },
+    {
       id: "sound-130",
       date: "2026-12-11",
       app: "ninja-worlds",
@@ -1437,7 +1448,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "13.1",
+      version: "13.2",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

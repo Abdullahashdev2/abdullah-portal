@@ -3,4 +3,4 @@
   publish = "."
 
 [functions]
-  directory = "netlify/functions"
+  directory = "server/functions"
