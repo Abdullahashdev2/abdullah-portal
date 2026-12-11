@@ -47,6 +47,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "trailer-129",
+      date: "2026-12-11",
+      app: "ninja-worlds",
+      title: "🎬 فيديو «عالم العوالم» فيه «وادي الفصول»",
+      items: [
+        "🌧️ لقطة جديدة: المطر يكبّر النبتة ويرفع البطل",
+        "🌈 لقطة جديدة: شجرة الفصول تصحى والألوان ترجع للوادي",
+      ],
+    },
+    {
       id: "request-128",
       date: "2026-12-11",
       app: "ninja-worlds",
@@ -1408,7 +1418,7 @@ window.PORTAL = {
     },
     {
       id: "ninja-worlds",
-      trailer: "assets/trailers/ninja-worlds.mp4", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
+      trailer: "assets/trailers/ninja-worlds.mp4?v=129", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
       name: "عالم العوالم",
       description: "عوالم كثيرة بلعبة وحدة: النينجا البطل، سفينة العاصفة وجانبها المظلم، ميدان الساموراي… والطقس بيدك 🌌",
       icon: "🌌",
@@ -1416,7 +1426,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "12.8",
+      version: "12.9",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
