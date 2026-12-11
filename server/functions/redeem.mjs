@@ -6,18 +6,10 @@
    - المتصفح ما يقدر يكتب صلاحياته بنفسه (قواعد Firestore)؛ الكتابة من هنا بحساب الخدمة
    - يحتاج متغيّر البيئة FIREBASE_SERVICE_ACCOUNT كـSecret في Cloudflare (انظر docs/ACCESS.md)
    ===================================================================== */
-import { serviceAccount, firestore, sha256, normCode, applyGrants, codeProblem } from '../lib/gcp.mjs';
+import { serviceAccount, firestore, sha256, normCode, applyGrants, codeProblem, verifyUser } from '../lib/gcp.mjs';
 
-const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || 'AIzaSyDji29RllwH-IjsXMGRAIFlwekD-tJdRNU';
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
-async function verifyUser(idToken) {
-  if (!idToken) return null;
-  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }) });
-  if (!r.ok) return null;
-  const d = await r.json(); const u = d.users && d.users[0];
-  return u ? { uid: u.localId, email: (u.email || '').toLowerCase() } : null;
-}
 
 // محاولات كثيرة من نفس الحساب = نوقفه شوي (حماية من التخمين). بالذاكرة: تكفي لأن الأكواد عشوائية طويلة
 const tries = new Map();

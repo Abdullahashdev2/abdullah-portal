@@ -8,15 +8,16 @@
    - ونقارن الإيميل مع OWNER_EMAIL: «سر» (Secret) تحطه في لوحة Cloudflare، مو في الكود (المستودع عام)
    - إذا السر مو موجود أو أي شي غلط → مقفول (نفشل بأمان)
 
-   /api/redeem و /api/ali-ai → نفس دوال السيرفر بـ server/functions (كانت لـNetlify، الحين تشتغل هنا).
+   /api/redeem و /api/ali-ai و /api/delete-me (🗑️ احذف حسابي) → نفس دوال السيرفر بـ server/functions (كانت لـNetlify، الحين تشتغل هنا).
    أسرارها بلوحة Cloudflare: FIREBASE_SERVICE_ACCOUNT و GEMINI_API_KEY (واختياري ALLOWED_EMAILS).
 
    /docs/__owner → يرد {owner:true|false} عشان البوابة تعرف تظهر زر «خارطة الطريق» أو لا */
 
 import redeem from "./server/functions/redeem.mjs";
 import aliAi from "./server/functions/ali-ai.mjs";
+import deleteMe from "./server/functions/delete-me.mjs";
 
-const API = { "/api/redeem": redeem, "/api/ali-ai": aliAi };
+const API = { "/api/redeem": redeem, "/api/ali-ai": aliAi, "/api/delete-me": deleteMe };
 const PROJECT = "abdullah-apps-dev2";
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const COOKIE = "nw_owner";

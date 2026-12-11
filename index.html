@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Changa:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=28" />
+  <link rel="stylesheet" href="style.css?v=29" />
   <script src="config.js"></script>
 </head>
 <body class="booting">
@@ -215,6 +215,7 @@
       </form>
       <button class="link-btn" id="forgot" type="button">نسيت كلمة المرور؟</button>
       <button class="link-btn strong" id="authSwitch" type="button">ما عندك حساب؟ سجّل الآن</button>
+      <p class="legal-mini">بدخولك توافق على <a href="terms.html">الشروط</a> و<a href="privacy.html">سياسة الخصوصية</a></p>
     </div>
     <div id="accountView" hidden>
       <div class="profile-card">
@@ -232,6 +233,14 @@
       <p class="auth-msg" id="redeemMsg" role="status"></p>
       <button class="primary" data-close type="button">تم ✓</button>
       <button class="link-btn danger" id="logoutBtn" type="button">تسجيل الخروج</button>
+      <details class="del-acc" id="delAcc">
+        <summary>🗑️ احذف حسابي وبياناتي</summary>
+        <p class="muted">يحذف حسابك وتقدّمك ونتائجك بالمتصدرين وطلبات «اطلب عالمك» وعوالمك الخاصة واشتراكك. <b>ما يرجع بعد الحذف.</b></p>
+        <input id="delConfirm" class="text-input" type="text" placeholder="اكتب «احذف» للتأكيد" maxlength="10" autocomplete="off" />
+        <button class="danger-btn" id="delBtn" type="button" disabled>احذف نهائياً</button>
+        <p class="auth-msg" id="delMsg" role="status"></p>
+      </details>
+      <p class="legal-mini"><a href="terms.html">الشروط</a> · <a href="privacy.html">الخصوصية</a> · <a href="refund.html">الاسترجاع</a></p>
     </div>
   </aside>
 
@@ -305,10 +314,10 @@
     </div>
   </div>
   <script src="gate-extras.js?v=1"></script>
-  <script src="app.js?v=28"></script>
+  <script src="app.js?v=29"></script>
   <script src="lib/keep-awake.js?v=3"></script>
   <script src="cast.js?v=4"></script>
   <script src="tvhome.js?v=4"></script>
-  <script type="module" src="auth.js?v=27"></script>
+  <script type="module" src="auth.js?v=28"></script>
 </body>
 </html>

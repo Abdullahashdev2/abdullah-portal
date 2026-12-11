@@ -199,6 +199,47 @@ async function init() {
     P.closeSheets();
   };
 
+  // ---------- 🗑️ احذف حسابي وبياناتي (الشروط والخصوصية تعد فيه) ----------
+  let byeMsg = null;
+  const delIn = $("#delConfirm"), delBtn = $("#delBtn"), delMsg = (t, ok) => { const m = $("#delMsg"); m.textContent = t || ""; m.className = "auth-msg" + (ok ? " ok" : ""); };
+  if (delIn) delIn.oninput = () => { delBtn.disabled = delIn.value.trim() !== "احذف"; };
+  if (delBtn) delBtn.onclick = async () => {
+    const u = auth.currentUser; if (!u || delIn.value.trim() !== "احذف") return;
+    delBtn.disabled = true; delMsg("⏳ نحذف…");
+    window.PortalSave.cloud = null; /* نوقف الحفظ بالسحابة عشان ما يرجع شي أثناء الحذف */
+    let partial = false;
+    try {
+      // ١) التقدّم: كل وثيقة بـ users/{uid}/progress (حتى ألعاب انشالت من القائمة)
+      const ps = await F.getDocs(F.collection(db, "users", u.uid, "progress"));
+      await Promise.all(ps.docs.map((d) => F.deleteDoc(d.ref)));
+      // ٢) نتائجي بالمتصدرين
+      await Promise.all(lbBoards().map((b) => F.deleteDoc(F.doc(db, "leaderboards", b.id, "scores", u.uid))));
+      // ٣) السيرفر: الطلبات + العوالم الخاصة + الصلاحيات + حساب الدخول
+      let srv = null;
+      try {
+        const r = await fetch("api/delete-me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ idToken: await u.getIdToken(), confirm: "احذف" }) });
+        srv = r.ok ? await r.json() : null;
+      } catch (e) { srv = null; }
+      if (!srv || !srv.ok) {
+        // السيرفر مو جاهز: نحذف حساب الدخول من هنا، والباقي (لو فيه طلبات/اشتراك) يحتاج نحذفه يدوياً
+        partial = true;
+        try { await A.deleteUser(u); }
+        catch (e) {
+          if (e.code === "auth/requires-recent-login") { P.clearLocalSaves(); delMsg("انحذف تقدّمك ✓ — عشان نحذف الحساب نفسه: سجّل خروج وادخل من جديد، وبعدها احذف مرة ثانية"); delBtn.disabled = false; return; }
+          throw e;
+        }
+      }
+    } catch (e) {
+      console.error("delete account", e);
+      delMsg("ما كمل الحذف — تأكد من الإنترنت وجرّب مرة ثانية، أو راسلنا"); delBtn.disabled = false; return;
+    }
+    byeMsg = partial ? "انحذف حسابك ✓ — لو كان عندك طلب «اطلب عالمك» أو اشتراك، راسلنا نحذفه" : "انحذف حسابك وكل بياناتك ✓";
+    P.clearLocalSaves();
+    delIn.value = ""; delMsg(""); $("#delAcc").open = false;
+    await A.signOut(auth).catch(() => {});
+    P.renderGrid();
+  };
+
   function showAccount(user) {
     const name = user.displayName || user.email.split("@")[0];
     $("#accountName").textContent = name;
@@ -266,6 +307,7 @@ async function init() {
       btn.classList.remove("signed"); btn.textContent = "👤";
       P.setUserName(null);
       setMode("login");
+      if (byeMsg) { msg(byeMsg, true); byeMsg = null; }
       if (location.hash.startsWith("#login")) setTimeout(() => P.openSheet("#authSheet"), 300);
     }
   });

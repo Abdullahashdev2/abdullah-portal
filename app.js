@@ -689,7 +689,7 @@
   // ---------- يلا ----------
   document.title = B.name;
   $("#brandName").textContent = B.name; $("#brandEn").textContent = B.en || "";
-  $("#footer").innerHTML = "<b></b> · صُنع بحب بواسطة <span></span> · " + AR(new Date().getFullYear());
+  $("#footer").innerHTML = "<b></b> · صُنع بحب بواسطة <span></span> · " + AR(new Date().getFullYear()) + '<br><a href="terms.html">الشروط</a> · <a href="privacy.html">الخصوصية</a> · <a href="refund.html">الاسترجاع</a>';
   $("#footer b").textContent = B.name; $("#footer span").textContent = C.owner;
   { const keep = store.get("sel", null); RAIL = railApps(); const i = RAIL.findIndex((a) => a.id === keep); sel = i >= 0 ? i : 0; }
   renderRail(); renderChips(); renderGrid(); renderNewsRail(); applyPrefs(); renderNewsState(); paintHero(true);

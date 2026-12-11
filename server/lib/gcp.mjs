@@ -20,15 +20,35 @@ export function serviceAccount() {
   try { const sa = JSON.parse(raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8')); return sa.client_email && sa.private_key ? sa : null; } catch (e) { return null; }
 }
 
-let tok = null;
-export async function accessToken(sa, fetchFn = fetch) {
+const DS = 'https://www.googleapis.com/auth/datastore';
+const toks = new Map(); /* رمز لكل «نطاق» (scope): Firestore أو الحسابات */
+export async function accessToken(sa, fetchFn = fetch, scope = DS) {
+  const tok = toks.get(scope);
   if (tok && tok.exp - 60 > Date.now() / 1000) return tok.value;
   const now = Math.floor(Date.now() / 1000), b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const unsigned = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+  const unsigned = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: sa.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
   const sig = createSign('RSA-SHA256').update(unsigned).sign(sa.private_key).toString('base64url');
   const r = await fetchFn('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + unsigned + '.' + sig });
   if (!r.ok) throw new Error('google token ' + r.status);
-  const d = await r.json(); tok = { value: d.access_token, exp: now + (d.expires_in || 3600) }; return tok.value;
+  const d = await r.json(); toks.set(scope, { value: d.access_token, exp: now + (d.expires_in || 3600) }); return d.access_token;
+}
+
+/* مين صاحب هذا الرمز؟ (رمز Firebase من المتصفح) → { uid, email } أو null */
+const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || 'AIzaSyDji29RllwH-IjsXMGRAIFlwekD-tJdRNU';
+export async function verifyUser(idToken, fetchFn = fetch) {
+  if (!idToken || typeof idToken !== 'string') return null;
+  const r = await fetchFn(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }) });
+  if (!r.ok) return null;
+  const d = await r.json(); const u = d.users && d.users[0];
+  return u ? { uid: u.localId, email: (u.email || '').toLowerCase() } : null;
+}
+
+/* 🗑️ حذف حساب الدخول نفسه (Firebase Auth) بحساب الخدمة */
+export async function deleteAuthUser(sa, uid, fetchFn = fetch) {
+  const t = await accessToken(sa, fetchFn, 'https://www.googleapis.com/auth/identitytoolkit');
+  const r = await fetchFn(`https://identitytoolkit.googleapis.com/v1/projects/${sa.project_id}/accounts:delete`, { method: 'POST', headers: { authorization: 'Bearer ' + t, 'content-type': 'application/json' }, body: JSON.stringify({ localId: uid }) });
+  if (r.status === 400 || r.status === 404) return false; /* محذوف من قبل */
+  if (!r.ok) throw new Error('auth delete ' + r.status); return true;
 }
 
 /* ---------- تحويل قيم Firestore REST ⇄ JS ---------- */
@@ -67,6 +87,18 @@ export function firestore(sa, fetchFn = fetch) {
       const r = await fetchFn(base + path + q, { method: 'PATCH', headers: await H(), body: JSON.stringify({ fields: toFs(data).mapValue.fields }) });
       if (r.status === 400 || r.status === 409 || r.status === 412) return false; // الشرط ما تحقق
       if (!r.ok) throw new Error('firestore set ' + r.status); return true;
+    },
+    // حذف وثيقة (لو مو موجودة عادي)
+    async del(path) {
+      const r = await fetchFn(base + path, { method: 'DELETE', headers: await H() });
+      if (!r.ok && r.status !== 404) throw new Error('firestore delete ' + r.status); return true;
+    },
+    // مسارات الوثائق اللي حقلها field == value بمجموعة (collection) — مثل requests اللي uid حقها = فلان
+    async where(collection, field, value, limit = 300) {
+      const q = { structuredQuery: { from: [{ collectionId: collection }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: toFs(value) } }, limit } };
+      const r = await fetchFn(base.slice(0, -1) + ':runQuery', { method: 'POST', headers: await H(), body: JSON.stringify(q) });
+      if (!r.ok) throw new Error('firestore query ' + r.status);
+      return (await r.json()).filter((x) => x.document).map((x) => ({ path: x.document.name.split('/documents/')[1], data: docObj(x.document) }));
     },
   };
 }

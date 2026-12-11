@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* 🧪 فحص نظام الأقفال كامل بدون إنترنت: /api/redeem + منطق الصلاحيات + كود مستخدم مرتين + سباق بين شخصين
+   + 🗑️ /api/delete-me (يحذف بيانات صاحب الحساب بس)
    نزيّف Google (رمز الدخول + Firestore + التحقق من الحساب) بـ fetch وهمي — المفتاح RSA حقيقي والتوقيع حقيقي.
    تشغيل: node tools/access-test.mjs */
 import { generateKeyPairSync, createVerify } from 'node:crypto';
@@ -19,18 +20,28 @@ let fail = 0; const ok = (name, cond, info = '') => { console.log((cond ? '✅ '
 // 2) Google وهمي
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
 process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ project_id: 'demo', client_email: 'svc@demo.iam', private_key: privateKey });
-const store = new Map(); let clock = 1; const USERS = { tokA: 'uidA', tokB: 'uidB' }; let sigOk = false;
+const store = new Map(); let clock = 1; const USERS = { tokA: 'uidA', tokB: 'uidB' }; let sigOk = false; const scopes = new Set(), authDeleted = [];
 globalThis.fetch = async (url, o = {}) => {
   const J = (st, b) => new Response(JSON.stringify(b), { status: st });
   if (url.startsWith('https://oauth2.googleapis.com/token')) {
     const jwt = new URLSearchParams(o.body).get('assertion').split('.');
     sigOk = createVerify('RSA-SHA256').update(jwt[0] + '.' + jwt[1]).verify(publicKey, Buffer.from(jwt[2], 'base64url'));
+    scopes.add(JSON.parse(Buffer.from(jwt[1], 'base64url')).scope);
     return sigOk ? J(200, { access_token: 'AT', expires_in: 3600 }) : J(401, {});
+  }
+  if (url.includes('/accounts:delete')) { if (o.headers.authorization !== 'Bearer AT') return J(403, {}); authDeleted.push(JSON.parse(o.body).localId); return J(200, {}); }
+  if (url.endsWith('documents:runQuery')) {
+    if (o.headers.authorization !== 'Bearer AT') return J(403, {});
+    const sq = JSON.parse(o.body).structuredQuery, col = sq.from[0].collectionId, f = sq.where.fieldFilter, want = fromFs(f.value);
+    const rows = [...store.entries()].filter(([k, d]) => k.split('/').length === 2 && k.startsWith(col + '/') && fromFs((d.fields || {})[f.field.fieldPath]) === want)
+      .map(([k, d]) => ({ document: { name: 'projects/demo/databases/(default)/documents/' + k, fields: d.fields } }));
+    return J(200, rows.length ? rows : [{ readTime: 'x' }]);
   }
   if (url.includes('identitytoolkit')) { const uid = USERS[JSON.parse(o.body).idToken]; return uid ? J(200, { users: [{ localId: uid, email: uid + '@x' }] }) : J(400, {}); }
   const m = /documents\/([^?]+)(\?(.*))?$/.exec(url); if (!m) return J(404, {});
   if (o.headers.authorization !== 'Bearer AT') return J(403, {});
   const path = m[1], q = new URLSearchParams(m[3] || ''), cur = store.get(path);
+  if (o.method === 'DELETE') { store.delete(path); return J(200, {}); }
   if (!o.method || o.method === 'GET') return cur ? J(200, { fields: cur.fields, updateTime: cur.updateTime }) : J(404, {});
   if (q.get('currentDocument.updateTime') && (!cur || cur.updateTime !== q.get('currentDocument.updateTime'))) return J(400, { error: 'FAILED_PRECONDITION' });
   if (q.get('currentDocument.exists') === 'false' && cur) return J(409, {});
@@ -53,5 +64,24 @@ r = await call('tokA', 'NW-CCCCC-DDDDD'); ok('نفس الشخص ما يعيد ن
 const ent = fromFs({ mapValue: { fields: store.get('entitlements/uidA').fields } }); ok('الصلاحيات انكتبت بالسيرفر', ent.items.length === 1 && ent.redeemed.length === 2);
 const [x, y] = await Promise.all([call('tokA', 'NW-EEEEE-FFFFF'), call('tokB', 'NW-EEEEE-FFFFF')]);
 ok('سباق: شخصين بنفس اللحظة → واحد بس ينجح', [x, y].filter((q) => q.status === 200).length === 1, x.status + '/' + y.status);
+// 3) 🗑️ احذف حسابي: يحذف طلباتي وعوالمي الخاصة وصلاحياتي وحساب الدخول — وما يلمس بيانات غيري
+{ const put = (k, d) => store.set(k, { fields: toFs(d).mapValue.fields, updateTime: 't0' });
+  put('requests/r1', { uid: 'uidA', forName: 'سارة' }); put('requests/r2', { uid: 'uidA', forName: 'علي' }); put('requests/r3', { uid: 'uidB', forName: 'خالد' });
+  put('worlds/c_a', { uid: 'uidA', tier: 'private' }); put('entitlements/uidB', { items: ['ninja-worlds/c_b'] }); put('worlds/c_b', { uid: 'uidB', tier: 'private' }); put('worlds/w_free', { uid: 'uidA', tier: 'free' });
+  const { default: delMe } = await import('../server/functions/delete-me.mjs');
+  const del = async (body, method = 'POST') => { const r = await delMe(new Request('http://x/api/delete-me', method === 'POST' ? { method, body: JSON.stringify(body) } : { method })); return { status: r.status, ...(await r.json()) }; };
+  ok('حذف: GET = 405', (await del(null, 'GET')).status === 405);
+  ok('حذف: بدون تأكيد = 400', (await del({ idToken: 'tokA' })).status === 400);
+  ok('حذف: رمز غلط = 401', (await del({ idToken: 'xx', confirm: 'احذف' })).status === 401);
+  ok('حذف: ما انحذف شي قبل التأكيد', store.has('requests/r1') && authDeleted.length === 0);
+  const r = await del({ idToken: 'tokA', confirm: 'احذف' });
+  ok('حذف: ينجح', r.status === 200 && r.ok && r.requests === 2 && r.worlds === 1 && r.entitlements === 1 && r.auth === true, JSON.stringify(r));
+  ok('حذف: طلباتي وعالمي الخاص وصلاحياتي راحت', !store.has('requests/r1') && !store.has('requests/r2') && !store.has('worlds/c_a') && !store.has('entitlements/uidA'));
+  ok('حذف: بيانات غيري باقية', store.has('requests/r3') && store.has('worlds/c_b') && store.has('entitlements/uidB'));
+  ok('حذف: العالم العام ما ينحذف حتى لو فيه uid', store.has('worlds/w_free'));
+  ok('حذف: حساب الدخول نفسه انحذف (uidA بس)', authDeleted.join() === 'uidA');
+  ok('حذف: رمز الحسابات بنطاق identitytoolkit منفصل', scopes.has('https://www.googleapis.com/auth/identitytoolkit') && scopes.has('https://www.googleapis.com/auth/datastore'));
+  const again = await del({ idToken: 'tokA', confirm: 'احذف' }); ok('حذف مرتين ما يخرب', again.status === 200 && again.requests === 0, JSON.stringify(again)); }
 delete process.env.FIREBASE_SERVICE_ACCOUNT; r = await call('tokA', 'NW-AAAAA-BBBBB'); ok('بدون إعداد السيرفر = 503 برسالة واضحة', r.status === 503, r.error);
+{ const { default: delMe } = await import('../server/functions/delete-me.mjs'); const q = await delMe(new Request('http://x/api/delete-me', { method: 'POST', body: '{}' })); ok('حذف بدون إعداد السيرفر = 503', q.status === 503); }
 console.log(fail ? `\n❌ ${fail} فشل` : '\n✅ كل فحوصات الأقفال نجحت'); process.exit(fail ? 1 : 0);
