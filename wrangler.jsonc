@@ -1,10 +1,16 @@
-// Cloudflare Workers: serve the whole site as static files (no build step)
+// Cloudflare Workers: the site is static files (no build step).
+// worker.js runs ONLY for /docs/* (the private roadmap) — it checks the owner's sign-in.
+// OWNER_EMAIL is a Secret set in the Cloudflare dashboard (Settings → Variables and Secrets), never in this public repo.
 {
   "name": "abdullah-portal",
+  "main": "worker.js",
   "compatibility_date": "2025-09-01",
   "workers_dev": true,
   "preview_urls": false,
+  "keep_vars": true,
   "assets": {
-    "directory": "."
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/docs", "/docs/*"]
   }
 }

@@ -342,42 +342,96 @@
     });
   }
 
-  // ---------- 🎬 الفيديو التعريفي (١٥ ثانية من داخل اللعبة) ----------
-  // يشتغل بدون صوت: بالبطل بعد ما توقف على لعبة شوي، وبصفحة اللعبة على طول، وزر «🎬 الفيديو» يكبّره.
+  // ---------- 🎬 الفيديو التعريفي (من داخل اللعبة + موسيقى مضبوطة على القصّات) ----------
+  // 🔊 الصوت يشتغل لما الشخص يضغط «اضغط للدخول»، أو يفتح صفحة اللعبة، أو يلمس الشاشة أول مرة (المتصفحات تمنع الصوت قبل أي لمسة).
+  // زر 🔊/🔇 جنب «العب الآن» يقفله ويتذكّر. بعد أول مرة يخلص، الفيديو يعيد نفسه بدون صوت.
+  // 💓 الواجهة تنبض مع الإيقاع (من ملف .env.json اللي يطلّعه tools/trailer/sound.js).
   // ما يشتغل تلقائي لو الجهاز طالب «حركة أقل» أو «توفير البيانات».
   const trAuto = () => { try { return !matchMedia("(prefers-reduced-motion: reduce)").matches && !(navigator.connection && navigator.connection.saveData); } catch { return true; } };
-  function trStop(host) { const v = host.querySelector("video.trailer"); if (!v) return; v.classList.remove("on"); v.pause(); setTimeout(() => v.remove(), 450); }
-  function trPlay(host, a) {
+  const TRS = { on: store.get("trsound", "on") === "on", gest: false, env: {} };
+  const trSound = () => TRS.on && prefs.sound === "on";
+  const hostVid = (host) => host && host.querySelector("video.trailer:not([data-old])");
+  function trEnv(a) {
+    if (a.trailer in TRS.env) return; TRS.env[a.trailer] = null;
+    fetch(a.trailer.replace(/\.mp4(\?.*)?$/, ".env.json")).then((r) => (r.ok ? r.json() : null)).then((e) => { TRS.env[a.trailer] = Array.isArray(e) ? e : null; }).catch(() => {});
+  }
+  function paintSnd() {
+    for (const [btn, host] of [["#heroSnd", "#heroArt"], ["#dSnd", ".detail-banner"]]) {
+      const b = $(btn), v = hostVid($(host)); if (!b) continue;
+      b.hidden = !v; if (!v) continue;
+      const on = !v.muted; b.classList.toggle("on", on); b.textContent = on ? "🔊" : "🔇"; b.setAttribute("aria-label", on ? "اكتم صوت الفيديو" : "شغّل صوت الفيديو");
+    }
+  }
+  function unmute(v) {
+    if (!v || !v.isConnected) return;
+    v.muted = false; v.removeAttribute("muted"); v.dataset.snd = "1";
+    let k = 0; try { v.volume = 0; } catch {}
+    const f = () => { k = Math.min(1, k + 0.06); try { v.volume = 0.9 * k; } catch {} if (k < 1 && !v.muted) requestAnimationFrame(f); }; requestAnimationFrame(f);
+    if (v.paused && !document.hidden) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { v.muted = true; v.play().catch(() => {}); paintSnd(); }); }
+    /* بعض المتصفحات توقف الفيديو لو انفتح الصوت بدون لمسة: نرجّعه بدون صوت، والزر 🔇 يبين */
+    setTimeout(() => { if (v.isConnected && v.paused && !v.ended && !document.hidden && $("#viewer").hidden) { v.muted = true; v.play().catch(() => {}); } paintSnd(); }, 180);
+    paintSnd();
+  }
+  function pulse(host, v, a) {
+    if (prefs.motion === "low") return;
+    let cur = 0; const tgt = host.closest("#hero, #detail") || host; /* على الأب: الفيديو وزر الصوت ينبضون مع بعض */
+    const tick = () => {
+      if (!v.isConnected || v.dataset.old) return;
+      const e = TRS.env[a.trailer], b = e && !v.muted && !v.paused ? e[Math.floor(v.currentTime * 30)] || 0 : 0;
+      cur = Math.max(b, cur * 0.86); tgt.style.setProperty("--beat", cur.toFixed(3)); requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  function trStop(host) { const v = hostVid(host); if (!v) return; v.classList.remove("on"); v.pause(); v.muted = true; v.dataset.old = "1"; setTimeout(() => v.remove(), 450); (host.closest("#hero, #detail") || host).style.removeProperty("--beat"); paintSnd(); }
+  function trPlay(host, a, sound = false) {
     trStop(host); if (!a.trailer) return;
     const v = document.createElement("video"); v.className = "trailer";
-    Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, preload: "auto", src: a.trailer });
+    Object.assign(v, { muted: true, loop: false, playsInline: true, autoplay: true, preload: "auto", src: a.trailer });
     v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true");
-    v.addEventListener("playing", () => v.classList.add("on"), { once: true });
-    v.addEventListener("error", () => v.remove(), { once: true });
+    v.addEventListener("playing", () => { if (!v.classList.contains("on")) { v.classList.add("on"); pulse(host, v, a); } paintSnd(); });
+    v.addEventListener("ended", () => { v.muted = true; v.currentTime = 0; v.play().catch(() => {}); paintSnd(); }); /* بعد أول مرة: يعيد بدون صوت */
+    v.addEventListener("error", () => { v.remove(); paintSnd(); }, { once: true });
     host.insertBefore(v, host.querySelector("img").nextSibling);
-    const pr = v.play(); if (pr && pr.catch) pr.catch(() => {});
+    trEnv(a);
+    if (sound && trSound()) { v.muted = false; v.removeAttribute("muted"); v.dataset.snd = "1"; }
+    const pr = v.play(); if (pr && pr.catch) pr.catch(() => { if (!v.muted) { v.muted = true; v.play().catch(() => {}); } paintSnd(); });
+    paintSnd();
+  }
+  /* أول لمسة بالصفحة = نفتح صوت الفيديو اللي شغّال (لو ما انفتح قبل) */
+  const firstGest = (e) => {
+    if (TRS.gest) return; TRS.gest = true;
+    if (!trSound() || (e.target && e.target.closest && e.target.closest(".snd-btn"))) return;
+    const v = hostVid($("#detail").hidden ? $("#heroArt") : $(".detail-banner")); if (v && v.muted && !v.dataset.snd) unmute(v);
+  };
+  addEventListener("pointerdown", firstGest, true); addEventListener("keydown", firstGest, true);
+  for (const [btn, host] of [["#heroSnd", "#heroArt"], ["#dSnd", ".detail-banner"]]) {
+    const b = $(btn); if (!b) continue;
+    b.onclick = (e) => { e.stopPropagation(); const v = hostVid($(host)); if (!v) return; if (v.muted) { TRS.on = true; store.set("trsound", "on"); unmute(v); } else { TRS.on = false; store.set("trsound", "off"); v.muted = true; paintSnd(); } };
   }
   let heroTrT = 0;
   function heroTrailer(a) {
     clearTimeout(heroTrT); trStop($("#heroArt"));
     if (!a || !a.trailer || !trAuto()) return;
-    heroTrT = setTimeout(() => { if ($("#viewer").hidden && $("#detail").hidden && !document.hidden && RAIL[sel] === a) trPlay($("#heroArt"), a); }, 2600);
+    heroTrT = setTimeout(() => { if ($("#viewer").hidden && $("#detail").hidden && !document.hidden && RAIL[sel] === a) trPlay($("#heroArt"), a, TRS.gest); }, 2600);
   }
+  /* 🎬 لحظة «اضغط للدخول»: الفيديو يبدأ بصوته داخل نفس الضغطة (عشان حتى الآيفون يسمح بالصوت) */
+  function heroNow() { TRS.gest = true; const a = RAIL[sel]; if (!a || !a.trailer || !trAuto()) return; clearTimeout(heroTrT); heroTrailer.cur = a; trPlay($("#heroArt"), a, true); }
   function openTrailer(a) {
     if (!a || !a.trailer) return;
     const m = $("#trModal"), v = $("#trVid"); trStop($(".detail-banner"));
-    v.src = a.trailer; v.poster = a.trailer.replace(/\.mp4$/, ".webp"); m.hidden = false; Sfx.select();
+    v.src = a.trailer; v.poster = a.trailer.replace(/\.mp4(\?.*)?$/, ".webp"); m.hidden = false; Sfx.select();
     const pr = v.play(); if (pr && pr.catch) pr.catch(() => {});
     history.pushState({ trailer: true }, "");
   }
-  function closeTrailer() { const m = $("#trModal"), v = $("#trVid"); if (m.hidden) return false; v.pause(); v.removeAttribute("src"); v.load(); m.hidden = true; if (detailApp && trAuto()) trPlay($(".detail-banner"), detailApp); return true; }
+  function closeTrailer() { const m = $("#trModal"), v = $("#trVid"); if (m.hidden) return false; v.pause(); v.removeAttribute("src"); v.load(); m.hidden = true; if (detailApp && trAuto()) trPlay($(".detail-banner"), detailApp, true); return true; }
   $("#trX").onclick = () => history.back();
   $("#trModal").addEventListener("click", (e) => { if (e.target.id === "trModal") history.back(); });
   $("#dWatch").onclick = () => detailApp && openTrailer(detailApp);
-  document.addEventListener("visibilitychange", () => document.querySelectorAll("video.trailer").forEach((v) => (document.hidden ? v.pause() : v.play().catch(() => {}))));
+  document.addEventListener("visibilitychange", () => document.querySelectorAll("video.trailer:not([data-old])").forEach((v) => (document.hidden ? v.pause() : $("#viewer").hidden && v.play().catch(() => {})))); /* ما يرجع يشتغل ورا اللعبة */
 
   // ---------- 📄 صفحة اللعبة ----------
   let detailApp = null;
+  let isOwner = false; /* 🔐 يتحدد من auth.js بعد ما السيرفر يتأكد */
   function openDetail(a, tab) {
     detailApp = a; const d = $("#detail");
     root.style.setProperty("--acc", accOf(a));
@@ -388,10 +442,10 @@
     $("#dTitle").textContent = a.name; $("#dTag").textContent = a.tagline || "";
     $("#dFav").classList.toggle("on", favs.has(a.id));
     $("#dLb").hidden = !a.leaderboard || $("#lbBtn").hidden;
-    $("#dMap").hidden = !a.roadmap;
+    $("#dMap").hidden = !(a.roadmap && isOwner); /* 🔐 خارطة الطريق لصاحب البوابة بس (worker.js يقفل /docs) */
     $("#dWatch").hidden = !a.trailer;
     clearTimeout(heroTrT); trStop($("#heroArt")); heroTrailer.cur = null;
-    if (a.trailer && trAuto()) setTimeout(() => detailApp === a && trPlay($(".detail-banner"), a), 450); else trStop($(".detail-banner"));
+    if (a.trailer && trAuto()) trPlay($(".detail-banner"), a, true); else trStop($(".detail-banner")); /* صفحة اللعبة تنفتح بضغطة = الصوت مسموح */
     // نظرة عامة
     const over = $("#dOver"); over.innerHTML = "";
     const p = document.createElement("p"); p.className = "hero-desc"; p.textContent = a.description || ""; over.appendChild(p);
@@ -581,6 +635,7 @@
         bt.classList.add("out"); document.body.classList.remove("booting"); document.body.classList.add("entered");
         setTimeout(() => { bt.hidden = true; $("#bootFlash").classList.remove("on"); showToast(); GX("event", "entered"); }, 800);
       };
+      if (gesture) heroNow();
       if (mode !== "full" || !gesture) return out();
       /* 🎬 لحظة الدخول: ٠٫٩ث شحن (مع نفَس الصوت) ← وميض + موجة مع الضربة ← الواجهة */
       Sfx.init(); Sfx.boot(); bt.classList.add("charge");
@@ -618,6 +673,7 @@
     setLocalSave: (id, d) => store.set("save:" + id, d),
     clearLocalSaves: () => { C.apps.forEach((a) => store.del("save:" + a.id)); GX("clear"); },
     setUserName: (n) => { accountName = n; $("#nameField").hidden = !!n; greet(); },
+    setOwner: (v) => { isOwner = !!v; if (detailApp) $("#dMap").hidden = !(detailApp.roadmap && isOwner); },
     renderGrid, renderProgress, closeSheets, openSheet,
   };
 

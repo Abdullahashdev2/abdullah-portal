@@ -454,3 +454,10 @@ video.trailer.on { opacity: 1; }
 .rb-txt b { font-family: var(--display); font-size: 18px; }
 .rb-txt small { color: var(--ink2); font-size: 13px; }
 .rb-go { margin-inline-start: auto; flex: none; font-weight: 800; font-family: var(--display); background: var(--grad); color: #0b0b16; border-radius: 999px; padding: 7px 14px; font-size: 14px; }
+
+/* ---------- 🔊💓 صوت الفيديو + الواجهة تنبض مع الإيقاع ---------- */
+.snd-btn { font-size: 20px; line-height: 1; }
+.snd-btn.on { border-color: var(--acc); box-shadow: 0 0 0 calc(var(--beat, 0) * 4px) color-mix(in srgb, var(--acc) 45%, transparent), 0 0 calc(10px + var(--beat, 0) * 22px) color-mix(in srgb, var(--acc) 50%, transparent); }
+.hero-art::after, .detail-banner::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(70% 65% at 50% 55%, color-mix(in srgb, var(--acc) 60%, transparent), transparent 72%); mix-blend-mode: screen; opacity: calc(var(--beat, 0) * .5); }
+.hero-art video.trailer.on, .detail-banner video.trailer.on { filter: brightness(calc(1 + var(--beat, 0) * .14)) saturate(calc(1 + var(--beat, 0) * .2)); }
+@media (prefers-reduced-motion: reduce) { .hero-art::after, .detail-banner::after { display: none; } }

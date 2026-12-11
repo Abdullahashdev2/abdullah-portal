@@ -1,12 +1,12 @@
 /* واجهة التلفزيون (كونسول): بطاقات كبيرة يمين/يسار بالريموت، OK يفتح، رجوع يقفل.
-   تشتغل تلقائياً على متصفحات التلفزيون، أو من زر 🕹️، أو ?tv=1 — وتنطبق على كل التطبيقات. */
+   ما تشتغل إلا لما الشخص يضغط زرها (أو ?tv=1)، وما تنحفظ: أي فتح جديد للبوابة يرجع للواجهة العادية (طلب عبدالله). */
 (function () {
   const C = window.PORTAL; if (!C) return;
-  const TVUA = /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|Android ?TV|AFT[A-Z]|CrKey|GoogleTV|VIDAA|Hisense|TCL|TV Safari|Opera TV|Viera|AQUOS|Philips|Roku/i.test(navigator.userAgent);
   const get = (k) => { try { return localStorage.getItem('portal:' + k); } catch (e) { return null; } };
   const set = (k, v) => { try { localStorage.setItem('portal:' + k, v); } catch (e) {} };
   const q = new URLSearchParams(location.search).get('tv');
-  let on = q != null ? q !== '0' : get('tvhome') != null ? get('tvhome') === '1' : TVUA;
+  let on = q === '1'; /* بدون تشغيل تلقائي على التلفزيون وبدون تذكّر — الواجهة العادية دايماً أول */
+  try { localStorage.removeItem('portal:tvhome'); } catch (e) {}
   let idx = +(get('tvhomeIdx') || 0), row = 0; // row 0 = البطاقات، row -1 = الأزرار العلوية
 
   const css = document.createElement('style');
@@ -82,7 +82,7 @@
   function focusFrame() { const f = document.getElementById('frame'); try { f.focus(); f.contentWindow && f.contentWindow.focus(); } catch (e) {} }
   function act(a) { if (a === 'exit') setOn(false); else if (a === 'cast') document.getElementById('castBtn')?.click(); }
   tbs.forEach((b) => (b.onclick = () => act(b.dataset.a)));
-  function setOn(v) { on = v; set('tvhome', v ? '1' : '0'); document.body.classList.toggle('tvmode', v); if (v) { build(); paint(); } }
+  function setOn(v) { on = v; document.body.classList.toggle('tvmode', v); if (v) { build(); paint(); } }
   function tick() { const d = new Date(); el.querySelector('.clock').textContent = d.toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' }); }
   setInterval(tick, 15000); tick();
 
