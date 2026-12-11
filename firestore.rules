@@ -25,6 +25,26 @@ service cloud.firestore {
     match /codes/{hash} {
       allow read, write: if false;
     }
+    // ✨ «اطلب عالمك»: المسجّل يرسل طلب (حالته «new») ويشوف طلباته بس — التعديل والحذف من فريقنا (لوحة Firebase أو السيرفر)
+    match /requests/{rid} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['v', 'uid', 'email', 'name', 'forName', 'age', 'worldName', 'look', 'goals', 'level', 'story', 'endMsg', 'plan', 'phone', 'guardian', 'original', 'status', 'createdAt', 'draft'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.guardian == true && request.resource.data.original == true
+        && request.resource.data.goals is list && request.resource.data.goals.size() <= 4
+        && request.resource.data.forName is string && request.resource.data.forName.size() <= 20
+        && request.resource.data.worldName is string && request.resource.data.worldName.size() <= 40
+        && request.resource.data.story is string && request.resource.data.story.size() <= 300
+        && request.resource.data.endMsg is string && request.resource.data.endMsg.size() <= 140
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 16
+        && request.resource.data.email is string && request.resource.data.email.size() <= 120
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.draft is string && request.resource.data.draft.size() <= 40000;
+      allow update, delete: if false;
+    }
     // المتصدرين: كل المسجّلين يشوفونها، وكل شخص يكتب نتيجته هو بس
     match /leaderboards/{gameId}/scores/{uid} {
       allow read: if request.auth != null;

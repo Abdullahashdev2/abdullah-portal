@@ -283,7 +283,7 @@
       const t = document.createElement("b"); t.textContent = n.title; const d = document.createElement("small"); d.textContent = fmtDate(n.date);
       const p = document.createElement("p"); p.textContent = (n.items || []).slice(0, 2).join(" • ");
       body.append(t, d, p); c.append(top, body);
-      c.onclick = () => { Sfx.select(); if (a) openDetail(a, "log"); else openNews(); };
+      c.onclick = () => { Sfx.select(); if (n.href && /^[a-z0-9-]+\.html$/.test(n.href)) location.href = n.href; else if (a) openDetail(a, "log"); else openNews(); };
       box.appendChild(c);
     });
   }
@@ -508,6 +508,7 @@
       h.append(t, d); card.appendChild(h);
       if (n.items && n.items.length) { const ul = document.createElement("ul"); n.items.forEach((it) => { const li = document.createElement("li"); li.textContent = it; ul.appendChild(li); }); card.appendChild(ul); }
       const app = n.app && APPS.find((a) => a.id === n.app);
+      if (n.href && /^[a-z0-9-]+\.html$/.test(n.href)) { const b = document.createElement("a"); b.className = "primary small"; b.href = n.href; b.textContent = "✨ افتح"; b.style.cssText = "display:inline-block;text-decoration:none;margin-inline-end:8px"; card.appendChild(b); }
       if (app) { const b = document.createElement("button"); b.className = "primary small"; b.type = "button"; b.textContent = "▶ افتح " + app.name; b.onclick = () => { closeSheets(); launch(app); }; card.appendChild(b); }
       box.appendChild(card);
     });
@@ -571,7 +572,7 @@
   function boot() {
     $("#bootName").textContent = B.name; $("#bootEn").textContent = B.en || "";
     const booted = (() => { try { return sessionStorage.getItem("portal:booted"); } catch { return null; } })();
-    const mode = prefs.intro === "off" ? "off" : booted || prefs.intro === "short" ? "short" : "full";
+    const mode = prefs.intro === "off" || location.hash.startsWith("#login") ? "off" : booted || prefs.intro === "short" ? "short" : "full";
     let entering = false;
     const enter = (gesture) => {
       if (entering || document.body.classList.contains("entered")) return; entering = true;

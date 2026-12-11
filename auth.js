@@ -241,6 +241,7 @@ async function init() {
     $("#loginView").hidden = !!user;
     $("#accountView").hidden = !user;
     if (user) {
+      if (location.hash === "#login-request") { location.replace("request.html"); return; } /* ✨ رجوع لصفحة «اطلب عالمك» */
       showAccount(user);
       P.closeSheets();
       window.PortalSave.cloud = cloud;
@@ -254,6 +255,7 @@ async function init() {
       btn.classList.remove("signed"); btn.textContent = "👤";
       P.setUserName(null);
       setMode("login");
+      if (location.hash.startsWith("#login")) setTimeout(() => P.openSheet("#authSheet"), 300);
     }
   });
 }

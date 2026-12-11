@@ -47,6 +47,19 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "request-128",
+      date: "2026-12-11",
+      app: "ninja-worlds",
+      href: "request.html",
+      title: "✨ جديد: «اطلب عالمك» — عالم باسم طفلك!",
+      items: [
+        "🖊️ اختر الجو والمغامرة واكتب القصة… وبطاقة اللعبة تتغيّر قدّامك",
+        "🎮 «جرّب المسودة الحين»: عالمك ينبني من اختياراتك وتلعبه على طول",
+        "📨 أرسل الطلب ونبنيه لك أحلى — وتتابعه من «طلباتي»",
+        "🧪 تجريبي وبدون دفع — تلقاه بالبانر تحت المكتبة",
+      ],
+    },
+    {
       id: "lantern-127",
       date: "2026-12-11",
       app: "ninja-worlds",
@@ -1403,7 +1416,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "12.7",
+      version: "12.8",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
