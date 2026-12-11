@@ -355,9 +355,9 @@ export function addContestants(K, L, ctx) {
     else if (c.waving) name = 'Yes';
     else if (c.st === 'fight') name = 'Sword_Idle';
     else if (c.type === 'protector' || c.type === 'hunter') name = 'Idle_FoldArms_Loop';
-    if (r.name !== name && clips) { const clip = clips[name] || clips.Idle_Loop; const a = r.mixer.clipAction(clip); a.reset(); a.enabled = true;
+    if (r.name !== name && clips && !(r.fb === name && !clips[name])) { const clip = clips[name] || clips.Idle_Loop; const a = r.mixer.clipAction(clip); a.reset(); a.enabled = true;
       if (name === 'Death01' || name === 'Hit_Chest') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(THREE.LoopRepeat, Infinity);
-      a.fadeIn(name === 'Hit_Chest' ? 0.06 : 0.22).play(); if (r.cur) r.cur.fadeOut(0.22); r.cur = a; r.name = name; }
+      a.fadeIn(name === 'Hit_Chest' ? 0.06 : 0.22).play(); if (r.cur) r.cur.fadeOut(0.22); r.cur = a; r.fb = clips[name] ? null : name; r.name = r.fb ? '' : name; }
     if (r.cur) r.cur.timeScale = ts; r.mixer.update(dt);
     // العرج: يميل مع كل خطوة
     r.wrap.rotation.z = c.leg && c.v > 0.2 ? Math.sin(tNow * 7) * 0.08 : 0;

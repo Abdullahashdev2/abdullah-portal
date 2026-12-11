@@ -47,6 +47,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "anims-133",
+      date: "2026-12-11",
+      app: "ninja-worlds",
+      title: "⚡ البطل يطلع أسرع",
+      items: [
+        "🏃 البطل يبدأ بحركاته الأساسية على طول",
+        "⚔️ حركات السيف والتسلّق توصل بالخلفية وتتركّب لحالها",
+      ],
+    },
+    {
       id: "speed-132",
       date: "2026-12-11",
       app: "ninja-worlds",
@@ -1448,7 +1458,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "13.2",
+      version: "13.3",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
