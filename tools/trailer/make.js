@@ -46,7 +46,7 @@ const ease = (v) => 1 - Math.pow(1 - Math.max(0, Math.min(1, v)), 3);
 async function main() {
   const args = process.argv.slice(2), only = args.includes('--only') ? +args[args.indexOf('--only') + 1] : -1;
   let ids = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--only');
-  if (!ids.length || ids[0] === 'all') ids = fs.readdirSync(__dirname).filter((f) => f.endsWith('.js') && f !== 'make.js').map((f) => f.slice(0, -3));
+  if (!ids.length || ids[0] === 'all') ids = fs.readdirSync(__dirname).filter((f) => f.endsWith('.js') && !['make.js', 'sound.js'].includes(f)).map((f) => f.slice(0, -3));
   const srv = await serve(), base = `http://127.0.0.1:${srv.address().port}/`;
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   fs.mkdirSync(OUT, { recursive: true });
@@ -104,7 +104,7 @@ async function main() {
     if (only >= 0) { console.log('   (تجربة لقطة وحدة) الصور في', segs[0].dir); continue; }
     segs.push(await card('outro', S.outroDur || 2.2));
 
-    // 🎞️ نجمع اللقطات بانتقال ناعم (xfade) — بدون صوت عشان يشتغل تلقائي بالبوابة
+    // 🎞️ نجمع اللقطات بانتقال ناعم (xfade) — الصوت يتألّف بعدين (sound.js) على نفس القصّات
     const X = 0.35, inputs = [], parts = [];
     segs.forEach((s) => inputs.push('-framerate', String(fps), '-i', path.join(s.dir, '%04d.jpg')));
     let last = '[0:v]', off = segs[0].n / fps - X;
@@ -119,6 +119,7 @@ async function main() {
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(ps.dir, String(Math.floor(ps.n / 2)).padStart(4, '0') + '.jpg'), '-quality', '80', path.join(OUT, id + '.webp')]);
     const dur = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp4]).toString().trim();
     console.log(`✅ ${mp4}  ${(+dur).toFixed(1)} ث  ${(fs.statSync(mp4).size / 1048576).toFixed(2)} MB`);
+    if (!args.includes('--mute')) await require('./sound.js').soundFor(id, browser); /* 🔊 موسيقى مضبوطة على القصّات */
     if (!args.includes('--keep')) fs.rmSync(tmp, { recursive: true, force: true });
   }
   await browser.close(); srv.close();

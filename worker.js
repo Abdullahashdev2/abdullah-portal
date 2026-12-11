@@ -1,0 +1,84 @@
+/* 🔐 بوّاب صغير قدّام الموقع (Cloudflare Worker)
+   كل الموقع ملفات ثابتة كالعادة — بس مجلد /docs (خارطة الطريق وخطة العمل والصور)
+   ما يفتح إلا لصاحب الحساب المسموح له.
+
+   كيف يعرف إنه أنت؟
+   - لما تسجّل دخول في البوابة، auth.js يحط «تذكرة» Firebase (ID token) في كوكي اسمه nw_owner على المسار /docs
+   - هنا نتأكد من توقيع التذكرة بمفاتيح Google العامة + إنها لمشروعنا + ما انتهت + الإيميل متحقق منه
+   - ونقارن الإيميل مع OWNER_EMAIL: «سر» (Secret) تحطه في لوحة Cloudflare، مو في الكود (المستودع عام)
+   - إذا السر مو موجود أو أي شي غلط → مقفول (نفشل بأمان)
+
+   /docs/__owner → يرد {owner:true|false} عشان البوابة تعرف تظهر زر «خارطة الطريق» أو لا */
+
+const PROJECT = "abdullah-apps-dev2";
+const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+const COOKIE = "nw_owner";
+
+let jwks = null, jwksUntil = 0;
+async function keys(fetchImpl) {
+  if (jwks && Date.now() < jwksUntil) return jwks;
+  const r = await fetchImpl(JWKS_URL);
+  if (!r.ok) throw new Error("jwks " + r.status);
+  const m = /max-age=(\d+)/.exec(r.headers.get("cache-control") || "");
+  jwks = (await r.json()).keys || [];
+  jwksUntil = Date.now() + Math.min(6 * 3600, m ? +m[1] : 3600) * 1000;
+  return jwks;
+}
+
+const b64u = (s) => {
+  s = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+};
+const json = (s) => JSON.parse(new TextDecoder().decode(b64u(s)));
+
+/* يرجّع الحمولة (payload) إذا التذكرة سليمة، وإلا null */
+export async function verify(token, { fetchImpl = fetch, now = Date.now() / 1000, project = PROJECT } = {}) {
+  try {
+    const parts = String(token || "").split(".");
+    if (parts.length !== 3) return null;
+    const head = json(parts[0]), p = json(parts[1]);
+    if (head.alg !== "RS256" || !head.kid) return null;
+    const jwk = (await keys(fetchImpl)).find((k) => k.kid === head.kid);
+    if (!jwk) return null;
+    const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true },
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
+    if (!ok) return null;
+    if (p.iss !== "https://securetoken.google.com/" + project || p.aud !== project) return null;
+    if (!(p.exp > now) || !(p.iat <= now + 300) || !p.sub) return null;
+    return p;
+  } catch (e) { return null; }
+}
+
+export function isOwner(p, env) {
+  const list = String((env && env.OWNER_EMAIL) || "").toLowerCase().split(/[,\s]+/).filter(Boolean);
+  return !!(p && p.email_verified === true && list.length && list.includes(String(p.email || "").toLowerCase()));
+}
+
+const cookie = (req, name) => {
+  const m = new RegExp("(?:^|;\\s*)" + name + "=([^;]+)").exec(req.headers.get("cookie") || "");
+  return m ? m[1] : "";
+};
+
+const NOPE = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>خاص</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b14;color:#eee;font-family:system-ui,sans-serif;text-align:center}div{padding:24px}b{font-size:44px;display:block}</style>
+<div><b>🔒</b><p>هذه الصفحة خاصة بصاحب البوابة.</p><p><a href="/#login" style="color:#9cf">سجّل دخول</a></p></div></html>`;
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname === "/docs" || url.pathname.startsWith("/docs/")) {
+      const p = await verify(decodeURIComponent(cookie(req, COOKIE)));
+      const owner = isOwner(p, env);
+      const priv = { "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow", vary: "cookie" };
+      if (url.pathname === "/docs/__owner") return new Response(JSON.stringify({ owner }), { headers: { ...priv, "content-type": "application/json" } });
+      if (!owner) return new Response(NOPE, { status: 403, headers: { ...priv, "content-type": "text/html; charset=utf-8" } });
+      const r = await env.ASSETS.fetch(req);
+      const out = new Response(r.body, r);
+      for (const [k, v] of Object.entries(priv)) out.headers.set(k, v);
+      return out;
+    }
+    return env.ASSETS.fetch(req);
+  },
+};

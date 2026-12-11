@@ -236,6 +236,17 @@ async function init() {
     else m.textContent = r.error || "ما زبط، جرّب مرة ثانية";
   });
 
+  // ---------- 🔐 تذكرة خارطة الطريق: كوكي على /docs بس، والسيرفر (worker.js) يقرر إذا أنت صاحب البوابة ----------
+  const ownerCookie = (t) => { document.cookie = "nw_owner=" + (t ? encodeURIComponent(t) + "; Max-Age=3600" : "; Max-Age=0") + "; Path=/docs; SameSite=Strict" + (location.protocol === "https:" ? "; Secure" : ""); };
+  A.onIdTokenChanged(auth, async (user) => {
+    let owner = false;
+    try {
+      ownerCookie(user ? await user.getIdToken() : null);
+      if (user) { const r = await fetch("docs/__owner", { cache: "no-store", credentials: "same-origin" }); owner = r.ok && (await r.json()).owner === true; }
+    } catch (e) { owner = false; }
+    P.setOwner && P.setOwner(owner);
+  });
+
   A.getRedirectResult(auth).catch(fail);
   A.onAuthStateChanged(auth, async (user) => {
     $("#loginView").hidden = !!user;

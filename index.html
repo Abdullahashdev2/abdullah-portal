@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Changa:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=26" />
+  <link rel="stylesheet" href="style.css?v=27" />
   <script src="config.js"></script>
 </head>
 <body class="booting">
@@ -96,6 +96,7 @@
           <button class="btn-play" id="playBtn"><svg><use href="#i-play"/></svg><span>العب الآن</span></button>
           <button class="btn-ghost" id="infoBtn"><svg><use href="#i-info"/></svg><span>صفحة اللعبة</span></button>
           <button class="btn-round" id="favBtn" aria-label="المفضلة"><svg><use href="#i-star"/></svg></button>
+          <button class="btn-round snd-btn" id="heroSnd" type="button" hidden>🔇</button>
         </div>
       </div>
     </section>
@@ -141,6 +142,7 @@
       <div class="hero-actions">
         <button class="btn-play" id="dPlay"><svg><use href="#i-play"/></svg><span>العب الآن</span></button>
         <button class="btn-ghost" id="dWatch" hidden><span>🎬 الفيديو</span></button>
+        <button class="btn-round snd-btn" id="dSnd" type="button" hidden>🔇</button>
         <button class="btn-ghost" id="dLb" hidden><svg><use href="#i-trophy"/></svg><span>المتصدرين</span></button>
         <button class="btn-ghost" id="dMap" hidden><svg><use href="#i-map"/></svg><span>خارطة الطريق</span></button>
         <button class="btn-round" id="dFav" aria-label="المفضلة"><svg><use href="#i-star"/></svg></button>
@@ -304,10 +306,10 @@
     </div>
   </div>
   <script src="gate-extras.js?v=1"></script>
-  <script src="app.js?v=26"></script>
+  <script src="app.js?v=27"></script>
   <script src="lib/keep-awake.js?v=3"></script>
   <script src="cast.js?v=4"></script>
-  <script src="tvhome.js?v=3"></script>
-  <script type="module" src="auth.js?v=26"></script>
+  <script src="tvhome.js?v=4"></script>
+  <script type="module" src="auth.js?v=27"></script>
 </body>
 </html>
