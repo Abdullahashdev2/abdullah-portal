@@ -53,7 +53,7 @@ window.PORTAL = {
       title: "🔊 الفيديوهات صار لها موسيقى!",
       items: [
         "🎵 كل لعبة لها موسيقى خاصة فيها، والواجهة تنبض معها",
-        "🔊 زر الصوت جنب ⭐ — اضغطه تكتم أو تشغّل",
+        "🔊 زر صغير فوق الفيديو بالزاوية — اضغطه تكتم أو تشغّل",
         "📺 وضع التلفزيون ما يشتغل إلا لما تضغطه",
       ],
     },
@@ -1437,7 +1437,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "13.0",
+      version: "13.1",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

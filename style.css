@@ -127,6 +127,7 @@ body.entered #shell > :nth-child(2) { animation-delay: .08s; } body.entered #she
 .btn-play:hover, .btn-play.f { transform: translateY(-2px) scale(1.03); box-shadow: 0 16px 40px -6px var(--acc), 0 0 0 3px rgba(255, 255, 255, .25); }
 .btn-play:active { transform: scale(.97); }
 .btn-ghost { display: inline-flex; align-items: center; gap: 8px; padding: 13px 18px; border-radius: 16px; border: 1px solid var(--line2); background: var(--glass); font: 700 15px var(--display); color: #fff; backdrop-filter: blur(10px); transition: .2s var(--ease); }
+.btn-ghost[hidden], .btn-round[hidden], .btn-play[hidden] { display: none; } /* «hidden» لازم يخفي فعلاً (كان زر خارطة الطريق يطلع للكل) */
 .btn-ghost:hover, .btn-ghost.f { background: var(--glass2); transform: translateY(-1px); }
 .btn-round { width: 50px; height: 50px; border-radius: 16px; border: 1px solid var(--line2); background: var(--glass); display: grid; place-items: center; font-size: 20px; color: var(--ink3); transition: .2s var(--ease); }
 .btn-round.on { color: #ffd54a; border-color: rgba(255, 213, 74, .5); background: rgba(255, 213, 74, .1); }
@@ -456,7 +457,13 @@ video.trailer.on { opacity: 1; }
 .rb-go { margin-inline-start: auto; flex: none; font-weight: 800; font-family: var(--display); background: var(--grad); color: #0b0b16; border-radius: 999px; padding: 7px 14px; font-size: 14px; }
 
 /* ---------- 🔊💓 صوت الفيديو + الواجهة تنبض مع الإيقاع ---------- */
-.snd-btn { font-size: 20px; line-height: 1; }
+/* زر صغير فوق الفيديو نفسه (بالزاوية) — ما يزاحم أزرار «العب الآن» */
+.snd-btn { position: absolute; z-index: 4; left: 10px; bottom: 10px; width: 34px; height: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 15px; line-height: 1; border: 1px solid rgba(255, 255, 255, .22); background: rgba(5, 6, 11, .55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; cursor: pointer; transition: transform .15s, opacity .2s; }
+.snd-btn[hidden] { display: none; }
+.snd-btn:active { transform: scale(.9); }
+.snd-btn::before { content: ""; position: absolute; inset: -7px; } /* مساحة لمس أكبر من شكله */
+#dSnd { bottom: auto; top: max(14px, env(safe-area-inset-top)); left: 14px; width: 40px; height: 40px; font-size: 17px; }
+@media (min-width: 900px) and (min-height: 520px) { #heroSnd { bottom: auto; top: 96px; left: 22px; } }
 .snd-btn.on { border-color: var(--acc); box-shadow: 0 0 0 calc(var(--beat, 0) * 4px) color-mix(in srgb, var(--acc) 45%, transparent), 0 0 calc(10px + var(--beat, 0) * 22px) color-mix(in srgb, var(--acc) 50%, transparent); }
 .hero-art::after, .detail-banner::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(70% 65% at 50% 55%, color-mix(in srgb, var(--acc) 60%, transparent), transparent 72%); mix-blend-mode: screen; opacity: calc(var(--beat, 0) * .5); }
 .hero-art video.trailer.on, .detail-banner video.trailer.on { filter: brightness(calc(1 + var(--beat, 0) * .14)) saturate(calc(1 + var(--beat, 0) * .2)); }
