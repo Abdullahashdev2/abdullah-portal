@@ -7,6 +7,7 @@ import { vtrain, vtrainDone } from './vtrain.js';
 import { w14 } from './tunnels.js';
 import { runLessons, walkTo, steerTo } from './lessons.js';
 import { ship2 } from './ship2.js';
+import { w15 } from './lantern.js';
 const V = THREE.Vector3;
 const zone = (x, z, w, d, y, pad = 1) => ({ x0: x - w / 2 + pad, x1: x + w / 2 - pad, z0: z - d / 2 + pad, z1: z + d / 2 - pad, y });
 
@@ -33,6 +34,7 @@ export function hub(K, L, S) {
     { id: 'w7', nm: 'سفينة العاصفة 🌧️', col: 0x38bdf8, ...lock('w1', 'أطلال المكتبة') },
     { id: 'w8', nm: 'مدينة النيون 🚗', col: 0xf472b6, ...lock('w1', 'أطلال المكتبة') },
     { id: 'w12', nm: 'ميدان الألف سيف ⚔️', col: 0xef4444 },
+    { id: 'w15', nm: 'وادي الفصول 🏮', col: 0x86efac },
     { id: 'w13', nm: 'وادي الأزهار 🌸', col: 0xf9a8d4, modes: [{ to: 'w13', ico: '🏁', t: 'المباراة', s: '«الحياة أو الموت»: ٤٩ متسابق… واحد يبقى' }, { to: 'vtrain', ico: '🌸', t: 'تدريب البقاء', s: 'نفس الوادي بدون متسابقين: ٧ دروس', rec: !vtrainDone() }] },
   ];
   // 🔒 عوالم «عالمي+» لو الأقفال شغّالة وما عندك اشتراك: البوابة تبين مقفلة بنجمة وتقول لك كيف تفتحها
@@ -1200,4 +1202,4 @@ export function w12(K, L, S) {
   return cfg;
 }
 
-export const WORLDS = { w14, dojo, vtrain, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };
+export const WORLDS = { w15, w14, dojo, vtrain, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };
