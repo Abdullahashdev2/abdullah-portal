@@ -9,6 +9,7 @@ const PICK = {
   idle: /idle|stand|breath|wait/i, walk: /walk/i, run: /run|sprint|jog/i, jump: /jump/i, fall: /fall|air/i,
   attack: /attack|slash|sword|punch|strike|combo|kick|hit_?1|melee/i, roll: /roll|dodge|evade/i, swim: /swim/i,
   climb: /climb|hang|ledge/i, hurt: /hurt|damage|react|hit(?!_?1)/i, spin: /spin|whirl|special/i,
+  dance: /dance/i, cheer: /^yes$|cheer|victory/i, /* 📖 «احكي قصتك»: فرحة ورقصة */
 };
 const DB = 'nw_skin', STORE = 'files';
 function idb() { return new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
@@ -292,11 +293,11 @@ export class Skin {
     w.position.y += (y - w.position.y) * fk(0.4); w.rotation.x += (rx - w.rotation.x) * fk(0.25); w.rotation.z += (rz - w.rotation.z) * fk(0.25); w.rotation.y = ry; w.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
   }
   play(name, fade = 0.18, restart = false) {
-    const order = { walk: ['walk', 'run', 'idle'], run: ['run', 'walk', 'idle'], jump: ['jump', 'fall', 'idle'], fall: ['fall', 'jump', 'idle'], attack: ['attack', 'idle'], spin: ['spin', 'attack', 'idle'], roll: ['roll', 'jump', 'idle'], swim: ['swim', 'walk', 'idle'], climb: ['climb', 'idle'], hurt: ['hurt', 'idle'], prone: ['prone', 'idle'], crawl: ['crawl', 'prone', 'walk'], aim: ['aim', 'idle'], carry: ['carry', 'walk'], cheer: ['cheer', 'idle'], interact: ['interact', 'idle'], idle: ['idle'] }[name] || ['idle'];
+    const order = { walk: ['walk', 'run', 'idle'], run: ['run', 'walk', 'idle'], jump: ['jump', 'fall', 'idle'], fall: ['fall', 'jump', 'idle'], attack: ['attack', 'idle'], spin: ['spin', 'attack', 'idle'], roll: ['roll', 'jump', 'idle'], swim: ['swim', 'walk', 'idle'], climb: ['climb', 'idle'], hurt: ['hurt', 'idle'], prone: ['prone', 'idle'], crawl: ['crawl', 'prone', 'walk'], aim: ['aim', 'idle'], carry: ['carry', 'walk'], cheer: ['cheer', 'idle'], dance: ['dance', 'cheer', 'idle'], interact: ['interact', 'idle'], idle: ['idle'] }[name] || ['idle'];
     const key = order.find((k) => this.clips[k]); if (!key || !this.mixer) return;
     if (key === this.curName && !restart) return;
     const a = this.mixer.clipAction(this.clips[key]);
-    const once = key === 'cheer' || key === 'interact' || key === 'attack' || key === 'roll' || key === 'hurt' || key === 'spin' || (key === 'jump' && name !== 'swim');
+    const once = (key === 'cheer' && !(this.player && this.player.emote === 'cheer')) /* 📖 فرحة القصة تتكرر */ || key === 'interact' || key === 'attack' || key === 'roll' || key === 'hurt' || key === 'spin' || (key === 'jump' && name !== 'swim');
     a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once; a.reset().play();
     if (this.cur && this.cur !== a) this.cur.crossFadeTo(a, fade, false); else a.fadeIn(fade);
     this.cur = a; this.curName = key;
@@ -312,7 +313,7 @@ export class Skin {
     else if (P.aiming && this.clips.aim) want = 'aim';
     else if (P.dragging && st === 'ground') want = hs > 0.3 ? 'crawl' : 'prone'; // 🫳 منحني يسحب لورا
     else if (P.carry && st === 'ground' && hs > 0.6 && this.clips.carry) want = 'carry';
-    else if (st === 'ground') want = hs > 4.2 ? 'run' : hs > 0.6 ? 'walk' : 'idle';
+    else if (st === 'ground') want = hs > 4.2 ? 'run' : hs > 0.6 ? 'walk' : P.emote && this.clips[P.emote] ? P.emote : 'idle'; /* 📖 حركة القصة (رقصة/فرحة) وهو واقف */
     else if (st === 'air') want = P.vel.y > 0 ? 'jump' : 'fall';
     else if (st === 'wallrun') want = 'run';
     else if (st === 'wallup') want = 'climb';
@@ -341,6 +342,9 @@ export class Skin {
     if (this.bn.Head) { const h = this.headS || 1; if (this.bn.Head.scale.x !== h) this.bn.Head.scale.setScalar(h); } // 🙂 حجم الراس من الإعدادات
     this.wrap.updateMatrixWorld(true);
     this.layer(dt, P);
+    { /* 📖 يطالع السما: الصدر شوي، الرقبة أكثر، والراس أكثر (طبقات مثل الإنسان). العظام ترجع لوضع الكليب كل فريم فما يتراكم */
+      const k = this.lookK = (this.lookK || 0) + ((P.lookUp ? 1 : 0) - (this.lookK || 0)) * Math.min(1, dt * 2.6), B = this.bn;
+      if (k > 0.005 && B.neck_01 && B.Head) { const f = _lf.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), left = _ll.set(f.z, 0, -f.x); rotW(B.spine_03, left, -0.14 * k); rotW(B.neck_01, left, -0.32 * k); rotW(B.Head, left, -0.36 * k); } }
     this.grip(dt, P);
   }
   /* 🧬 طبقات الحركة (فوق الكليب): الراس والصدر يسبقون، الحوض والرجلين يلحقون — ميلان مع التسارع، وانحناء بالالتفاف */

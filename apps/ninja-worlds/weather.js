@@ -25,6 +25,7 @@ export class Weather {
     if (this.tod === 'night') { c.sky.elev = -4; c.exposure = c.exposure * 0.9; c.sun = [0x8fa8ff, 0.5]; c.hemi = [0x3a4a7a, 0x10131c, 0.55]; c.fog = [mix(c.fog[0], 0x0b1020, 0.8), c.fog[1] * 1.3]; c.night = true; }
     switch (this.wx) {
       case 'clear': c.fog[1] *= 0.6; c.storm = false; c.sky.turb = 3; break;
+      case 'cloudy': c.fog = [mix(c.fog[0], 0x9aa3ad, 0.45), c.fog[1] * 1.25]; c.sun[1] *= 0.6; c.hemi[2] *= 0.92; c.storm = false; c.sky.turb = 10; break; /* ☁️ غائم (لـ«احكي قصتك»: بدون مطر) */
       case 'drizzle': c.fog = [mix(c.fog[0], 0x8796a5, 0.4), c.fog[1] * 1.3]; c.sun[1] *= 0.75; c.storm = false; break;
       case 'rain': c.fog = [mix(c.fog[0], 0x76828f, 0.55), c.fog[1] * 1.6]; c.sun[1] *= 0.55; c.hemi[2] *= 0.85; c.storm = false; break;
       case 'storm': c.fog = [mix(c.fog[0], 0x2a313b, 0.7), c.fog[1] * 2]; c.sun[1] *= 0.35; c.hemi[2] *= 0.7; c.storm = true; c.sky.turb = 14; break;
@@ -38,7 +39,7 @@ export class Weather {
   // كم يغطي الطقس صوتك (المطر/العاصفة) وكم يقصّر نظر الحراس (الضباب/الثلج)
   get noiseMul() { return { rain: 0.6, storm: 0.45, drizzle: 0.85, snow: 0.8, scary: 0.7 }[this.wx] || 1; }
   get sightMul() { return { fog: 0.55, snow: 0.8, storm: 0.75, scary: 0.7, rain: 0.9, ash: 0.75 }[this.wx] || (this.tod === 'night' ? 0.8 : 1); }
-  amb(def) { return { rain: 'rain', drizzle: 'rain', storm: 'storm', snow: 'wind', fog: 'breeze', ash: 'fire', scary: 'scary', clear: 'breeze' }[this.wx] || def; }
+  amb(def) { return { cloudy: 'breeze', rain: 'rain', drizzle: 'rain', storm: 'storm', snow: 'wind', fog: 'breeze', ash: 'fire', scary: 'scary', clear: 'breeze' }[this.wx] || def; }
   /* كل إطار: نحرّك الجزيئات حول الكاميرا + البرق */
   update(dt, cam, indoor) {
     const wx = this.wx, rainy = wx === 'rain' || wx === 'storm' || wx === 'drizzle', dotty = wx === 'snow' || wx === 'ash' || wx === 'scary';

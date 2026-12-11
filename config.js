@@ -60,6 +60,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "story-135",
+      date: "2026-12-11",
+      app: "ninja-worlds",
+      title: "📖 احكي قصتك",
+      items: [
+        "✍️ اكتب قصتك بكلامك، واللعبة تسوّيها فيلم من عوالمك",
+        "🌧️ تكتب «تمطر» يبدأ المطر، «ركبت السيارة» يسوق، «رحت للحديقة» تزهر",
+        "🎮 بعد النهاية تقدر تكمّل لعب بنفس العالم",
+      ],
+    },
+    {
       id: "legal-134",
       date: "2026-12-11",
       title: "📜 الشروط والخصوصية + «احذف حسابي»",
@@ -1481,7 +1492,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "13.4",
+      version: "13.5",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
