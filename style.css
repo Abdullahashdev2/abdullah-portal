@@ -324,6 +324,15 @@ kbd { font: 700 11px var(--display); background: var(--glass2); border: 1px soli
 .redeem-form .primary { width: auto; padding: 0 16px; margin: 0; }
 .link-btn { display: block; margin: 12px auto 0; border: 0; background: none; color: var(--ink3); font-weight: 700; }
 .link-btn.strong { color: var(--b1); } .link-btn.danger { color: #fb7185; }
+.legal-mini { margin: 14px 0 0; text-align: center; font-size: .82em; color: var(--ink3); }
+.legal-mini a, #footer a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.del-acc { margin-top: 16px; border: 1px solid rgba(251,113,133,.25); border-radius: 14px; padding: 4px 12px; }
+.del-acc summary { cursor: pointer; padding: 8px 0; color: #fb7185; font-weight: 700; font-size: .9em; list-style: none; text-align: center; }
+.del-acc summary::-webkit-details-marker { display: none; }
+.del-acc[open] { padding-bottom: 12px; }
+.del-acc p { font-size: .86em; margin: 4px 0 10px; }
+.danger-btn { width: 100%; margin-top: 8px; padding: 12px; border: 0; border-radius: 12px; background: #e11d48; color: #fff; font-weight: 800; font-family: inherit; }
+.danger-btn:disabled { opacity: .4; }
 .profile-card { display: flex; align-items: center; gap: 14px; padding: 6px 0 4px; }
 .avatar { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; font: 800 24px var(--display); background: var(--grad); color: #0b0b12; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }

@@ -5,18 +5,12 @@
    - اختياري: ALLOWED_EMAILS = قائمة إيميلات مسموحة (مفصولة بفواصل)
    - اختياري: GEMINI_IMAGE_MODEL لتغيير النموذج
    ===================================================================== */
-const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || 'AIzaSyDji29RllwH-IjsXMGRAIFlwekD-tJdRNU';
+import { verifyUser } from '../lib/gcp.mjs';
+
 const MODELS = [process.env.GEMINI_IMAGE_MODEL, 'gemini-2.5-flash-image', 'gemini-2.5-flash-image-preview'].filter(Boolean);
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
-async function verifyUser(idToken) {
-  if (!idToken) return null;
-  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }) });
-  if (!r.ok) return null;
-  const d = await r.json(); const u = d.users && d.users[0];
-  return u ? { uid: u.localId, email: (u.email || '').toLowerCase() } : null;
-}
 
 const PROMPT = (name, extra) => `Redraw this child's hand-drawn pencil sketch as a finished, full-colour anime / cartoon character illustration, like a character from a modern animated series or video game.
 Keep the SAME character as in the sketch: the same face, hairstyle, eyes, expression, accessories and clothing details — stay faithful to the child's design and spirit, just finish it professionally.
