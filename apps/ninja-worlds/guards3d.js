@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { clone as skClone } from '../saeq-albatal/lib/utils/SkeletonUtils.js';
 import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
-import { loadRealHero, attachWorld, flatHips, rotW } from './skin.js';
+import { loadRealHero, attachWorld, flatHips, rotW, onMoreAnims } from './skin.js';
 const UP = new THREE.Vector3(0, 1, 0), dA = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 const V = THREE.Vector3;
@@ -57,7 +57,7 @@ function filterClips(anims) { // نشيل حركة الجسم الأفقية (ا
 
 export function loadLook(name) {
   return (KIT[name] = KIT[name] || loadRealHero(GUARD_LOOKS[name]).then(({ scene, anims }) => {
-    if (!CLIPS) CLIPS = filterClips(anims);
+    if (!CLIPS) { CLIPS = filterClips(anims); if (anims.full === false) onMoreAnims((more) => Object.assign(CLIPS, filterClips(more))); } /* ⚡ حركات الدفعة الثانية تنضاف لنفس القاموس */
     try { mergeParts(scene); } catch (err) { console.warn('guard merge', err); }
     scene.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(scene), s = H / Math.max(0.01, box.max.y - box.min.y);
@@ -114,10 +114,10 @@ export function poseGuard(e, anim, dt, L) {
   const R = e.m.rig; if (!R || !CLIPS) return;
   const d = Math.hypot(e.pos.x - R.lp.x, e.pos.z - R.lp.z); R.lp.copy(e.pos); if (dt > 0) R.v += (Math.min(8, d / dt) - R.v) * Math.min(1, dt * 6); e.rigV = R.v;
   const [name, ts, loopOnce] = pick(e, anim, L), clip = CLIPS[name] || CLIPS[R.idle] || CLIPS.Idle_Loop;
-  if (R.name !== name) {
+  if (R.name !== name && !(R.fb === name && !CLIPS[name])) { /* fb = حركة بديلة مؤقتاً (الدفعة الثانية ما وصلت) — تتبدّل أول ما توصل */
     const a = R.mixer.clipAction(clip); a.reset(); a.enabled = true;
     if (ONCE[name] && !loopOnce) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(THREE.LoopRepeat, Infinity);
-    a.fadeIn(name === 'Hit_Chest' ? 0.06 : 0.22).play(); if (R.cur) R.cur.fadeOut(0.22); R.cur = a; R.name = name;
+    a.fadeIn(name === 'Hit_Chest' ? 0.06 : 0.22).play(); if (R.cur) R.cur.fadeOut(0.22); R.cur = a; R.fb = CLIPS[name] ? null : name; R.name = R.fb ? '' : name;
   }
   const B = e.m.rb, T = B ? [B.pel, B.sp, B.s2, B.s3].filter(Boolean) : []; // نرجّع وضعية الكليب (المكسر ما يكتب القيمة إذا ما تغيّرت)
   if (R.sv) T.forEach((b, i) => b.quaternion.copy(R.sv[i])); else R.sv = T.map((b) => b.quaternion.clone());

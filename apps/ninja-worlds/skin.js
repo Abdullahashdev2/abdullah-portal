@@ -16,7 +16,12 @@ export async function saveSkinFile(buf) { const db = await idb(); return new Pro
 export async function loadSkinFile() { try { const db = await idb(); return await new Promise((res) => { const t = db.transaction(STORE, 'readonly'); const r = t.objectStore(STORE).get('hero'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } }
 export async function clearSkinFile() { try { const db = await idb(); const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete('hero'); } catch (e) {} }
 
-const CACHE = {}; let REAL_ANIMS = null;
+const CACHE = {}; let REAL_CORE = null, REAL_ALL = null, kickMore = () => {}; const MORE = new Set();
+/* ⚡ الحركات على دفعتين: الأساسية (وقوف/مشي/ركض/قفز — anim_ual1) قبل ما يطلع البطل،
+   والباقي (سيف، تسلّق، تزحلق… — anim_ual2) يتحمّل بالخلفية بعد ما يجهز أول بطل (ما يزاحمه على النت)، ويتركّب على كل الشخصيات أول ما يوصل.
+   لين يوصل: كل حركة ناقصة ترجع لأقرب بديل (order بـplay) فما يخرب شي */
+export function onMoreAnims(fn) { MORE.add(fn); return () => MORE.delete(fn); }
+export const allAnims = () => REAL_ALL || Promise.resolve([]);
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _v6 = new THREE.Vector3(), _v7 = new THREE.Vector3(), _v8 = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _p0 = new THREE.Vector3();
 export function aimBone(bone, cur, want, w) { // ندوّر العظمة عشان ابنها (اللي حالياً عند cur) يروح عند want
   const p = bone.getWorldPosition(_p0), f = cur.clone().sub(p).normalize(), t = want.clone().sub(p).normalize();
@@ -38,7 +43,11 @@ const getGLB = (url) => (CACHE[url] = CACHE[url] || gltfLoader().loadAsync(url))
 // 🧍 أبطال واقعيين (Quaternius Universal — CC0): نركّب البطل من قطع (راس + لبس + شعر) على هيكل واحد، وحركات مشتركة
 export async function loadRealHero(def) {
   const D = 'models/real/';
-  if (!REAL_ANIMS) REAL_ANIMS = Promise.all([getGLB(D + 'anim_ual1.glb'), getGLB(D + 'anim_ual2.glb')]).then((a) => a.flatMap((g) => g.animations));
+  if (!REAL_CORE) { const list = []; list.full = false;
+    REAL_CORE = getGLB(D + 'anim_ual1.glb').then((g) => { list.push(...g.animations); return list; });
+    let go; const gate = new Promise((r) => (go = r)); kickMore = () => { kickMore = () => {}; setTimeout(go, 50); }; setTimeout(() => kickMore(), 20000); /* احتياط: لو ما طلع بطل */
+    REAL_ALL = gate.then(() => getGLB(D + 'anim_ual2.glb')).then((g) => { list.push(...g.animations); list.full = true; for (const f of [...MORE]) { try { f(g.animations, list); } catch (e) { console.warn('anims+', e); } } return list; })
+      .catch((e) => { console.warn('anim_ual2', e); return list; }); }
   const [base, ...parts] = await Promise.all([def.base, ...(def.parts || [])].map((f) => getGLB(D + f + '.glb')));
   const scene = skClone(base.scene); let host = null; scene.traverse((o) => { if (!host && o.isSkinnedMesh) host = o; });
   const bones = {}; host.skeleton.bones.forEach((b) => (bones[b.name] = b));
@@ -51,7 +60,8 @@ export async function loadRealHero(def) {
     for (const [re, col, keepMap] of def.dye || []) if (new RegExp(re, 'i').test(mn)) { if (keepMap === false) o.material.map = null; o.material.color.setHex(col); }
     if (def.hide && new RegExp(def.hide, 'i').test(o.name)) o.visible = false;
     if (def.hideBrows && /Eyebrow|Face\.001/i.test(o.name)) o.visible = false; });
-  return { scene, anims: await REAL_ANIMS };
+  const anims = await REAL_CORE; kickMore(); /* البطل جاهز ← الحين نجيب الباقي بدون ما نزاحمه على النت */
+  return { scene, anims };
 }
 // نلصق قطعة (عصابة، سلاح…) على عظمة بمقياس صحيح مهما كان مقياس الهيكل
 // نلصق قطعة بمكان ثابت وقت وضعية الراحة (مثلاً عصابة أفقية على الجبهة) — وتتبع العظمة بعدها
@@ -96,17 +106,11 @@ export class Skin {
     this.touch = null; this.bn = {}; for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'middle_01_l', 'middle_01_r']) this.bn[n] = bn[n] || null; this.ly = { hy: null, py: 0, yr: 0, lean: { x: 0, v: 0 }, bank: { x: 0, v: 0 }, pv: new THREE.Vector3(), pw: { x: 0, v: 0 }, pz: { x: 0, v: 0 }, sv: 0, lp: null, wasHang: false, t: 0 }; this.hh = null;
     this.arm = {}; for (const [k, sfx] of [['L', 'l'], ['R', 'r']]) { const a = bn['upperarm_' + sfx], b = bn['lowerarm_' + sfx], c = bn['hand_' + sfx]; if (a && b && c) this.arm[k] = [a, b, c]; }
     // animations (root motion stripped so the controller stays in charge of movement)
-    this.mixer = new THREE.AnimationMixer(model); this.clips = {};
-    const all = animations.map((c) => { c = c.clone();
-      // نشيل حركة الجسم الأفقية (اللاعب هو اللي يتحكم بالمشي)، بس نخلي ارتفاع الحوض عشان القرفصة والنزول يطلعون صح
-      c.tracks = c.tracks.filter((t) => !(/\.position$/.test(t.name) && /^(root|armature)\b|\b(root|armature)\.position$/i.test(t.name))).map((t) => {
-        if (/\.position$/.test(t.name) && /hips|pelvis/i.test(t.name)) { t = t.clone(); flatHips(t.values); } return t; });
-      return c; });
-    for (const [k, re] of Object.entries(PICK)) { const c = all.find((a) => re.test(a.name)); if (c) this.clips[k] = c; }
-    if (opt.clips) for (const [k, n] of Object.entries(opt.clips)) { const c = all.find((a) => a.name === n); if (c) this.clips[k] = c; }
-    this.atkSet = (opt.attacks || []).map((n) => all.find((a) => a.name === n)).filter(Boolean);
+    this.mixer = new THREE.AnimationMixer(model); this.clips = {}; this._cl = new Map();
+    this.mapClips(animations, opt);
+    if (this._offMore) this._offMore(); this._offMore = null;
+    if (animations.full === false) this._offMore = onMoreAnims(() => { if (this.mixer && this.opt === opt) this.mapClips(animations, opt); });
     const good = ['walk', 'run'].some((k) => this.clips[k]);
-    if (!this.clips.idle && all[0]) this.clips.idle = all[0];
     // ✨ «النفخ بالحياة»: إذا الملف ما فيه حركات كافية — نحرّكه بنفس حركات النينجا (نكتشف العظام، أو نبني هيكل تلقائياً لو ما فيه)
     this.mode = 'clips'; this.map = null;
     if (!good) { const ok = this.rigLife(model); if (ok) { this.mode = 'life'; this.mixer = null; } }
@@ -119,6 +123,19 @@ export class Skin {
       this.hero.sword.position.set(0, 0, 0); const gq = gripQuat(model, hand, new THREE.Vector3(0, 0, 1)); if (gq) this.hero.sword.quaternion.copy(gq); else this.hero.sword.rotation.set(Math.PI / 2, 0, 0);
     }
     if (this.mode === 'clips') this.play('idle', 0);
+  }
+  /* نربط أسماء الحركات بالمفاتيح (idle/walk/attack…). ينعاد لما توصل حركات زيادة — الكليبات القديمة نفس الكائن (ما تنقطع الحركة الحالية) */
+  mapClips(animations, opt) {
+    const all = animations.map((c0) => { if (this._cl.has(c0)) return this._cl.get(c0); let c = c0.clone();
+      // نشيل حركة الجسم الأفقية (اللاعب هو اللي يتحكم بالمشي)، بس نخلي ارتفاع الحوض عشان القرفصة والنزول يطلعون صح
+      c.tracks = c.tracks.filter((t) => !(/\.position$/.test(t.name) && /^(root|armature)\b|\b(root|armature)\.position$/i.test(t.name))).map((t) => {
+        if (/\.position$/.test(t.name) && /hips|pelvis/i.test(t.name)) { t = t.clone(); flatHips(t.values); } return t; });
+      this._cl.set(c0, c); return c; });
+    this.clips = {};
+    for (const [k, re] of Object.entries(PICK)) { const c = all.find((a) => re.test(a.name)); if (c) this.clips[k] = c; }
+    if (opt.clips) for (const [k, n] of Object.entries(opt.clips)) { const c = all.find((a) => a.name === n); if (c) this.clips[k] = c; }
+    this.atkSet = (opt.attacks || []).map((n) => all.find((a) => a.name === n)).filter(Boolean);
+    if (!this.clips.idle && all[0]) this.clips.idle = all[0];
   }
   /* 🤲 IK بذراعين (كتف + كوع): اليد توصل للنقطة بالضبط، والكوع يطلع لجهة pole */
   ik(side, T, w = 1, pole) {
@@ -135,6 +152,7 @@ export class Skin {
     if (!this.wrap) return;
     if (this.hero.sword.parent !== this.swordHome) { this.swordHome.add(this.hero.sword); this.hero.sword.scale.setScalar(1); this.hero.sword.position.set(0, -0.02, 0.02); this.hero.sword.rotation.set(0, 0, 0); }
     this.wrap.removeFromParent(); if (!(this.opt && this.opt.cached)) this.wrap.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    if (this._offMore) { this._offMore(); this._offMore = null; }
     this.wrap = null; this.mixer = null; this.atkSet = null; this.opt = null; this.clips = {}; this.mode = null; this.map = null; this.hero.noSword = false; this.ownWeapon = false; this.cur = null; this.curName = ''; this.hero.body.visible = true;
   }
   /* ---------- ✨ النفخ بالحياة ---------- */
