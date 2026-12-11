@@ -146,7 +146,7 @@ function qTick(dt) {
 function freezeStatic(root) { root.traverse((o) => { if (o.userData.dyn) return; o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true); }
 function makePost() {
   if (post) { post.rt.dispose(); post.lv.forEach((l) => l.forEach((r) => r.dispose())); post = null; }
-  if (!HQ) return;
+  if (!HQ) { applySat(); return; }
   try {
     const pr = renderer.getPixelRatio(), w = Math.max(2, Math.floor(innerWidth * pr)), h = Math.max(2, Math.floor(innerHeight * pr)), o = { type: THREE.HalfFloatType };
     const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: bloomSamples });
@@ -162,7 +162,11 @@ function makePost() {
     const qs = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; qs.add(quad);
     post = { rt, lv, bright, blur, comp, qs, quad, qc: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
   } catch (e) { post = null; }
+  applySat();
 }
+/* 🎨 عالم يتحكم بتشبّع الألوان (وادي الفصول): بالتدريج لو موجود، وإلا فلتر خفيف على الشاشة — ويرجع يتطبّق لو تغيّرت الجودة */
+var SAT_NOW = null;
+function applySat() { const el = renderer.domElement, s = SAT_NOW; if (s == null) { el.style.filter = ''; return; } if (post && post.comp) { if (!otherCfg) post.comp.uniforms.sat.value = s; el.style.filter = ''; } else el.style.filter = Math.abs(s - 1) > 0.02 ? 'saturate(' + s.toFixed(2) + ')' : ''; }
 function pass(m, target) { post.quad.material = m; renderer.setRenderTarget(target); renderer.render(post.qs, post.qc); }
 function renderFrame() {
   if (!post) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
@@ -182,8 +186,8 @@ scene.add(sparks.points, dust.points, motes.points);
 const sfx = new Sound();
 const weather = new Weather(scene); let effCfg = null;
 const ambFor = () => weather.custom && weather.wx !== 'auto' ? weather.amb(AMB[cfg.id] || 'breeze') : (AMB[cfg.id] || 'breeze');
-const SURF = { hub: 'conc', w1: 'conc', w2: 'grass', w3: 'snow', w4: 'conc', w5: 'conc', w6: 'conc', w7: 'metal', w8: 'conc', w9: 'conc', w10: 'wood', w11: 'snow', w12: 'grass', w13: 'grass', w14: 'conc' };
-const AMB = { hub: 'breeze', w1: 'breeze', w2: 'wind', w3: 'wind', w4: 'breeze', w5: 'night', w6: 'fire', w7: 'storm', w8: 'city', w9: 'wind', w10: 'breeze', w11: 'wind', w12: 'wind', w13: 'breeze', w14: 'cave' };
+const SURF = { hub: 'conc', w1: 'conc', w2: 'grass', w3: 'snow', w4: 'conc', w5: 'conc', w6: 'conc', w7: 'metal', w8: 'conc', w9: 'conc', w10: 'wood', w11: 'snow', w12: 'grass', w13: 'grass', w14: 'conc', w15: 'grass' };
+const AMB = { hub: 'breeze', w1: 'breeze', w2: 'wind', w3: 'wind', w4: 'breeze', w5: 'night', w6: 'fire', w7: 'storm', w8: 'city', w9: 'wind', w10: 'breeze', w11: 'wind', w12: 'wind', w13: 'breeze', w14: 'cave', w15: 'breeze' };
 const ROOM = { w5: 0.2, w7: 0.12, w1: 0.12, w14: 0.38 };
 addEventListener('resize', resize); resize();
 
@@ -312,6 +316,7 @@ const GRADES = {
   w13: { sat: 1.12, con: 1.04, tint: [1.0, 1.0, 0.98], mood: 'rgba(255,200,230,.03)', vig: .3 },
   w12: { sat: 1.1, con: 1.08, tint: [1.03, 0.99, 0.95], mood: 'rgba(200,90,50,.05)', vig: .45 },
   w14: { sat: 1.15, con: 1.12, tint: [0.92, 1.0, 1.08], mood: 'rgba(20,160,200,.10)', vig: .62 },
+  w15: { sat: 0.3, con: 1.04, tint: [1.0, 1.0, 1.0], mood: 'rgba(210,225,255,.05)', vig: .3 },
 };
 var GRADE = GRADES.hub; const OTHER_GRADE = { sat: 0.55, con: 1.18, tint: [1.12, 0.86, 0.92], mood: 'rgba(120,10,40,.22)', vig: .75 }; let otherCfg = null;
 function applyGrade(id) {
@@ -325,7 +330,7 @@ function loadWorld(id, from) {
   if (level) level.dispose(); enemies.clear(); G.crowd.clear(); $('#battleHud').classList.remove('on'); if (cars) cars.clear(); if (player) player.driving = null; sparks.clear(); dust.clear(); motes.clear();
   if (npc) { npc.root.removeFromParent(); npc = null; }
   level = new Level(scene); worldId = id; if (camera.far !== (LITE ? 260 : 6000)) { camera.far = LITE ? 260 : 6000; camera.updateProjectionMatrix(); } /* مدى السفينة القصير ما ينتقل لغيرها */ SAVE._from = from; SAVE._lite = LITE || LOW; $('#timer').classList.remove('on');
-  level.player = player; level.say = (t) => say(t); level.guide = (g) => guide(g); level.sfx = (n) => sfx[n] && sfx[n](); level.tone = (f, d = 0.5, w = 0, v = 0.18) => sfx.tone(f, f * 0.995, d, 'sine', v, w); level.sweep = (f0, f1, d, v = 0.15) => sfx.tone(f0, f1, d, 'sine', v); level.go = (to) => { if (!loading) goWorld(to, worldId); }; level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {};
+  level.player = player; level.say = (t) => say(t); level.guide = (g) => guide(g); level.sfx = (n) => sfx[n] && sfx[n](); level.tone = (f, d = 0.5, w = 0, v = 0.18) => sfx.tone(f, f * 0.995, d, 'sine', v, w); level.sweep = (f0, f1, d, v = 0.15) => sfx.tone(f0, f1, d, 'sine', v); level.go = (to) => { if (!loading) goWorld(to, worldId); }; level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {}; level.snd = sfx; level.setCP = (x, y, z, yaw = 0) => { checkpoint = { pos: new V(x, y, z), yaw }; }; level.setSat = (s) => { GRADE = { ...GRADE, sat: s }; SAT_NOW = s; applySat(); }; SAT_NOW = null; applySat();
   const K = makeKit(level); level.starsOf = (to) => starIcons(SAVE, to); level.hits = 0; level.onStar = (k) => giveStar(id, k); cfg = level.cfg = WORLDS[id](K, level, SAVE);
   // السفينة أثقل عالم: على الجوال نبدأ فيها بجودة «متوسطة» (بدون bloom وMSAA) والتلقائي يرفعها لو الجوال قدر
   sfx.ear = camera; sfx.surface = SURF[cfg.id] || 'conc'; sfx.room = ROOM[cfg.id] || 0; if (sfx.ctx) { sfx.amb(ambFor()); }
@@ -539,10 +544,11 @@ const WMETA = {
   w8: { sub: 'عالم السيارات', tease: 'مدينة ما تنام… اسرق سيارة، طِر من المنحدرات، وسوق لأي عالم تبيه', sky: ['#0f0524', '#4c1d95', '#f472b6'] },
   w13: { sub: 'الحياة أو الموت', tease: 'وادي ورود وشجر وبحيرة زرقاء… جميل، بس مو كل شي فيه مثل ما يبان', sky: ['#1e3a5f', '#f9a8d4', '#fde68a'] },
   w12: { sub: 'عالم الساموراي', tease: 'وادي الضباب الأحمر… ألف سيف ينتظرونك، وجيشك يحتاجك', sky: ['#2a0a0a', '#9b1c1c', '#f59e0b'] },
+  w15: { sub: 'فانوس الطقس', tease: 'وادي فقد ألوانه… ومعك فانوس يسوي طقس حولك: مطر يكبّر البذور، شمس تفتح الزهور، صقيع يجمّد النهر، وريح تطيّرك', sky: ['#1e3a5f', '#86efac', '#fde68a'] },
   w14: { sub: 'العالم المخفي', tease: 'تحت الساحة… أنفاق ومناجم محد يعرف عنها، وجذور البلّورة تضوي بالظلام', sky: ['#020409', '#0c1a2e', '#155e75'] },
   w7: { sub: 'عالم التسلّل', tease: 'ليلة عاصفة… سفينة مليانة حراس، وبوصلة الظل مخبّاة فوق الجسر', sky: ['#020617', '#1e293b', '#64748b'] },
 };
-const WORLD_NAMES = { w14: '🕳️ الأنفاق المنسية', vtrain: '🌸 تدريب البقاء', dojo: '🎓 ساحة التدريب', w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
+const WORLD_NAMES = { w15: '🏮 وادي الفصول', w14: '🕳️ الأنفاق المنسية', vtrain: '🌸 تدريب البقاء', dojo: '🎓 ساحة التدريب', w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
 const TIPS = ['💡 الجدار المضيء بالرونات تقدر تركض عليه.', '💡 اضغط قفز قدّام الجدار = تطلع عليه.', '💡 في السفينة: ادفع للجدار = تلتصق فيه وتطل من الزاوية.', '💡 السفينة: اقفز جنب الحاجز = تتعلّق برّا والحراس ما يشوفونك.', '💡 امسك الحارس من الخلف ⚔️ وارمه في البحر عند الحافة 🌊.', '💡 القنّاصة: احبس نفسك 🫁 عشان يثبت المنظار.', '💡 الموجة الكبيرة = الحراس يتمسكون وما يشوفون — استغلها!', '💡 اخنق حارس = تاخذ الراديو، وتقلّد صوت القائد 📻.', '💡 الكوينز تشتري فيها ترقيات من 🛒 المتجر.', '💡 لا تطوّل وأنت ماسك الحارس — بيفلت ويعلن الإنذار!'];
 function drawLoaderArt(id) {
   const cv = $('#ldArt'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = Math.round(innerWidth * dpr), H = cv.height = Math.round(innerHeight * dpr), g = cv.getContext('2d');
@@ -1530,7 +1536,7 @@ requestAnimationFrame(frame);
 
 /* ---------------- debug / test hooks ---------------- */
 let clockReal = 0;
-window.__G = { get clock() { return { game: tNow, real: clockReal, paused, started }; }, scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
+window.__G = { get post() { return post; }, get clock() { return { game: tNow, real: clockReal, paused, started }; }, scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
   get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id, from = null) => loadWorld(id, from), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },
