@@ -13,7 +13,10 @@ const { chromium } = require('playwright');
   const check = (name, ok, info) => { console.log((ok ? '✅ ' : '❌ ') + name + ' ' + info); if (!ok) fail++; };
   // 1) مشي ولف ووقوف لمدة طويلة: الراس لازم يبقى فوق ١٫٢م (الركض السريع نفسه ينزل لـ١٫٢٧) (ما ينطوي الجسم)
   let minH = 9; for (let k = 0; k < 16; k++) { await p.evaluate((k) => __G.virt({ mx: Math.sin(k * 1.1) * (k % 3 ? 0.5 : 1), my: Math.cos(k * 1.1) * (k % 3 ? 0.5 : 1) }), k); await p.waitForTimeout(400); const r = await hero(); if (r.st === 'ground') minH = Math.min(minH, r.h); }
-  await p.evaluate(() => __G.virt(null)); await p.waitForTimeout(2500); const r0 = await hero();
+  await p.evaluate(() => __G.virt(null));
+  /* المشي العشوائي أحياناً يدخل أول بوابة ← تطلع «كيف تبي تدخل؟» وتوقف اللعبة والجسم متجمّد نص خطوة (كان يعطي ❌ وهمي) — نسكّرها ونبعد عن البوابة */
+  if (await p.evaluate(() => document.querySelector('#modePick').classList.contains('on'))) { await p.evaluate(() => document.querySelector('#mpX').click()); await p.evaluate(() => __G.tp(-4, 0.1, 2, 0)); }
+  await p.waitForTimeout(2500); const r0 = await hero();
   check('hero upright while moving', minH > 1.2, 'minHead=' + minH.toFixed(2)); check('hero upright idle', r0.h > 1.4, 'head=' + r0.h.toFixed(2));
   // 2) حراس السفينة منتصبين بعد دقائق لعب
   await p.evaluate(() => __G.load('w7')); await p.waitForTimeout(12000);

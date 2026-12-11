@@ -7,6 +7,7 @@ import { Player } from './player.js';
 import { Enemies } from './enemies.js';
 import { Level, makeKit } from './kit.js';
 import { WORLDS, allowed } from './worlds.js';
+import { buildWorld, THEME } from './worldfile.js';
 import { dressDrawn, dressModel, wearOutfit, WORLD_OUTFIT, OUTFIT_NAME } from './outfits.js';
 import { Stealth } from './stealth.js';
 import { Cars } from './cars.js';
@@ -323,7 +324,7 @@ function loadWorld(id, from) {
   if (!allowed(id)) { from = id; id = 'hub'; } /* 🔒 رجوع محفوظ لعالم صار مقفل → الساحة */
   if (level) level.dispose(); enemies.clear(); G.crowd.clear(); $('#battleHud').classList.remove('on'); if (cars) cars.clear(); if (player) player.driving = null; sparks.clear(); dust.clear(); motes.clear();
   if (npc) { npc.root.removeFromParent(); npc = null; }
-  level = new Level(scene); worldId = id; SAVE._from = from; SAVE._lite = LITE || LOW; $('#timer').classList.remove('on');
+  level = new Level(scene); worldId = id; if (camera.far !== (LITE ? 260 : 6000)) { camera.far = LITE ? 260 : 6000; camera.updateProjectionMatrix(); } /* مدى السفينة القصير ما ينتقل لغيرها */ SAVE._from = from; SAVE._lite = LITE || LOW; $('#timer').classList.remove('on');
   level.player = player; level.say = (t) => say(t); level.guide = (g) => guide(g); level.sfx = (n) => sfx[n] && sfx[n](); level.tone = (f, d = 0.5, w = 0, v = 0.18) => sfx.tone(f, f * 0.995, d, 'sine', v, w); level.sweep = (f0, f1, d, v = 0.15) => sfx.tone(f0, f1, d, 'sine', v); level.go = (to) => { if (!loading) goWorld(to, worldId); }; level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {};
   const K = makeKit(level); level.starsOf = (to) => starIcons(SAVE, to); level.hits = 0; level.onStar = (k) => giveStar(id, k); cfg = level.cfg = WORLDS[id](K, level, SAVE);
   // السفينة أثقل عالم: على الجوال نبدأ فيها بجودة «متوسطة» (بدون bloom وMSAA) والتلقائي يرفعها لو الجوال قدر
@@ -648,6 +649,7 @@ $('#pauseBtn').onclick = () => togglePause(true);
 $('#pResume').onclick = () => togglePause(false);
 /* 🕳️ «وريني الطريق»: درس «شوف ← سوّها» يوديك للشق السرّي بالساحة (لو أنت بعالم ثاني نرجّعك للساحة أول) */
 if ($('#pSecret')) $('#pSecret').onclick = () => { togglePause(false); if (cfg && cfg.id === 'hub' && level.secretLesson) level.secretLesson(); else { SAVE._lesson = 'w14'; goWorld('hub', cfg && cfg.id); } };
+if ($('#pData')) $('#pData').onclick = () => { togglePause(false); if (WORLDS['f-demo']) goWorld('f-demo', cfg && cfg.id); else loadDataWorld('demo'); }; /* 📄 55: عالم من ملف بيانات */
 $('#pCheck').onclick = () => { togglePause(false); respawn('manual'); };
 $('#pHub').onclick = () => { togglePause(false); goWorld('hub', null); };
 $('#pSound').onclick = () => dropdown($('#pSound'), [[true, '🔊 شغّال'], [false, '🔇 مطفي']], sfx.on, (v) => { if (v !== sfx.on) sfx.toggle(); $('#pSound').textContent = sfx.on ? '🔊 الصوت: شغّال ▾' : '🔇 الصوت: مطفي ▾'; });
@@ -1263,6 +1265,7 @@ function worldLogic(dt) {
   const AC = otherCfg || effCfg; if (AC && AC.storm) { stormT -= dt; if (stormT < 0) { const L0 = level; stormT = L0.flashGap ? L0.flashGap() : 6 + Math.random() * 9; flash = 1; L0.onFlash && L0.onFlash(); setTimeout(() => { sfx.thunder(); if (level === L0 && L0.onThunder) L0.onThunder(); }, 400 + Math.random() * 900); }
     flash = Math.max(0, flash - dt * 5); hemi.intensity = AC.hemi[2] * (1 + 4 * flash * (flash > 0.6 || flash < 0.35 ? 1 : 0.3));
     if (level.fogK && scene.fog && scene.fog.density != null && !weather.custom && !otherCfg) scene.fog.density = AC.fog[1] * level.fogK; /* 🌧️ العاصفة الحيّة (54): الضباب يتغيّر مع قوتها */
+    if (level.fogFar && !stealth.aiming && scene.fog && scene.fog.density) { const f = Math.min(260, Math.max(110, 2.0 / scene.fog.density)); if (Math.abs(camera.far - f) > 4) { camera.far = f; camera.updateProjectionMatrix(); } } /* ⚡ ما نرسم اللي ضاع بالضباب (أقل من ٥٪ يبين) — المنظار يرجّعه ٦٠٠ */
     if (level.rainMesh) { level.rainMesh.position.set(p.x, p.y - 4, p.z); level.rainMesh.visible = !weather.custom && !otherCfg && !cam.roof && !underRoof(); } }
   // checkpoints
   for (const c of level.checkpoints) if (!c.on && Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < 1.8 && Math.abs(c.pos.y - p.y) < 2) {
@@ -1362,6 +1365,7 @@ function worldLogic(dt) {
 }
 function unlockCheck() { addCoins(25, player.pos); }
 function enterPortal(P) {
+  if (level.onExit && P.to === 'hub') { if (!level.exited) { level.exited = true; sfx.portal(); level.onExit(); } return; } /* 📄 عالم من ملف بيانات: نهايته الخاصة (بدون نجوم) */
   sfx.portal(); sparks.emit(P.pos.clone().add(new V(0, 1.7, 0)), { color: P.color, count: 60, speed: 6, life: 0.9, size: 0.35 });
   if (P.to === 'hub') {
     if (cfg.ship && level.complete && !level.alarms) { addCoins(150); if (!SAVE.shards.includes('w7-10')) SAVE.shards.push('w7-10'); say('👻 شبح السفينة! ما انكشفت ولا مرة: +١٥٠ 🪙 وشظية الشبح 💎'); }
@@ -1464,6 +1468,20 @@ function simulate(dt) {
 }
 loadWorld('hub', null);
 applyQuality(qLevel);
+/* 📄 55: عالم من ملف بيانات — ?w=<اسم> يقرأ data/<اسم>.json (مصنع العوالم: رابط خاص لكل طلب) */
+const WFILE = (new URLSearchParams(location.search).get('w') || '').toLowerCase();
+async function loadDataWorld(name) {
+  try {
+    const r = await fetch('data/' + name + '.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('ما لقيت ملف العالم «' + name + '»');
+    const D = await r.json(), id = 'f-' + name; WORLDS[id] = buildWorld(D, id);
+    const th = THEME[typeof D.theme === 'string' ? D.theme : D.theme.preset];
+    WORLD_NAMES[id] = String(D.name).replace(/\{name\}/g, D.for || 'البطل'); WMETA[id] = { sub: String(D.sub || 'عالم خاص').replace(/\{name\}/g, D.for || 'البطل'), tease: String(D.tease || '').replace(/\{name\}/g, D.for || 'البطل'), sky: th.art };
+    SURF[id] = D.theme === 'snow' || D.theme === 'ice' ? 'snow' : 'conc'; DATA_WORLD = id;
+    if (!started) loadWorld(id, null); else goWorld(id, worldId);
+  } catch (e) { console.warn('data world', e); say('⚠️ ' + (e.message || e)); }
+}
+let DATA_WORLD = null;
+if (/^[a-z0-9-]{1,40}$/.test(WFILE)) loadDataWorld(WFILE);
 setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { const L = $('#loader'); L.classList.add('out'); setTimeout(() => L.classList.remove('on', 'out', 'boot'), 460); })), 200);
 function frame(now) {
   requestAnimationFrame(frame);
