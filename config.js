@@ -47,6 +47,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "worldfile-126",
+      date: "2026-12-11",
+      app: "ninja-worlds",
+      title: "📄 عالم العوالم 12.6: عالم كامل من ملف واحد!",
+      items: [
+        "🏝️ عالم جديد «جزيرة الفوانيس»: اجمع الجواهر، لاقِ المفتاح، اطرد الظلال، وأوقد المنارة 🏮",
+        "📄 هذا العالم مكتوب كله كملف بيانات — بهالطريقة نقدر نسوي عالم خاص لأي أحد بسرعة",
+        "⏸️ تلقاه بالإيقاف ← «📄 جرّب عالم مكتوب كملف»",
+        "⚡ السفينة صارت أخف وأنعم على الجوال",
+      ],
+    },
+    {
       id: "ship2-125",
       date: "2026-12-10",
       app: "ninja-worlds",
@@ -1378,7 +1390,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "12.5",
+      version: "12.6",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

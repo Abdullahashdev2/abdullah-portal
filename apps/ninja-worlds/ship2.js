@@ -58,6 +58,7 @@ export function ship2(K, L, S) {
   const say = (t) => L.say && L.say(t);
   const tasks = { sailors: 0, radio: false, waves: 0, done: false };
   L.ship2 = tasks;
+  L.fogFar = true; /* ⚡ 55: مدى الكاميرا يتبع الضباب */
 
   /* ============ طابق السجن (y −6, z 118 → 244) ============ */
   const Y = -6, mark = L.group.children.length;
