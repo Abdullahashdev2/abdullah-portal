@@ -1478,8 +1478,17 @@ applyQuality(qLevel);
 const WFILE = (new URLSearchParams(location.search).get('w') || '').toLowerCase();
 async function loadDataWorld(name) {
   try {
-    const r = await fetch('data/' + name + '.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('ما لقيت ملف العالم «' + name + '»');
-    const D = await r.json(), id = 'f-' + name; WORLDS[id] = buildWorld(D, id);
+    /* ✨ ?w=draft = مسودة من صفحة «اطلب عالمك» (محفوظة بنفس المتصفح) — نفس الفاحص يتأكد منها */
+    let D;
+    if (name === 'draft') { let raw = null; try { raw = localStorage.getItem('nw_draft_world'); } catch (e) {} if (!raw) throw new Error('ما فيه مسودة — سوّها من صفحة «اطلب عالمك»'); D = JSON.parse(raw); }
+    else {
+      const r = await fetch('data/' + name + '.json', { cache: 'no-cache' });
+      if (r.ok) D = await r.json();
+      else { /* 🔒 عالم خاص بعميل: صفحة «اطلب عالمك» تجيبه من Firestore (القواعد تعطيه لصاحبه بس) وتحطه هنا */
+        let raw = null; try { raw = localStorage.getItem('nw_world_' + name); } catch (e) {}
+        if (!raw) throw new Error('ما لقيت ملف العالم «' + name + '»'); D = JSON.parse(raw); }
+    }
+    const id = 'f-' + name; WORLDS[id] = buildWorld(D, id);
     const th = THEME[typeof D.theme === 'string' ? D.theme : D.theme.preset];
     WORLD_NAMES[id] = String(D.name).replace(/\{name\}/g, D.for || 'البطل'); WMETA[id] = { sub: String(D.sub || 'عالم خاص').replace(/\{name\}/g, D.for || 'البطل'), tease: String(D.tease || '').replace(/\{name\}/g, D.for || 'البطل'), sky: th.art };
     SURF[id] = D.theme === 'snow' || D.theme === 'ice' ? 'snow' : 'conc'; DATA_WORLD = id;

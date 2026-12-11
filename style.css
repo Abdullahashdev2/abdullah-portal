@@ -445,3 +445,12 @@ video.trailer.on { opacity: 1; }
 .tr-x { position: absolute; top: 10px; right: 10px; width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line2); background: rgba(5, 6, 11, .6); color: #fff; font-size: 18px; backdrop-filter: blur(8px); }
 @keyframes trIn { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { video.trailer { transition: none; } }
+
+/* ---------- ✨ بانر «اطلب عالمك» ---------- */
+.req-banner { display: flex; align-items: center; gap: 14px; margin: 0 var(--pad); padding: 14px 18px; border-radius: var(--r); text-decoration: none; color: var(--ink); background: linear-gradient(120deg, #7cf6ff1f, #8b7bff2e 50%, #ff6bd624); border: 1px solid var(--line2); transition: transform .2s var(--ease), border-color .2s; }
+.req-banner:hover, .req-banner:focus-visible { transform: translateY(-2px); border-color: var(--b1); }
+.rb-ico { font-size: 30px; flex: none; }
+.rb-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rb-txt b { font-family: var(--display); font-size: 18px; }
+.rb-txt small { color: var(--ink2); font-size: 13px; }
+.rb-go { margin-inline-start: auto; flex: none; font-weight: 800; font-family: var(--display); background: var(--grad); color: #0b0b16; border-radius: 999px; padding: 7px 14px; font-size: 14px; }
