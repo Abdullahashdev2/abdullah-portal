@@ -262,12 +262,14 @@ export function makeKit(L) {
       const c = new THREE.Mesh(new THREE.ConeGeometry(hh * 0.7, hh, 7, 3), mm); c.userData.far = true; c.position.set(Math.cos(a) * r, y + hh / 2, Math.sin(a) * r + 80); c.rotation.y = Math.random() * 3; L.add(c);
     }
   };
+  /* ☁️ السحب: كانت ٣٠–٩٠ صورة (كل وحدة رسمة). الحين قطعة وحدة: مربعات تلف للكاميرا داخل الشيدر */
   K.clouds = ({ y = -30, n = 70, color = 0xffffff, spread = 340, opacity = 0.85 }) => {
-    const tex = cloudTex();
-    for (let i = 0; i < n; i++) {
-      const s = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: tex, color, transparent: true, opacity, depthWrite: false })));
-      s.position.set((Math.random() - 0.5) * spread, y + Math.random() * 10, (Math.random() - 0.5) * spread + 70); s.scale.setScalar(50 + Math.random() * 70); s.userData.far = true; L.add(s);
-    }
+    const m = own(new THREE.MeshBasicMaterial({ map: cloudTex(), color, transparent: true, opacity, depthWrite: false }));
+    m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'float cS=length(instanceMatrix[0].xyz);vec4 mvPosition=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);mvPosition.xy+=position.xy*cS;gl_Position=projectionMatrix*mvPosition;'); };
+    m.customProgramCacheKey = () => 'cloudBB';
+    const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), m, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V(), p = new V();
+    for (let i = 0; i < n; i++) { p.set((Math.random() - 0.5) * spread, y + Math.random() * 10, (Math.random() - 0.5) * spread + 70); sc.setScalar(50 + Math.random() * 70); im.setMatrixAt(i, m4.compose(p, q, sc)); }
+    im.frustumCulled = false; im.userData.far = true; im.userData.nobatch = true; L.add(im);
   };
   K.stars = (n = 1800) => {
     const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3);

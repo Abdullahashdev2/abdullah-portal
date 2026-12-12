@@ -60,6 +60,15 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "draws-145",
+      date: "2026-12-12",
+      title: "⚡ العوالم القديمة صارت أخف",
+      items: [
+        "⚡ المكتبة والحصن والأعماق والقلعة وطريق الغروب: رسمات أقل بكثير",
+        "☁️ السحب رجعت تبان بكل عالم، وصارت أخف",
+      ],
+    },
+    {
       id: "worlds-144",
       date: "2026-12-12",
       title: "🌍 الشجر والعشب الحقيقي بكل العوالم",
@@ -1579,7 +1588,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "14.4",
+      version: "14.5",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

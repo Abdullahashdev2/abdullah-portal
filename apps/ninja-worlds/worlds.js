@@ -127,7 +127,7 @@ export function hub(K, L, S) {
 /* ===================== WORLD 1 ===================== */
 export function w1(K, L, S) {
   const cfg = {
-    id: 'w1', name: 'أطلال المكتبة البلورية', sub: 'العالم الأول', music: 'w1', killY: -14, motes: 0xffd59a, shardTotal: 10,
+    id: 'w1', name: 'أطلال المكتبة البلورية', sub: 'العالم الأول', music: 'w1', killY: -14, motes: 0xffd59a, shardTotal: 10, batch: true,
     sky: { elev: 5, azim: 195, turb: 9, ray: 2.6, mie: 0.006, mieG: 0.86 }, exposure: 0.5, env: 0.35, fog: [0xd99a74, 0.0055], sun: [0xffc58a, 3.2], hemi: [0xffd8b0, 0x40304a, 0.75],
     spawn: { pos: new V(0, 0, 0), yaw: 0 },
   };
@@ -221,7 +221,7 @@ export function w1(K, L, S) {
 /* ===================== WORLD 2 ===================== */
 export function w2(K, L, S) {
   const cfg = {
-    id: 'w2', name: 'الجزر السماوية', sub: 'العالم الثاني', music: 'w2', killY: -10, motes: 0xc4b5fd, shardTotal: 10, stars: true,
+    id: 'w2', name: 'الجزر السماوية', sub: 'العالم الثاني', music: 'w2', killY: -10, motes: 0xc4b5fd, shardTotal: 10, batch: true, stars: true,
     sky: { elev: 1.2, azim: 120, turb: 12, ray: 3.5, mie: 0.01, mieG: 0.9 }, exposure: 0.5, env: 0.45, fog: [0x5a4a8a, 0.005], sun: [0xffb8e0, 2.2], hemi: [0xb7a6ff, 0x2a2440, 0.95],
     spawn: { pos: new V(0, 0, 0), yaw: 0 },
   };
@@ -316,7 +316,7 @@ export function w2(K, L, S) {
 /* ===================== WORLD 3 ===================== */
 export function w3(K, L, S) {
   const cfg = {
-    id: 'w3', name: 'حصن الرمال الذهبية', sub: 'العالم الثالث', music: 'w3', killY: -12, motes: 0xffe2a8, shardTotal: 10,
+    id: 'w3', name: 'حصن الرمال الذهبية', sub: 'العالم الثالث', music: 'w3', killY: -12, motes: 0xffe2a8, shardTotal: 10, batch: true,
     sky: { elev: 30, azim: 230, turb: 7, ray: 1.2, mie: 0.005, mieG: 0.85 }, exposure: 0.48, env: 0.35, fog: [0xe6c08a, 0.0042], sun: [0xfff0d0, 3.4], hemi: [0xffe8c4, 0x7a5a3a, 0.8],
     spawn: { pos: new V(0, 0, 0), yaw: 0 },
   };
@@ -394,7 +394,7 @@ export function w3(K, L, S) {
 /* ===================== WORLD 4 — underwater ===================== */
 export function w4(K, L, S) {
   const cfg = {
-    id: 'w4', name: 'الأعماق الزرقاء', sub: 'العالم الرابع', music: 'w4', killY: -30, motes: 0xbff7ff, shardTotal: 10,
+    id: 'w4', name: 'الأعماق الزرقاء', sub: 'العالم الرابع', music: 'w4', killY: -30, motes: 0xbff7ff, shardTotal: 10, batch: true,
     sky: { elev: 42, azim: 140, turb: 3, ray: 1, mie: 0.003, mieG: 0.8 }, exposure: 0.5, env: 0.4, fog: [0xa8e0f0, 0.004], sun: [0xfffaf0, 3.2], hemi: [0xd6f6ff, 0x3a6a6a, 0.9],
     spawn: { pos: new V(0, 0.5, 0), yaw: 0 },
   };
@@ -464,7 +464,7 @@ export function w4(K, L, S) {
 /* ===================== WORLD 5 — night castle (stealth) ===================== */
 export function w5(K, L, S) {
   const cfg = {
-    id: 'w5', name: 'قلعة الظلال الليلية', sub: 'العالم الخامس', music: 'w5', killY: -10, motes: 0x9fb4ff, shardTotal: 10, stars: true,
+    id: 'w5', name: 'قلعة الظلال الليلية', sub: 'العالم الخامس', music: 'w5', killY: -10, motes: 0x9fb4ff, shardTotal: 10, batch: true, stars: true,
     sky: { elev: -3, azim: 200, turb: 2, ray: 0.6, mie: 0.002, mieG: 0.8 }, exposure: 0.6, env: 0.5, fog: [0x0d1530, 0.011], sun: [0x9db4ff, 1.5], hemi: [0x4a5a8a, 0x0a0a14, 0.75],
     spawn: { pos: new V(0, 0, -5), yaw: 0 },
   };
@@ -595,7 +595,7 @@ export function w6(K, L, S) {
           → BOW helideck (extraction). Coordinates: deck top y=0, lower deck floor y=-6, ship x∈[-15,15], z∈[0,240]. */
 export function w7(K, L, S) {
   const cfg = {
-    id: 'w7', name: 'سفينة العاصفة', sub: 'عالم التسلّل', music: 'w7', killY: -14, motes: 0x9fb8c9, shardTotal: 15, ship: true, storm: true,
+    id: 'w7', name: 'سفينة العاصفة', sub: 'عالم التسلّل', music: 'w7', killY: -14, motes: 0x9fb8c9, shardTotal: 15, ship: true, storm: true, batchCell: 80,
     sky: { elev: 2, azim: 200, turb: 20, ray: 0.3, mie: 0.02, mieG: 0.9 }, exposure: 0.62, env: 0.45, fog: [0x0b1218, 0.014], sun: [0x9fb8d0, 1.3], hemi: [0x7d8fa3, 0x2a2f36, 1.55],
     spawn: { pos: new V(-8, 0, 4), yaw: 0 },
   };
@@ -861,7 +861,7 @@ function windowTex(seed, tint) {
 }
 export function w8(K, L, S) {
   const cfg = {
-    id: 'w8', name: 'مدينة النيون', sub: 'عالم السيارات', music: 'w5', killY: -10, motes: 0xf0abfc, shardTotal: 10, city: true, batch: true,
+    id: 'w8', name: 'مدينة النيون', sub: 'عالم السيارات', music: 'w5', killY: -10, motes: 0xf0abfc, shardTotal: 10, city: true, batch: true, batchCell: 60,
     sky: { elev: -2, azim: 200, turb: 3, ray: 0.5, mie: 0.004, mieG: 0.8 }, exposure: 0.78, env: 0.45, fog: [0x1a1033, 0.0055], sun: [0xc4b5fd, 1.2], hemi: [0x7c6fd0, 0x120a24, 1.0],
     spawn: { pos: new V(0, 0, -6), yaw: Math.PI },
   };
@@ -940,7 +940,7 @@ export function w8(K, L, S) {
 /* ===================== W9: طريق الغروب — سواقة صحراوية طويلة (أجواء «الرحّال») ===================== */
 export function w9(K, L, S) {
   const cfg = {
-    id: 'w9', name: 'طريق الغروب', sub: 'عالم السائق', music: 'w3', killY: -10, motes: 0xffd8a8, shardTotal: 10, city: true, batch: true, outfit: 'street',
+    id: 'w9', name: 'طريق الغروب', sub: 'عالم السائق', music: 'w3', killY: -10, motes: 0xffd8a8, shardTotal: 10, city: true, batch: true, batchCell: 150, outfit: 'street',
     sky: { elev: 1.5, azim: 180, turb: 8, ray: 2.2, mie: 0.012, mieG: 0.85 }, exposure: 0.62, env: 0.6, fog: [0xe8906a, 0.0032], sun: [0xffb070, 2.6], hemi: [0xffc9a0, 0x6b4a32, 1.1],
     spawn: { pos: new V(6, 0, 0), yaw: 0 },
   };

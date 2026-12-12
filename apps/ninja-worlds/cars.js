@@ -61,7 +61,7 @@ function buildCar(color, kind) {
   const glowC = document.createElement('canvas'); glowC.width = glowC.height = 64; const x = glowC.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(Wd * 3.3, Lh * 2.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(glowC), color, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
   glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow);
-  return { g, body: bodyG, wheels, paint, Lh };
+  return { g, body: bodyG, wheels, paint, Lh, glow };
 }
 
 export class Cars {
@@ -189,6 +189,9 @@ export class Cars {
       if (c.air) { c.vy -= 24 * dt; c.pos.y += c.vy * dt; if (c.pos.y <= gy) { c.pos.y = gy; c.air = false; this.crash(c, Math.min(30, -c.vy * 1.5)); c.vy = 0; } }
       this.collide(c);
       // شكل: دوران العجلات + ميلان
+      /* 🔭 السيارة البعيدة (أكثر من ٤٥ م): العجلات والضوء تحتها ما تنرسم — توفّر ٩ رسمات لكل سيارة */
+      const far = c !== this.driving && (c.pos.x - player.pos.x) ** 2 + (c.pos.z - player.pos.z) ** 2 > 2025;
+      if (c.far !== far) { c.far = far; for (const w of c.wheels) w.visible = !far; if (c.glow) c.glow.visible = !far; }
       c.g.rotation.y = c.yaw; const roll = c.wheels; for (const w of roll) w.rotation.x += c.speed * dt / 0.38;
       roll[0].rotation.y = roll[1].rotation.y = c === this.driving ? c.steer * 0.45 : 0;
       c.body.rotation.z = (c === this.driving ? -c.steer * clamp(c.speed / 25, -1, 1) * 0.06 : 0) + (c.spin || 0) * 0.1;
