@@ -4,6 +4,7 @@ import { textSprite } from './fx.js';
 import { w13 } from './valley.js';
 import { dojo, dojoDone } from './dojo.js';
 import { vtrain, vtrainDone } from './vtrain.js';
+import { vexplore } from './vexplore.js';
 import { w14 } from './tunnels.js';
 import { runLessons, walkTo, steerTo } from './lessons.js';
 import { ship2 } from './ship2.js';
@@ -35,14 +36,14 @@ export function hub(K, L, S) {
     { id: 'w8', nm: 'مدينة النيون 🚗', col: 0xf472b6, ...lock('w1', 'أطلال المكتبة') },
     { id: 'w12', nm: 'ميدان الألف سيف ⚔️', col: 0xef4444 },
     { id: 'w15', nm: 'وادي الفصول 🏮', col: 0x86efac },
-    { id: 'w13', nm: 'وادي الأزهار 🌸', col: 0xf9a8d4, modes: [{ to: 'w13', ico: '🏁', t: 'المباراة', s: '«الحياة أو الموت»: ٤٩ متسابق… واحد يبقى' }, { to: 'vtrain', ico: '🌸', t: 'تدريب البقاء', s: 'نفس الوادي بدون متسابقين: ٧ دروس', rec: !vtrainDone() }] },
+    { id: 'w13', nm: 'وادي الأزهار 🌸', col: 0xf9a8d4, modes: [{ to: 'w13', ico: '🏁', t: 'المباراة', s: '«الحياة أو الموت»: ٤٩ متسابق… واحد يبقى' }, { to: 'vexplore', ico: '🌿', t: 'استكشاف وراحة', s: 'بدون سباق: تمشّى، اكتشف أسرار الوادي، وارتاح' }, { to: 'vtrain', ico: '🌸', t: 'تدريب البقاء', s: 'نفس الوادي بدون متسابقين: ٧ دروس', rec: !vtrainDone() }] },
   ];
   // 🔒 عوالم «عالمي+» لو الأقفال شغّالة وما عندك اشتراك: البوابة تبين مقفلة بنجمة وتقول لك كيف تفتحها
   const acc = access(), plan = (acc && acc.plan) || {};
   RING.forEach((w) => { if (w.open !== false && !allowed(w.id, acc)) { w.open = false; w.paid = true; w.msg = `${plan.ico || '⭐'} «${w.nm}» مع اشتراك «${plan.name || 'عالمي+'}» — ${plan.pitch || 'عوالم إضافية'}. تفعّله من البوابة: حسابي ← 🔑 عندك كود؟`; } });
   RING.forEach((w, i) => { w.a = (i / RING.length) * Math.PI * 2; w.x = Math.sin(w.a) * R; w.z = Math.cos(w.a) * R; });
   // الرجوع: تطلع قدّام البوابة اللي جيت منها ووجهك للنص (العوالم الفرعية ترجع عند بوابة أمّها)
-  const PARENT = { dojo: 'w1', vtrain: 'w13', w9: 'w8', w10: 'w8', w11: 'w8' };
+  const PARENT = { dojo: 'w1', vtrain: 'w13', vexplore: 'w13', w9: 'w8', w10: 'w8', w11: 'w8' };
   const back = RING.find((w) => w.id === (PARENT[from] || from));
   const cfg = {
     id: 'hub', name: 'ساحة البوابات', sub: 'مركز العوالم', music: 'hub', killY: -25, motes: 0xfff3c4,
@@ -1202,4 +1203,4 @@ export function w12(K, L, S) {
   return cfg;
 }
 
-export const WORLDS = { w15, w14, dojo, vtrain, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };
+export const WORLDS = { w15, w14, dojo, vtrain, vexplore, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };

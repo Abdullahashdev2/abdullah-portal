@@ -15,6 +15,8 @@ export function addDayNight(K, L, ctx) {
   const D = { elev: cfg.sky.elev, ray: cfg.sky.ray, mie: cfg.sky.mie, exp: cfg.exposure, sun: col(cfg.sun[0]), sunI: cfg.sun[1], hc: col(cfg.hemi[0]), hg: col(cfg.hemi[1]), hi: cfg.hemi[2], fc: col(cfg.fog[0]), fd: cfg.fog[1] };
   const S = { elev: 2, ray: 2.4, mie: 0.01, exp: cfg.exposure * 0.95, sun: col(0xffa66e), sunI: 1.7, hc: col(0xf2c6b0), hg: col(0x4a4034), hi: 0.95, fc: col(0xd8b0a0), fd: cfg.fog[1] * 1.1 };
   const N = { elev: -6, ray: 0.6, mie: 0.004, exp: cfg.exposure * 0.85, sun: col(0x7d95e8), sunI: 0.55, hc: col(0x3a4c7e), hg: col(0x10141f), hi: 0.55, fc: col(0x141c34), fd: cfg.fog[1] * 1.35 };
+  /* 🌙 الاستكشاف: ليل قمري صافي تشوف فيه (مو ظلام المباراة) */
+  if (L.explore) Object.assign(N, { sunI: 1.15, hi: 1.0, exp: cfg.exposure * 1.08, sun: col(0x9fb6ff), hc: col(0x5670b8), hg: col(0x1c2540), fc: col(0x1d2a4c) });
   const cur = { sun: new THREE.Color(), hc: new THREE.Color(), hg: new THREE.Color(), fc: new THREE.Color() };
   const lerp = (a, b, k) => { const o = {}; for (const key of ['elev', 'ray', 'mie', 'exp', 'sunI', 'hi', 'fd']) o[key] = a[key] + (b[key] - a[key]) * k; cur.sun.copy(a.sun).lerp(b.sun, k); cur.hc.copy(a.hc).lerp(b.hc, k); cur.hg.copy(a.hg).lerp(b.hg, k); cur.fc.copy(a.fc).lerp(b.fc, k); return o; };
 
@@ -57,12 +59,13 @@ export function addDayNight(K, L, ctx) {
   /* ---------- ⏱️ كل إطار ---------- */
   let tagT = 0, envOff = false;
   L.anim.push((dt) => {
-    if (!L.started || L.train) { applyAt(clock.t); return; } // قبل الانطلاق الوقت واقف (صباح)
+    if (!L.started || (L.train && !L.explore)) { applyAt(clock.t); return; } /* 🌿 الاستكشاف: الوقت يمشي (غروب ونجوم) */ // قبل الانطلاق الوقت واقف (صباح)
     clock.t += dt;
     if (clock.t >= CYCLE) { clock.t -= CYCLE; clock.day++; clock.lanternsDone = false; L.fallenToday = []; say('🌄 طلع الفجر… اليوم ' + AR(clock.day) + ' بدأ. الندى على الورد'); }
     const t = clock.t, d1 = DAY.day, d2 = d1 + DAY.dusk, d3 = d2 + DAY.dark, d4 = d3 + DAY.night;
     clock.phase = t < d1 ? 'day' : t < d2 ? 'dusk' : t < d3 ? 'dark' : t < d4 ? 'night' : 'dawn';
     if (clock.phase === 'dusk' && !clock.lanternsDone && t > d1 + 12) { clock.lanternsDone = true; release(L.fallenToday.slice()); }
+    if (clock.phase === 'day' && t > d1 - 30 && !clock.warned && L.explore) { clock.warned = clock.day; say('🌇 الشمس بتغيب بعد شوي… جهّز نفسك لغروب حلو'); }
     if (clock.phase === 'day' && t > d1 - 30 && !clock.warned) { clock.warned = clock.day; (L.guide ? L.guide({ id: 'v_night', ico: '🌇', title: 'الشمس بتغيب', short: '🌇 الشمس بتغيب بعد شوي…', lines: ['بعد نص دقيقة تغيب الشمس، وبالليل الكل يشوف أقل.', 'التخبّي بالليل أسهل… بس انتبه، أنت بعد ما تشوف زين.', '🏮 بالغروب ترتفع فوانيس للي طاحوا اليوم.'] }) : say('🌇 الشمس بتغيب بعد شوي… بالليل الكل يشوف أقل، والتخبّي أسهل')); }
     if (clock.phase === 'dawn') clock.warned = 0;
     applyAt(t);

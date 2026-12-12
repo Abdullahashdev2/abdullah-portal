@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "valley-139",
+      date: "2026-12-12",
+      title: "🎨 وادي الأزهار صار أحلى + 🌿 وضع الاستكشاف",
+      items: [
+        "🌿 وضع جديد «استكشاف وراحة»: بدون سباق، تمشّى واكتشف ١١ مكان بالوادي",
+        "🏔️ جبال بثلج، غيوم تتحرك، بحيرة تلمع، وشلال بقوس قزح",
+        "🌅 غروب حلو وليل قمري بنجوم، والعشب والشجر يتحركون مع الريح",
+      ],
+    },
+    {
       id: "trailer-138",
       date: "2026-12-12",
       title: "🎻 موسيقى الإعلان بأوركسترا حقيقية",
@@ -1522,7 +1532,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "13.8",
+      version: "13.9",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

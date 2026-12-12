@@ -9,6 +9,7 @@ import { addSecrets } from './secrets.js';
 import { addContestants } from './contestants.js';
 import { addDayNight } from './daynight.js';
 import { addVolcano } from './volcano.js';
+import { addValleyGfx } from './valley-gfx.js';
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 
@@ -23,6 +24,13 @@ function vnoise(x, z) {
 const fbm = (x, z) => vnoise(x, z) * 0.55 + vnoise(x * 2.1 + 5, z * 2.1 + 9) * 0.3 + vnoise(x * 4.3 + 13, z * 4.3 + 2) * 0.15;
 let _dot; const dotTex = () => { if (_dot) return _dot; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); _dot = new THREE.CanvasTexture(c); return _dot; };
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/* 🌱 ٥٩: نقشة عشب مرسومة بالكود (آلاف الخطوط الصغيرة)، تتكرر على الأرض قريب منك */
+let _gTex; const grassTex = () => { if (_gTex) return _gTex; const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, S, S); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 160; i++) { const x = R() * S, y = R() * S, r = 14 + R() * 50, v = 70 + R() * 116, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${v},${v},${v},.6)`); gr.addColorStop(1, 'rgba(128,128,128,0)'); g.fillStyle = gr; for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.save(); g.translate(ox, oy); g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); } }
+  g.lineCap = 'round'; for (let i = 0; i < 14000; i++) { const x = R() * S, y = R() * S, l = 3 + R() * 9, a = -Math.PI / 2 + (R() - 0.5) * 0.9, v = 70 + R() * 130; g.strokeStyle = `rgb(${v},${v + 8},${v - 12})`; g.lineWidth = 0.7 + R() * 1.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; _gTex = t; return t; };
 
 /* ---------- خريطة الوادي ---------- */
 export const VALLEY = {
@@ -81,10 +89,10 @@ const slopeAt = (x, z) => Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), he
 
 /* ---------- العالم ---------- */
 export function w13(K, L, S) {
-  const lite = !!S._lite; M.post = 0; // كل مباراة تبدأ والجبل هادي
+  const lite = !!S._lite; M.post = 0; L.windT = { value: 0 }; /* 🌬️ الريح: العشب والورد والشجر */ // كل مباراة تبدأ والجبل هادي
   const cfg = {
     id: 'w13', name: 'وادي الأزهار', sub: 'الحياة أو الموت', music: 'w2', killY: -30, motes: 0xfff7c2, shardTotal: 0, batch: true, valley: true,
-    sky: { elev: 34, azim: 150, turb: 4, ray: 1.6, mie: 0.004, mieG: 0.82 }, exposure: 0.52, env: 0.4, fog: [0xc7dcef, 0.0026], sun: [0xfff3da, 3.0], hemi: [0xd8ecff, 0x5d6b3a, 1.0],
+    sky: { elev: 27, azim: 150, turb: 2.4, ray: 1.25, mie: 0.0035, mieG: 0.86 }, exposure: 0.57, env: 0.45, fog: [0xb8d0e8, 0.0021], sun: [0xffeccc, 3.3], hemi: [0xcfe4ff, 0x5b6c3d, 1.15], rays: 0.55, /* 🎨 ٥٩: شمس أوطى ودافية، سما أصفى، وأشعة نور */
     spawn: { pos: new V(0, heightAt(0, -19) + 0.32, -19), yaw: 0 }, // على منصّتك بحلقة «النبع»
   };
   // 🧭 الأرض: الفيزياء تقرا الارتفاع مباشرة (بدون صناديق)
@@ -93,21 +101,34 @@ export function w13(K, L, S) {
   /* أرض الوادي: قطعة وحدة، ألوانها من الارتفاع والميلان */
   { const N = lite ? 160 : 230, S2 = M.half * 2, g = new THREE.PlaneGeometry(S2, S2, N, N); g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
-    const grass = [new THREE.Color(0x5f9a3a), new THREE.Color(0x7bb046), new THREE.Color(0x4c8432)], sand = new THREE.Color(0xd9c690), rock = new THREE.Color(0x7d776e), ash = new THREE.Color(0x3a3533), gold = new THREE.Color(0xb8b04a), dirt = new THREE.Color(0x8a7350);
+    const grass = [new THREE.Color(0x4f7d33), new THREE.Color(0x6b9441), new THREE.Color(0x3c6629)], sand = new THREE.Color(0xd9c690), rock = new THREE.Color(0x7d776e), ash = new THREE.Color(0x3a3533), gold = new THREE.Color(0xb8b04a), dirt = new THREE.Color(0x8a7350);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), h = heightAt(x, z), sl = slopeAt(x, z), n = fbm(x / 9, z / 9);
       c.copy(grass[0]).lerp(grass[1], n).lerp(grass[2], Math.max(0, fbm(x / 40 + 7, z / 40) - 0.5) * 1.6);
       const dm = Math.hypot(x - M.meadow.x, z - M.meadow.z); if (dm < M.meadow.r + 15) c.lerp(gold, (1 - ss(M.meadow.r - 10, M.meadow.r + 15, dm)) * 0.55);
       if (Math.hypot(x - M.ruins.x, z - M.ruins.z) < M.ruins.r + 6) c.lerp(dirt, 0.35 * n + 0.2);
-      if (h < M.waterY + 1.3) c.lerp(sand, ss(M.waterY + 1.3, M.waterY + 0.2, h));
+      const wet = Math.max(1 - ss(M.lake.r - 6, M.lake.r + 12, Math.hypot(x - M.lake.x, z - M.lake.z)), 1 - ss(8, 16, Math.hypot(x - M.fall.x - 8.5, z - M.fall.z)));
+      if (h < M.waterY + 1.3) c.lerp(sand, ss(M.waterY + 1.3, M.waterY + 0.2, h) * wet); /* 🏖️ الرمل بس على شط البحيرة والبركة */
+      else if (h < 1.2) c.lerp(grass[2], ss(1.2, -1.5, h) * 0.5 * (1 - wet)); /* الأرض الواطية: عشب أغمق وأخصب */
       if (h < M.waterY - 0.5) c.lerp(new THREE.Color(0x6b6a4f), 0.6);
       c.lerp(rock, ss(0.7, 1.3, sl) * 0.9);
       const dv = Math.hypot(x - M.volcano.x, z - M.volcano.z); if (dv < M.volcano.r) c.lerp(ash, ss(M.volcano.r, M.volcano.r * 0.45, dv));
       if (h > 30) c.lerp(rock, ss(30, 50, h) * 0.7);
+      if (h > 52) c.lerp(new THREE.Color(0xf1f5f9), ss(52, 66, h + n * 8) * (1 - ss(0.9, 1.6, sl) * 0.6)); /* 🏔️ ثلج على قمم الحدود */
       p.setY(i, h); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-    const ground = new THREE.Mesh(g, own(new THREE.MeshLambertMaterial({ vertexColors: true }))); ground.receiveShadow = true; ground.userData.nobatch = true; L.add(ground);
+    const gm = own(new THREE.MeshLambertMaterial({ vertexColors: true }));
+    // 🎨 تفاصيل الأرض: بقع عشب فاتحة وغامقة بثلاث أحجام، عشان ما تبين لون واحد مسطّح
+    gm.onBeforeCompile = (sh) => { sh.uniforms.gTex = { value: grassTex() }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D gTex;varying vec3 vWp;float gh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}')
+        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat n1=gn(vWp.xz*.11),n2=gn(vWp.xz*.6),n3=gn(vWp.xz*3.1);diffuseColor.rgb*=.64+.46*n1+.2*n2+.12*n3;float fd=1.-smoothstep(25.,70.,distance(vWp,cameraPosition));float gt=texture2D(gTex,vWp.xz*.2).r*.6+texture2D(gTex,vWp.xz*.061+.37).r*.4;diffuseColor.rgb*=mix(1.,.3+gt*1.4,fd*.9);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.25,1.12,.62),smoothstep(.5,.85,gn(vWp.xz*.045+7.))*.6);'); };
+    gm.customProgramCacheKey = () => 'valleyGround';
+    const ground = new THREE.Mesh(g, gm); L.groundGeo = g; ground.receiveShadow = true; ground.userData.nobatch = true; L.add(ground);
+    L.groundAO = (list) => { /* 🌳 ظل ناعم تحت الشجر والصخور (الأرض أغمق حولها) */ const st = S2 / N;
+      for (const t of list) { const ci = Math.round((t.x + M.half) / st), cj = Math.round((t.z + M.half) / st), R0 = Math.max(1, Math.ceil(t.r / st));
+        for (let j = cj - R0; j <= cj + R0; j++) for (let i = ci - R0; i <= ci + R0; i++) { if (i < 0 || j < 0 || i > N || j > N) continue; const k = j * (N + 1) + i, d = Math.hypot(p.getX(k) - t.x, p.getZ(k) - t.z) / t.r; if (d >= 1) continue; const f = 1 - (1 - d * d) * t.k; for (const a of [col, col0]) { a[k * 3] *= f; a[k * 3 + 1] *= f; a[k * 3 + 2] *= f; } } }
+      g.attributes.color.needsUpdate = true; };
     const col0 = col.slice(), black = new THREE.Color(0x1d1a19), rubble = new THREE.Color(0x6e6358);
     // 🌋 بعد الثوران: نعيد ارتفاع الأرض بالمناطق اللي تغيّرت، ونلوّنها (صخر الانهيار، والحمم السودا)
     L.reshapeGround = (zones) => { const inZ = (x, z) => zones.some((r) => x > r[0] && x < r[1] && z > r[2] && z < r[3]);
@@ -123,10 +144,10 @@ export function w13(K, L, S) {
   }
   // حدود غير مرئية (الجبال المحيطة تكمّلها بالشكل)
   for (const s of [-1, 1]) { K.plat({ x: s * 290, y: 120, z: 0, w: 4, d: 600, h: 200, hidden: true, rock: false, ledge: false }).active = true; K.plat({ x: 0, y: 120, z: s * 290, w: 600, d: 4, h: 200, hidden: true, rock: false, ledge: false }).active = true; }
-  K.mountains({ color: 0x7d8aa8, r0: 380, n: 26, hmin: 90, hmax: 200, y: -20 });
+  /* 🏔️ الجبال البعيدة صارت سلاسل حقيقية (valley-gfx.js) */
 
   /* 💧 البحيرة الزرقاء (حلوة… ومسمومة لاحقاً بالمرحلة ٤٩.٣) */
-  K.water({ x0: M.lake.x - M.lake.r - 4, x1: M.lake.x + M.lake.r + 4, z0: M.lake.z - M.lake.r - 4, z1: M.lake.z + M.lake.r + 4, y0: -8, y1: M.waterY, color: 0x1e9fd0 });
+  K.water({ x0: M.lake.x - M.lake.r - 4, x1: M.lake.x + M.lake.r + 4, z0: M.lake.z - M.lake.r - 4, z1: M.lake.z + M.lake.r + 4, y0: -8, y1: M.waterY, color: 0x1e9fd0, hidden: true }); /* 🌊 الشكل من valley-gfx.js، وهذا للسباحة بس */
 
   /* 🌲 الشجر: رسم جماعي (صنوبر، شجر مدوّر، شجر مزهر) + جذوع تصد */
   const R = (() => { let s = 1337; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
@@ -147,29 +168,36 @@ export function w13(K, L, S) {
   const inst = (geo, mat, list, f, color) => { L.treeMats.push(mat); const im = new THREE.InstancedMesh(geo, own(mat), list.length); list.forEach((t, i) => { f(t, pos, sc); q.setFromAxisAngle(up, t.r); m4.compose(pos, q, sc); im.setMatrixAt(i, m4); if (color) im.setColorAt(i, color(t)); });
     im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); L.add(im); return im; };
   const trunkG = new THREE.CylinderGeometry(0.18, 0.32, 1, 6); trunkG.translate(0, 0.5, 0);
-  const pineG = (() => { const parts = []; for (let k = 0; k < 3; k++) { const c = new THREE.ConeGeometry(1.9 - k * 0.45, 2.4, 7); c.translate(0, 2.2 + k * 1.35, 0); parts.push(c); } const g = mergeSimple(parts); return g; })();
-  const roundG = new THREE.IcosahedronGeometry(2.1, 1); roundG.translate(0, 3.6, 0); roundG.scale(1, 0.9, 1);
+  /* 🌲 تيجان الشجر: طبقات أكثر، حوافها متكسّرة، والداخل والأسفل أغمق (ظل) والفوق أفتح (شمس) */
+  const shadeY = (g, lo, hi, jit) => { const p = g.attributes.position, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = Math.max(0, Math.min(1, (y - lo) / (hi - lo))), r = Math.hypot(x, z), n = hash(Math.round(x * 5), Math.round(y * 5 + z * 3)); const v = 0.5 + k * 0.55 + Math.min(0.15, r * 0.05) + (n - 0.5) * jit; col[i * 3] = v * 0.96; col[i * 3 + 1] = v; col[i * 3 + 2] = v * 0.9; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g; };
+  const bumpy = (g, amt, seed) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = hash(Math.round(x * 4 + seed), Math.round(y * 4 + z * 4)) - 0.5; const r = Math.hypot(x, z) || 1; p.setXYZ(i, x + x / r * n * amt, y + n * amt * 0.5, z + z / r * n * amt); } return g; };
+  const pineG = (() => { const parts = []; for (let k = 0; k < 4; k++) { const c = new THREE.ConeGeometry(2.0 - k * 0.42, 2.3, 9, 2); const p = c.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < -1.1) p.setY(i, p.getY(i) - 0.28 + hash(i, k) * 0.2); c.translate(0, 2.0 + k * 1.15, 0); parts.push(c.toNonIndexed()); } const g = mergeSimple(parts); bumpy(g, 0.22, 3); g.computeVertexNormals(); return shadeY(g, 0.8, 6.4, 0.18); })();
+  const roundG = (() => { const parts = []; for (const [x, y, z, r] of [[0, 3.7, 0, 1.75], [0.95, 3.25, 0.35, 1.25], [-0.85, 3.35, -0.45, 1.3], [0.2, 4.55, -0.3, 1.2], [-0.3, 3.0, 0.9, 1.1]]) { const s = new THREE.IcosahedronGeometry(r, 1); s.translate(x, y, z); parts.push(s); } const g = mergeSimple(parts); bumpy(g, 0.3, 7); g.scale(1, 0.92, 1); g.computeVertexNormals(); return shadeY(g, 1.8, 5.6, 0.2); })();
   // الشجر القريب من الكاميرا يختفي بنقاط ناعمة (ما يسد الشوف)
   const nearFade = (m) => { m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{float fd=smoothstep(2.,5.5,distance(vWp,cameraPosition));float dth=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453);if(dth>fd)discard;}'); }; m.customProgramCacheKey = () => 'nearFade'; return m; };
+  // 🌬️ الريح تحرّك أطراف التاج شوي (الجذع ثابت)
+  const leafWind = (m) => { const prev = m.onBeforeCompile; m.vertexColors = true; m.onBeforeCompile = (sh, r) => { prev(sh, r); sh.uniforms.uT = L.windT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 lp=instanceMatrix*vec4(0.,0.,0.,1.);float lw=sin(uT*1.1+lp.x*.07+lp.z*.05)*.6+sin(uT*2.3+lp.x*.3)*.25;transformed.x+=max(0.,position.y-2.)*.045*lw;transformed.z+=max(0.,position.y-2.)*.03*lw;'); }; m.customProgramCacheKey = () => 'leafWind'; return m; };
   const byK = [0, 1, 2].map((k) => trees.filter((t) => t.k === k));
   const trunkI = inst(trunkG, new THREE.MeshLambertMaterial({ color: 0x5a3d26 }), trees, (t, p, s) => { p.set(t.x, t.y - 0.1, t.z); s.set(t.s, t.s * (t.k === 0 ? 3.2 : 3.4), t.s); });
   const leafI = [];
-  leafI[0] = inst(pineG, nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })), byK[0], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s * 0.95); }, (t) => new THREE.Color().setHSL(0.33 + hash(t.x, 1) * 0.05, 0.45, 0.22 + hash(t.z, 2) * 0.08));
-  leafI[1] = inst(roundG, nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })), byK[1], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s); }, (t) => new THREE.Color().setHSL(0.25 + hash(t.x, 3) * 0.08, 0.5, 0.3 + hash(t.z, 4) * 0.1));
-  leafI[2] = inst(roundG, nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })), byK[2], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s * 0.95); }, (t) => new THREE.Color([0xf9a8d4, 0xfbcfe8, 0xf5f5f4, 0xfda4af][Math.floor(hash(t.x, t.z) * 4)]));
+  leafI[0] = inst(pineG, leafWind(nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }))), byK[0], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s * 0.95); }, (t) => new THREE.Color().setHSL(0.33 + hash(t.x, 1) * 0.05, 0.45, 0.22 + hash(t.z, 2) * 0.08));
+  leafI[1] = inst(roundG, leafWind(nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }))), byK[1], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s); }, (t) => new THREE.Color().setHSL(0.25 + hash(t.x, 3) * 0.08, 0.5, 0.3 + hash(t.z, 4) * 0.1));
+  leafI[2] = inst(roundG, leafWind(nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }))), byK[2], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s * 0.95); }, (t) => new THREE.Color([0xf9a8d4, 0xfbcfe8, 0xf5f5f4, 0xfda4af][Math.floor(hash(t.x, t.z) * 4)]));
   // 🔥 الحمم تحرق الشجر: الورق يختفي، ويبقى جذع أسود قصير (test(x,z) = صح إذا المكان داخل الحمم)
   L.burnTrees = (test) => { const z0 = new THREE.Matrix4().makeScale(0, 0, 0); let n = 0;
     trees.forEach((t, i) => { if (!test(t.x, t.z)) return; n++; q.setFromAxisAngle(up, t.r); m4.compose(pos.set(t.x, t.y - 0.1, t.z), q, sc.set(t.s * 0.8, t.s * 1.1, t.s * 0.8)); trunkI.setMatrixAt(i, m4); t.burnt = true; });
     for (const k of [0, 1, 2]) byK[k].forEach((t, i) => { if (t.burnt) leafI[k].setMatrixAt(i, z0); });
     trunkI.instanceMatrix.needsUpdate = true; for (const im of leafI) im.instanceMatrix.needsUpdate = true; return n; };
   for (const t of trees) L.boxes.push(box(t.x, t.y, t.z, 0.35 * t.s, 4.5 * t.s));
+  L.groundAO(trees.map((t) => ({ x: t.x, z: t.z, r: 4.2 * t.s, k: 0.3 })));
 
   /* 🪨 صخور (الكبيرة تصد) */
   const rocks = []; for (let i = 0; i < (lite ? 500 : 900) && rocks.length < (lite ? 160 : 280); i++) { const x = (R() - 0.5) * 540, z = (R() - 0.5) * 540; if (!okSpot(x, z, -8)) continue; rocks.push({ x, z, y: heightAt(x, z), s: 0.4 + Math.pow(R(), 3) * 3.2, r: R() * 6.28 }); }
   const rockG = new THREE.DodecahedronGeometry(1, 0); rockG.scale(1.2, 0.75, 1);
   inst(rockG, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), rocks, (t, p, s) => { p.set(t.x, t.y + t.s * 0.25, t.z); s.setScalar(t.s); }, (t) => new THREE.Color().setHSL(0.08, 0.06, 0.42 + hash(t.x, t.z) * 0.15));
   for (const t of rocks) if (t.s > 1.2) L.boxes.push(box(t.x, t.y, t.z, t.s * 0.9, t.s * 0.9));
+  L.groundAO(rocks.filter((t) => t.s > 0.8).map((t) => ({ x: t.x, z: t.z, r: t.s * 2.2, k: 0.25 })));
 
   /* ⛲ «النبع»: ساحة البداية (حجر دائري ونافورة وصناديق المؤن) */
   { const st = mat('sand'), wd = mat('wood');
@@ -206,16 +234,17 @@ export function w13(K, L, S) {
     rockBlock(X0 - 1, X0 + 1.2, fy - 1, fy + 4.4, zc - 4.2, zc + 4.2, true); // آخر الكهف
     // الشلال: ينزل من فوق الجرف قدّام فتحة الكهف لين البركة
     const wy = M.waterY + 0.02, fh = top - wy;
-    const fm = own(new THREE.ShaderMaterial({ uniforms: { t: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    const fm = own(new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, lum: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'uniform float t;varying vec2 vU;void main(){float s=fract(vU.y*' + (fh / 3).toFixed(1) + '+t*1.8+sin(vU.x*26.)*.12);float a=.5+.4*smoothstep(.2,.85,s);vec3 c=mix(vec3(.6,.84,.96),vec3(1.),smoothstep(.45,1.,s));float e=smoothstep(0.,.1,vU.x)*(1.-smoothstep(.9,1.,vU.x));gl_FragColor=vec4(c,a*e);}' }));
+      /* 🏞️ ٥٩: خيوط ماء حقيقية تنزل (ضجيج يتحرك)، ورغوة بيضا تحت */
+      fragmentShader: 'uniform float t,lum;varying vec2 vU;float hh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}void main(){vec2 p=vec2(vU.x*22.,vU.y*' + (fh * 0.7).toFixed(1) + '+t*3.2);float s=nn(p)*.6+nn(p*vec2(2.3,1.4)+5.)*.4;float st=smoothstep(.3,.85,s);vec3 c=mix(vec3(.42,.66,.8),vec3(1.),st*.8);float fo=1.-smoothstep(0.,.14,vU.y);c=mix(c,vec3(1.),fo*.85);float e=smoothstep(0.,.07+.05*nn(vec2(vU.y*9.,t)),vU.x)*(1.-smoothstep(.9-.05*nn(vec2(vU.y*7.,t+3.)),1.,vU.x));gl_FragColor=vec4(c*1.5*lum,(.5+.38*st+fo*.3)*e);}' }));
     const fall = new THREE.Mesh(new THREE.PlaneGeometry(8.4, fh, 1, 1), fm); fall.rotation.y = Math.PI / 2; fall.position.set(frontX + 0.35, wy + fh / 2, zc); fall.userData.dyn = true; L.add(fall);
     // حافة الماء فوق الجرف (منين يطيح)
     const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 8.4, 10, 1, false, 0, Math.PI), fm); lip.rotation.x = Math.PI / 2; lip.rotation.z = Math.PI / 2; lip.position.set(frontX - 0.1, top, zc); lip.userData.dyn = true; L.add(lip);
     // رذاذ دائري
     const mist = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: dotTex(), color: 0xffffff, size: 1.1, transparent: true, opacity: 0.4, depthWrite: false })); const MN = lite ? 60 : 120, mp = new Float32Array(MN * 3), mv = [];
     for (let i = 0; i < MN; i++) mv.push({ t: Math.random() * 2, z: (Math.random() - 0.5) * 8, a: Math.random() * 6.28 }); mist.geometry.setAttribute('position', new THREE.BufferAttribute(mp, 3)); mist.frustumCulled = false; mist.userData.dyn = true; L.add(mist);
-    L.anim.push((dt, t) => { fm.uniforms.t.value = t; for (let i = 0; i < MN; i++) { const m = mv[i]; m.t = (m.t + dt) % 2; mp[i * 3] = frontX + 1 + m.t * 2.2 * (0.6 + 0.4 * Math.cos(m.a)); mp[i * 3 + 1] = wy + 0.2 + m.t * 1.4; mp[i * 3 + 2] = zc + m.z + m.t * Math.sin(m.a) * 1.2; } mist.geometry.attributes.position.needsUpdate = true; });
+    L.anim.push((dt, t) => { fm.uniforms.t.value = t; fm.uniforms.lum.value = 1 - (L.night || 0) * 0.72; /* بالليل الشلال ما يضوي */ for (let i = 0; i < MN; i++) { const m = mv[i]; m.t = (m.t + dt) % 2; mp[i * 3] = frontX + 1 + m.t * 2.2 * (0.6 + 0.4 * Math.cos(m.a)); mp[i * 3 + 1] = wy + 0.2 + m.t * 1.4; mp[i * 3 + 2] = zc + m.z + m.t * Math.sin(m.a) * 1.2; } mist.geometry.attributes.position.needsUpdate = true; });
     const cx = F.x - 5, cy = fy;
     const glow = new THREE.PointLight(0x7dd3fc, 6, 10, 2); glow.position.set(cx, cy + 2, zc); L.add(glow);
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), own(new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 1.5 }))); gem.position.set(cx - 3, cy + 0.8, zc); gem.userData.dyn = true; L.add(gem);
@@ -233,13 +262,13 @@ export function w13(K, L, S) {
   }
 
   /* 🌿 العشب والورد والفراشات: حولك بس (يتحركون معك بنفس الأماكن الثابتة) */
-  const grassN = lite ? 4500 : 9000, flowerN = lite ? 1800 : 3600, bflyN = lite ? 30 : 60;
-  const tuft = (() => { const parts = []; for (let k = 0; k < 3; k++) { const g = new THREE.PlaneGeometry(0.14, 0.62, 1, 2); g.translate(0, 0.31, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.6) p.setX(i, 0); g.rotateY(k * Math.PI / 3); g.rotateZ((k - 1) * 0.18); parts.push(g); }
-    const g = mergeSimple(parts); const p = g.attributes.position, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 0.62; col[i * 3] = 0.22 + y * 0.35; col[i * 3 + 1] = 0.38 + y * 0.42; col[i * 3 + 2] = 0.12 + y * 0.12; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g; })();
-  const sway = (m, amp) => { m.onBeforeCompile = (sh) => { sh.uniforms.uT = L.windT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvec4 ip=instanceMatrix*vec4(0.,0.,0.,1.);float wv=sin(uT*1.8+ip.x*.35+ip.z*.25)+.5*sin(uT*3.1+ip.x*.9);transformed.x+=position.y*${amp}*wv;transformed.z+=position.y*${amp * 0.6}*wv;`); }; return m; };
-  L.windT = { value: 0 };
+  const grassN = lite ? 4500 : 12000, flowerN = lite ? 1800 : 3600, bflyN = lite ? 30 : 60;
+  const blade = (w, h, bend) => { const v = [[-w, 0], [w, 0], [-w * 0.6, h * 0.55], [w * 0.6, h * 0.55], [0, h]], P = []; for (const i of [0, 1, 2, 1, 3, 2, 2, 3, 4]) { const [x, y] = v[i]; P.push(x, y, (y / h) * (y / h) * bend); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); return g; };
+  const tuft = (() => { const parts = [], NB = lite ? 3 : 7; for (let k = 0; k < NB; k++) { const g = blade(0.024, 0.5 * (0.65 + hash(k, 3) * 0.7), 0.22 + hash(k, 4) * 0.2); g.rotateY(k * Math.PI * 2 / NB + hash(k, 9)); g.rotateZ((hash(k, 5) - 0.5) * 0.45); g.translate((hash(k, 6) - 0.5) * 0.12, 0, (hash(k, 8) - 0.5) * 0.12); parts.push(g); } /* أوراق منحنية مثل العشب الحقيقي */
+    const g = mergeSimple(parts); const p = g.attributes.position, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const y = Math.min(1, p.getY(i) / 0.62); col[i * 3] = 0.15 + y * y * 0.36; col[i * 3 + 1] = 0.27 + y * 0.4; col[i * 3 + 2] = 0.08 + y * 0.1; } /* جذر غامق (ظل) ← طرف فاتح (شمس) */ g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g; })();
+  const sway = (m, amp) => { m.customProgramCacheKey = () => 'sway' + amp; m.onBeforeCompile = (sh) => { sh.uniforms.uT = L.windT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvec4 ip=instanceMatrix*vec4(0.,0.,0.,1.);float wv=sin(uT*1.8+ip.x*.35+ip.z*.25)+.5*sin(uT*3.1+ip.x*.9);transformed.x+=position.y*${amp}*wv;transformed.z+=position.y*${amp * 0.6}*wv;`); }; return m; };
   const grassM = sway(own(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), 0.16);
-  const grassI = new THREE.InstancedMesh(tuft, grassM, grassN); grassI.frustumCulled = false; grassI.receiveShadow = true; L.add(grassI);
+  const grassI = new THREE.InstancedMesh(tuft, grassM, grassN), gcol = new THREE.Color(); for (let i = 0; i < grassN; i++) grassI.setColorAt(i, gcol.setRGB(1, 1, 1)); grassI.frustumCulled = false; grassI.receiveShadow = true; L.add(grassI);
   const stemG = new THREE.CylinderGeometry(0.012, 0.016, 0.42, 3); stemG.translate(0, 0.21, 0);
   const headG = (() => { const parts = []; for (let k = 0; k < 5; k++) { const g = new THREE.SphereGeometry(0.06, 5, 3); g.scale(1, 0.35, 1); g.translate(0.07, 0, 0); g.rotateY(k / 5 * Math.PI * 2); parts.push(g); } const c = new THREE.SphereGeometry(0.035, 5, 3); parts.push(c); const g = mergeSimple(parts); g.translate(0, 0.43, 0); return g; })();
   const stemI = new THREE.InstancedMesh(stemG, sway(own(new THREE.MeshLambertMaterial({ color: 0x3f7d2a })), 0.2), flowerN), headI = new THREE.InstancedMesh(headG, sway(own(new THREE.MeshLambertMaterial({ color: 0xffffff })), 0.2), flowerN);
@@ -256,15 +285,16 @@ export function w13(K, L, S) {
   let cx0 = 1e9, cz0 = 1e9;
   const refill = (px, pz) => {
     cx0 = px; cz0 = pz; let gi = 0, fi = 0; const RG = lite ? 34 : 46, RF = lite ? 48 : 64;
-    // عشب: شبكة ١م، وكل خلية فيها خصلة بمكان ثابت
-    const x0 = Math.floor(px - RG), x1 = Math.ceil(px + RG), z0 = Math.floor(pz - RG), z1 = Math.ceil(pz + RG);
-    for (let x = x0; x <= x1 && gi < grassN; x++) for (let z = z0; z <= z1 && gi < grassN; z++) {
-      const dx = x - px, dz = z - pz; if (dx * dx + dz * dz > RG * RG) continue; const hr = hash(x, z); if (hr > 0.62) continue;
-      const gx = x + hash(z, x) , gz = z + hash(x + 7, z - 3), h = heightAt(gx, gz); if (h < M.waterY + 0.25 || h > 36 || Math.hypot(gx - M.spring.x, gz - M.spring.z) < M.spring.r) continue;
+    // عشب: شبكة (١م بالجوال الضعيف، ٠٫٨م غيره)، وكل خلية فيها خصلة بمكان ثابت
+    const GS = lite ? 1 : 0.8, x0 = Math.floor((px - RG) / GS), x1 = Math.ceil((px + RG) / GS), z0 = Math.floor((pz - RG) / GS), z1 = Math.ceil((pz + RG) / GS);
+    for (let ix = x0; ix <= x1 && gi < grassN; ix++) for (let iz = z0; iz <= z1 && gi < grassN; iz++) {
+      const x = ix * GS, z = iz * GS, dx = x - px, dz = z - pz; if (dx * dx + dz * dz > RG * RG) continue; const hr = hash(x, z); if (hr > 0.62) continue;
+      const gx = x + hash(z, x) * GS, gz = z + hash(x + 7, z - 3) * GS, h = heightAt(gx, gz); if (h < M.waterY + 0.25 || h > 36 || Math.hypot(gx - M.spring.x, gz - M.spring.z) < M.spring.r) continue;
       if (Math.hypot(gx - M.volcano.x, gz - M.volcano.z) < M.volcano.r * 0.6 || Math.hypot(gx - M.rockCave.x, gz - M.rockCave.z) < 7 || Math.hypot(gx - M.vault.x, gz - M.vault.z) < 5) continue;
-      const s = 0.7 + hr * 0.9; q.setFromAxisAngle(up, hr * 40); m4.compose(pos.set(gx, h - 0.03, gz), q, sc.set(s, s * (0.8 + hash(gz, gx) * 0.6), s)); grassI.setMatrixAt(gi++, m4);
+      const s = 0.7 + hr * 0.9; q.setFromAxisAngle(up, hr * 40); m4.compose(pos.set(gx, h - 0.03, gz), q, sc.set(s, s * (0.8 + hash(gz, gx) * 0.6), s)); grassI.setMatrixAt(gi, m4);
+      /* 🎨 كل خصلة لونها: بقع أصفر خفيف وأخضر غامق مثل المرج الحقيقي */ const pn = fbm(gx / 18, gz / 18), dm = Math.hypot(gx - M.meadow.x, gz - M.meadow.z); gcol.setRGB(0.88 + pn * 0.3 + (dm < M.meadow.r ? 0.15 : 0), 0.9 + pn * 0.16, 0.8 + hash(gx, gz) * 0.2); grassI.setColorAt(gi++, gcol);
     }
-    grassI.count = gi; grassI.instanceMatrix.needsUpdate = true;
+    grassI.count = gi; grassI.instanceMatrix.needsUpdate = true; if (grassI.instanceColor) grassI.instanceColor.needsUpdate = true;
     const step = 1.5, fx0 = Math.floor((px - RF) / step), fx1 = Math.ceil((px + RF) / step), fz0 = Math.floor((pz - RF) / step), fz1 = Math.ceil((pz + RF) / step);
     for (let ix = fx0; ix <= fx1 && fi < flowerN; ix++) for (let iz = fz0; iz <= fz1 && fi < flowerN; iz++) {
       const x = ix * step + hash(ix + 31, iz) * step, z = iz * step + hash(ix, iz + 17) * step, dx = x - px, dz = z - pz; if (dx * dx + dz * dz > RF * RF) continue;
@@ -289,7 +319,7 @@ export function w13(K, L, S) {
       const gh = heightAt(b.x, b.z); b.y = Math.max(gh + 0.4, gh + 0.9 + Math.sin(t * 2.3 + b.ph) * 0.45 + (flee > 1 ? 1.2 : 0));
       q.setFromAxisAngle(up, -b.a + Math.PI / 2); m4.compose(pos.set(b.x, b.y, b.z), q, sc.setScalar(1.1)); bflyI.setMatrixAt(i, m4);
     }
-    bflyI.instanceMatrix.needsUpdate = true;
+    bflyI.instanceMatrix.needsUpdate = true; bflyI.visible = !(L.night > 0.5); /* 🦋 الفراشات تنام بالليل */
   });
 
   /* 🦌 الحيوانات (المرحلة ٤٩.٢) */
@@ -303,6 +333,8 @@ export function w13(K, L, S) {
   addContestants(K, L, { heightAt, M, trees, lite });
   /* 🌋 البركان «غضب الجبل» + درع الرماد + المخابئ + تغيّر الخريطة (المرحلة ٤٩.٧) */
   addVolcano(K, L, { heightAt, M, lite, dotTex, mats: { grassM, stemI, headI, treeMats: L.treeMats } });
+  /* 🎨 النقلة بالجرافيكس (٥٩): جبال حقيقية، غيوم، بحيرة، قوس قزح */
+  addValleyGfx(K, L, { heightAt, M, lite });
 
   /* 🧭 لوحة ترحيب + بوابة الرجوع */
   K.portal({ x: 0, y: heightAt(0, -26), z: -26, rot: 0, to: 'hub', label: 'رجوع لساحة البوابات 🌀', color: 0xffd166 });

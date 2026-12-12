@@ -185,14 +185,15 @@ export function addSurvival(K, L, ctx) {
 
   /* ---------- ⏱️ كل إطار ---------- */
   let hurtT = { T: 0, H: 0, P: 0 }, uiT = 0, lastY = null;
-  const hurt = (why) => { const P = L.P; if (!P || P.hp <= 0) return; P.hp -= 1; const g = P.g; g.sfx && g.sfx.hurt && g.sfx.hurt(); g.flashHurt && g.flashHurt(); g.hud && g.hud(); say(why); if (P.hp <= 0) g.onDeath && g.onDeath(); };
+  const hurt = (why) => { const P = L.P; if (!P || P.hp <= 0 || L.explore) return; /* 🌿 الاستكشاف: راحة، ما فيه ضرر */ P.hp -= 1; const g = P.g; g.sfx && g.sfx.hurt && g.sfx.hurt(); g.flashHurt && g.flashHurt(); g.hud && g.hud(); say(why); if (P.hp <= 0) g.onDeath && g.onDeath(); };
   L.anim.push((dt, t) => {
     const P = L.P; if (!P || P.hp <= 0) return; dt = Math.min(dt, 0.1);
     const v = Math.hypot(P.vel.x, P.vel.z), running = v > 3.6 && P.onGround, swim = P.state === 'swim';
     // 💧 العطش ينزل أسرع إذا تركض أو الجو حار قرب البركان
     const hot = Math.hypot(P.pos.x - M.volcano.x, P.pos.z - M.volcano.z) < M.volcano.r ? 1.6 : 1;
-    S.thirst = Math.max(0, S.thirst - dt * 0.28 * (running ? 1.6 : 1) * hot);
-    S.hunger = Math.max(0, S.hunger - dt * 0.15 * (running ? 1.3 : 1));
+    const slow = L.explore ? 0.35 : 1; /* 🌿 الاستكشاف: الجوع والعطش أبطأ بكثير */
+    S.thirst = Math.max(0, S.thirst - dt * 0.28 * (running ? 1.6 : 1) * hot * slow);
+    S.hunger = Math.max(0, S.hunger - dt * 0.15 * (running ? 1.3 : 1) * slow);
     // ⚡ التعب: الركض والسباحة يتعبون، والوقوف والزحف يريحون (الجوع يبطّي الراحة)
     const jumped = lastY != null && P.vel.y > 6 && !P.onGround && (P._svJ !== true); P._svJ = P.vel.y > 6 && !P.onGround; if (jumped) S.energy = Math.max(0, S.energy - 3);
     const restK = S.hunger < 25 ? 0.5 : 1;

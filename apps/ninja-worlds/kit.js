@@ -435,8 +435,9 @@ export function makeKit(L) {
     for (let i = 0; i < n; i++) { const r = 40 + Math.random() * 60, m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mm); m.scale.y = 0.18 + Math.random() * 0.12; const a = Math.random() * Math.PI * 2, rr = 60 + Math.random() * 260; m.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr + 60); m.receiveShadow = true; m.userData.far = true; L.add(m); }
   };
   /* -------- water, lava, stealth -------- */
-  K.water = ({ x0, x1, z0, z1, y0, y1, color = 0x1aa3c4 }) => {
+  K.water = ({ x0, x1, z0, z1, y0, y1, color = 0x1aa3c4, hidden = false }) => {
     L.waters = L.waters || []; const W = { x0, x1, z0, z1, y0, y1 }; L.waters.push(W);
+    if (hidden) return W; /* الشكل يرسمه العالم بنفسه (مثل بحيرة الوادي) */
     const w = x1 - x0, d = z1 - z0, geo = new THREE.PlaneGeometry(w, d, Math.ceil(w / 1.5), Math.ceil(d / 1.5)); geo.rotateX(-Math.PI / 2);
     const um = own(new THREE.ShaderMaterial({
       uniforms: { t: { value: 0 }, c: { value: new THREE.Color(color) }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 } }, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: true,

@@ -159,8 +159,8 @@ function makePost() {
     bright.toneMapped = false;
     const blur = mk('uniform sampler2D tex;uniform vec2 dir;varying vec2 vUv;void main(){vec3 c=texture2D(tex,vUv).rgb*.227;c+=texture2D(tex,vUv+dir*1.385).rgb*.316;c+=texture2D(tex,vUv-dir*1.385).rgb*.316;c+=texture2D(tex,vUv+dir*3.23).rgb*.07;c+=texture2D(tex,vUv-dir*3.23).rgb*.07;gl_FragColor=vec4(c,1.);}', { tex: { value: null }, dir: { value: new THREE.Vector2() } });
     blur.toneMapped = false;
-    const comp = mk('uniform sampler2D tex,b0,b1,b2,b3;uniform float k,sat,con;uniform vec3 tint;varying vec2 vUv;void main(){vec3 c=texture2D(tex,vUv).rgb+k*(texture2D(b0,vUv).rgb*.5+texture2D(b1,vUv).rgb*.4+texture2D(b2,vUv).rgb*.35+texture2D(b3,vUv).rgb*.3);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=(c-.18)*con+.18;c*=tint;gl_FragColor=vec4(max(c,0.),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
-      { tex: { value: rt.texture }, b0: { value: lv[0][0].texture }, b1: { value: lv[1][0].texture }, b2: { value: lv[2][0].texture }, b3: { value: lv[3][0].texture }, k: { value: 0.9 }, sat: { value: (GRADE || DEF_GRADE).sat }, con: { value: (GRADE || DEF_GRADE).con }, tint: { value: new THREE.Color(...(GRADE || DEF_GRADE).tint) } });
+    const comp = mk('uniform sampler2D tex,b0,b1,b2,b3;uniform float k,sat,con,rays;uniform vec2 sunUV;uniform vec3 tint;varying vec2 vUv;void main(){vec3 c=texture2D(tex,vUv).rgb+k*(texture2D(b0,vUv).rgb*.5+texture2D(b1,vUv).rgb*.4+texture2D(b2,vUv).rgb*.35+texture2D(b3,vUv).rgb*.3);if(rays>0.){vec2 dl=(vUv-sunUV)*.04;vec2 u=vUv;float w=1.;vec3 r=vec3(0.);for(int i=0;i<24;i++){u-=dl;r+=texture2D(b1,u).rgb*w;w*=.93;}c+=r*rays*.09;}float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=(c-.18)*con+.18;c*=tint;gl_FragColor=vec4(max(c,0.),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+      { tex: { value: rt.texture }, b0: { value: lv[0][0].texture }, b1: { value: lv[1][0].texture }, b2: { value: lv[2][0].texture }, b3: { value: lv[3][0].texture }, k: { value: 0.9 }, rays: { value: 0 }, sunUV: { value: new THREE.Vector2(0.5, 0.8) }, sat: { value: (GRADE || DEF_GRADE).sat }, con: { value: (GRADE || DEF_GRADE).con }, tint: { value: new THREE.Color(...(GRADE || DEF_GRADE).tint) } });
     const qs = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; qs.add(quad);
     post = { rt, lv, bright, blur, comp, qs, quad, qc: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
   } catch (e) { post = null; }
@@ -169,9 +169,15 @@ function makePost() {
 /* 🎨 عالم يتحكم بتشبّع الألوان (وادي الفصول): بالتدريج لو موجود، وإلا فلتر خفيف على الشاشة — ويرجع يتطبّق لو تغيّرت الجودة */
 var SAT_NOW = null;
 function applySat() { const el = renderer.domElement, s = SAT_NOW; if (s == null) { el.style.filter = ''; return; } if (post && post.comp) { if (!otherCfg) post.comp.uniforms.sat.value = s; el.style.filter = ''; } else el.style.filter = Math.abs(s - 1) > 0.02 ? 'saturate(' + s.toFixed(2) + ')' : ''; }
+const _sunP = new V();
 function pass(m, target) { post.quad.material = m; renderer.setRenderTarget(target); renderer.render(post.qs, post.qc); }
 function renderFrame() {
   if (!post) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+  /* ☀️ أشعة النور (العوالم اللي فيها cfg.rays): وين الشمس على الشاشة، وتخف لما تطلع برا الصورة */
+  if (post.comp.uniforms.rays) { let r = 0; const want = cfg && cfg.rays && !(effCfg && effCfg.night) ? cfg.rays : 0;
+    if (want) { _sunP.copy(sky.material.uniforms.sunPosition.value).normalize(); const up = _sunP.y; _sunP.multiplyScalar(1000).add(camera.position).project(camera);
+      if (_sunP.z < 1 && up > 0.02) { const off = Math.max(Math.abs(_sunP.x), Math.abs(_sunP.y)); r = want * Math.max(0, 1 - Math.max(0, off - 1) / 0.8) * Math.min(1, up * 6) * (1 - (level && level.night || 0)); post.comp.uniforms.sunUV.value.set(_sunP.x * 0.5 + 0.5, _sunP.y * 0.5 + 0.5); } }
+    post.comp.uniforms.rays.value = r; }
   renderer.setRenderTarget(post.rt); renderer.render(scene, camera);
   post.bright.uniforms.tex.value = post.rt.texture; pass(post.bright, post.lv[0][0]);
   for (let i = 0; i < post.lv.length; i++) {
@@ -321,7 +327,7 @@ const GRADES = {
   w6: { sat: 1.18, con: 1.1, tint: [1.1, 0.95, 0.85], mood: 'rgba(255,80,20,.14)', vig: .5 }, w7: { sat: 0.88, con: 1.1, tint: [0.93, 1.0, 1.04], mood: 'rgba(60,120,140,.14)', vig: .5 },
   w8: { sat: 1.25, con: 1.08, tint: [1.04, 0.96, 1.06], mood: 'rgba(220,60,200,.06)', vig: .45 }, w9: { sat: 1.15, con: 1.06, tint: [1.08, 0.98, 0.9], mood: 'rgba(255,130,90,.14)', vig: .4 },
   w10: { sat: 1.18, con: 1.04, tint: [0.92, 1.02, 1.05], mood: 'rgba(40,200,190,.12)', vig: .45 }, w11: { sat: 0.92, con: 1.06, tint: [0.95, 1.0, 1.08], mood: 'rgba(170,210,255,.12)', vig: .35 },
-  w13: { sat: 1.12, con: 1.04, tint: [1.0, 1.0, 0.98], mood: 'rgba(255,200,230,.03)', vig: .3 },
+  w13: { sat: 1.02, con: 1.07, tint: [1.03, 1.0, 0.95], mood: 'rgba(255,210,160,.05)', vig: .34 }, /* 🎨 ٥٩: دافي وسينمائي */
   w12: { sat: 1.1, con: 1.08, tint: [1.03, 0.99, 0.95], mood: 'rgba(200,90,50,.05)', vig: .45 },
   w14: { sat: 1.15, con: 1.12, tint: [0.92, 1.0, 1.08], mood: 'rgba(20,160,200,.10)', vig: .62 },
   w15: { sat: 0.3, con: 1.04, tint: [1.0, 1.0, 1.0], mood: 'rgba(210,225,255,.05)', vig: .3 },
@@ -537,6 +543,7 @@ function showDone() {
 $('#doneBtn').onclick = () => { $('#done').classList.remove('on'); paused = false; goWorld('hub', cfg.id); };
 /* ---------- شاشة التحميل: رسمة للعالم + اسم + جملة تشويقية + شريط — بدل الشاشة السوداء ---------- */
 const WMETA = {
+  vexplore: { sub: 'استكشاف وراحة', tease: 'شلال، بحيرة، مرج ورد، ونبع سري… بدون سباق. خذ راحتك', sky: ['#1e3a5f', '#86efac', '#fde68a'] },
   vtrain: { sub: 'تعلّم قبل «الحياة أو الموت»', tease: 'نفس الوادي… بدون متسابقين. تعلّم تعيش فيه', sky: ['#1e3a5f', '#f9a8d4', '#fde68a'] },
   dojo: { sub: 'تعلّم اللعب', tease: 'شوف البطل يسوّيها… وبعدين دورك', sky: ['#1e3a5f', '#60a5fa', '#fde68a'] },
   hub: { sub: 'مركز العوالم', tease: 'البوابات تنتظرك… أي عالم بتدخل اليوم؟', sky: ['#1e1b4b', '#7c3aed', '#f59e0b'] },
@@ -556,7 +563,7 @@ const WMETA = {
   w14: { sub: 'العالم المخفي', tease: 'تحت الساحة… أنفاق ومناجم محد يعرف عنها، وجذور البلّورة تضوي بالظلام', sky: ['#020409', '#0c1a2e', '#155e75'] },
   w7: { sub: 'عالم التسلّل', tease: 'ليلة عاصفة… سفينة مليانة حراس، وبوصلة الظل مخبّاة فوق الجسر', sky: ['#020617', '#1e293b', '#64748b'] },
 };
-const WORLD_NAMES = { w15: '🏮 وادي الفصول', w14: '🕳️ الأنفاق المنسية', vtrain: '🌸 تدريب البقاء', dojo: '🎓 ساحة التدريب', w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
+const WORLD_NAMES = { w15: '🏮 وادي الفصول', w14: '🕳️ الأنفاق المنسية', vtrain: '🌸 تدريب البقاء', vexplore: '🌿 استكشاف الوادي', dojo: '🎓 ساحة التدريب', w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
 const TIPS = ['💡 الجدار المضيء بالرونات تقدر تركض عليه.', '💡 اضغط قفز قدّام الجدار = تطلع عليه.', '💡 في السفينة: ادفع للجدار = تلتصق فيه وتطل من الزاوية.', '💡 السفينة: اقفز جنب الحاجز = تتعلّق برّا والحراس ما يشوفونك.', '💡 امسك الحارس من الخلف ⚔️ وارمه في البحر عند الحافة 🌊.', '💡 القنّاصة: احبس نفسك 🫁 عشان يثبت المنظار.', '💡 الموجة الكبيرة = الحراس يتمسكون وما يشوفون — استغلها!', '💡 اخنق حارس = تاخذ الراديو، وتقلّد صوت القائد 📻.', '💡 الكوينز تشتري فيها ترقيات من 🛒 المتجر.', '💡 لا تطوّل وأنت ماسك الحارس — بيفلت ويعلن الإنذار!'];
 function drawLoaderArt(id) {
   const cv = $('#ldArt'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = Math.round(innerWidth * dpr), H = cv.height = Math.round(innerHeight * dpr), g = cv.getContext('2d');
