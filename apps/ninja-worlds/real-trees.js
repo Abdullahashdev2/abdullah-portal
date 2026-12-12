@@ -19,7 +19,9 @@ const load = (name) => (GLB[name] = GLB[name] || new GLTFLoader().setMeshoptDeco
 const VARIANTS = {
   0: { model: 'fir', scale: 0.92, tint: (h) => [0.68 + h * 0.08, 0.88, 0.56] },
   1: { model: 'jacaranda', scale: 0.8, tint: (h) => [1.02 + h * 0.16, 1.38, 0.7 + h * 0.1] },
-  2: { model: 'jacaranda', scale: 0.8, bloom: true, tint: (h) => [1.0 + h * 0.22, 0.9 + h * 0.08, 1.04] } /* لون الزهر: بنفسجي ← وردي فاتح */
+  2: { model: 'jacaranda', scale: 0.8, bloom: true, tint: (h) => [1.0 + h * 0.22, 0.9 + h * 0.08, 1.04] }, /* لون الزهر: بنفسجي ← وردي فاتح */
+  /* 🌸 شجر العوالم الثانية (ساكورا وردية، صفراء، بنفسجية…): حتى الورق ياخذ لون الشجرة، مثل شجرة مزهرة كاملة */
+  3: { model: 'jacaranda', scale: 0.8, bloom: true, petal: 0.72, tint: () => [1.4, 0.95, 1.1] }
 };
 const LEAF_GREEN = 'vec3(1.08,1.38,.74)';
 
@@ -38,7 +40,7 @@ export function addRealTrees(L, o) {
   const sets = {}; /* k → { parts:[{im,leaf,lod}] } */
   const wind = L.windT || { value: 0 };
 
-  const leafMat = (src, bloom) => { const map = src.map, bmap = bloom ? src.emissiveMap : null;
+  const leafMat = (src, bloom, petal) => { const map = src.map, bmap = bloom ? src.emissiveMap : null;
     const m = own(new THREE.MeshLambertMaterial({ map, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true }));
     m.onBeforeCompile = (sh) => { sh.uniforms.uT = wind; if (bmap) sh.uniforms.bMap = { value: bmap };
       /* 🌬️ الريح: الأطراف العالية تتمايل، وكل ورقة ترفرف شوي. والشجر الملاصق للكاميرا يخف بنقاط (ما يسد الشوف) */
@@ -47,13 +49,15 @@ export function addRealTrees(L, o) {
       /* 🌸 الأوراق المختارة (برّا التاج) ترسم عنقود زهر بدل الورق، ولون الزهر من لون النسخة */
       if (bmap) sh.fragmentShader = 'uniform sampler2D bMap;\nvarying vec2 vB;\nvarying vec3 vIc;\n' + sh.fragmentShader
         .replace('#include <map_fragment>', '#include <map_fragment>\nfloat isB=step(0.,vB.x)*step(.005,vB.y);if(isB>.5){vec4 bc=texture2D(bMap,vB);diffuseColor=vec4(diffuse*bc.rgb,opacity*bc.a);}')
-        .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb*=mix(${LEAF_GREEN}/max(vIc,vec3(.05)),vec3(1.),isB);`);
+        .replace('#include <color_fragment>', petal
+          ? `#include <color_fragment>\nif(isB<.5){vec3 bs=diffuseColor.rgb/max(vIc,vec3(.05));float lu=dot(bs,vec3(.3,.59,.11));diffuseColor.rgb=mix(bs*${LEAF_GREEN},vec3(lu)*vIc*2.3,${petal.toFixed(2)});}`
+          : `#include <color_fragment>\ndiffuseColor.rgb*=mix(${LEAF_GREEN}/max(vIc,vec3(.05)),vec3(1.),isB);`);
       /* من بعيد الصورة المصغّرة تخفّف الشفافية فيصير التاج مخرّم → نقوّي الشفافية حسب درجة التصغير */
       sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', '{vec2 mdx=dFdx(vMapUv*1024.),mdy=dFdy(vMapUv*1024.);float ml=max(0.,.5*log2(max(dot(mdx,mdx),dot(mdy,mdy))));diffuseColor.a*=1.+ml*.3;}\n#include <alphatest_fragment>');
       /* الورق من الوجهين ياخذ نفس اتجاه "برّا التاج" (بدل ما يعتّم الوجه الخلفي) */
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif');
       sh.fragmentShader = 'varying vec3 vWp;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{float fd=smoothstep(1.5,4.5,distance(vWp,cameraPosition));float dth=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453);if(dth>fd)discard;}'); };
-    m.customProgramCacheKey = () => (bmap ? 'realLeafB' : 'realLeaf'); return m; };
+    m.customProgramCacheKey = () => (petal ? 'realLeafP' : bmap ? 'realLeafB' : 'realLeaf'); return m; };
 
   /* الموديل مضغوط (أرقام صحيحة + تحويل بالعقدة) → نرجّعه أرقام عادية ونطبّق التحويل، عشان النسخ الجماعية تاخذه صح */
   const flatCache = new WeakMap();
@@ -66,7 +70,7 @@ export function addRealTrees(L, o) {
   const build = (k, g) => { const vr = VARIANTS[k]; g.scene.updateMatrixWorld(true); const parts = [];
     g.scene.traverse((c) => { if (!c.isMesh) return; const leaf = /leaves/.test(c.material.name || c.name), lod = /_far/.test(c.name) ? 1 : 0;
       const cap = lod ? MAX : NEAR; if (!cap) return;
-      const mat = leaf ? leafMat(c.material, vr.bloom && !!c.material.emissiveMap) : own(new THREE.MeshLambertMaterial({ map: c.material.map }));
+      const mat = leaf ? leafMat(c.material, vr.bloom && !!c.material.emissiveMap, vr.petal) : own(new THREE.MeshLambertMaterial({ map: c.material.map }));
       const im = new THREE.InstancedMesh(flat(c), mat, cap); im.count = 0; im.visible = false; im.castShadow = true; im.receiveShadow = true; im.userData.nobatch = true;
       im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); L.add(im); parts.push({ im, leaf, lod }); });
     sets[k] = { parts }; api.kinds[k] = true; api.ready = true; key = ''; update(); };
@@ -84,8 +88,8 @@ export function addRealTrees(L, o) {
     const k2 = pick.map((t) => trunkOf.get(t)).join(','); if (k2 === key) return; key = k2;
     for (const t of cur) if (!next.has(t)) show(t); for (const t of next) if (!cur.has(t)) hide(t); cur = next;
     const n = {}; for (const k in sets) n[k] = [0, 0];
-    pick.forEach((t, r) => { const lod = r < (budget >= 8 ? NEAR : Math.min(NEAR, 1)) ? 0 : 1, vr = VARIANTS[t.k], s = t.s * vr.scale; q.setFromAxisAngle(up, t.r); m4.compose(pp.set(t.x, t.y - 0.15, t.z), q, sc.set(s, s, s));
-      const hv = ((t.x * 13.1 + t.z * 7.7) % 1 + 1) % 1; col.setRGB(...vr.tint(hv)); /* كل شجرة لونها يختلف شوي */
+    pick.forEach((t, r) => { const lod = r < (budget >= 8 || o.trees.length <= NEAR ? NEAR : Math.min(NEAR, 1)) ? 0 : 1, vr = VARIANTS[t.k], s = t.s * vr.scale; q.setFromAxisAngle(up, t.r); m4.compose(pp.set(t.x, t.y - 0.15, t.z), q, sc.set(s, s, s));
+      const hv = ((t.x * 13.1 + t.z * 7.7) % 1 + 1) % 1; col.setRGB(...(t.tint ? t.tint.map((v) => v * (0.92 + hv * 0.16)) : vr.tint(hv))); /* كل شجرة لونها يختلف شوي (وشجر العوالم الثانية ياخذ لونه) */
       const c = n[t.k]; for (const p of sets[t.k].parts) if (p.lod === lod) { p.im.setMatrixAt(c[lod], m4); p.im.setColorAt(c[lod], p.leaf ? col : white); } c[lod]++; });
     let near = 0; for (const k in sets) { near += n[k][0]; for (const p of sets[k].parts) { const c = n[k][p.lod]; p.im.count = c; p.im.visible = c > 0; p.im.instanceMatrix.needsUpdate = true; p.im.instanceColor.needsUpdate = true; if (c) p.im.computeBoundingSphere(); } }
     o.trunkI.instanceMatrix.needsUpdate = true; for (const k of kinds) o.leafI[k].instanceMatrix.needsUpdate = true; api.n = pick.length; api.near = near; api.list = pick;

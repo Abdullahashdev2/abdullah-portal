@@ -1158,6 +1158,11 @@ export function w12(K, L, S) {
   const crest = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.25, 8, 20, Math.PI), own(new THREE.MeshStandardMaterial({ color: 0xe0b44a, metalness: 0.9, roughness: 0.3 }))); crest.position.set(0, 29, 186); L.add(crest);
   // تلال صخرية ومنحدرات + أشجار ساكورا
   [[-60, -40, 26, 18, 3], [70, -20, 30, 20, 4], [-90, 30, 24, 30, 5], [110, 40, 20, 26, 3], [-48, 70, 18, 14, 2.5], [52, 75, 16, 12, 2]].forEach(([x, z, w, d, h]) => solid({ x, y: h, z, w, d, h: h + 2, m: 'rock', rock: false }));
+  /* 🌿 الميدان كله عشب (y=0) إلا الطرق والمعسكرات والتلال والقلعة → نباتات حقيقية حولك (kit-nature.js) */
+  const HILLS = [[-60, -40, 26, 18], [70, -20, 30, 20], [-90, 30, 24, 30], [110, 40, 20, 26], [-48, 70, 18, 14], [52, 75, 16, 12]];
+  L.plantGround = (x, z) => { if (Math.abs(x) > 198 || Math.abs(z) > 198 || Math.abs(x) < 8 || (Math.abs(x) < 131 && Math.abs(z - 30) < 6.5) || (Math.abs(x) < 25 && z > 172)) return null;
+    for (const p of pens) if (x > p.x0 - 1.5 && x < p.x1 + 1.5 && z > p.z0 - 1.5 && z < p.z1 + 1.5) return null;
+    for (const [hx, hz, w, d] of HILLS) if (Math.abs(x - hx) < w / 2 + 0.6 && Math.abs(z - hz) < d / 2 + 0.6) return null; return 0; };
   const R = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   for (let i = 0; i < 46; i++) { const a = R() * Math.PI * 2, r = 60 + R() * 130, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) < 18 || Math.hypot(x, z - 140) < 40 || Math.hypot(x, z + 140) < 40 || Math.hypot(Math.abs(x) - 95, z - 105) < 40) continue; K.tree({ x, y: 0, z, s: 1.1 + R() * 0.9, color: R() < 0.6 ? 0xf9a8d4 : 0xfb7185 }); }
   // بتلات وجمر يطير في الهوا

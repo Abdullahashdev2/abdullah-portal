@@ -405,7 +405,8 @@ body.touch #wxBar button small{display:none}
   /* ================= 🗺️ الوادي ================= */
   K.mountains({ color: 0x9fb2c9, y: -70, hmin: 90, hmax: 190 }); K.clouds({ y: -24, n: 46, spread: 420 }); K.floaters({ center: new V(0, -6, 100), r: 150, n: 12, color: 0x8f8aa3 });
   const DECO = [];
-  const meadow = (x0, x1, z0, z1, y, n) => { for (let i = 0; i < n; i++) DECO.push([x0 + Math.random() * (x1 - x0), y, z0 + Math.random() * (z1 - z0)]); };
+  L.plantRects = []; /* 🌿 أماكن العشب: يطلع فيها عشب وسرخس وورد حقيقي (kit-nature.js) */
+  const meadow = (x0, x1, z0, z1, y, n) => { L.plantRects.push({ x0, x1, z0, z1, y }); for (let i = 0; i < n; i++) DECO.push([x0 + Math.random() * (x1 - x0), y, z0 + Math.random() * (z1 - z0)]); };
 
   /* --- أ) جزيرة البداية: الفانوس على قاعدته --- */
   isl(0, 0, 4, 18, 18);
