@@ -124,7 +124,7 @@ export function initStory(A) {
   function nextScene() {
     free(); subOff(); hush();
     film.si++; if (film.si >= film.scenes.length) return theEnd();
-    const s = film.scenes[film.si]; Object.assign(film, { phase: 'card', ct: 0, loaded: false, bi: -1, bt: 0 }); card(); dots();
+    const s = film.scenes[film.si]; Object.assign(film, { phase: 'card', ct: 0, loaded: false, bi: -1, bt: 0 }); card(); dots(); if (film.si > 0 && A.sfx.whoosh) A.sfx.whoosh(0.55); /* 🎬 وووش مع القطع */
   }
   const STILL = { look: 1, sky: 1, dance: 1, cheer: 1, scared: 1 };
   const DIM = { w7: { tod: 'day', wx: 'cloudy' } }; /* 🚢 سفينة العاصفة ليلية ومظلمة: بالقصة نهار غائم إلا لو الطفل كتب «بالليل/مطر» */
@@ -142,7 +142,7 @@ export function initStory(A) {
     p.hp = p.maxHp; p.inv = 2; A.cam.yaw = p.yaw; rig.cut = true; film.heading = p.yaw;
   }
   function theEnd() {
-    film.phase = 'end'; subOff(); free(); q('#stChap').classList.remove('on'); const p = P(); if (p) p.emote = 'dance'; rig.mode = 'orbit';
+    film.phase = 'end'; subOff(); free(); q('#stChap').classList.remove('on'); if (A.sfx.sting) A.sfx.sting('win', 0.7); /* 🎻 موسيقى النهاية */ const p = P(); if (p) p.emote = 'dance'; rig.mode = 'orbit';
     q('#stEnd').classList.add('on'); q('#stDots').querySelectorAll('span').forEach((x) => (x.className = 'done'));
   }
   function stop() { /* ✕ رجوع للكتابة: العالم يبقى وراك والكاميرا تلف حول البطل */
@@ -189,7 +189,7 @@ export function initStory(A) {
       case 'jump': rig.mode = 'side'; break;
       case 'swim': rig.mode = 'swim'; break;
       case 'dance': p.emote = 'dance'; rig.mode = 'face'; break;
-      case 'cheer': p.emote = 'cheer'; rig.mode = 'face'; A.sfx.win && A.sfx.win(); G.sparks && G.sparks.emit(p.pos.clone().add(new V(0, 2.2, 0)), { color: 0xfde68a, count: 40, speed: 5, up: 4, life: 1.2, size: 0.35, grav: 4 }); break;
+      case 'cheer': p.emote = 'cheer'; rig.mode = 'face'; if (!(A.sfx.sting && A.sfx.sting('lvl', 0.6))) A.sfx.win && A.sfx.win(); G.sparks && G.sparks.emit(p.pos.clone().add(new V(0, 2.2, 0)), { color: 0xfde68a, count: 40, speed: 5, up: 4, life: 1.2, size: 0.35, grav: 4 }); break;
       case 'scared': rig.mode = 'faceClose'; G.shake(0.35); break;
       default: rig.mode = 'orbit';
     }

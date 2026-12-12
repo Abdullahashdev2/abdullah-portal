@@ -182,7 +182,9 @@ const MUSIC = {
   w15: { bpm: 80, chords: [[55, 62, 67, 71], [52, 59, 64, 67], [48, 55, 60, 64], [50, 57, 62, 66]], scale: [67, 69, 71, 74, 76, 79, 81], arp: 0.55, lead: 0.28 },
   w2: { bpm: 84, chords: [[52, 59, 64, 67], [48, 55, 60, 64], [55, 62, 67, 71], [50, 57, 62, 66]], scale: [64, 66, 67, 71, 74, 76, 79], arp: 0.7, lead: 0.3, drum: true },
 };
-const SFX_FILES = ["bell0", "bell1", "bell2", "bell3", "bell4", "belt_handle_1", "chop", "cloth1", "cloth2", "cloth3", "cloth4", "cloth_belt", "creak1", "creak2", "creak3", "dg_pep_sound_2", "dg_phase_jump_2", "dg_power_up_11", "dg_power_up_3", "dg_power_up_7", "dg_three_tone_1", "dg_tone_1", "dg_zap_two_tone", "door_c1", "door_c2", "door_c3", "door_o1", "door_o2", "door_o3", "drop_leather", "handle_coins", "handle_coins_2", "metal_click", "metal_h0", "metal_h1", "metal_h2", "metal_h3", "metal_h4", "metal_l0", "metal_l1", "metal_l2", "metal_l3", "metal_l4", "metal_latch", "metal_m0", "metal_m1", "metal_m2", "metal_m3", "metal_m4", "metal_pot_1", "mine0", "mine1", "mine2", "mine3", "mine4", "nf_big_kill", "nf_coin", "nf_confirm", "nf_dash", "nf_gem", "nf_hurt", "nf_kill", "nf_land", "nf_level_up", "punch_h0", "punch_h1", "punch_h2", "punch_h3", "punch_m0", "punch_m1", "punch_m2", "punch_m3", "sf_computer_noise_000", "sf_computer_noise_002", "sf_door_close_000", "sf_door_open_000", "sf_engine_circular_000", "sf_explosion_crunch_000", "sf_force_field_000", "sf_force_field_002", "sf_laser_small_000", "sf_low_frequency_explosion_000", "sf_space_engine_low_000", "sf_thruster_fire_000", "sf_thruster_fire_002", "soft_h0", "soft_h1", "soft_h2", "soft_h3", "soft_h4", "st_conc0", "st_conc1", "st_conc2", "st_conc3", "st_conc4", "st_grass0", "st_grass1", "st_grass2", "st_grass3", "st_grass4", "st_metal0", "st_metal1", "st_metal2", "st_metal3", "st_metal4", "st_snow0", "st_snow1", "st_snow2", "st_snow3", "st_snow4", "st_wood0", "st_wood1", "st_wood2", "st_wood3", "st_wood4", "swish0", "swish1", "swish2", "swish3", "swish4", "vo_call_for_backup", "vo_congratulations", "vo_cover_me", "vo_get_down", "vo_go", "vo_go_go_go", "vo_hold", "vo_look_out", "vo_medic", "vo_mission_completed", "vo_objective_achieved", "vo_power_up", "vo_ready", "vo_reloading", "vo_sniper", "vo_suppressing_fire", "vo_target_engaged", "vo_watch_my_back", "wood_h0", "wood_h1", "wood_h2", "wood_h3", "wood_h4"];
+const SFX_FILES = ["bell0", "bell1", "bell2", "bell3", "bell4", "belt_handle_1", "chop", "cloth1", "cloth2", "cloth3", "cloth4", "cloth_belt", "creak1", "creak2", "creak3", "dg_pep_sound_2", "dg_phase_jump_2", "dg_power_up_11", "dg_power_up_3", "dg_power_up_7", "dg_three_tone_1", "dg_tone_1", "dg_zap_two_tone", "door_c1", "door_c2", "door_c3", "door_o1", "door_o2", "door_o3", "drop_leather", "handle_coins", "handle_coins_2", "metal_click", "metal_h0", "metal_h1", "metal_h2", "metal_h3", "metal_h4", "metal_l0", "metal_l1", "metal_l2", "metal_l3", "metal_l4", "metal_latch", "metal_m0", "metal_m1", "metal_m2", "metal_m3", "metal_m4", "metal_pot_1", "mine0", "mine1", "mine2", "mine3", "mine4", "nf_big_kill", "nf_coin", "nf_confirm", "nf_dash", "nf_gem", "nf_hurt", "nf_kill", "nf_land", "nf_level_up", "punch_h0", "punch_h1", "punch_h2", "punch_h3", "punch_m0", "punch_m1", "punch_m2", "punch_m3", "sf_computer_noise_000", "sf_computer_noise_002", "sf_door_close_000", "sf_door_open_000", "sf_engine_circular_000", "sf_explosion_crunch_000", "sf_force_field_000", "sf_force_field_002", "sf_laser_small_000", "sf_low_frequency_explosion_000", "sf_space_engine_low_000", "sf_thruster_fire_000", "sf_thruster_fire_002", "soft_h0", "soft_h1", "soft_h2", "soft_h3", "soft_h4", "st_conc0", "st_conc1", "st_conc2", "st_conc3", "st_conc4", "st_grass0", "st_grass1", "st_grass2", "st_grass3", "st_grass4", "st_metal0", "st_metal1", "st_metal2", "st_metal3", "st_metal4", "st_snow0", "st_snow1", "st_snow2", "st_snow3", "st_snow4", "st_wood0", "st_wood1", "st_wood2", "st_wood3", "st_wood4", "swish0", "swish1", "swish2", "swish3", "swish4", "vo_call_for_backup", "vo_congratulations", "vo_cover_me", "vo_get_down", "vo_go", "vo_go_go_go", "vo_hold", "vo_look_out", "vo_medic", "vo_mission_completed", "vo_objective_achieved", "vo_power_up", "vo_ready", "vo_reloading", "vo_sniper", "vo_suppressing_fire", "vo_target_engaged", "vo_watch_my_back", "wood_h0", "wood_h1", "wood_h2", "wood_h3", "wood_h4",
+  /* 🔊 Oculus Audio Pack 01 (CC BY 4.0 — sfx/pro/CREDITS.txt): موسيقى فوز/خسارة أوركسترا، وووش، ضربات */
+  "pro/oc_win0", "pro/oc_win1", "pro/oc_win2", "pro/oc_lvl0", "pro/oc_lvl1", "pro/oc_loss0", "pro/oc_loss1", "pro/oc_snare", "pro/oc_whoosh0", "pro/oc_whoosh1", "pro/oc_whoosh2", "pro/oc_swoosh0", "pro/oc_swoosh1", "pro/oc_swoosh2", "pro/oc_impact0", "pro/oc_impact1", "pro/oc_bellup", "pro/oc_powerup0", "pro/oc_powerup1"];
 export class Sound {
   constructor() { this.ctx = null; this.on = true; this.vol = { master: 0.85, music: 0.42, sfx: 0.9, amb: 0.45, voice: 1.3 }; try { Object.assign(this.vol, JSON.parse(localStorage.getItem('nw_vol') || '{}')); } catch (e) {} }
   init(extCtx, toStream) {
@@ -252,8 +254,16 @@ export class Sound {
     if (kind === this.ambKind) { if (this.ambGain) this.ambGain.gain.setTargetAtTime(vol, a.currentTime, 0.4); return; }
     this.ambStop(); this.ambKind = kind; if (!kind) return;
     const g = a.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(vol, a.currentTime, 0.9); g.connect(this.ambBus || this.master); this.ambGain = g; this.ambNodes = [];
-    const noise = (type, freq, q, v) => { const s = a.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q || 0.7; const gg = a.createGain(); gg.gain.value = v; s.connect(f); f.connect(gg); gg.connect(g); s.start(0, Math.random()); this.ambNodes.push(s); return { f, gg }; };
-    const osc = (type, freq, v) => { const o = a.createOscillator(); o.type = type; o.frequency.value = freq; const gg = a.createGain(); gg.gain.value = v; o.connect(gg); gg.connect(g); o.start(); this.ambNodes.push(o); return { o, gg }; };
+    const syn = a.createGain(); syn.connect(g); /* المركّب (ضجيج مفلتر): يشتغل على طول، ولما يوصل التسجيل الحقيقي يخفت */
+    const noise = (type, freq, q, v) => { const s = a.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q || 0.7; const gg = a.createGain(); gg.gain.value = v; s.connect(f); f.connect(gg); gg.connect(syn); s.start(0, Math.random()); this.ambNodes.push(s); return { f, gg }; };
+    const osc = (type, freq, v) => { const o = a.createOscillator(); o.type = type; o.frequency.value = freq; const gg = a.createGain(); gg.gain.value = v; o.connect(gg); gg.connect(syn); o.start(); this.ambNodes.push(o); return { o, gg }; };
+    /* 🔊 تسجيلات حقيقية (Oculus Audio Pack 01 — CC BY 4.0) تنزل وقت الحاجة: [الملف، الصوت] · KEEP = كم يبقى من المركّب معها */
+    const BEDS = { storm: [['amb_rain', 1], ['amb_waves', 0.65]], rain: [['amb_rain', 1.35]], cityrain: [['amb_cityrain', 1.35]], breeze: [['amb_birds', 0.26]], night: [['amb_night', 0.26]], dive: [['amb_under', 0.42]], city: [['amb_city', 0.45]], scary: [['amb_drone', 0.5]], sea: [['amb_waves', 0.6]] }[kind] || []; /* 🎚️ الأصوات مقاسة (OfflineAudioContext): قريبة من القديمة، والعصافير والصراصير خفيفة بالخلفية */
+    const KEEP = { storm: 0.55, breeze: 0.3, scary: 0.6, night: 0.25 }[kind] ?? 0.1;
+    for (const [n, v] of BEDS) this.bedBuf(n).then((b) => {
+      if (!b || this.ambGain !== g) return; const s = a.createBufferSource(), gg = a.createGain(); s.buffer = b; s.loop = true; gg.gain.value = v * (this.bedMul || 1); s.connect(gg); gg.connect(g);
+      s.start(a.currentTime, Math.random() * b.duration); this.ambNodes.push(s); syn.gain.setTargetAtTime(KEEP, a.currentTime, 0.8);
+    });
     const lfo = (param, rate, depth) => { const o = a.createOscillator(); o.frequency.value = rate; const gg = a.createGain(); gg.gain.value = depth; o.connect(gg); gg.connect(param); o.start(); this.ambNodes.push(o); };
     const wind = (v) => { const n = noise('lowpass', 480, 0.8, v); lfo(n.f.frequency, 0.13, 260); lfo(n.gg.gain, 0.09, v * 0.5); };
     const rain = (v) => { noise('bandpass', 1700, 0.5, v); noise('highpass', 4000, 0.5, v * 0.35); noise('lowpass', 350, 1, v * 0.4); };
@@ -261,6 +271,8 @@ export class Sound {
     switch (kind) {
       case 'storm': rain(0.5); wind(0.35); sea(0.3); break;
       case 'rain': rain(0.45); break;
+      case 'cityrain': rain(0.45); noise('lowpass', 140, 1, 0.3); break;
+      case 'sea': sea(0.45); wind(0.12); break;
       case 'wind': wind(0.4); break;
       case 'breeze': wind(0.18); break;
       case 'night': wind(0.12); { const c1 = osc('sine', 4200, 0.004); lfo(c1.gg.gain, 7, 0.004); const c2 = osc('sine', 3800, 0.003); lfo(c2.gg.gain, 5.3, 0.003); } break; // صراصير خفيفة
@@ -272,6 +284,13 @@ export class Sound {
       default: wind(0.2);
     }
   }
+  /* ملف صوت طويل (أجواء/محرك) من sfx/pro — مرة وحدة، وقت الحاجة */
+  bedBuf(n) {
+    this._beds = this._beds || {}; if (!this.ctx) return Promise.resolve(null);
+    return this._beds[n] || (this._beds[n] = fetch(new URL('sfx/pro/' + n + '.ogg', import.meta.url).href).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((ab) => new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej))).catch(() => null));
+  }
+  whoosh(v = 0.7) { if (this.S('pro/oc_whoosh', v, { verb: 0.2 })) return; this.noise(0.35, 500, 0.7, 0.1, 'lowpass', 0, 2600); }
+  sting(n, v = 0.7) { return this.S('pro/oc_' + n, v, { verb: 0.25, rv: 0 }); } /* 🎻 win · lvl · loss · snare · bellup */
   ambStop() { (this.ambNodes || []).forEach((n) => { try { n.stop(); } catch (e) {} }); this.ambNodes = []; if (this.ambGain) { try { this.ambGain.disconnect(); } catch (e) {} } this.ambGain = null; this.ambKind = null; }
   musicFile(n, vol = 0.5) {
     if (!this.ctx || !this.buf || !this.buf[n]) { if (this.buf && !this.buf[n] && !this._mf) { this._mf = true; fetch(new URL('sfx/' + n + '.ogg', import.meta.url).href).then((r) => r.arrayBuffer()).then((ab) => new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej))).then((b) => { this.buf[n] = b; this._mf = false; this.musicFile(n, vol); }).catch(() => { this._mf = false; }); } return; }
@@ -309,10 +328,10 @@ export class Sound {
   pickup() { if (this.S('handle_coins', 0.55)) return; this.tone(440, 880, 0.25, 'sine', 0.12); }
   place() { if (this.S('bell', 0.4, { verb: 0.5 })) return; this.tone(330, 0, 0.5, 'triangle', 0.15); this.tone(495, 0, 0.6, 'triangle', 0.12, 0.08); this.tone(660, 0, 0.8, 'sine', 0.1, 0.16); }
   gate() { if (this.S('sf_door_open_', 0.8, { rate: 0.7 })) { this.S('metal_h', 0.5, { rate: 0.55, verb: 0.3 }); return; } this.noise(1.6, 120, 0.5, 0.35, 'lowpass'); this.tone(80, 50, 1.6, 'sawtooth', 0.08); }
-  checkpoint() { if (this.S('dg_power_up_11', 0.45, { verb: 0.35 })) return; [0, 5, 9, 12].forEach((s, i) => this.tone(mtof(72 + s), 0, 0.6, 'sine', 0.08, i * 0.09)); }
+  checkpoint() { if (this.S('pro/oc_powerup', 0.5, { verb: 0.3 })) return; if (this.S('dg_power_up_11', 0.45, { verb: 0.35 })) return; [0, 5, 9, 12].forEach((s, i) => this.tone(mtof(72 + s), 0, 0.6, 'sine', 0.08, i * 0.09)); }
   portal() { if (this.S('sf_force_field_', 0.7)) { this.S('dg_phase_jump_2', 0.45, { delay: 0.15, verb: 0.4 }); return; } this.tone(200, 1200, 1.0, 'sine', 0.15); this.noise(1.0, 400, 2, 0.15, 'bandpass', 0, 3000); }
   slam() { if (this.S('sf_low_frequency_explosion_', 0.8)) { this.S('mine', 0.6); return; } this.noise(0.5, 180, 0.5, 0.5, 'lowpass'); this.tone(90, 40, 0.5, 'square', 0.18); }
-  win() { if (this.S('nf_level_up', 0.65, { verb: 0.3 })) { this.S('vo_mission_completed', 0.9, { delay: 0.9, rv: 0, bus: this.voBus }); return; } [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => this.tone(mtof(67 + s), 0, 0.8, 'triangle', 0.08, i * 0.1)); }
+  win() { if (this.sting('win', 0.75)) { this.S('vo_mission_completed', 0.8, { delay: 1.5, rv: 0, bus: this.voBus }); return; } if (this.S('nf_level_up', 0.65, { verb: 0.3 })) { this.S('vo_mission_completed', 0.9, { delay: 0.9, rv: 0, bus: this.voBus }); return; } [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => this.tone(mtof(67 + s), 0, 0.8, 'triangle', 0.08, i * 0.1)); }
   crumble() { if (this.S('mine', 0.7, { rate: 0.8 })) return; this.noise(0.6, 200, 0.5, 0.25, 'lowpass', 0, 80); }
   music(name) {
     this.stopMusic(); if (!this.ctx || !MUSIC[name]) return;

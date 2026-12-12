@@ -1,0 +1,3 @@
+Sound effects in this folder: "Oculus Audio Pack 01" by Oculus VR, LLC
+(https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Trimmed, loop-crossfaded, level-matched and re-encoded to OGG.

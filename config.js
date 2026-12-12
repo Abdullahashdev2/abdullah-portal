@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "sound-137",
+      date: "2026-12-12",
+      title: "🔊 أصوات احترافية جديدة",
+      items: [
+        "🎬 مقدمة البوابة: ضربة سينمائية وموسيقى أوركسترا",
+        "🌧️ مطر وموج ومدينة وليل بتسجيلات حقيقية، ومحرك سيارة حقيقي",
+        "🏆 موسيقى أوركسترا للفوز والنجوم ونهاية قصتك",
+      ],
+    },
+    {
       id: "story-136",
       date: "2026-12-12",
       app: "ninja-worlds",
@@ -1502,7 +1512,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "13.6",
+      version: "13.7",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

@@ -187,9 +187,15 @@ const sparks = new Particles(900, true), dust = new Particles(400, false), motes
 scene.add(sparks.points, dust.points, motes.points);
 const sfx = new Sound();
 const weather = new Weather(scene); let effCfg = null;
-const ambFor = () => weather.custom && weather.wx !== 'auto' ? weather.amb(AMB[cfg.id] || 'breeze') : (AMB[cfg.id] || 'breeze');
+const ambFor = () => {
+  let k = weather.custom && weather.wx !== 'auto' ? weather.amb(AMB[cfg.id] || 'breeze') : (AMB[cfg.id] || 'breeze');
+  if (k === 'breeze' && effCfg && effCfg.night) k = 'night'; /* 🌙 بالليل صراصير مو عصافير */
+  if (k === 'rain' && cfg.id === 'w8') k = 'cityrain'; /* 🌃 مطر المدينة: سيارات ورا المطر */
+  if (k === 'breeze' && cfg.ship) k = 'sea'; /* 🚢 السفينة والجو هادي: موج */
+  return k;
+};
 const SURF = { hub: 'conc', w1: 'conc', w2: 'grass', w3: 'snow', w4: 'conc', w5: 'conc', w6: 'conc', w7: 'metal', w8: 'conc', w9: 'conc', w10: 'wood', w11: 'snow', w12: 'grass', w13: 'grass', w14: 'conc', w15: 'grass' };
-const AMB = { hub: 'breeze', w1: 'breeze', w2: 'wind', w3: 'wind', w4: 'breeze', w5: 'night', w6: 'fire', w7: 'storm', w8: 'city', w9: 'wind', w10: 'breeze', w11: 'wind', w12: 'wind', w13: 'breeze', w14: 'cave', w15: 'breeze' };
+const AMB = { hub: 'breeze', w1: 'breeze', w2: 'wind', w3: 'wind', w4: 'breeze', w5: 'night', w6: 'fire', w7: 'storm', w8: 'city', w9: 'wind', w10: 'sea', w11: 'wind', w12: 'wind', w13: 'breeze', w14: 'cave', w15: 'breeze' };
 const ROOM = { w5: 0.2, w7: 0.12, w1: 0.12, w14: 0.38 };
 addEventListener('resize', resize); resize();
 
@@ -965,7 +971,7 @@ function respawn(why) {
   if (fading) return; fading = true;
   if (why === 'fall') { SAVE.falls++; worldFalls++; }
   if (player.carry) dropItem(true);
-  const f = $('#fade'); f.classList.add('on');
+  const f = $('#fade'); f.classList.add('on'); if (why === 'death' && sfx.sting) sfx.sting('loss', 0.45); /* 🎻 جملة حزينة قصيرة */
   setTimeout(() => {
     if (why === 'death' && level && level.restartOnDeath) { const msg = level.deathMsg; loadWorld(cfg.id, null); setTimeout(() => say(msg), 1600); setTimeout(() => { f.classList.remove('on'); fading = false; }, 120); return; } // «الحياة أو الموت»: تبدأ من جديد
     player.spawn(checkpoint.pos.clone().add(new V(0, 0.05, 0)), checkpoint.yaw); player.inv = 1; breath = maxBreath();

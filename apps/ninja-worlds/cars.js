@@ -142,11 +142,25 @@ export class Cars {
   }
   engine(c, dt) { // صوت محرك متواصل: يرتفع مع السرعة، مع «تغيير قير» كل ٣٠ كم
     const sx = this.g.sfx; if (!sx || !sx.ctx) return;
-    if (!this.eng) { const ctx = sx.ctx, o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o1.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 600; g.gain.value = 0; o1.connect(f); o2.connect(f); f.connect(g); g.connect(sx.sfxBus || ctx.destination); o1.start(); o2.start(); this.eng = { o1, o2, f, g }; }
-    const s = Math.abs(c.speed), gearSpan = 8.5, inGear = (s % gearSpan) / gearSpan, base = 45 + inGear * 70 + Math.min(4, Math.floor(s / gearSpan)) * 8, t = sx.ctx.currentTime;
-    this.eng.o1.frequency.setTargetAtTime(base, t, 0.05); this.eng.o2.frequency.setTargetAtTime(base * 0.5, t, 0.05); this.eng.f.frequency.setTargetAtTime(400 + s * 40, t, 0.08); this.eng.g.gain.setTargetAtTime(0.05 + Math.min(0.05, s / 600), t, 0.08);
+    if (!this.eng) {
+      const ctx = sx.ctx, o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), syn = ctx.createGain(); o1.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 600; g.gain.value = 0; o1.connect(f); o2.connect(f); f.connect(syn); syn.connect(g); g.connect(sx.sfxBus || ctx.destination); o1.start(); o2.start();
+      const e = this.eng = { o1, o2, f, g, syn, src: [] };
+      /* 🔊 محرك سيارة حقيقي (Oculus Audio Pack — CC BY 4.0): لفّتين (هادي/عالي) تتمازج حسب السرعة، والمركّب يسكت لما توصل */
+      if (sx.bedBuf) Promise.all([sx.bedBuf('car_lo'), sx.bedBuf('car_hi')]).then(([lo, hi]) => {
+        if (this.eng !== e || !lo || !hi) return;
+        for (const b of [lo, hi]) { const s = ctx.createBufferSource(), gg = ctx.createGain(); s.buffer = b; s.loop = true; gg.gain.value = 0; s.connect(gg); gg.connect(g); s.start(ctx.currentTime, Math.random() * b.duration); e.src.push({ s, gg }); }
+        syn.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
+      });
+    }
+    const s = Math.abs(c.speed), gearSpan = 8.5, inGear = (s % gearSpan) / gearSpan, base = 45 + inGear * 70 + Math.min(4, Math.floor(s / gearSpan)) * 8, t = sx.ctx.currentTime, e = this.eng;
+    e.o1.frequency.setTargetAtTime(base, t, 0.05); e.o2.frequency.setTargetAtTime(base * 0.5, t, 0.05); e.f.frequency.setTargetAtTime(400 + s * 40, t, 0.08); e.g.gain.setTargetAtTime(0.05 + Math.min(0.05, s / 600), t, 0.08);
+    if (e.src.length) { /* القير: يرتفع داخل كل قير وينزل شوي مع تغييره */
+      const hiK = Math.min(1, Math.max(0, (s - 6) / 22)), rate = 0.8 + inGear * 0.45 + Math.min(4, Math.floor(s / gearSpan)) * 0.06;
+      e.src[0].s.playbackRate.setTargetAtTime(rate * 1.05, t, 0.06); e.src[1].s.playbackRate.setTargetAtTime(rate * 0.85, t, 0.06);
+      e.src[0].gg.gain.setTargetAtTime(8 * (1 - hiK) + 1, t, 0.1); e.src[1].gg.gain.setTargetAtTime(8 * hiK, t, 0.1); /* 🎚️ +٨dB: نفس علو المحرك المركّب القديم */
+    }
   }
-  stopEngine() { if (this.eng) { try { const t = this.g.sfx.ctx.currentTime; this.eng.g.gain.setTargetAtTime(0, t, 0.1); const e = this.eng; setTimeout(() => { try { e.o1.stop(); e.o2.stop(); } catch (x) {} }, 400); } catch (x) {} this.eng = null; } }
+  stopEngine() { if (this.eng) { try { const t = this.g.sfx.ctx.currentTime; this.eng.g.gain.setTargetAtTime(0, t, 0.1); const e = this.eng; setTimeout(() => { try { e.o1.stop(); e.o2.stop(); for (const x of e.src) x.s.stop(); } catch (x) {} }, 400); } catch (x) {} this.eng = null; } }
   /* -------- زحمة: تمشي على المسار وتوقف لو قدّامها شي -------- */
   traffic(c, dt, player) {
     if (!c.path) { c.speed *= Math.exp(-dt * 2); return; }

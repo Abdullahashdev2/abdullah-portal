@@ -109,6 +109,23 @@
        كل الأصوات على سلّم واحد (D ماجور) عشان تحس إنها من نفس العائلة. */
     let ctx = null, master = null, verb = null, dry = null;
     const ok = () => prefs.sound === "on";
+    /* 🔊 أصوات حقيقية (Oculus Audio Pack 01 — CC BY 4.0، assets/sfx/CREDITS.txt): ننزّلها أول ما تفتح الصفحة (بدون صوت)،
+       ونفكّها أول ضغطة. لو ما وصلت لسا: يرجع للصوت المركّب القديم عشان ما يصير سكوت */
+    const FILES = ["boot_hit", "boot_sting", "boot_bells", "whoosh", "launch_sting", "ui_ok", "ui_back", "ui_badge"], RAW = {}, BUF = {};
+    if (prefs.sound === "on") FILES.forEach((n) => { RAW[n] = fetch("assets/sfx/" + n + ".ogg").then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); });
+    let decoding = null;
+    function decodeAll() {
+      if (decoding || !ctx) return decoding; decoding = Promise.all(FILES.map((n) => (RAW[n] || (RAW[n] = fetch("assets/sfx/" + n + ".ogg").then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)))
+        .then((ab) => ab && new Promise((res) => ctx.decodeAudioData(ab.slice(0), res, () => res(null)))).then((b) => { if (b) BUF[n] = b; })));
+      return decoding;
+    }
+    /* عيّنة: صوت + صدى خفيف + فلتر اختياري (عشان نطري الضربة) */
+    function smp(n, t0, { vol = 0.7, wet = 0.2, cut = 0, rate = 1 } = {}) {
+      const b = BUF[n]; if (!b) return false; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol;
+      let out = g; s.connect(g); if (cut) { const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = cut; g.connect(lp); out = lp; }
+      out.connect(dry); if (wet) { const w = ctx.createGain(); w.gain.value = wet; out.connect(w); w.connect(verb); }
+      s.start(Math.max(t0, ctx.currentTime)); return true;
+    }
     function impulse(sec, decay) {
       const r = ctx.sampleRate, n = Math.floor(r * sec), b = ctx.createBuffer(2, n, r);
       for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
@@ -125,6 +142,7 @@
         const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 5200;
         verb = ctx.createGain(); verb.gain.value = 0.5; verb.connect(cv); cv.connect(lp); lp.connect(master);
       } catch { ctx = null; }
+      decodeAll();
     }
     /* نغمة: هجوم ناعم + ذيل طويل، وجزء منها يروح للصدى */
     function tone(f, t0, dur, { type = "sine", vol = 0.06, f2, att = 0.012, wet = 0.35, cut = 0, det = 0 } = {}) {
@@ -151,21 +169,29 @@
     const play = (fn) => { if (!ok()) return; init(); if (!ctx) return; if (ctx.state === "suspended") ctx.resume(); fn(ctx.currentTime + 0.02); };
     const D = [146.8, 220, 293.7, 370, 440, 554.4, 587.3, 659.3, 740, 880, 1108.7, 1174.7, 1480]; // نوتات D ماجور
     return {
-      init,
+      init, ready: () => Object.keys(BUF), /* 🧪 للفحص */
       move: () => play((t) => tone(1174.7, t, 0.07, { type: "triangle", vol: 0.04, wet: 0.15 })),
-      select: () => play((t) => { tone(740, t, 0.35, { type: "triangle", vol: 0.09 }); tone(1108.7, t + 0.06, 0.5, { vol: 0.07 }); }),
-      back: () => play((t) => { tone(880, t, 0.22, { vol: 0.07 }); tone(587.3, t + 0.07, 0.35, { vol: 0.07 }); }),
+      select: () => play((t) => { if (smp("ui_ok", t, { vol: 0.55, wet: 0.15 })) return; tone(740, t, 0.35, { type: "triangle", vol: 0.09 }); tone(1108.7, t + 0.06, 0.5, { vol: 0.07 }); }),
+      back: () => play((t) => { if (smp("ui_back", t, { vol: 0.5, wet: 0.15 })) return; tone(880, t, 0.22, { vol: 0.07 }); tone(587.3, t + 0.07, 0.35, { vol: 0.07 }); }),
       /* 🎬 مقدمة البوابة (٣٫٥ ث): نفَس يكبر ← ضربة مع ظهور الشعار ← كورد دافي ← لمعات فوق */
+      /* 🎬 المقدمة: نفَس يكبر ٠٫٩ث ← ضربة سينمائية ثقيلة (مع وميض الشعار) + جملة أوركسترا + لمعة أجراس */
       boot: () => play((t) => {
-        whoosh(t, 1.0, 0.16, 180, 2600);
-        tone(73.4, t, 1.2, { vol: 0.12, att: 0.9, wet: 0.1 });
-        thump(t + 0.9);
-        [D[0], D[1], D[3], D[5], D[7]].forEach((f, i) => { tone(f, t + 0.9, 3.4, { type: "triangle", vol: 0.05 - i * 0.006, att: 0.35, cut: 500, det: -6, wet: 0.5 }); tone(f, t + 0.9, 3.4, { vol: 0.03, att: 0.4, det: 7, wet: 0.5 }); });
-        [D[9], D[10], D[11], D[12], D[11]].forEach((f, i) => tone(f, t + 1.15 + i * 0.11, 1.4, { vol: 0.022, wet: 0.7 }));
+        whoosh(t, 1.0, 0.13, 180, 2600);
+        tone(73.4, t, 1.2, { vol: 0.1, att: 0.9, wet: 0.1 });
+        const hit = t + 0.9, old = () => {
+          thump(hit);
+          [D[0], D[1], D[3], D[5], D[7]].forEach((f, i) => { tone(f, hit, 3.4, { type: "triangle", vol: 0.05 - i * 0.006, att: 0.35, cut: 500, det: -6, wet: 0.5 }); tone(f, hit, 3.4, { vol: 0.03, att: 0.4, det: 7, wet: 0.5 }); });
+        };
+        let done = false; const real = () => { if (done) return; done = true; if (!BUF.boot_hit || !BUF.boot_sting) return old();
+          smp("whoosh", hit - 0.2, { vol: 0.5, wet: 0.3 }); smp("boot_hit", hit, { vol: 0.95, wet: 0.15, cut: 3800 }); thump(hit, 0.2);
+          smp("boot_sting", hit + 0.05, { vol: 0.62, wet: 0.3 }); smp("boot_bells", hit + 0.35, { vol: 0.22, wet: 0.5 }); };
+        (decoding || Promise.resolve()).then(real);
+        setTimeout(() => real(), 820); /* لو الفك تأخر: نشغّل اللي جاهز بوقته */
       }),
-      badge: () => play((t) => { [D[6], D[8], D[9], D[11]].forEach((f, i) => tone(f, t + i * 0.07, 0.7, { type: "triangle", vol: 0.08, wet: 0.5 })); }),
+      badge: () => play((t) => { if (smp("ui_badge", t, { vol: 0.5, wet: 0.3 })) return; [D[6], D[8], D[9], D[11]].forEach((f, i) => tone(f, t + i * 0.07, 0.7, { type: "triangle", vol: 0.08, wet: 0.5 })); }),
       /* 🚀 تشغيل لعبة: وووش ناعم يصعد ← ضربة لما يطلع الاسم ← نغمتين */
       launch: () => play((t) => {
+        if (BUF.launch_sting) { whoosh(t, 0.6, 0.12, 220, 3200); smp("whoosh", t + 0.32, { vol: 0.6, wet: 0.3 }); smp("boot_hit", t + 0.5, { vol: 0.5, wet: 0.1, cut: 2400, rate: 1.15 }); smp("launch_sting", t + 0.5, { vol: 0.6, wet: 0.3 }); return; }
         whoosh(t, 0.75, 0.2, 220, 3200);
         thump(t + 0.5, 0.26);
         tone(D[2], t + 0.5, 1.6, { type: "triangle", vol: 0.05, att: 0.03, cut: 700 }); tone(D[4], t + 0.5, 1.6, { vol: 0.04, att: 0.03 });
