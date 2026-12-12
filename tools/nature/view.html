@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>tree view</title>
+<style>html,body{margin:0;height:100%;background:#9cc4ea}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../../apps/saeq-albatal/lib/three.module.min.js","gltf":"../../apps/saeq-albatal/lib/loaders/GLTFLoader.js"}}</script>
+</head><body>
+<script type="module">
+// Dev viewer for tools/nature output: ?f=jacaranda&d=18&h=6&a=0.6
+import * as THREE from 'three';
+import { GLTFLoader } from 'gltf';
+import { MeshoptDecoder } from '../../apps/saeq-albatal/lib/libs/meshopt_decoder.module.js';
+const q = new URLSearchParams(location.search);
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.setPixelRatio(devicePixelRatio); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true;
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x9cc4ea); sc.fog = new THREE.FogExp2(0xb8d0e8, 0.006);
+sc.add(new THREE.HemisphereLight(0xcfe4ff, 0x5b6c3d, 1.3));
+const sun = new THREE.DirectionalLight(0xffeccc, 2.6); sun.position.set(12, 18, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 14, bottom: -4 }); sc.add(sun);
+const g = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: 0x5f8a3a })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; sc.add(g);
+const cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 500);
+const d = +(q.get('d') || 16), h = +(q.get('h') || 4), a = +(q.get('a') || 0.6), ty = +(q.get('ty') || 4.5);
+cam.position.set(Math.sin(a) * d, h, Math.cos(a) * d); cam.lookAt(0, ty, 0);
+const gl = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('../../apps/ninja-worlds/models/nature/' + (q.get('f') || 'jacaranda') + '.glb');
+gl.scene.traverse((o) => { if (!o.isMesh) return; const m = o.material; const leaf = /leaves/.test(m.name);
+  o.material = new THREE.MeshLambertMaterial({ map: m.map, vertexColors: leaf, side: leaf ? THREE.DoubleSide : THREE.FrontSide, alphaTest: leaf ? 0.35 : 0 }); o.castShadow = o.receiveShadow = true; });
+sc.add(gl.scene); window.__tris = 0; gl.scene.traverse((o) => { if (o.isMesh) window.__tris += o.geometry.index.count / 3; });
+r.render(sc, cam); window.__ready = { draws: r.info.render.calls, tris: r.info.render.triangles };
+</script></body></html>

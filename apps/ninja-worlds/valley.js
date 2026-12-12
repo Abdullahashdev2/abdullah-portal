@@ -10,6 +10,7 @@ import { addContestants } from './contestants.js';
 import { addDayNight } from './daynight.js';
 import { addVolcano } from './volcano.js';
 import { addValleyGfx } from './valley-gfx.js';
+import { addRealTrees } from './real-trees.js';
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 
@@ -191,6 +192,8 @@ export function w13(K, L, S) {
     trunkI.instanceMatrix.needsUpdate = true; for (const im of leafI) im.instanceMatrix.needsUpdate = true; return n; };
   for (const t of trees) L.boxes.push(box(t.x, t.y, t.z, 0.35 * t.s, 4.5 * t.s));
   L.groundAO(trees.map((t) => ({ x: t.x, z: t.z, r: 4.2 * t.s, k: 0.3 })));
+  /* 🌳 الشجر القريب منك = شجرة حقيقية (Poly Haven CC0)، والبعيد يبقى الخفيف */
+  addRealTrees(L, { trees, byK, trunkI, leafI, max: lite ? 0 : 14, near: 4 });
 
   /* 🪨 صخور (الكبيرة تصد) */
   const rocks = []; for (let i = 0; i < (lite ? 500 : 900) && rocks.length < (lite ? 160 : 280); i++) { const x = (R() - 0.5) * 540, z = (R() - 0.5) * 540; if (!okSpot(x, z, -8)) continue; rocks.push({ x, z, y: heightAt(x, z), s: 0.4 + Math.pow(R(), 3) * 3.2, r: R() * 6.28 }); }

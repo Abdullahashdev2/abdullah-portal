@@ -1,0 +1,5 @@
+Jacaranda Tree — Poly Haven (https://polyhaven.com/a/jacaranda_tree), by Rico Cilliers (guidance: Rob Tuytel)
+License: Creative Commons Zero (CC0 1.0) — https://creativecommons.org/publicdomain/zero/1.0/
+Reduced for phones by tools/nature/build-tree.mjs: ~3.8M triangles → ~27k (near) + ~6.5k (far) LODs,
+fewer frond cards refitted as bent strips, webp textures, meshopt compression.
+Used for the real trees near the player in «وادي الأزهار».

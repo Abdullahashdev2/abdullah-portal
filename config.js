@@ -60,6 +60,15 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "realtree-140",
+      date: "2026-12-12",
+      title: "🌳 أول شجر حقيقي بوادي الأزهار",
+      items: [
+        "🌳 الشجر القريب منك صار شجرة حقيقية مصوّرة من الطبيعة، وأوراقها ترفرف مع الريح",
+        "🪶 خفّفناها من ٣٫٨ مليون مثلث إلى ٢٧ ألف، عشان تمشي على الجوال",
+      ],
+    },
+    {
       id: "valley-139",
       date: "2026-12-12",
       title: "🎨 وادي الأزهار صار أحلى + 🌿 وضع الاستكشاف",
@@ -1532,7 +1541,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "13.9",
+      version: "14.0",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
