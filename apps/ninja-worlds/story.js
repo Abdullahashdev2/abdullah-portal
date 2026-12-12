@@ -35,9 +35,9 @@ body.st-film>:not(#gl):not(#story):not(#uw):not(#fade):not(#loader){display:none
 .st-go{justify-content:space-between;margin-top:12px}.st-tts{font-size:14px;color:#cbd5e1;display:flex;align-items:center;gap:6px}
 .st-btn{border:0;border-radius:999px;padding:12px 26px;font:inherit;font-size:18px;font-weight:900;color:#1a1200;background:linear-gradient(180deg,#ffe08a,#f59e0b);box-shadow:0 8px 30px rgba(245,158,11,.45);cursor:pointer}
 .st-msg{margin:6px 0 0;color:#fca5a5;font-size:14px;min-height:1em}
-#stCard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;background:radial-gradient(ellipse at center,#1c1530 0%,#07060d 75%);opacity:0;transition:opacity .45s;pointer-events:none}
-#stCard.on{opacity:1}#stCard .ic{font-size:64px;line-height:1}#stCard .n{color:#fcd34d;font-size:14px;letter-spacing:.5px}#stCard .t{font-size:30px;font-weight:900}
-#stCard .q{max-width:min(720px,88vw);color:#e2e8f0;font-size:18px;line-height:1.8}
+#stCard{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .3s;pointer-events:none}#stCard.on{opacity:1}
+#stChap{position:absolute;top:66px;inset-inline:0;margin:auto;width:fit-content;max-width:86vw;display:flex;align-items:center;gap:8px;padding:5px 16px 5px 12px;border-radius:999px;background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(253,224,138,.35);font-size:15px;white-space:nowrap;opacity:0;transform:translateY(-8px);transition:opacity .5s,transform .5s;pointer-events:none}
+#stChap.on{opacity:1;transform:none}#stChap .n{color:#fcd34d;font-weight:900}#stChap .ic{font-size:19px;line-height:1}#stChap .t{font-weight:800}#stChap i{width:1px;height:14px;background:rgba(255,255,255,.3)}
 #stSub{position:absolute;inset-inline:0;bottom:22px;margin:auto;width:fit-content;max-width:min(860px,88vw);padding:10px 18px;border-radius:16px;background:rgba(0,0,0,.55);font-size:21px;line-height:1.7;text-align:center;text-shadow:0 2px 6px rgba(0,0,0,.6);opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s}
 #stSub.on{opacity:1;transform:none}#stSub b{color:#fde68a}
 #stTop{position:absolute;top:12px;inset-inline:12px;display:flex;align-items:center;gap:10px;opacity:0;transition:opacity .3s}#stTop.on{opacity:1}
@@ -48,7 +48,7 @@ body.st-film>:not(#gl):not(#story):not(#uw):not(#fade):not(#loader){display:none
 .st-box{text-align:center;padding:20px 24px;border-radius:22px;background:rgba(12,14,28,.82);border:1px solid rgba(255,255,255,.14);pointer-events:auto}
 .st-box h2{margin:0 0 6px;font-size:28px}.st-box p{margin:0 0 14px;color:#cbd5e1}
 .st-box .st-row{justify-content:center}
-@media (max-height:520px){.st-panel{padding:10px 14px;top:12px;transform:none}.st-head b{font-size:18px}.st-hint{margin:2px 0 6px;font-size:13px}#stText{min-height:70px;font-size:15px;line-height:1.55}.st-prev{margin:4px 0;font-size:13px}.st-row{margin:5px 0}.st-btn{padding:9px 20px;font-size:16px}#stSub{font-size:16px;bottom:10px;padding:6px 14px}#stCard .ic{font-size:44px}#stCard .t{font-size:22px}#stCard .q{font-size:15px}.st-rb{width:36px;height:36px;font-size:15px}}
+@media (max-height:520px){.st-panel{padding:10px 14px;top:12px;transform:none}.st-head b{font-size:18px}.st-hint{margin:2px 0 6px;font-size:13px}#stText{min-height:70px;font-size:15px;line-height:1.55}.st-prev{margin:4px 0;font-size:13px}.st-row{margin:5px 0}.st-btn{padding:9px 20px;font-size:16px}#stSub{font-size:16px;bottom:10px;padding:6px 14px}#stChap{top:58px;font-size:14px}.st-rb{width:36px;height:36px;font-size:15px}}
 `;
 
 export function initStory(A) {
@@ -77,7 +77,8 @@ export function initStory(A) {
     <div class="st-row st-go"><label class="st-tts"><input type="checkbox" id="stTts"> 🗣️ <span id="stTtsL">اقرأها بصوت</span></label><button id="stPlay" class="st-btn" type="button">▶️ شغّل قصتي</button></div>
     <p id="stMsg" class="st-msg" role="status"></p>
   </div>
-  <div id="stCard" aria-live="polite"><div class="n"></div><div class="ic"></div><div class="t"></div><div class="q"></div></div>
+  <div id="stCard"></div>
+  <div id="stChap" aria-live="polite"><span class="n"></span><i></i><span class="ic"></span><span class="t"></span></div>
   <div id="stTop"><button class="st-rb" id="stPauseB" type="button" aria-label="إيقاف">⏸️</button><button class="st-rb" id="stStop" type="button" aria-label="رجوع للكتابة">✕</button><div id="stDots"></div></div>
   <div id="stSub" aria-live="polite"></div>
   <div id="stHold"><div class="st-box"><h2>⏸️ موقّف</h2><div class="st-row"><button class="st-btn" id="stResume" type="button">▶️ كمّل</button><button class="st-chip" id="stStop2" type="button">✏️ رجوع للكتابة</button></div></div></div>
@@ -107,7 +108,9 @@ export function initStory(A) {
   const sub = (text, words) => { const el = q('#stSub'); if (!text) return; let h = esc(text); for (const w of [...new Set(words || [])].sort((a, b) => b.length - a.length)) h = h.replace(new RegExp(reEsc(esc(w)), 'g'), '<b>$&</b>'); el.innerHTML = h; el.classList.add('on'); };
   const subOff = () => q('#stSub').classList.remove('on');
   const dots = () => { q('#stDots').innerHTML = film.scenes.map((s, i) => `<span class="${i === film.si ? 'on' : i < film.si ? 'done' : ''}" title="${esc(s.label)}">${s.ico}</span>`).join(''); };
-  const card = (s, i) => { const c = q('#stCard'); c.querySelector('.n').textContent = i === 0 ? '📖 قصتي — المشهد ١' : 'المشهد ' + (i + 1).toLocaleString('ar-EG'); c.querySelector('.ic').textContent = s.ico; c.querySelector('.t').textContent = s.label; const f = s.beats.find((b) => b.text); c.querySelector('.q').textContent = f ? '«' + f.text + '»' : ''; c.classList.add('on'); };
+  /* 🎬 بين المشاهد: غمضة سودا قصيرة (تغطي تحميل العالم) وبعدها اسم المشهد صغير فوق والفيلم شغّال — ما فيه صفحة توقف القصة */
+  const card = () => q('#stCard').classList.add('on');
+  const chap = (s, i) => { const c = q('#stChap'); c.querySelector('.n').textContent = (i + 1).toLocaleString('ar-EG'); c.querySelector('.ic').textContent = s.ico; c.querySelector('.t').textContent = s.label; c.classList.add('on'); film.chapT = 2.8; };
   const free = () => { const p = P(); if (!p) return; p.emote = null; p.lookUp = false; G.demo = null; };
 
   function play(text) {
@@ -121,7 +124,7 @@ export function initStory(A) {
   function nextScene() {
     free(); subOff(); hush();
     film.si++; if (film.si >= film.scenes.length) return theEnd();
-    const s = film.scenes[film.si]; Object.assign(film, { phase: 'card', ct: 0, loaded: false, bi: -1, bt: 0 }); card(s, film.si); dots();
+    const s = film.scenes[film.si]; Object.assign(film, { phase: 'card', ct: 0, loaded: false, bi: -1, bt: 0 }); card(); dots();
   }
   const STILL = { look: 1, sky: 1, dance: 1, cheer: 1, scared: 1 };
   const DIM = { w7: { tod: 'day', wx: 'cloudy' } }; /* 🚢 سفينة العاصفة ليلية ومظلمة: بالقصة نهار غائم إلا لو الطفل كتب «بالليل/مطر» */
@@ -139,11 +142,11 @@ export function initStory(A) {
     p.hp = p.maxHp; p.inv = 2; A.cam.yaw = p.yaw; rig.cut = true; film.heading = p.yaw;
   }
   function theEnd() {
-    film.phase = 'end'; subOff(); free(); const p = P(); if (p) p.emote = 'dance'; rig.mode = 'orbit';
+    film.phase = 'end'; subOff(); free(); q('#stChap').classList.remove('on'); const p = P(); if (p) p.emote = 'dance'; rig.mode = 'orbit';
     q('#stEnd').classList.add('on'); q('#stDots').querySelectorAll('span').forEach((x) => (x.className = 'done'));
   }
   function stop() { /* ✕ رجوع للكتابة: العالم يبقى وراك والكاميرا تلف حول البطل */
-    film = null; free(); subOff(); hush(); A.setPaused(false); q('#stHold').classList.remove('on'); q('#stEnd').classList.remove('on'); q('#stTop').classList.remove('on'); q('#stCard').classList.remove('on');
+    film = null; free(); subOff(); hush(); A.setPaused(false); q('#stHold').classList.remove('on'); q('#stEnd').classList.remove('on'); q('#stTop').classList.remove('on'); q('#stCard').classList.remove('on'); q('#stChap').classList.remove('on');
     q('#stEdit').style.display = ''; rig.mode = 'orbit'; showPrev();
   }
   function playHere() { /* 🎮 تكمل لعب عادي بنفس العالم */
@@ -242,11 +245,12 @@ export function initStory(A) {
     if (!film) return;
     if (film.phase === 'card') {
       film.ct += dt;
-      if (!film.loaded && film.ct > 0.45) { film.loaded = true; loadScene(film.scenes[film.si]); }
-      if (film.ct > 1.9) { q('#stCard').classList.remove('on'); film.phase = 'beats'; film.bi = -1; nextBeat(); }
+      if (!film.loaded && film.ct > 0.32) { film.loaded = true; loadScene(film.scenes[film.si]); return; } /* الشاشة سودا خلاص: نحمّل العالم */
+      if (film.loaded && film.ct > 0.42) { q('#stCard').classList.remove('on'); film.phase = 'beats'; film.bi = -1; chap(film.scenes[film.si], film.si); nextBeat(); }
       return;
     }
     if (film.phase !== 'beats') return;
+    if (film.chapT > 0) { film.chapT -= dt; if (film.chapT <= 0) q('#stChap').classList.remove('on'); }
     const s = film.scenes[film.si], b = s.beats[film.bi]; film.bt += dt;
     during(b, film.bt, dt);
     const d = film.dur; if (film.bt >= d && !(speaking && film.bt < d + 8)) nextBeat();

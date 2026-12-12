@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "story-136",
+      date: "2026-12-12",
+      app: "ninja-worlds",
+      title: "🎬 قصتك تمشي بدون انقطاع",
+      items: [
+        "🎞️ بين المشاهد قطع سريع مثل الأفلام بدل الصفحة السودا",
+        "🏷️ اسم المشهد يطلع صغير فوق والفيلم شغّال",
+      ],
+    },
+    {
       id: "story-135",
       date: "2026-12-11",
       app: "ninja-worlds",
@@ -1492,7 +1502,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "13.5",
+      version: "13.6",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
