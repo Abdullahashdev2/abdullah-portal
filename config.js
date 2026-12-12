@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "trailer-138",
+      date: "2026-12-12",
+      title: "🎻 موسيقى الإعلان بأوركسترا حقيقية",
+      items: [
+        "🎬 الإعلانات الأربعة صارت بعزف أوركسترا حقيقية: كمان وتشيلو وأبواق وتيمباني وغونغ",
+        "💥 كل ضربة موسيقية تنزل على القصّة بالضبط",
+        "⚔️ ملحمي للنينجا، وسريع لرحّال، ومرح لرسمات علي والذاكرة",
+      ],
+    },
+    {
       id: "sound-137",
       date: "2026-12-12",
       title: "🔊 أصوات احترافية جديدة",
@@ -1489,7 +1499,7 @@ window.PORTAL = {
   apps: [
     {
       id: "ali-draws",
-      trailer: "assets/trailers/ali-draws.mp4?v=130", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
+      trailer: "assets/trailers/ali-draws.mp4?v=138", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
       cast: { menu: true },
       name: "رسمات علي",
       description: "رسمات علي تطلع من الورقة وتصير شخصيات حيّة ثلاثية الأبعاد ✏️✨",
@@ -1504,7 +1514,7 @@ window.PORTAL = {
     },
     {
       id: "ninja-worlds",
-      trailer: "assets/trailers/ninja-worlds.mp4?v=130", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
+      trailer: "assets/trailers/ninja-worlds.mp4?v=138", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
       name: "عالم العوالم",
       description: "عوالم كثيرة بلعبة وحدة: النينجا البطل، سفينة العاصفة وجانبها المظلم، ميدان الساموراي… والطقس بيدك 🌌",
       icon: "🌌",
@@ -1512,7 +1522,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "13.7",
+      version: "13.8",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
@@ -1521,7 +1531,7 @@ window.PORTAL = {
     },
     {
       id: "saeq-albatal",
-      trailer: "assets/trailers/saeq-albatal.mp4?v=130", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
+      trailer: "assets/trailers/saeq-albatal.mp4?v=138", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
       // 📺 يد التحكم من الجوال: العصا = الأسهم (يمين/يسار تغيير المسار)
       cast: { stick: "arrows", buttons: [{ id: "brake", label: "🛑 فرامل", key: "ArrowDown" }, { id: "horn", label: "📯 بوري", key: "h" }] },
       name: "رحّال",
@@ -1544,7 +1554,7 @@ window.PORTAL = {
     },
     {
       id: "memory-game",
-      trailer: "assets/trailers/memory-game.mp4?v=130", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
+      trailer: "assets/trailers/memory-game.mp4?v=138", // 🎬 فيديو تعريفي ١٥ ثانية (tools/trailer/make.js)
       cast: { menu: true }, // 📺 بالجوال: العصا تتنقّل بين البطاقات و«اختيار» يقلبها
       name: "لعبة الذاكرة",
       description: "اقلب البطاقات وطابق الأزواج — تقوّي الذاكرة وممتعة للصغار والكبار",

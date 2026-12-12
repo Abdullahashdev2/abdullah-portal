@@ -379,7 +379,7 @@
   const hostVid = (host) => host && host.querySelector("video.trailer:not([data-old])");
   function trEnv(a) {
     if (a.trailer in TRS.env) return; TRS.env[a.trailer] = null;
-    fetch(a.trailer.replace(/\.mp4(\?.*)?$/, ".env.json")).then((r) => (r.ok ? r.json() : null)).then((e) => { TRS.env[a.trailer] = Array.isArray(e) ? e : null; }).catch(() => {});
+    fetch(a.trailer.replace(/\.mp4(\?.*)?$/, ".env.json$1")).then((r) => (r.ok ? r.json() : null)).then((e) => { TRS.env[a.trailer] = Array.isArray(e) ? e : null; }).catch(() => {});
   }
   function paintSnd() {
     for (const [btn, host] of [["#heroSnd", "#heroArt"], ["#dSnd", ".detail-banner"]]) {

@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /* 🔊 موسيقى الفيديو التعريفي: تتألّف لكل لعبة وتنضبط على القصّات بالضبط
    node tools/trailer/sound.js ninja-worlds   (أو: all)
+   🎻 من 13.8: تعزفها أوركسترا حقيقية مسجّلة (VSCO 2 CE، CC0) عبر orchestra.py
+      git clone --filter=blob:none https://github.com/sgossner/VSCO-2-CE  ثم  VSCO_DIR=... (الافتراضي /home/user/sgossner/vsco-2-ce)
+      --synth = التأليف القديم بالمتصفح (أصوات إلكترونية) لو المكتبة مو موجودة
    - تحسب وقت كل قصّة من نفس أطوال اللقطات اللي يستعملها make.js (البطاقة + اللقطات + الخاتمة − التداخل)
    - تأليف بالمتصفح (OfflineAudioContext) بدون ملفات صوت خارجية: طبول، باص، كوردات، أربيجيو، «ووش» قبل كل قصّة و«ضربة» عليها
    - كل لقطة تبدأ «مازورة» جديدة، فالضربة دايماً على أول نبضة
    - ffmpeg يدمج الصوت بالفيديو (الصورة ما تتغيّر) */
 const fs = require('fs'), path = require('path'), os = require('os');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../..'), X = 0.35;
 
@@ -107,27 +110,50 @@ async function compose({ cuts, total, M }) {
   return { wav: btoa(bin), env: out2 };
 }
 
+/* 🎻 أوركسترا حقيقية: orchestra.py يكتب WAV، وهنا نطلع منه نبض البوابة
+   (نفس معادلة compose بس أُس 3: الأوركسترا أكثف من الإلكتروني، فالنبض يطلع مع الضربات بس) */
+const VSCO = process.env.VSCO_DIR || '/home/user/sgossner/vsco-2-ce';
+function orchestra({ cuts, total, style, wav }) {
+  if (!fs.existsSync(path.join(VSCO, 'Strings'))) throw new Error('مكتبة الأوركسترا مو موجودة: ' + VSCO + ' (شوف أول الملف، أو استعمل --synth)');
+  execFileSync('python3', [path.join(__dirname, 'orchestra.py'), '--vsco', VSCO, '--style', style, '--cuts', cuts.map((c) => c.toFixed(3)).join(','), '--total', total.toFixed(3), '--out', wav], { stdio: ['ignore', 'ignore', 'inherit'] });
+  const b = fs.readFileSync(wav), n = (b.length - 44) >> 2, SR = 44100, hop = Math.round(SR / 30), rms = []; let mx = 0;
+  for (let i = 0; i < n; i += hop) { let s = 0; for (let j = i; j < Math.min(n, i + hop); j++) { const L = b.readInt16LE(44 + j * 4) / 32768, R = b.readInt16LE(46 + j * 4) / 32768; s += L * L + R * R; } const r = Math.sqrt(s / (2 * hop)); rms.push(r); mx = Math.max(mx, r); }
+  return rms.map((r, i) => { const prev = i ? rms[i - 1] : 0; return Math.round(Math.min(1, Math.pow(r / mx, 3) + Math.max(0, r - prev) / mx * 2) * 100) / 100; });
+}
+
 async function soundFor(id, browser) {
   const S = require(path.join(__dirname, id + '.js')), T = timeline(S);
   const M = { ...STYLES[(S.music && S.music.style) || DEFAULT[id] || 'epic'], ...(S.music || {}) };
   const mp4 = path.join(ROOT, 'assets/trailers', id + '.mp4'); if (!fs.existsSync(mp4)) throw new Error('ما فيه فيديو: ' + mp4);
   const vdur = +execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', mp4]).toString().trim();
   if (Math.abs(vdur - T.total) > 0.15) console.warn(`   ⚠️ طول الفيديو ${vdur.toFixed(2)} ≠ المحسوب ${T.total.toFixed(2)} — القصّات ممكن تتزحلق`);
-  const p = await browser.newPage();
-  const { wav: b64, env } = await p.evaluate(compose, { cuts: T.cuts, total: vdur || T.total, M }); await p.close();
-  fs.writeFileSync(mp4.replace(/\.mp4$/, '.env.json'), JSON.stringify(env));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'snd-')), wav = path.join(tmp, 'm.wav'), outp = path.join(tmp, 'o.mp4');
-  fs.writeFileSync(wav, Buffer.from(b64, 'base64'));
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, '-i', wav, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '44100', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', outp]);
+  const style = (S.music && S.music.style) || DEFAULT[id] || 'epic';
+  let env;
+  if (browser) {
+    const p = await browser.newPage();
+    const r = await p.evaluate(compose, { cuts: T.cuts, total: vdur || T.total, M }); await p.close();
+    fs.writeFileSync(wav, Buffer.from(r.wav, 'base64')); env = r.env;
+  } else env = orchestra({ cuts: T.cuts, total: vdur || T.total, style, wav });
+  fs.writeFileSync(mp4.replace(/\.mp4$/, '.env.json'), JSON.stringify(env));
+  /* مستوى الصوت: قياس أول ثم تعديل خطّي (ما يضغط الضربات زي loudnorm العادي) */
+  const LN = 'loudnorm=I=-16:TP=-1.5:LRA=11';
+  let af = LN;
+  try {
+    const out = spawnSync('ffmpeg', ['-hide_banner', '-i', wav, '-af', LN + ':print_format=json', '-f', 'null', '-']).stderr.toString();
+    const j = JSON.parse(out.slice(out.lastIndexOf('{'), out.lastIndexOf('}') + 1));
+    af = `${LN}:measured_I=${j.input_i}:measured_TP=${j.input_tp}:measured_LRA=${j.input_lra}:measured_thresh=${j.input_thresh}:offset=${j.target_offset}:linear=true`;
+  } catch (e) { console.warn('   ⚠️ قياس المستوى ما نجح، loudnorm العادي'); }
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', mp4, '-i', wav, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', af, '-ar', '44100', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', outp]);
   fs.copyFileSync(outp, mp4); fs.rmSync(tmp, { recursive: true, force: true });
-  console.log(`🔊 ${id}: ${T.cuts.length} قصّة، ${M.bpm} نبضة/دقيقة → ${(fs.statSync(mp4).size / 1048576).toFixed(2)} MB`);
+  console.log(`🔊 ${id}: ${T.cuts.length} قصّة، ${browser ? M.bpm + ' نبضة/دقيقة (إلكتروني)' : 'أوركسترا ' + style} → ${(fs.statSync(mp4).size / 1048576).toFixed(2)} MB`);
 }
 
 module.exports = { soundFor, timeline };
 if (require.main === module) (async () => {
   let ids = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   if (!ids.length || ids[0] === 'all') ids = fs.readdirSync(__dirname).filter((f) => f.endsWith('.js') && !['make.js', 'sound.js'].includes(f)).map((f) => f.slice(0, -3));
-  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const browser = process.argv.includes('--synth') ? await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }) : null;
   for (const id of ids) await soundFor(id, browser);
-  await browser.close();
+  if (browser) await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
