@@ -11,6 +11,7 @@ import { addDayNight } from './daynight.js';
 import { addVolcano } from './volcano.js';
 import { addValleyGfx } from './valley-gfx.js';
 import { addRealTrees } from './real-trees.js';
+import { addRealRocks } from './real-rocks.js';
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 
@@ -193,12 +194,14 @@ export function w13(K, L, S) {
   for (const t of trees) L.boxes.push(box(t.x, t.y, t.z, 0.35 * t.s, 4.5 * t.s));
   L.groundAO(trees.map((t) => ({ x: t.x, z: t.z, r: 4.2 * t.s, k: 0.3 })));
   /* 🌳 الشجر القريب منك = شجرة حقيقية (Poly Haven CC0): صنوبر، وجاكرندا خضراء ومزهرة. والبعيد يبقى الخفيف */
-  L.treeList = trees; addRealTrees(L, { trees, byK, trunkI, leafI, max: lite ? 0 : 18, near: 4 });
+  /* 📱 الجوال (lite) ياخذ ميزانية أصغر، وتنقص لحالها لو ثقل */
+  L.treeList = trees; addRealTrees(L, { trees, byK, trunkI, leafI, max: lite ? 10 : 18, near: lite ? 2 : 4, start: lite ? 8 : 18, min: lite ? 4 : 6, petals: lite ? 90 : 160 });
 
   /* 🪨 صخور (الكبيرة تصد) */
   const rocks = []; for (let i = 0; i < (lite ? 500 : 900) && rocks.length < (lite ? 160 : 280); i++) { const x = (R() - 0.5) * 540, z = (R() - 0.5) * 540; if (!okSpot(x, z, -8)) continue; rocks.push({ x, z, y: heightAt(x, z), s: 0.4 + Math.pow(R(), 3) * 3.2, r: R() * 6.28 }); }
   const rockG = new THREE.DodecahedronGeometry(1, 0); rockG.scale(1.2, 0.75, 1);
-  inst(rockG, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), rocks, (t, p, s) => { p.set(t.x, t.y + t.s * 0.25, t.z); s.setScalar(t.s); }, (t) => new THREE.Color().setHSL(0.08, 0.06, 0.42 + hash(t.x, t.z) * 0.15));
+  const rockI = inst(rockG, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), rocks, (t, p, s) => { p.set(t.x, t.y + t.s * 0.25, t.z); s.setScalar(t.s); }, (t) => new THREE.Color().setHSL(0.08, 0.06, 0.42 + hash(t.x, t.z) * 0.15));
+  addRealRocks(L, { rocks, rockI, max: lite ? 24 : 50 }); /* 🪨 الصخور القريبة = صخور حقيقية بطحلب (Poly Haven CC0) */
   for (const t of rocks) if (t.s > 1.2) L.boxes.push(box(t.x, t.y, t.z, t.s * 0.9, t.s * 0.9));
   L.groundAO(rocks.filter((t) => t.s > 0.8).map((t) => ({ x: t.x, z: t.z, r: t.s * 2.2, k: 0.25 })));
 

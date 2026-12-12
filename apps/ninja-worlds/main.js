@@ -344,7 +344,7 @@ function loadWorld(id, from) {
   if (level) level.dispose(); enemies.clear(); G.crowd.clear(); $('#battleHud').classList.remove('on'); if (cars) cars.clear(); if (player) player.driving = null; sparks.clear(); dust.clear(); motes.clear();
   if (npc) { npc.root.removeFromParent(); npc = null; }
   level = new Level(scene); worldId = id; if (camera.far !== (LITE ? 260 : 6000)) { camera.far = LITE ? 260 : 6000; camera.updateProjectionMatrix(); } /* مدى السفينة القصير ما ينتقل لغيرها */ SAVE._from = from; SAVE._lite = LITE || LOW; $('#timer').classList.remove('on');
-  level.player = player; level.say = (t) => say(t); level.guide = (g) => guide(g); level.sfx = (n) => sfx[n] && sfx[n](); level.tone = (f, d = 0.5, w = 0, v = 0.18) => sfx.tone(f, f * 0.995, d, 'sine', v, w); level.sweep = (f0, f1, d, v = 0.15) => sfx.tone(f0, f1, d, 'sine', v); level.go = (to) => { if (!loading) goWorld(to, worldId); }; level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {}; level.snd = sfx; level.setCP = (x, y, z, yaw = 0) => { checkpoint = { pos: new V(x, y, z), yaw }; }; level.setSat = (s) => { GRADE = { ...GRADE, sat: s }; SAT_NOW = s; applySat(); }; SAT_NOW = null; applySat();
+  level.player = player; level.snap = (cb) => { const old = renderer.getPixelRatio(), pr = Math.max(old, Math.min(devicePixelRatio, 2, Math.sqrt(4.2e6 / (innerWidth * innerHeight)))); if (pr > old + 0.01) { renderer.setPixelRatio(pr); resize(); } try { renderFrame(); cb(renderer.domElement); } finally { if (pr > old + 0.01) { renderer.setPixelRatio(old); resize(); } } }; /* 📷 وضع التصوير: نرسم إطار بدقة أعلى ونلقطه فوراً، ونرجّع الدقة */ level.cam = cam; level.say = (t) => say(t); level.guide = (g) => guide(g); level.sfx = (n) => sfx[n] && sfx[n](); level.tone = (f, d = 0.5, w = 0, v = 0.18) => sfx.tone(f, f * 0.995, d, 'sine', v, w); level.sweep = (f0, f1, d, v = 0.15) => sfx.tone(f0, f1, d, 'sine', v); level.go = (to) => { if (!loading) goWorld(to, worldId); }; level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {}; level.snd = sfx; level.setCP = (x, y, z, yaw = 0) => { checkpoint = { pos: new V(x, y, z), yaw }; }; level.setSat = (s) => { GRADE = { ...GRADE, sat: s }; SAT_NOW = s; applySat(); }; SAT_NOW = null; applySat();
   const K = makeKit(level); level.starsOf = (to) => starIcons(SAVE, to); level.hits = 0; level.onStar = (k) => giveStar(id, k); cfg = level.cfg = WORLDS[id](K, level, SAVE);
   // السفينة أثقل عالم: على الجوال نبدأ فيها بجودة «متوسطة» (بدون bloom وMSAA) والتلقائي يرفعها لو الجوال قدر
   sfx.ear = camera; sfx.surface = SURF[cfg.id] || 'conc'; sfx.room = ROOM[cfg.id] || 0; if (sfx.ctx) { sfx.amb(ambFor()); }
@@ -1161,7 +1161,7 @@ function updateCamera(dt) {
   ray.set(cam.target, new V(0, 1, 0)); ray.far = 3.2; const roof = ray.intersectObjects(level.camMeshes, false).length > 0;
   const restP = roof ? 0.1 : 0.32; cam.roof = roof;
   if (tNow - cam.lastManual > 2 || roof) cam.pitch += (restP - cam.pitch) * Math.min(1, dt * (roof ? 2.5 : 0.8));
-  cam.want = player.driving ? (innerWidth < innerHeight ? 11 : 9.5) : innerWidth < innerHeight ? 7.6 : 6.4; if (!player.driving) cam.want *= VIS.cam; if (cam.hugK) cam.want += (((player.hug && player.hug.peek > 0.3) ? 2.6 : 4.2) - cam.want) * cam.hugK;
+  cam.want = player.driving ? (innerWidth < innerHeight ? 11 : 9.5) : innerWidth < innerHeight ? 7.6 : 6.4; if (!player.driving) cam.want *= VIS.cam; if (cam.zoom) cam.want *= cam.zoom; if (cam.hugK) cam.want += (((player.hug && player.hug.peek > 0.3) ? 2.6 : 4.2) - cam.want) * cam.hugK;
   const dir = new V(-Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), -Math.cos(cam.yaw) * Math.cos(cam.pitch));
   // 📷 ٣ أشعة (وسط + يمين + يسار) عشان الكاميرا ما تدخل في زوايا الجدران والصناديق
   let want = cam.want; const side = new V(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)).multiplyScalar(0.32);
@@ -1542,6 +1542,7 @@ function frame(now) {
   scarf.mesh.visible = !(skin && skin.active) && !hero.spy;
   if (stealth.aiming || player.inLocker) { hero.root.visible = false; scarf.mesh.visible = false; trail.mesh.visible = false; }
   if (player.driving) { hero.root.visible = false; scarf.mesh.visible = false; trail.mesh.visible = false; }
+  if (cam.noHero) { hero.root.visible = false; scarf.mesh.visible = false; trail.mesh.visible = false; } /* 📷 صورة بدون البطل */
   hero.root.updateMatrixWorld(true);
   const r = new V(-Math.cos(player.yaw), 0, Math.sin(player.yaw));
   scarf.update(Math.min(dt, 1 / 30), hero.scarfAnchor.getWorldPosition(tmpA), r, player.vel, tNow);
@@ -1549,7 +1550,7 @@ function frame(now) {
   sparks.update(dt); dust.update(dt); motes.update(dt);
   updateCamera(dt); applySwell(dt);
   if (remote.on && (tvSendT -= dt) <= 0) { tvSendT = 0.35; sendTV({ hp: player.hp, max: player.maxHp, sh: $('#shards').textContent, sp: !!G.upg.spin }); }
-  { if (player.onGround) blobY = player.pos.y; const hgt = Math.max(0, player.pos.y - blobY), k = Math.max(0, 1 - hgt / 4); blob.visible = k > 0.05 && !player.driving && player.state !== 'swim' && !player.inLocker; blob.position.set(player.pos.x, blobY + 0.03, player.pos.z); blob.scale.setScalar((player.prone ? 1.6 : 1) * (0.7 + 0.3 * k)); blob.material.opacity = k; }
+  { if (player.onGround) blobY = player.pos.y; const hgt = Math.max(0, player.pos.y - blobY), k = Math.max(0, 1 - hgt / 4); blob.visible = k > 0.05 && !player.driving && player.state !== 'swim' && !player.inLocker && !cam.noHero; blob.position.set(player.pos.x, blobY + 0.03, player.pos.z); blob.scale.setScalar((player.prone ? 1.6 : 1) * (0.7 + 0.3 * k)); blob.material.opacity = k; }
   sun.position.copy(player.pos).addScaledVector(lightDir, 60); sun.target.position.copy(player.pos);
   sky.position.copy(camera.position);
   if (LITE && lock30) { skipFrame = !skipFrame; if (skipFrame) return; }

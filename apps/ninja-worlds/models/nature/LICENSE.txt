@@ -6,5 +6,7 @@ jacaranda.glb — "Jacaranda Tree", Poly Haven (https://polyhaven.com/a/jacarand
   The blossom clusters (lilac flowers) are our own drawing, made by the build tool.
 fir.glb — "Fir Tree 01", Poly Haven (https://polyhaven.com/a/fir_tree_01)
   ~6.7M triangles → ~12k (near) + ~5k (far); new sprig cards laid along the needle cloud, crown trimmed to a pointed fir shape.
+rocks.glb — "Rock Moss Set 02", Poly Haven (https://polyhaven.com/a/rock_moss_set_02), by Kless Gyzen
+  4 of the set's rocks, ~8k triangles each → ~900; colour + normal map as webp (tools/nature/build-rocks.mjs).
 
-Used for the real trees near the player in «وادي الأزهار».
+Used for the real trees and rocks near the player in «وادي الأزهار».

@@ -11,7 +11,9 @@ import { MeshoptDecoder } from '../saeq-albatal/lib/libs/meshopt_decoder.module.
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 const GLB = {};
-const load = (name) => (GLB[name] = GLB[name] || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('models/nature/' + name + '.glb'));
+/* رقم نسخة الموديلات: لازم يتغيّر كل ما نعدّل ملف .glb (الجوال يحفظ الموديلات بذاكرته ولا يعيد تنزيلها) */
+export const MODEL_V = 142;
+const load = (name) => (GLB[name] = GLB[name] || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('models/nature/' + name + '.glb?v=' + MODEL_V));
 
 /* أنواع الشجر الخفيف (k في valley.js) ← الموديل الحقيقي */
 const VARIANTS = {
@@ -25,7 +27,9 @@ const LEAF_GREEN = 'vec3(1.08,1.38,.74)';
 export function addRealTrees(L, o) {
   const q0 = new URLSearchParams(location.search).get('realtrees');
   const MAX = q0 != null ? +q0 : o.max; if (!MAX) return null;
-  const NEAR = Math.min(MAX, o.near != null ? o.near : 4);
+  const NEAR0 = Math.min(MAX, o.near != null ? o.near : 4), NEAR = NEAR0;
+  /* 📱 ميزانية ذكية: لو الجهاز ثقل (أقل من ٣٨ إطار ٣ ثواني) نقلّل الشجر الحقيقي، ولو رجع سلس نرجّعه. (?realtrees=رقم يثبّته) */
+  const fixed = q0 != null; let budget = fixed ? MAX : Math.min(MAX, o.start || MAX), slow = 0, fast = 0, ema = 1 / 60;
   const kinds = (o.kinds || [0, 1, 2]).filter((k) => VARIANTS[k]);
   const trunkOf = new Map(), leafOf = new Map();
   o.trees.forEach((t, i) => trunkOf.set(t, i)); for (const k of kinds) o.byK[k].forEach((t, i) => leafOf.set(t, i));
@@ -76,16 +80,43 @@ export function addRealTrees(L, o) {
     const P = L.P; if (!P || !P.pos || !api.ready) return; const px = P.pos.x, pz = P.pos.z;
     /* أقرب الأشجار (مع هامش: الشجرة الموجودة تبقى إلا إذا جات وحدة أقرب منها بوضوح، عشان ما تتبدّل وأنت واقف) */
     const scored = []; for (const t of o.trees) { if (t.burnt || !sets[t.k]) continue; const d = Math.hypot(t.x - px, t.z - pz); if (d < 110) scored.push([cur.has(t) ? d * 0.85 : d, t]); }
-    scored.sort((a, b) => a[0] - b[0]); const pick = scored.slice(0, MAX).map((s) => s[1]); const next = new Set(pick);
+    scored.sort((a, b) => a[0] - b[0]); const pick = scored.slice(0, budget).map((s) => s[1]); const next = new Set(pick);
     const k2 = pick.map((t) => trunkOf.get(t)).join(','); if (k2 === key) return; key = k2;
     for (const t of cur) if (!next.has(t)) show(t); for (const t of next) if (!cur.has(t)) hide(t); cur = next;
     const n = {}; for (const k in sets) n[k] = [0, 0];
-    pick.forEach((t, r) => { const lod = r < NEAR ? 0 : 1, vr = VARIANTS[t.k], s = t.s * vr.scale; q.setFromAxisAngle(up, t.r); m4.compose(pp.set(t.x, t.y - 0.15, t.z), q, sc.set(s, s, s));
+    pick.forEach((t, r) => { const lod = r < (budget >= 8 ? NEAR : Math.min(NEAR, 1)) ? 0 : 1, vr = VARIANTS[t.k], s = t.s * vr.scale; q.setFromAxisAngle(up, t.r); m4.compose(pp.set(t.x, t.y - 0.15, t.z), q, sc.set(s, s, s));
       const hv = ((t.x * 13.1 + t.z * 7.7) % 1 + 1) % 1; col.setRGB(...vr.tint(hv)); /* كل شجرة لونها يختلف شوي */
       const c = n[t.k]; for (const p of sets[t.k].parts) if (p.lod === lod) { p.im.setMatrixAt(c[lod], m4); p.im.setColorAt(c[lod], p.leaf ? col : white); } c[lod]++; });
     let near = 0; for (const k in sets) { near += n[k][0]; for (const p of sets[k].parts) { const c = n[k][p.lod]; p.im.count = c; p.im.visible = c > 0; p.im.instanceMatrix.needsUpdate = true; p.im.instanceColor.needsUpdate = true; if (c) p.im.computeBoundingSphere(); } }
     o.trunkI.instanceMatrix.needsUpdate = true; for (const k of kinds) o.leafI[k].instanceMatrix.needsUpdate = true; api.n = pick.length; api.near = near; api.list = pick;
   }
-  L.anim.push((dt) => { if ((tick -= dt) > 0) return; tick = 0.35; update(); });
+  /* الإطارات من عدّاد اللعبة نفسه (اللعبة تمشي بخطوات ثابتة، فـdt هنا ما يقيس سرعة الجهاز) */
+  L.anim.push((dt, t) => { petals && petals(dt, t);
+    if ((tick -= dt) > 0) return; tick = 0.35;
+    { const G = window.__G, f = G && G.lite && G.lite.fps; if (f > 0) ema = 1 / f; }
+    if (!fixed) { if (ema > 1 / 38) { slow += 0.35; fast = 0; } else if (ema < 1 / 55) { fast += 0.35; slow = 0; } else { slow = Math.max(0, slow - 0.35); fast = 0; }
+      if (slow > 3 && budget > (o.min || 6)) { budget -= 2; slow = 0; key = ''; } else if (fast > 10 && budget < MAX) { budget += 2; fast = 0; key = ''; } }
+    api.budget = budget; api.fps = Math.round(1 / ema); update(); });
+
+  /* 🌸 بتلات تتساقط من الشجر المزهر القريب، وتطيّرها الريح (رسمة وحدة) */
+  let petals = null;
+  if (kinds.includes(2) && o.petals !== 0) {
+    const PN = o.petals || 160, cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d');
+    x.fillStyle = '#fff'; x.beginPath(); x.ellipse(16, 16, 13, 8, 0.5, 0, Math.PI * 2); x.fill();
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const pos = new Float32Array(PN * 3), colA = new Float32Array(PN * 3), st = [], pal = [[0.72, 0.62, 0.95], [0.66, 0.55, 0.9], [0.82, 0.7, 0.96], [0.86, 0.68, 0.88]];
+    for (let i = 0; i < PN; i++) { const c = pal[i % 4]; colA.set(c, i * 3); pos[i * 3 + 1] = -999; st.push({ t: null, vy: 0, ph: Math.random() * 6.28, age: Math.random() * 6 }); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(colA, 3));
+    const pm = own(new THREE.PointsMaterial({ map: tex, size: 0.11, vertexColors: true, alphaTest: 0.4, transparent: false, depthWrite: true }));
+    const pts = new THREE.Points(geo, pm); pts.frustumCulled = false; pts.userData.nobatch = true; L.add(pts);
+    petals = (dt) => { const P = L.P; if (!P || !P.pos) return; const src = api.list.filter((t) => t.k === 2 && Math.hypot(t.x - P.pos.x, t.z - P.pos.z) < 38);
+      pts.visible = src.length > 0 && !(L.night > 0.6); if (!pts.visible) return; const wv = wind.value;
+      for (let i = 0; i < PN; i++) { const s = st[i]; s.age -= dt; let y = pos[i * 3 + 1];
+        if (s.age <= 0 || y < (s.gy ?? -999) || !s.t) { const t = src[(Math.random() * src.length) | 0], vs = VARIANTS[2].scale * t.s, a = Math.random() * 6.28, r = Math.random() * 4.2 * vs;
+          s.t = t; s.gy = t.y; s.age = 5 + Math.random() * 5; s.vy = -(0.35 + Math.random() * 0.35); pos[i * 3] = t.x + Math.cos(a) * r; pos[i * 3 + 2] = t.z + Math.sin(a) * r; pos[i * 3 + 1] = t.y + (3.5 + Math.random() * 3.5) * vs; continue; }
+        /* تنزل بهدوء وتتمايل يمين ويسار، والريح تسحبها */
+        pos[i * 3] += (Math.sin(wv * 2.1 + s.ph) * 0.35 + 0.25 + Math.sin(wv * 0.5) * 0.2) * dt; pos[i * 3 + 2] += (Math.cos(wv * 1.7 + s.ph * 1.3) * 0.3 + 0.1) * dt; pos[i * 3 + 1] = y + s.vy * dt; }
+      geo.attributes.position.needsUpdate = true; };
+  }
   return api;
 }
