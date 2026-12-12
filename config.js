@@ -60,6 +60,15 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "bloomfir-141",
+      date: "2026-12-12",
+      title: "🌸 شجر مزهر حقيقي + 🌲 صنوبر حقيقي",
+      items: [
+        "🌸 الجاكرندا الحقيقية تزهر بنفسجي على أطراف التاج",
+        "🌲 الصنوبر القريب منك صار صنوبر حقيقي مدبّب",
+      ],
+    },
+    {
       id: "realtree-140",
       date: "2026-12-12",
       title: "🌳 أول شجر حقيقي بوادي الأزهار",
@@ -1541,7 +1550,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "14.0",
+      version: "14.1",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

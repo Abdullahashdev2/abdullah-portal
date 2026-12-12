@@ -184,7 +184,7 @@ export function w13(K, L, S) {
   const leafI = [];
   leafI[0] = inst(pineG, leafWind(nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }))), byK[0], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s * 0.95); }, (t) => new THREE.Color().setHSL(0.33 + hash(t.x, 1) * 0.05, 0.45, 0.22 + hash(t.z, 2) * 0.08));
   leafI[1] = inst(roundG, leafWind(nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }))), byK[1], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s); }, (t) => new THREE.Color().setHSL(0.25 + hash(t.x, 3) * 0.08, 0.5, 0.3 + hash(t.z, 4) * 0.1));
-  leafI[2] = inst(roundG, leafWind(nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }))), byK[2], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s * 0.95); }, (t) => new THREE.Color([0xf9a8d4, 0xfbcfe8, 0xf5f5f4, 0xfda4af][Math.floor(hash(t.x, t.z) * 4)]));
+  leafI[2] = inst(roundG, leafWind(nearFade(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }))), byK[2], (t, p, s) => { p.set(t.x, t.y, t.z); s.setScalar(t.s * 0.95); }, (t) => new THREE.Color([0xb7a2ea, 0xa58fdc, 0xcdbdf3, 0xd3b2e8][Math.floor(hash(t.x, t.z) * 4)])); /* 🌸 لون زهر الجاكرندا (بنفسجي ← وردي) عشان يطابق الشجر الحقيقي القريب */
   // 🔥 الحمم تحرق الشجر: الورق يختفي، ويبقى جذع أسود قصير (test(x,z) = صح إذا المكان داخل الحمم)
   L.burnTrees = (test) => { const z0 = new THREE.Matrix4().makeScale(0, 0, 0); let n = 0;
     trees.forEach((t, i) => { if (!test(t.x, t.z)) return; n++; q.setFromAxisAngle(up, t.r); m4.compose(pos.set(t.x, t.y - 0.1, t.z), q, sc.set(t.s * 0.8, t.s * 1.1, t.s * 0.8)); trunkI.setMatrixAt(i, m4); t.burnt = true; });
@@ -192,8 +192,8 @@ export function w13(K, L, S) {
     trunkI.instanceMatrix.needsUpdate = true; for (const im of leafI) im.instanceMatrix.needsUpdate = true; return n; };
   for (const t of trees) L.boxes.push(box(t.x, t.y, t.z, 0.35 * t.s, 4.5 * t.s));
   L.groundAO(trees.map((t) => ({ x: t.x, z: t.z, r: 4.2 * t.s, k: 0.3 })));
-  /* 🌳 الشجر القريب منك = شجرة حقيقية (Poly Haven CC0)، والبعيد يبقى الخفيف */
-  addRealTrees(L, { trees, byK, trunkI, leafI, max: lite ? 0 : 14, near: 4 });
+  /* 🌳 الشجر القريب منك = شجرة حقيقية (Poly Haven CC0): صنوبر، وجاكرندا خضراء ومزهرة. والبعيد يبقى الخفيف */
+  L.treeList = trees; addRealTrees(L, { trees, byK, trunkI, leafI, max: lite ? 0 : 18, near: 4 });
 
   /* 🪨 صخور (الكبيرة تصد) */
   const rocks = []; for (let i = 0; i < (lite ? 500 : 900) && rocks.length < (lite ? 160 : 280); i++) { const x = (R() - 0.5) * 540, z = (R() - 0.5) * 540; if (!okSpot(x, z, -8)) continue; rocks.push({ x, z, y: heightAt(x, z), s: 0.4 + Math.pow(R(), 3) * 3.2, r: R() * 6.28 }); }
