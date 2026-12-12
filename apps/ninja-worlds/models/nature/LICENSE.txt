@@ -8,5 +8,11 @@ fir.glb — "Fir Tree 01", Poly Haven (https://polyhaven.com/a/fir_tree_01)
   ~6.7M triangles → ~12k (near) + ~5k (far); new sprig cards laid along the needle cloud, crown trimmed to a pointed fir shape.
 rocks.glb — "Rock Moss Set 02", Poly Haven (https://polyhaven.com/a/rock_moss_set_02), by Kless Gyzen
   4 of the set's rocks, ~8k triangles each → ~900; colour + normal map as webp (tools/nature/build-rocks.mjs).
+plants.glb — small ground plants from Poly Haven, made smaller by tools/nature/build-plants.mjs (colour + the separate alpha map as webp):
+  "Grass Medium 01" (https://polyhaven.com/a/grass_medium_01), Rob Tuytel (photography), Rico Cilliers (modeling) — 5 clumps
+  "Grass Medium 02" (https://polyhaven.com/a/grass_medium_02), Rico Cilliers — 2 clumps
+  "Fern 02" (https://polyhaven.com/a/fern_02), Rob Tuytel (scanning), Rico Cilliers (modeling) — 3 ferns
+  "Flower Empodium" (https://polyhaven.com/a/flower_empodium), Jenelle van Heerden (photography), Rico Cilliers (modeling) — 2 flowers
+  12 plants, ~4.5k triangles in all.
 
-Used for the real trees and rocks near the player in «وادي الأزهار».
+Used for the real trees, rocks and plants near the player in «وادي الأزهار».

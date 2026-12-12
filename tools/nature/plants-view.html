@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>plants view</title>
+<style>html,body{margin:0;height:100%;background:#9cc4ea}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../../apps/saeq-albatal/lib/three.module.min.js","gltf":"../../apps/saeq-albatal/lib/loaders/GLTFLoader.js"}}</script>
+</head><body>
+<script type="module">
+// Dev viewer for build-plants.mjs output: every plant in a row, scaled ×S (?s=2.2&d=2.4&h=0.9)
+import * as THREE from 'three';
+import { GLTFLoader } from 'gltf';
+import { MeshoptDecoder } from '../../apps/saeq-albatal/lib/libs/meshopt_decoder.module.js';
+const q = new URLSearchParams(location.search), S = +(q.get('s') || 1);
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.setPixelRatio(devicePixelRatio); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x9cc4ea);
+sc.add(new THREE.HemisphereLight(0xcfe4ff, 0x5b6c3d, 1.3));
+const sun = new THREE.DirectionalLight(0xffeccc, 2.6); sun.position.set(4, 8, 5); sun.castShadow = true; sc.add(sun);
+const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: 0x5f8a3a })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; sc.add(g);
+const cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.02, 100);
+const gl = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('../../apps/ninja-worlds/models/nature/' + (q.get('f') || 'plants') + '.glb');
+const ms = []; gl.scene.traverse((o) => { if (o.isMesh) ms.push(o); });
+const C = 6, cell = 1.0 * S;
+ms.forEach((o, i) => { const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map, side: THREE.DoubleSide, alphaTest: 0.4 }); o.castShadow = o.receiveShadow = true;
+  o.position.set((i % C) * cell, 0, -Math.floor(i / C) * cell); o.scale.setScalar(S); sc.add(o); });
+const cx = (C - 1) * cell / 2, d = +(q.get('d') || 3 * S), h = +(q.get('h') || 1.2 * S);
+cam.position.set(cx, h, d); cam.lookAt(cx, 0, -cell * 0.6);
+r.render(sc, cam); window.__ready = { n: ms.length, draws: r.info.render.calls, tris: r.info.render.triangles };
+</script></body></html>

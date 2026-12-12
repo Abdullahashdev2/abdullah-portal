@@ -12,7 +12,7 @@ const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 const GLB = {};
 /* رقم نسخة الموديلات: لازم يتغيّر كل ما نعدّل ملف .glb (الجوال يحفظ الموديلات بذاكرته ولا يعيد تنزيلها) */
-export const MODEL_V = 142;
+export const MODEL_V = 143;
 const load = (name) => (GLB[name] = GLB[name] || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('models/nature/' + name + '.glb?v=' + MODEL_V));
 
 /* أنواع الشجر الخفيف (k في valley.js) ← الموديل الحقيقي */

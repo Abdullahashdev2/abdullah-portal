@@ -60,6 +60,15 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "plants-143",
+      date: "2026-12-12",
+      title: "🌿 عشب وسرخس وورد حقيقي حولك",
+      items: [
+        "🌱 خصل عشب حقيقية حولك بالوادي، تتمايل مع الريح",
+        "🌿 سرخس تحت الشجر، و🌼 ورد أصفر حقيقي بالمرج",
+      ],
+    },
+    {
       id: "phone-142",
       date: "2026-12-12",
       title: "📱 الشجر الحقيقي بالجوال + 📷 وضع التصوير",
@@ -1560,7 +1569,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "14.2",
+      version: "14.3",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

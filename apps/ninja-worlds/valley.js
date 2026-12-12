@@ -12,6 +12,7 @@ import { addVolcano } from './volcano.js';
 import { addValleyGfx } from './valley-gfx.js';
 import { addRealTrees } from './real-trees.js';
 import { addRealRocks } from './real-rocks.js';
+import { addRealPlants } from './real-plants.js';
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
 
@@ -275,6 +276,9 @@ export function w13(K, L, S) {
   const sway = (m, amp) => { m.customProgramCacheKey = () => 'sway' + amp; m.onBeforeCompile = (sh) => { sh.uniforms.uT = L.windT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvec4 ip=instanceMatrix*vec4(0.,0.,0.,1.);float wv=sin(uT*1.8+ip.x*.35+ip.z*.25)+.5*sin(uT*3.1+ip.x*.9);transformed.x+=position.y*${amp}*wv;transformed.z+=position.y*${amp * 0.6}*wv;`); }; return m; };
   const grassM = sway(own(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), 0.16);
   const grassI = new THREE.InstancedMesh(tuft, grassM, grassN), gcol = new THREE.Color(); for (let i = 0; i < grassN; i++) grassI.setColorAt(i, gcol.setRGB(1, 1, 1)); grassI.frustumCulled = false; grassI.receiveShadow = true; L.add(grassI);
+  /* 🌿 نباتات حقيقية قريب منك (عشب، سرخس تحت الشجر، ورد أصفر بالمرج) — نفس أماكن العشب المسموحة */
+  addRealPlants(L, { lite, trees, meadow: M.meadow, grassM, ok: (x, z) => { const h = heightAt(x, z); if (h < M.waterY + 0.3 || h > 34 || slopeAt(x, z) > 0.85 || Math.hypot(x - M.spring.x, z - M.spring.z) < M.spring.r) return null;
+    if (Math.hypot(x - M.volcano.x, z - M.volcano.z) < M.volcano.r * 0.6 || Math.hypot(x - M.rockCave.x, z - M.rockCave.z) < 7 || Math.hypot(x - M.vault.x, z - M.vault.z) < 5) return null; return h; } });
   const stemG = new THREE.CylinderGeometry(0.012, 0.016, 0.42, 3); stemG.translate(0, 0.21, 0);
   const headG = (() => { const parts = []; for (let k = 0; k < 5; k++) { const g = new THREE.SphereGeometry(0.06, 5, 3); g.scale(1, 0.35, 1); g.translate(0.07, 0, 0); g.rotateY(k / 5 * Math.PI * 2); parts.push(g); } const c = new THREE.SphereGeometry(0.035, 5, 3); parts.push(c); const g = mergeSimple(parts); g.translate(0, 0.43, 0); return g; })();
   const stemI = new THREE.InstancedMesh(stemG, sway(own(new THREE.MeshLambertMaterial({ color: 0x3f7d2a })), 0.2), flowerN), headI = new THREE.InstancedMesh(headG, sway(own(new THREE.MeshLambertMaterial({ color: 0xffffff })), 0.2), flowerN);
