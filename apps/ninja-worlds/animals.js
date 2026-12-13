@@ -140,7 +140,8 @@ export function addAnimals(L, ctx) {
     }
     // 💧 العطش: كل كم دقيقة القطيع كله يمشي للنبع السري ويشرب (ما يشرب من البحيرة المسمومة أبداً!)
     const SP = M.secret, hd = a.herd;
-    if (hd && a.kind === 'stag' && !hd.drink && (hd.drinkT -= dt) <= 0) { hd.drink = true; hd.drunk = 0;
+    /* المكان اللي ما فيه نبع (مثل الأرض اللي تحت الغيم) ما يعطش فيه القطيع — كان يطيّح اللعبة بعد دقيقتين (15.5) */
+    if (hd && SP && a.kind === 'stag' && !hd.drink && (hd.drinkT -= dt) <= 0) { hd.drink = true; hd.drunk = 0;
       for (const b of agents) if (b.herd === hd && b.st !== 'flee') { b.st = 'walk'; b.want = null; b.tt = 999; } }
     let speed = 0, wantYaw = a.yaw;
     switch (a.st) {
@@ -153,7 +154,7 @@ export function addAnimals(L, ctx) {
         break;
       case 'pounce': speed = a.tt > 0.4 ? 3 : 0; if (a.tt <= 0) { a.st = 'sniff'; a.tt = 2 + R() * 2; } break; // الثعلب يقفز على فريسة صغيرة بالعشب
       case 'walk': {
-        if (!a.want && hd && hd.drink) { const ang = hd.id * 1.1 + a.mi * 0.55; a.want = { x: SP.x + Math.sin(ang) * (SP.r + 0.8), z: SP.z + Math.cos(ang) * (SP.r + 0.8), drink: true }; }
+        if (!a.want && hd && hd.drink && SP) { const ang = hd.id * 1.1 + a.mi * 0.55; a.want = { x: SP.x + Math.sin(ang) * (SP.r + 0.8), z: SP.z + Math.cos(ang) * (SP.r + 0.8), drink: true }; }
         if (!a.want) { const c = a.herd || a.home; a.want = pick(c.x, c.z, a.herd ? 10 : 30) || { x: c.x, z: c.z }; }
         const wx = a.want.x - a.x, wz = a.want.z - a.z, d = Math.hypot(wx, wz); wantYaw = Math.atan2(wx, wz); speed = S.walk * (a.kind === 'fox' ? 1 : 0.9 + 0.2 * Math.sin(a.x));
         if (a.want.drink) { if (d < 0.8) { a.st = 'drink'; a.tt = 8 + R() * 5; a.want = null; } else if (a.tt > 900 && d > 40) speed *= 2.3; break; } // مشوار طويل: يمشي أسرع شوي (هرولة)

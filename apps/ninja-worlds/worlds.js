@@ -18,6 +18,7 @@ import { w14 } from './tunnels.js';
 import { runLessons, walkTo, steerTo } from './lessons.js';
 import { ship2 } from './ship2.js';
 import { w15 } from './lantern.js';
+import { w16 } from './hood.js';
 const V = THREE.Vector3;
 const zone = (x, z, w, d, y, pad = 1) => ({ x0: x - w / 2 + pad, x1: x + w / 2 - pad, z0: z - d / 2 + pad, z1: z + d / 2 - pad, y });
 
@@ -79,6 +80,7 @@ export function hub(K, L, S) {
   addSkyPlanet(K, L, S, !!S._lite); /* 🔴 60.5 الكوكب الأحمر */
   addSkyCreatures(K, L, S, !!S._lite); /* 🦅 60.6 جزيرة المخلوقات */
   addSkyMine(K, L, S); /* 🛠️ 60.8 جزر عوالمك + ورشة العوالم */
+  if (from === 'w16' && L.skyBelow && L.skyBelow.hoodGate) { const g = L.skyBelow.hoodGate; cfg.spawn = { pos: new V(g.x, L.skyBelow.heightAt(g.x, g.z - 4) + 0.4, g.z - 4), yaw: Math.PI }; } /* 🏘️ رجعت من حارتي ← عند بوابة القرية */
   if (from && from.startsWith('f-') && L.skyMine) { /* رجعت من عالمك ← تطلع عند جزيرته */
     const I = L.skyMine.isles.find((i) => 'f-' + i.id === from), C = L.skyMine.SHOP;
     if (I) { const f = Math.atan2(C.x - I.x, C.z - I.z); cfg.spawn = { pos: new V(I.x + Math.sin(f) * 5.5, I.y, I.z + Math.cos(f) * 5.5), yaw: f }; }
@@ -1234,4 +1236,4 @@ export function w12(K, L, S) {
   return cfg;
 }
 
-export const WORLDS = { w15, w14, dojo, vtrain, vexplore, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };
+export const WORLDS = { w16, w15, w14, dojo, vtrain, vexplore, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };

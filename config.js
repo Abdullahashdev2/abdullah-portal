@@ -60,6 +60,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "hood-155",
+      date: "2026-12-13",
+      title: "🏘️ عالم جديد: حارتي!",
+      items: [
+        "🚦 اقطع الشارع صح، واشتر خبز لجدتك",
+        "☔ جا المطر! جيب الغسيل من السطح",
+        "🐱 نزّل القطوة، وجيب كورة العيال، و🌈 قوس قزح",
+        "🐞 انصلحت طيحة الأرض اللي تحت الغيم (شكراً على الصورة!)",
+      ],
+    },
+    {
       id: "beauty-154",
       date: "2026-12-13",
       title: "🌅 السما صارت حيّة!",
@@ -1678,7 +1689,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "15.4",
+      version: "15.5",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

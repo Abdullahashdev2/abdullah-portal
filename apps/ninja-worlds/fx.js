@@ -22,6 +22,8 @@ const SURF = {
   wood: { c: [120, 78, 44], wood: true },
   metal: { c: [92, 100, 108], tiles: 2, vein: [70, 76, 84] },
   deck: { c: [70, 82, 74], tiles: 4, vein: [58, 66, 60] },
+  plaster: { c: [238, 230, 214], soft: 0.14 },
+  earth: { c: [200, 182, 150], soft: 0.32, moss: [150, 140, 104], mossAmt: 0.2 },
 };
 const texCache = {};
 export function surface(kind) {
@@ -46,6 +48,7 @@ export function surface(kind) {
     } else if (k.wood) {
       const gr = Math.sin((x * 0.05 + n * 6) * 6) * 0.5 + 0.5; h = gr * 0.5 + n * 0.5; f = 0.7 + 0.45 * h;
     }
+    if (k.soft) { f = 1 - k.soft * 0.6 + k.soft * (n * 0.7 + n2 * 0.5); h = n * 0.5; }
     if (k.moss) { const m = Math.min(1, Math.max(0, (n2 - 0.55) / 0.2) * k.mossAmt * 2); if (m > 0) { r += (k.moss[0] - r) * m; g += (k.moss[1] - g) * m; b += (k.moss[2] - b) * m; } }
     const i = y * S + x; hm[i] = h; col[i * 4] = r * f; col[i * 4 + 1] = g * f; col[i * 4 + 2] = b * f; col[i * 4 + 3] = 255;
   }
@@ -179,6 +182,7 @@ const MUSIC = {
   w6: { bpm: 118, chords: [[40, 47, 52, 55], [41, 48, 53, 56], [43, 50, 55, 58], [38, 45, 50, 53]], scale: [52, 53, 55, 58, 59, 62, 64], arp: 0.95, lead: 0.5, drum: true },
   w7: { bpm: 86, chords: [[45, 52, 57, 60], [44, 51, 56, 59], [41, 48, 53, 57], [43, 50, 55, 58]], scale: [57, 59, 60, 62, 64, 65, 68], arp: 0.45, lead: 0.12, drum: true },
   w14: { bpm: 70, chords: [[38, 45, 50, 53, 57], [41, 48, 53, 56], [36, 43, 48, 52, 55], [40, 47, 52, 55]], scale: [62, 64, 65, 69, 71, 74], arp: 0.4, lead: 0.18, drum: true },
+  w16: { bpm: 92, chords: [[60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]], scale: [72, 74, 76, 79, 81, 84], arp: 0.5, lead: 0.3 },
   w15: { bpm: 80, chords: [[55, 62, 67, 71], [52, 59, 64, 67], [48, 55, 60, 64], [50, 57, 62, 66]], scale: [67, 69, 71, 74, 76, 79, 81], arp: 0.55, lead: 0.28 },
   w2: { bpm: 84, chords: [[52, 59, 64, 67], [48, 55, 60, 64], [55, 62, 67, 71], [50, 57, 62, 66]], scale: [64, 66, 67, 71, 74, 76, 79], arp: 0.7, lead: 0.3, drum: true },
 };

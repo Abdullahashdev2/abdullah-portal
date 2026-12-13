@@ -28,7 +28,7 @@ function MB() {
   };
   return { G, quad, box };
 }
-function buildCar(color, kind) {
+export function buildCar(color, kind) {
   const police = kind === 'police', body = police ? 'family' : (CARX[kind] ? kind : 'family'), o = CARX[body];
   const b = MB(), p = (x, y, z) => [x, y, z], { Wd, Lh, H1, H2 } = o, y0 = o.rideH || .32, dk = [.07, .07, .08], W = [1, 1, 1];
   b.box(-Wd, y0, -Lh, Wd, H1, Lh, W, 'paint');

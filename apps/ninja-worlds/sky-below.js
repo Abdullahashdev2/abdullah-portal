@@ -142,5 +142,9 @@ export function addSkyBelow(K, L, S, lite) {
     });
     TI.instanceMatrix.needsUpdate = true;
   });
-  L.skyBelow = { tabs, get got() { return got; }, UP, heightAt, WY, TREE, RING, VILLAGE, FALL, SPIRE };
+  /* 🏘️ 61: بوابة «حارتي» بطرف القرية */
+  const hgX = VILLAGE.x - 6, hgZ = VILLAGE.z + 20, hgY = heightAt(hgX, hgZ);
+  K.portal({ x: hgX, y: hgY, z: hgZ, rot: Math.PI, to: 'w16', label: '🏘️ حارتي', color: 0xfbbf24 });
+  const hoodGate = { x: hgX, y: hgY, z: hgZ };
+  L.skyBelow = { hoodGate, tabs, get got() { return got; }, UP, heightAt, WY, TREE, RING, VILLAGE, FALL, SPIRE };
 }
