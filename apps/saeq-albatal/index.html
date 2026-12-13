@@ -216,6 +216,38 @@ h1{font-size:40px;margin:6px 0 0;background:linear-gradient(90deg,#fde68a,#fb923
 #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
 #lightbox.on{display:flex}
 #lightbox img{max-width:100%;max-height:90vh;border-radius:12px}
+/* DARK: كل القوائم والشاشات داكنة (طلب عبدالله) */
+:root{color-scheme:dark}
+html,body{color:#e2e8f0}
+.setup,#gallery{background:#0b1020}
+.bar{background:#0f172a;box-shadow:0 2px 10px rgba(0,0,0,.45);color:#f1f5f9}
+.icon{background:#1e293b;color:#f1f5f9}
+.prevName{background:rgba(15,23,42,.88);color:#f1f5f9}
+.opt{background:#131c31;box-shadow:0 0 0 1px rgba(148,163,184,.12)}
+.opt .hint,.hnever,.empty{color:#94a3b8}
+.sw button,.sw label{border-color:#131c31;box-shadow:0 0 0 2px #475569}
+.sw .sel{box-shadow:0 0 0 3px #f8fafc}
+.chips button,.dpick button{border-color:#334155;background:#1e293b;color:#e2e8f0}
+.chips button.sel{background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#fff;border-color:transparent}
+.dpick button small{color:#94a3b8}
+.dpick button.sel{border-color:#22c55e;background:#14532d}
+.opt input[type=text],.opt textarea,.sheet textarea{background:#0b1222;color:#f1f5f9;border-color:#334155}
+.opt input::placeholder,.opt textarea::placeholder,.sheet textarea::placeholder{color:#64748b}
+.rlab{color:#cbd5e1}
+.fname{color:#94a3b8}
+.filebtn{background:#334155}
+.rand{background:#131c31;border-color:#475569;color:#e2e8f0}
+.bar-bottom{background:#0f172a;box-shadow:0 -2px 10px rgba(0,0,0,.45)}
+.pill,.hud .icon{background:rgba(15,23,42,.82);color:#f1f5f9;box-shadow:0 2px 6px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.12)}
+.toast,.rToast{background:#0f172a;color:#f1f5f9;box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.12)}
+.card{background:#0f172a;color:#e2e8f0;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+.card p{color:#94a3b8}
+.sheet{background:#0f172a;color:#e2e8f0;box-shadow:0 -10px 30px rgba(0,0,0,.5)}
+.sheet>button{background:#1e293b;color:#e2e8f0}
+.howcard li,.howcard details{background:#1e293b;color:#e2e8f0}
+.ghTh{background:repeating-conic-gradient(#1e293b 0 25%,#334155 0 50%) 0 0/14px 14px}
+.ghAdd{background:#1e293b;border-color:#475569;color:#e2e8f0}
+.tile{background:#131c31;box-shadow:0 0 0 1px rgba(148,163,184,.12)}
 </style>
 </head>
 <body>
@@ -226,7 +258,7 @@ h1{font-size:40px;margin:6px 0 0;background:linear-gradient(90deg,#fde68a,#fb923
     <div class="badge">✏️ فكرة ورسم: <span id="creditName">بطلنا</span></div>
     <h1>رحّال</h1>
     <p>قيادة، طيران، وروقان — في عالم واحد</p>
-    <button class="verBtn" id="verBtn" type="button">الإصدار ٣٫٠ • ما الجديد؟ ✨</button>
+    <button class="verBtn" id="verBtn" type="button">الإصدار ٣٫١ • ما الجديد؟ ✨</button>
   </div>
   <canvas id="homeCanvas"></canvas>
   <div class="sceneTag" id="sceneTag">🌧️ ممطر</div>
@@ -2509,7 +2541,7 @@ function buildChill(){const box=$('#chOpts');box.innerHTML='';
  buildAudioOpts(box);
  buildVideoOpts(box);
  addChips(box,C,'hideUi','🙈 إخفاء الأزرار تلقائياً',[[true,'نعم (أنظف للتصوير)'],[false,'لا']],saveC);
- const tip=mkSection(box,'💡 نصيحة للتصوير','للتصوير بالعرض (يوتيوب) لِف الجوال. زر ⏺ يسجّل المقطع مع الصوت إذا كان المتصفح يدعم ذلك، أو استخدم تسجيل الشاشة في جوالك.');tip.style.background='#ede9fe';}
+ const tip=mkSection(box,'💡 نصيحة للتصوير','للتصوير بالعرض (يوتيوب) لِف الجوال. زر ⏺ يسجّل المقطع مع الصوت إذا كان المتصفح يدعم ذلك، أو استخدم تسجيل الشاشة في جوالك.');tip.style.background='#1e1b4b';}
 function worldChanged(){saveC();compKey='';resetScene(chillG);if(DW){resetScene(DW);applyAmb();}}
 function buildWorldOpts(box){
  const sides=[['auto','حسب العالم'],['trees','أشجار 🌳'],['city','مدينة 🏙️'],['sea','بحر 🌊'],['desert','صحراء 🏜️'],['wild','سباع 🦁'],['none','فاضي']];
@@ -2540,7 +2572,7 @@ function buildVideoOpts(box){
  const row=document.createElement('div');row.style.marginTop='8px';const lab=document.createElement('label');lab.className='filebtn';lab.textContent='🎞️ أو اختر ملف فيديو';const inp=document.createElement('input');inp.type='file';inp.accept='video/*';lab.appendChild(inp);row.appendChild(lab);d.appendChild(row);d.appendChild(st);
  inp.addEventListener('change',()=>{const f=inp.files&&inp.files[0];if(!f)return;loadVideo(f);C.vidSrc='file';if(C.vid==='off')C.vid='window';saveC();upd();if(cur==='drive')setupPip();});upd();
  addChips(box,C,'vid','🪟 طريقة العرض',[['off','بدون'],['window','نافذة صغيرة 📺'],['audio','صوت فقط 🎧']],()=>{saveC();if(cur==='drive')setupPip();});
- const n=mkSection(box,'ℹ️ عن يوتيوب','داخل صفحة Claude نفسها ممكن يوتيوب ما يشتغل لأن الصفحة محمية. يشتغل إذا فتحت اللعبة من رابطك الخاص (Netlify أو GitHub). ملف الفيديو من جوالك يشتغل في كل مكان، ويدخل في التسجيل ⏺ أيضاً.');n.style.background='#f8fafc';}
+ const n=mkSection(box,'ℹ️ عن يوتيوب','داخل صفحة Claude نفسها ممكن يوتيوب ما يشتغل لأن الصفحة محمية. يشتغل إذا فتحت اللعبة من رابطك الخاص (Netlify أو GitHub). ملف الفيديو من جوالك يشتغل في كل مكان، ويدخل في التسجيل ⏺ أيضاً.');n.style.background='#0f1729';}
 function loadVideo(f){try{if(vidEl)vidEl.pause();vidEl=document.createElement('video');vidEl.src=URL.createObjectURL(f);vidEl.loop=true;vidEl.playsInline=true;vidEl.setAttribute('playsinline','');vidName=f.name;
  const a=ac();if(a){try{const src=a.createMediaElementSource(vidEl);const g=a.createGain();g.gain.value=1;src.connect(g);g.connect(master);}catch(e){}}}catch(e){}}
 function layoutPip(){const p=$('#pip');const r=$('#drive').getBoundingClientRect();const w=clamp(C.pip.w,.18,.98)*r.width,h=w*9/16;C.pip.x=clamp(C.pip.x,0,1-w/r.width);C.pip.y=clamp(C.pip.y,0,1-h/r.height);
@@ -2615,7 +2647,7 @@ $('#audioOk').onclick=()=>{$('#audioSheet').classList.remove('on');showUi();};
 /* ---- v6 setup sections ---- */
 function buildDriveCtrlOpts(box){
  addChips(box,C,'ctrl','🎮 طريقة القيادة',[['auto','🤖 تلقائي (استرخِ وتفرّج)'],['manual','🕹️ أنا أسوق (بنزين وبريك)']],()=>{saveC();buildChill();},'scenes');
- if(C.ctrl==='manual'){if(C.live){const n=mkSection(box,'ℹ️ تنبيه','الـ GPS الحقيقي شغّال، فالحركة من سيارتك الحقيقية. طفّه عشان تسوق بنفسك.');n.style.background='#fef3c7';}
+ if(C.ctrl==='manual'){if(C.live){const n=mkSection(box,'ℹ️ تنبيه','الـ GPS الحقيقي شغّال، فالحركة من سيارتك الحقيقية. طفّه عشان تسوق بنفسك.');n.style.background='#3a2a0b';}
   addRange(box,C,'maxKmh','🏁 أقصى سرعة لما تسوق',60,240,10,v=>fmt(v)+' كم/س',saveC);}}
 function buildCarFxOpts(box){
  addChips(box,C,'lights','💡 أنوار السيارة',[['auto','تلقائي (بالليل)'],['on','شغّالة دايم'],['off','مطفية']],saveC);
@@ -2732,6 +2764,7 @@ ghostLoadMine();buildOpts();applyLook();$('#sceneTag').textContent=THEMES[homeG.
 })();
 </script>
 <div id="verSheet"><div class="in"><h3>✨ الإصدارات</h3>
+<div class="v"><b>الإصدار ٣٫١</b><small>١٤ ديسمبر ٢٠٢٦</small><ul><li>🌙 كل القوائم صارت داكنة: وضع الروقان، زيّن سيارتك، الكلاسيكية، المعرض، والقوائم وقت القيادة — ما فيه شاشة بيضا تعمي عينك بالليل</li></ul></div>
 <div class="v"><b>الإصدار ٣٫٠</b><small>٢٦ نوفمبر ٢٠٢٦</small><ul>
 <li>🏷️ اسم جديد: <b>رحّال</b></li><li>✈️ عالم السماء: طيران 3D بسماء واقعية، طرق جوية وإشارات معلّقة، طائرات وبالونات وطيور</li>
 <li>🚗➡️✈️ سيارة تتحوّل وتطير — حتى من وضع الروقان (زر ✈️)</li><li>🧑‍✈️ قمرة قيادة شبه حقيقية: أفق صناعي، سرعة، ارتفاع</li>

@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "rahhal-dark-31",
+      date: "2026-12-14",
+      title: "🌙 رحّال صار داكن بالكامل",
+      items: [
+        "🌙 وضع الروقان وكل قوائم الإعدادات صارت داكنة",
+        "🚗 حتى القوائم وقت القيادة والتنبيهات",
+      ],
+      app: "saeq-albatal",
+    },
+    {
       id: "speed-157",
       date: "2026-12-13",
       title: "⚡ اللعبة صارت أسرع — بنفس الجمال",
@@ -1726,7 +1736,7 @@ window.PORTAL = {
       name: "رحّال",
       description: "قيادة 3D، وطيران في عالم السماء، ووضع روقان ونوم 🚗✈️🌙",
       icon: "✈️",
-      version: "3.0",
+      version: "3.1",
       color: "#fde68a",
       category: "games",
       url: "apps/saeq-albatal/",
