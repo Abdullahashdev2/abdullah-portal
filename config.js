@@ -60,6 +60,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "ride-156",
+      date: "2026-12-13",
+      title: "🦌 اركب الغزلان! + زر السرعة + لعب أنعم",
+      items: [
+        "🦌 امش للأيل بهدوء واضغط «اركب» — وبالوادي ازحف له",
+        "🏃 زر «سرعة» يطلع وأنت تمشي (سرعة عدّاء طبيعية)",
+        "🐇 راح التعليق اللي يصير وسط اللعب",
+      ],
+      app: "ninja-worlds",
+    },
+    {
       id: "hood-155",
       date: "2026-12-13",
       title: "🏘️ عالم جديد: حارتي!",
@@ -1689,7 +1700,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "15.5",
+      version: "15.6",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

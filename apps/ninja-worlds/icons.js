@@ -36,6 +36,7 @@ const P = {
   horn: '<path d="M10 26h10l18-10v32L20 38H10z"/><path d="M44 24c3 3 3 13 0 16M50 18c6 6 6 22 0 28" opacity=".8"/>',
   brake: '<circle cx="32" cy="32" r="18"/><text x="32" y="40" text-anchor="middle" font-size="22" font-weight="900" fill="currentColor" stroke="none">P</text><path d="M8 20a26 26 0 0 0 0 24M56 20a26 26 0 0 1 0 24" opacity=".7"/>',
   car: '<path d="M8 40v-8l6-12h36l6 12v8z"/><path d="M16 32h32" opacity=".6"/><circle cx="18" cy="42" r="5"/><circle cx="46" cy="42" r="5"/>',
+  run: '<circle cx="40" cy="12" r="5"/><path d="M36 20l-8 16"/><path d="M34 23l9 5 5-6"/><path d="M34 23l-9 2-6 7"/><path d="M28 36l10 8-2 12"/><path d="M28 36l-9 8-9-2"/><path d="M6 22h10M4 30h8" opacity=".55"/>',
   dash: '<path d="M8 32h20M14 24h14M14 40h14" opacity=".55"/><path d="M34 18l16 14-16 14"/>',
   none: '<circle cx="32" cy="32" r="3" fill="currentColor" opacity=".4"/>',
 };

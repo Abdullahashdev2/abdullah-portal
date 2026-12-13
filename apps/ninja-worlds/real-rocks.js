@@ -16,7 +16,7 @@ export function addRealRocks(L, o) {
   const api = { n: 0, ready: false }; L.realRocks = api;
   let dead = false; (L.onDispose = L.onDispose || []).push(() => { dead = true; });
   GLB = GLB || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('models/nature/rocks.glb?v=' + MODEL_V);
-  GLB.then((g) => { if (!dead) build(g); }).catch((e) => console.warn('🪨 real rocks', e));
+  GLB.then((g) => { if (!dead) { build(g); L.warm && L.warm(); } }).catch((e) => console.warn('🪨 real rocks', e));
   const idxOf = new Map(); o.rocks.forEach((t, i) => idxOf.set(t, i));
   let parts = [], cur = new Set(), key = '', tick = 0; const saved = new Map();
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), pp = new THREE.Vector3(), z0 = new THREE.Matrix4().makeScale(0, 0, 0), col = new THREE.Color();

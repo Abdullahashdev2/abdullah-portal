@@ -107,26 +107,37 @@ function applyLite() {
   for (const e of (enemies && enemies.list) || []) { liteify(e.m.g); if (e.m.bodyM) e.m.bodyM = liteMat(e.m.bodyM); }
   qLabel();
 }
-function applyQuality(i) {
+/* ⚡ (15.6) التبديل التلقائي وقت اللعب ما يعيد بناء الشيدرات أبداً: كان يجمّد اللعبة ٤–٦ ثواني كل مرة (من شكوى عبدالله «تعليق»).
+   وقت اللعب نغيّر بس الأشياء الخفيفة (الدقة، التوهّج، حجم خريطة الظل). وتشغيل/طفي الظلال ونوعها والأنوار ينتظر شاشة التحميل الجاية. */
+let qHeavyPending = false;
+/* ⚡ (15.6) نجهّز الشيدرات قبل ما تحتاجها: أي شي جديد ينضاف (موديل يوصل من النت، البطل) نجهّزه مرة وحدة بدل ما يعلّق أول ما يطلع بالشاشة */
+let warmT = 0;
+function warmSoon() { clearTimeout(warmT); warmT = setTimeout(() => { try { renderer.compile(scene, camera); } catch (e) {} /* ⚠️ مو compileAsync: يفحص بمؤقّت مواد ممكن تنحذف لو تغيّر العالم ← غلط isReady */ }, 80); }
+function applyQuality(i, live = false) {
   if (LITE) { liteLvl = Math.max(0, Math.min(LITE_W.length - 1, i)); applyLite(); qChanged = performance.now(); resize(); return; }
   qLevel = Math.max(0, Math.min(QL.length - 1, i)); const q = QL[qLevel];
   renderer.setPixelRatio(STREAM_MODE ? (q.dpr >= 1.6 ? 1.5 : q.dpr >= 1.3 ? 1.2 : 1) : Math.min(devicePixelRatio, q.dpr) * (qMode === 'ultra' ? dynS : 1)); HQ = q.bloom; bloomSamples = q.msaa;
-  const wantShadow = q.shadow > 0;
-  if (sun.castShadow !== wantShadow || (wantShadow && sun.shadow.mapSize.x !== q.shadow) || renderer.shadowMap.type !== (q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap)) {
-    sun.castShadow = wantShadow; if (wantShadow) sun.shadow.mapSize.set(q.shadow, q.shadow);
+  const wantShadow = q.shadow > 0, wantType = q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  const heavy = sun.castShadow !== wantShadow || renderer.shadowMap.type !== wantType || (level && level.useLights !== undefined && level.useLights !== q.lights);
+  if (live && heavy) qHeavyPending = true;
+  else if (heavy) {
+    qHeavyPending = false; sun.castShadow = wantShadow; if (wantShadow) sun.shadow.mapSize.set(q.shadow, q.shadow);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-    renderer.shadowMap.type = q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    renderer.shadowMap.type = wantType;
     scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); });
+    if (level) { level.useLights = q.lights; level.group.traverse((o) => { if (o.isPointLight) o.visible = q.lights; }); }
   }
-  if (level) { level.useLights = q.lights; level.group.traverse((o) => { if (o.isPointLight) o.visible = q.lights; }); }
+  /* حجم خريطة الظل يتغيّر بدون إعادة بناء */
+  if (sun.castShadow && q.shadow > 0 && sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  if (level && level.useLights === undefined) { level.useLights = q.lights; level.group.traverse((o) => { if (o.isPointLight) o.visible = q.lights; }); }
   qChanged = performance.now(); resize(); qLabel();
 }
 function qLabel() { const t = document.getElementById('pTVmode'); if (t) t.textContent = LITE ? `📺 وضع التلفزيون: شغّال (${LITE_W[liteLvl]}p${lock30 ? ' · ٣٠ إطار' : ''}) ▾` : '📺 وضع التلفزيون (للشاشات الضعيفة): طافي ▾'; const b = document.getElementById('pHQ'); if (LITE && b) { b.textContent = `🎮 ${Math.round(fpsAvg)} إطار`; return; } if (b && qMode === 'ultra') { b.textContent = `⚡ الجودة: فائق · دقة ${Math.round(dynS * 100)}٪ · ${Math.round(fpsAvg)} إطار ▾`; return; } if (b) b.textContent = `🎮 الجودة: ${qMode === 'auto' ? 'تلقائي (' + QL[qLevel].name + ')' : QL[qLevel].name} · ${Math.round(fpsAvg)} إطار ▾`; }
 /* ⚡ الوضع الفائق: نحافظ على ٦٠ إطار بأعلى دقة ممكنة — إذا الجوال تعب ننزّل الدقة شوي بدون ما تحس، وإذا ارتاح نرفعها */
 function ultraTick() {
   const since = performance.now() - qChanged, q = QL[qLevel], setDyn = (v) => { dynS = Math.max(0.55, Math.min(1, v)); renderer.setPixelRatio(Math.min(devicePixelRatio, q.dpr) * dynS); resize(); qLabel(); };
-  if (fpsAvg < 52) { dynUp = 0; if (dynS > 0.56) setDyn(dynS - (fpsAvg < 40 ? 0.12 : 0.06)); else if (qLevel < QL.length - 1 && since > 2000) { dynS = 0.85; applyQuality(qLevel + 1); } }
-  else if (fpsAvg > 58.5) { dynUp += 0.6; if (dynUp > 2.4 && dynS < 1) { dynUp = 0; setDyn(dynS + 0.05); } else if (dynS >= 1 && qLevel > 0 && dynUp > 12 && since > 12000) { dynUp = 0; dynS = 0.8; applyQuality(qLevel - 1); } }
+  if (fpsAvg < 52) { dynUp = 0; if (dynS > 0.56) setDyn(dynS - (fpsAvg < 40 ? 0.12 : 0.06)); else if (qLevel < QL.length - 1 && since > 2000) { dynS = 0.85; applyQuality(qLevel + 1, true); } }
+  else if (fpsAvg > 58.5) { dynUp += 0.6; if (dynUp > 2.4 && dynS < 1) { dynUp = 0; setDyn(dynS + 0.05); } else if (dynS >= 1 && qLevel > 0 && dynUp > 12 && since > 12000) { dynUp = 0; dynS = 0.8; applyQuality(qLevel - 1, true); } }
 }
 function qTick(dt) {
   ftAcc += dt; ftN++;
@@ -142,8 +153,8 @@ function qTick(dt) {
     else if (fpsAvg < 55 && liteLvl < LITE_W.length - 1) applyQuality(liteLvl + 1);
     return;
   }
-  if (fpsAvg < 50 && qLevel < QL.length - 1 && since > 2500) { qBlock[qLevel - 1] = performance.now(); applyQuality(qLevel + 1); }
-  else if (fpsAvg > 58 && qLevel > 0 && since > 7000 && !(performance.now() - (qBlock[qLevel - 1] || -1e9) < 30000)) applyQuality(qLevel - 1);
+  if (fpsAvg < 50 && qLevel < QL.length - 1 && since > 2500) { qBlock[qLevel - 1] = performance.now(); applyQuality(qLevel + 1, true); }
+  else if (fpsAvg > 58 && qLevel > 0 && since > 7000 && !(performance.now() - (qBlock[qLevel - 1] || -1e9) < 30000)) applyQuality(qLevel - 1, true);
 }
 function freezeStatic(root) { root.traverse((o) => { if (o.userData.dyn) return; o.updateMatrix(); o.matrixAutoUpdate = false; }); root.updateMatrixWorld(true); }
 function makePost() {
@@ -187,7 +198,8 @@ function renderFrame() {
   }
   pass(post.comp, null);
 }
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 72 : 62; camera.updateProjectionMatrix(); makePost(); sparks.mat.uniforms.scale.value = dust.mat.uniforms.scale.value = motes.mat.uniforms.scale.value = h * 0.6 * renderer.getPixelRatio(); }
+var sprintFov = 0;
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 72 : 62; sprintFov = 0; camera.updateProjectionMatrix(); makePost(); sparks.mat.uniforms.scale.value = dust.mat.uniforms.scale.value = motes.mat.uniforms.scale.value = h * 0.6 * renderer.getPixelRatio(); }
 
 const sparks = new Particles(900, true), dust = new Particles(400, false), motes = new Particles(500, true);
 scene.add(sparks.points, dust.points, motes.points);
@@ -374,11 +386,13 @@ function loadWorld(id, from) {
   if (level.npcDef) { const d = level.npcDef; npc = buildHero('calm'); npc.root.position.set(d.x, d.y, d.z); npc.root.rotation.y = d.yaw; scene.add(npc.root); npc.line = 0; }
   checkpoint = level.checkpoints[0] ? { pos: level.checkpoints[0].pos, yaw: level.checkpoints[0].yaw } : null;
   document.body.classList.toggle('valleymode', !!cfg.valley); // 🌸 زر الانبطاح بالوادي (التخبّي)
-  computeUpg(); if (cfg.battle) player.maxHp += 3; player.spawn(cfg.spawn.pos, cfg.spawn.yaw); player.hp = player.maxHp; breath = maxBreath(); normalFog = scene.fog; player.carry = null;
+  computeUpg(); if (cfg.battle) player.maxHp += 3; player.spawn(cfg.spawn.pos, cfg.spawn.yaw); player.hp = player.maxHp; breath = maxBreath(); normalFog = scene.fog; player.carry = null; player.riding = null;
   if (!checkpoint) checkpoint = { pos: cfg.spawn.pos.clone(), yaw: cfg.spawn.yaw };
   cam.yaw = cfg.spawn.yaw; cam.pitch = 0.32; cam.target.copy(player.pos).add(new V(0, 1.5, 0)); cam.dist = cam.want;
   scarf.init = false; startTime = performance.now(); worldFalls = 0;
   level.useLights = QL[qLevel].lights; level.group.traverse((o) => { if (o.isPointLight) o.visible = QL[qLevel].lights; });
+  level.warm = warmSoon;
+  if (qHeavyPending && !LITE) applyQuality(qLevel); /* ⚡ تغيير الظلال المؤجَّل يصير هنا مع شاشة التحميل */
   level.buildGrid(); level.keys = {}; liteify(level.group); if (cfg.ship || cfg.batch) { try { level.batch(cfg.batchCell || 24); } catch (e) { console.warn('batch failed', e); } } freezeStatic(level.group); buildDrawDist(); tuneEnv(); banner(cfg.name, cfg.sub); hudUpdate(); stealth.setup(level, cfg); stormT = 4;
   if (started) sfx.music(cfg.music);
   net.onWorldLoaded(id);
@@ -868,6 +882,7 @@ function touchLabels() {
   if (cfg && cfg.city && cars.nearest(player.pos, 3.3)) setBtn('actBtn', lab('car', 'اركب'));
   const swim = player.state === 'swim', fly = player.state === 'fly';
   { const roping = player.state === 'rope', rt = level && level.hooks ? (roping ? null : G.ropeTarget()) : null; if (level) level.ropeNow = rt; document.body.classList.toggle('ropemode', !!(level && level.hooks)); document.body.classList.toggle('m-rope', roping); setBtn('ropeBtn', lab('rope', roping ? 'اترك' : 'خطّاف')); setOff('ropeBtn', !roping && !rt); } /* 🪝 60.7 */
+  setBtn('runBtn', lab('run', sprint.on ? 'مسرّع' : 'سرعة'));
   document.body.classList.toggle('flymode', G.flyOK()); document.body.classList.toggle('m-fly', fly); setBtn('flyBtn', lab('fly', fly ? 'هبوط' : 'طيران')); setOff('flyBtn', !fly && !player.canFly());
   if (fly) { setBtn('jumpBtn', lab('up', 'اطلع')); setBtn('rollBtn', lab('down', 'انزل')); setOff('rollBtn', false); return; }
   if (swim) { setBtn('jumpBtn', lab('swimup', 'اطلع لفوق')); setBtn('rollBtn', lab('dive', 'غوص')); setBtn('atkBtn', lab(cfg && cfg.outfit === 'diver' ? 'fist' : 'sword', 'ضرب')); setBtn('actBtn', lab('hand', 'شيل')); }
@@ -939,6 +954,7 @@ function makeSenseMark() {
 }
 function interact() {
   if (G.other.tryRift(player)) return;
+  { const RU = level.animals && level.animals.rideU; if (RU && !RU.off && Math.hypot(RU.pos.x - player.pos.x, RU.pos.z - player.pos.z) < RU.r) { RU.use(); return; } } /* 🦌 جنب غزال/أيل أو راكب: الركوب/النزول أول شي */
   if (!(cfg && cfg.city) && cars.list.length) { // 🚗 سيارة كلمة السر تشتغل بكل العوالم
     if (player.driving) { cars.exit(player); sfx.tone(140, 90, 0.2, 'triangle', 0.08); return; }
     const c = cars.nearest(player.pos, 4); if (c && c.cheat && !player.carry) { cars.enter(c, player); say('🚗 العصا: فوق = بنزين، تحت = فرامل/رجوع • ✋ = تنزل'); return; }
@@ -1008,7 +1024,7 @@ function respawn(why) {
 /* ---------------- input ---------------- */
 const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 const keys = {}, prev = {};
-const vin = { jump: 0, atk: 0, roll: 0, act: 0, sp: 0, aim: 0, fly: 0 }, held = { jump: false, roll: false };
+const vin = { jump: 0, atk: 0, roll: 0, act: 0, sp: 0, aim: 0, fly: 0, run: 0 }, held = { jump: false, roll: false };
 const virt = { mx: 0, my: 0 }; // joystick
 const cam = { yaw: 0, pitch: 0.32, dist: 6.4, want: 6.4, target: new V(), lastManual: -9, dx: 0, dy: 0 };
 const stealth = new Stealth({ onCaptainDown: (e, how) => captainDown(e, how), setDisguise: (on) => setDisguise(hero, on), pauseFor: (v) => { if (v) { if (!paused) { paused = true; radioPaused = true; } } else if (radioPaused) { paused = false; radioPaused = false; } }, camera, cam, scene, sfx, sparks, say: (t) => say(t), mods: () => G.mods, wxNoise: () => (weather.custom && weather.wx !== 'auto' ? weather.noiseMul : 0.75) * (level && level.noiseK != null ? level.noiseK : 1), shake: (a) => G.shake(a), onSpotted: (e) => G.onSpotted(e), addCoins: (n, at) => addCoins(n, at), level: () => level, upg: () => G.upg, get player() { return player; }, get enemies() { return enemies; }, get hero() { return hero; } });
@@ -1119,11 +1135,12 @@ function readInput() {
     throwP: edge('throw', !!keys.KeyG) || edge('gthrow', !!(gp && gp.buttons[11] && gp.buttons[11].pressed)) || vin.throw > 0,
     flyP: edge('fly', !!keys.KeyV) || vin.fly > 0,
     ropeP: edge('rope', !!keys.KeyH) || vin.rope > 0,
+    runP: edge('run', !!keys.KeyB) || vin.run > 0,
     proneP: edge('prone', !!keys.KeyZ) || edge('gprone', !!(gp && gp.buttons[10] && gp.buttons[10].pressed)) || vin.prone > 0,
     jumpH: !!keys.Space || held.jump || gj || remote.jumpH || !!(__virt && __virt.jumpH),
     rollH: !!(keys.KeyK || keys.ShiftLeft || keys.ShiftRight || keys.KeyC) || held.roll || gr || remote.rollH || !!(__virt && __virt.rollH),
   };
-  vin.jump = vin.atk = vin.roll = vin.act = vin.sp = vin.aim = vin.prone = vin.throw = vin.fly = vin.rope = 0;
+  vin.jump = vin.atk = vin.roll = vin.act = vin.sp = vin.aim = vin.prone = vin.throw = vin.fly = vin.rope = vin.run = 0;
   /* 🎬 مشهد سينمائي بالعالم (مثل الطيحة بالنفق): الأزرار ما تحرّك البطل لين يخلص */
   if (level && level.cine) Object.assign(inp, { mx: 0, mz: 0, ix: 0, iy: 0, jumpP: false, atkP: false, rollP: false, actP: false, spP: false, aimP: false, throwP: false, proneP: false, flyP: false, ropeP: false, jumpH: false, rollH: false });
   if (G.demo) { /* 🎓 درس التدريب «شوف»: اللعبة تحرّك البطل بنفسها (مثل فيديو) وأزرار اللاعب ما تأثر */
@@ -1245,6 +1262,7 @@ async function wearHero(c) { // 🦸 نلبس البطل ثلاثي الأبعا
       attachWorld(g.scene, 'Head', band, new THREE.Vector3(0, 0.135, 0.012)); }
     skin.set(g.scene, g.anims, { cached: true, ownWeapon: false, clips: c.real.clips, attacks: c.real.attacks, h: c.real.h });
     dressModel(g.scene); wearWorldOutfit(false); /* 👕 لبس العالم على البطل ثلاثي الأبعاد (بعد ما ينضبط مقاسه) */
+    warmSoon(); /* ⚡ نجهّز شيدرات البطل من شاشة البداية بدل أول ثانية لعب */
   } catch (e) { console.warn(e); say('⚠️ ما قدرت أحمّل شكل «' + c.name + '» — النت ضعيف؟ بنكمل بالشكل الكلاسيكي'); }
 }
 /* 👕 المرحلة ٥٣: لبس العالم (خوذة المنجم، نظارة الطيران…) — أول مرة بكل عالم يقول لك وش لبست */
@@ -1486,10 +1504,21 @@ function handIK() {
     IK(player.combo === 2 ? 'L' : 'R', hd, w); // القبضة تروح للوجه نفسه
   }
 }
+/* 🏃 (15.6) زر السرعة: يطلع وأنت تمشي، ضغطة تشغّله (٧٫٥ م/ث بدل ٥ — ركض بشري طبيعي)، ويطفي لحاله إذا وقفت */
+const sprint = { on: false, idle: 0 };
+function sprintTick(inp, dt) {
+  const hs = Math.hypot(player.vel.x, player.vel.z), st = player.state, can = !player.driving && !player.carry && !player.prone && !player.aiming && (st === 'ground' || st === 'air' || st === 'attack');
+  if (inp.runP && can) { sprint.on = !sprint.on; sprint.idle = 0; if (sprint.on) sfx.tone && sfx.tone(520, 780, 0.12, 'sine', 0.05); }
+  if (sprint.on) { const moving = Math.hypot(inp.ix || 0, inp.iy || 0) > 0.15; sprint.idle = moving ? 0 : sprint.idle + dt; if (sprint.idle > 0.7 || !can) sprint.on = false; }
+  G.sprint = sprint.on;
+  document.body.classList.toggle('runok', sprint.on || (can && player.onGround && hs > 1.2));
+  document.body.classList.toggle('m-run', sprint.on);
+}
 function simulate(dt) {
   if (stopT > 0) { stopT -= dt; dt *= 0.06; }
   tNow += dt;
   const inp = readInput();
+  sprintTick(inp, dt);
   stealth.preInput(inp);
   if (inp.actP) interact();
   acc += dt; let n = 0;
@@ -1508,6 +1537,7 @@ function simulate(dt) {
   toastTick(dt);
 }
 loadWorld('hub', null);
+setTimeout(warmSoon, 400); /* ⚡ (15.6) نجهّز كل شيدرات الساحة وأنت بشاشة البداية — قبل كانت تتجهّز أول مرة تشوف كل مكان (تعليق) */
 applyQuality(qLevel);
 /* 📖 «احكي قصتك» (?story): تكتب قصة واللعبة تمثّلها بعوالمنا — الملف يتحمّل بس بهالوضع */
 if (STORY_MODE) { RESUME = null; import('./story.js').then((m) => m.initStory({ G, THREE, $, sfx, weather, camera, cam, allowed, holdAudio, say,
@@ -1568,6 +1598,7 @@ function frame(now) {
   if (hero.sword.visible) { const b = hero.sword.localToWorld(tmpA.set(0, 0, 0.2)), t = hero.sword.localToWorld(tmpB.set(0, 0, 1.05)); trail.update(b, t, player.state === 'attack' || player.state === 'slam' || player.state === 'charge', dt); } else trail.update(tmpA, tmpA, false, dt);
   sparks.update(dt); dust.update(dt); motes.update(dt);
   updateCamera(dt); applySwell(dt);
+  { /* 🏃 وأنت مسرّع الكاميرا توسع شوي (إحساس بالسرعة) */ const want = sprint.on && Math.hypot(player.vel.x, player.vel.z) > 5.5 ? 5 : 0, nx = sprintFov + (want - sprintFov) * (1 - Math.pow(0.03, dt)); if (!stealth.aiming && Math.abs(nx - sprintFov) > 0.01) { camera.fov += nx - sprintFov; camera.updateProjectionMatrix(); sprintFov = nx; } }
   if (remote.on && (tvSendT -= dt) <= 0) { tvSendT = 0.35; sendTV({ hp: player.hp, max: player.maxHp, sh: $('#shards').textContent, sp: !!G.upg.spin }); }
   { if (player.onGround) blobY = player.pos.y; const hgt = Math.max(0, player.pos.y - blobY), k = Math.max(0, 1 - hgt / 4); blob.visible = k > 0.05 && !player.driving && player.state !== 'swim' && !player.inLocker && !cam.noHero; blob.position.set(player.pos.x, blobY + 0.03, player.pos.z); blob.scale.setScalar((player.prone ? 1.6 : 1) * (0.7 + 0.3 * k)); blob.material.opacity = k; }
   sun.position.copy(player.pos).addScaledVector(lightDir, 60); sun.target.position.copy(player.pos);
@@ -1587,7 +1618,7 @@ requestAnimationFrame(frame);
 /* ---------------- debug / test hooks ---------------- */
 let clockReal = 0;
 window.__G = { get post() { return post; }, get clock() { return { game: tNow, real: clockReal, paused, started }; }, scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
-  get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
+  get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg, q: qLevel, dyn: dynS, mode: qMode }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id, from = null) => loadWorld(id, from), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },
   manual: (v) => { manual = v; },

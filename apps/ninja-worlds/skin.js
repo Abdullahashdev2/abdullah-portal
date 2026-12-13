@@ -32,6 +32,7 @@ export function aimBone(bone, cur, want, w) { // ندوّر العظمة عشا�
 // 🧬 طبقات الحركة: ندوّر عظمة حول محور بالعالم (فوق حركة الكليب) — عشان الجسم يتحرّك بتسلسل مو قطعة وحدة
 const dA = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const _qw = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _lf = new THREE.Vector3(), _ll = new THREE.Vector3(), _lu = new THREE.Vector3(0, 1, 0), _lv = new THREE.Vector3(), _lq = new THREE.Quaternion(), _le = new THREE.Euler();
+const _rp = new THREE.Vector3(), _rt = new THREE.Vector3(), _rk = new THREE.Vector3();
 export function rotW(bone, axis, ang) { if (!bone || Math.abs(ang) < 1e-5) return; bone.parent.getWorldQuaternion(_qp); _qi.copy(_qp).invert(); _qw.setFromAxisAngle(axis, ang); _qi.multiply(_qw).multiply(_qp); bone.quaternion.premultiply(_qi); bone.updateMatrixWorld(true); }
 // نابض (ثقل + ارتداد خفيف): الجزء يلحق هدفه متأخّر شوي ويعدّيه ويرجع — هذا اللي يخلّي الحركة «حيّة»
 function spr(o, tgt, K, D, dt) { let t = Math.min(dt, 0.1); while (t > 1e-5) { const h = Math.min(t, 1 / 60); o.v += ((tgt - o.x) * K - o.v * D) * h; o.x += o.v * h; t -= h; } }
@@ -309,7 +310,8 @@ export class Skin {
     if (!this.mixer) return;
     const hs = Math.hypot(P.vel.x, P.vel.z), st = P.state;
     let want = 'idle', restart = false;
-    if (P.prone) want = hs > 0.4 ? 'crawl' : 'prone';
+    if (P.riding) want = 'idle'; /* 🦌 راكب: الرجلين والظهر من ridePose */
+    else if (P.prone) want = hs > 0.4 ? 'crawl' : 'prone';
     else if (P.aiming && this.clips.aim) want = 'aim';
     else if (P.dragging && st === 'ground') want = hs > 0.3 ? 'crawl' : 'prone'; // 🫳 منحني يسحب لورا
     else if (P.carry && st === 'ground' && hs > 0.6 && this.clips.carry) want = 'carry';
@@ -343,15 +345,29 @@ export class Skin {
     if (this.bn.Head) { const h = this.headS || 1; if (this.bn.Head.scale.x !== h) this.bn.Head.scale.setScalar(h); } // 🙂 حجم الراس من الإعدادات
     this.wrap.updateMatrixWorld(true);
     this.layer(dt, P);
+    if (P.riding) this.ridePose(P);
     { /* 📖 يطالع السما: الصدر شوي، الرقبة أكثر، والراس أكثر (طبقات مثل الإنسان). العظام ترجع لوضع الكليب كل فريم فما يتراكم */
       const k = this.lookK = (this.lookK || 0) + ((P.lookUp ? 1 : 0) - (this.lookK || 0)) * Math.min(1, dt * 2.6), B = this.bn;
       if (k > 0.005 && B.neck_01 && B.Head) { const f = _lf.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), left = _ll.set(f.z, 0, -f.x); rotW(B.spine_03, left, -0.14 * k); rotW(B.neck_01, left, -0.32 * k); rotW(B.Head, left, -0.36 * k); } }
     this.grip(dt, P);
   }
   /* 🧬 طبقات الحركة (فوق الكليب): الراس والصدر يسبقون، الحوض والرجلين يلحقون — ميلان مع التسارع، وانحناء بالالتفاف */
+  /* 🦌 (15.6) قاعد على ظهر الغزال/الأيل: الفخذين قدّام ومفتوحة على جنب الظهر، الركبة منثنية لتحت، الظهر مايل شوي، واليدين قدّام على الرقبة. يطلع وينزل مع خطوة الحيوان (من عظمة ظهره) */
+  ridePose(P) {
+    const B = this.bn; if (!B.thigh_l || !B.calf_l) return; const f = _lf.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), left = _ll.set(f.z, 0, -f.x), R = P.riding;
+    /* 📏 فتحة الرجلين حسب عرض جسم الحيوان الحقيقي (من القياس) عشان الفخذ يلف حول الجسم مو يدخل فيه */
+    const pw = B.pelvis.getWorldPosition(_rp).y, tl = B.thigh_l.getWorldPosition(_rt).distanceTo(B.calf_l.getWorldPosition(_rk)) || 0.45, hipOff = Math.abs((_rt.x - B.pelvis.getWorldPosition(_rk).x) * left.x + (_rt.z - _rk.z) * left.z);
+    if (R) R.bot = pw - this.hero.root.position.y - tl * 0.24; /* أسفل المقعدة (تحت عظمة الحوض) فوق جذر الشخصية */
+    const sp = R && R.spread != null ? R.spread : Math.asin(Math.max(0.3, Math.min(0.95, ((R ? R.halfW : 0.28) + 0.07 - hipOff) / tl))), th = R && R.th != null ? R.th : -0.8, kn = R && R.kn != null ? R.kn : 1.15;
+    rotW(B.thigh_l, f, sp); rotW(B.thigh_r, f, -sp); rotW(B.thigh_l, left, th); rotW(B.thigh_r, left, th);
+    rotW(B.calf_l, left, kn); rotW(B.calf_r, left, kn);
+    rotW(B.calf_l, f, -sp * 0.9); rotW(B.calf_r, f, sp * 0.9); /* الساق ترجع تتدلّى جنب البطن (مو طايرة للجنب) */
+    const hs = Math.hypot(P.vel.x, P.vel.z), lean = 0.12 + Math.min(0.22, hs * 0.018); rotW(B.spine_01, left, lean * 0.5); rotW(B.spine_02, left, lean * 0.5); if (B.neck_01) rotW(B.neck_01, left, -lean * 0.7);
+    for (const k of ['L', 'R']) { const a = this.arm[k]; if (!a) continue; const s = k === 'L' ? 1 : -1; rotW(a[0], left, R && R.ua != null ? R.ua : -0.75); rotW(a[0], f, s * -0.12); rotW(a[1], left, R && R.la != null ? R.la : -0.85); }
+  }
   layer(dt, P) {
     const B = this.bn, L = this.ly; if (!B || !B.pelvis || !L || dt <= 0) return;
-    const st = P.state, hs = Math.hypot(P.vel.x, P.vel.z), on = st === 'ground' && !P.prone && !P.aiming && !P.dragging && !P.holding && !P.carry && !P.inLocker;
+    const st = P.state, hs = Math.hypot(P.vel.x, P.vel.z), on = st === 'ground' && !P.riding && !P.prone && !P.aiming && !P.dragging && !P.holding && !P.carry && !P.inLocker;
     const f = _lf.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), left = _ll.set(f.z, 0, -f.x);
     const yr = dA(L.py, P.yaw) / dt; L.py = P.yaw; L.yr += (Math.max(-12, Math.min(12, yr)) - L.yr) * Math.min(1, dt * 10);
     const av = _lv.copy(P.vel).sub(L.pv).divideScalar(dt); L.pv.copy(P.vel); const aF = on ? av.x * f.x + av.z * f.z : 0;

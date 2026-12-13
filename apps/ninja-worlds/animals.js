@@ -78,7 +78,7 @@ function birdGeo() { // جسم + جناحين (الجناح يرفرف بالش�
 
 /* ---------- العالم ---------- */
 export function addAnimals(L, ctx) {
-  const { heightAt, slopeAt, M, trees, lite } = ctx;
+  const { heightAt, slopeAt, M, trees, lite, tame } = ctx;
   const R = (() => { let s = 4242; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const wy = M.waterY, LIM = 222;
   L.alarm = []; // {x,z,t}: أماكن انفزاع الحيوانات (تكشف وين اللاعب)
@@ -121,19 +121,23 @@ export function addAnimals(L, ctx) {
         pools[k].push({ holder, o, mixer, acts, cur: null, agent: null, sc, skip: 0 });
       }
     }
-    ready = true;
+    ready = true; L.warm && L.warm(); /* ⚡ نجهّز شيدرات الحيوانات أول ما توصل */
   }).catch((e) => console.warn('animals', e));
 
   const ANIM = { drink: 'Eating', graze: 'Eating', look: 'Idle', head: 'Idle_Headlow', walk: 'Walk', flee: 'Gallop', alert: 'Idle', hunt: 'Gallop', sniff: 'Idle_2_HeadLow', pounce: 'Gallop_Jump' };
   const play = (s, name, k) => { if (!s.acts[name]) name = name === 'Idle_Headlow' ? 'Idle_2_HeadLow' : name === 'Idle_2_HeadLow' ? 'Idle_Headlow' : 'Idle'; if (s.cur === name) return; const a = s.acts[name]; if (!a) return; a.reset().setEffectiveWeight(1).play(); if (s.cur && s.acts[s.cur]) s.acts[s.cur].crossFadeTo(a, k == null ? 0.35 : k, false); s.cur = name; if (name === 'Gallop_Jump') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } };
 
-  const goFlee = (a, fx, fz, delay = 0) => { if (a.st === 'flee') return; a.st = 'flee'; a.tt = 4 + R() * 3 + delay; a.delay = delay; const d = Math.hypot(a.x - fx, a.z - fz) || 1; a.fyaw = Math.atan2(a.x - fx, a.z - fz) + (R() - 0.5) * 0.8; a.from = { x: fx, z: fz }; };
+  const goFlee = (a, fx, fz, delay = 0) => { if (a.st === 'flee' || a.st === 'ridden') return; a.st = 'flee'; a.tt = 4 + R() * 3 + delay; a.delay = delay; const d = Math.hypot(a.x - fx, a.z - fz) || 1; a.fyaw = Math.atan2(a.x - fx, a.z - fz) + (R() - 0.5) * 0.8; a.from = { x: fx, z: fz }; };
   const stepAgent = (a, dt, P) => {
     const S = SPEED[a.kind]; a.tt -= dt; a.cool -= dt;
     const dx = P.pos.x - a.x, dz = P.pos.z - a.z, dP = Math.hypot(dx, dz), th = threat(P), sense = SENSE[a.kind] * th;
     // 👀 يحس فيك؟
+    if (a.st === 'ridden') return;
+    /* 🦌 (15.6) «هادي»: بالأرض اللي تحت الغيم إذا تمشي (ما تركض) ما يهربون منك عشان تقدر تركبهم. بالوادي لازم تزحف */
+    const calm = tame ? th < 1.3 : th < 0.5;
     if (a.st !== 'flee' && a.cool <= 0) {
-      if (dP < sense * 0.5 || (dP < sense && th >= 1.3)) { // قريب حيل أو تركض: يهرب، والقطيع كله وراه
+      if (calm) { if (dP < 7) { if (a.st === 'alert' && a.tt <= 0) { a.st = 'graze'; a.tt = 2 + R() * 3; } } else if (dP < sense && a.st !== 'alert' && R() < dt * 0.5) { a.st = 'alert'; a.tt = 2 + R() * 2; a.lastD = dP; } }
+      else if (dP < sense * 0.5 || (dP < sense && th >= 1.3)) { // قريب حيل أو تركض: يهرب، والقطيع كله وراه
         goFlee(a, P.pos.x, P.pos.z); alarmAt(a.x, a.z);
         if (a.herd) for (const b of agents) if (b !== a && b.herd === a.herd) goFlee(b, P.pos.x, P.pos.z, 0.15 + R() * 0.45);
       } else if (dP < sense && a.st !== 'alert') { a.st = 'alert'; a.tt = 2.5 + R() * 2; a.lastD = dP; }
@@ -142,7 +146,7 @@ export function addAnimals(L, ctx) {
     const SP = M.secret, hd = a.herd;
     /* المكان اللي ما فيه نبع (مثل الأرض اللي تحت الغيم) ما يعطش فيه القطيع — كان يطيّح اللعبة بعد دقيقتين (15.5) */
     if (hd && SP && a.kind === 'stag' && !hd.drink && (hd.drinkT -= dt) <= 0) { hd.drink = true; hd.drunk = 0;
-      for (const b of agents) if (b.herd === hd && b.st !== 'flee') { b.st = 'walk'; b.want = null; b.tt = 999; } }
+      for (const b of agents) if (b.herd === hd && b.st !== 'flee' && b.st !== 'ridden') { b.st = 'walk'; b.want = null; b.tt = 999; } }
     let speed = 0, wantYaw = a.yaw;
     switch (a.st) {
       case 'drink': wantYaw = Math.atan2(SP.x - a.x, SP.z - a.z);
@@ -162,7 +166,7 @@ export function addAnimals(L, ctx) {
         break; }
       case 'alert': // يوقف، يرفع راسه ويطالع فيك. إذا قربت أكثر يهرب
         wantYaw = Math.atan2(dx, dz);
-        if (dP < (a.lastD || dP) - 2.5) { goFlee(a, P.pos.x, P.pos.z); alarmAt(a.x, a.z); if (a.herd) for (const b of agents) if (b !== a && b.herd === a.herd) goFlee(b, P.pos.x, P.pos.z, 0.15 + R() * 0.45); }
+        if (!calm && dP < (a.lastD || dP) - 2.5) { goFlee(a, P.pos.x, P.pos.z); alarmAt(a.x, a.z); if (a.herd) for (const b of agents) if (b !== a && b.herd === a.herd) goFlee(b, P.pos.x, P.pos.z, 0.15 + R() * 0.45); }
         else if (a.tt <= 0) { if (dP > sense) { a.st = a.kind === 'fox' ? 'walk' : 'graze'; a.tt = 3 + R() * 4; } else { a.tt = 1.5; a.lastD = Math.min(a.lastD, dP); } }
         break;
       case 'flee':
@@ -262,7 +266,7 @@ export function addAnimals(L, ctx) {
     }
     for (const b of birds) {
       if (b.st === 'sky') { const f = b.fl, a = f.a + b.ox * 0.04; b.x = f.x + Math.cos(a) * (f.r + b.ox) ; b.z = f.z + Math.sin(a) * (f.r + b.oz); b.y = f.y + b.oy + Math.sin(tNow * 0.7 + b.ph) * 1.2; b.yaw = -a; b.fly = 1; }
-      else if (b.st === 'peck') { b.fly = 0; b.tt -= dt; if (b.tt <= 0) { b.tt = 0.4 + R() * 1.5; if (R() < 0.4) { b.yaw += (R() - 0.5) * 2; } else if (R() < 0.3) { b.x += Math.sin(b.yaw) * 0.25; b.z += Math.cos(b.yaw) * 0.25; } } b.y = heightAt(b.x, b.z) + (Math.sin(tNow * 9 + b.ph) > 0.6 ? -0.03 : 0); }
+      else if (b.st === 'peck') { b.fly = 0; b.tt -= dt; if (b.tt <= 0) { b.tt = 0.4 + R() * 1.5; if (R() < 0.4) { b.yaw += (R() - 0.5) * 2; } else if (R() < 0.3) { b.x += Math.sin(b.yaw) * 0.25; b.z += Math.cos(b.yaw) * 0.25; } } if (b.gx !== b.x || b.gz !== b.z) { b.gx = b.x; b.gz = b.z; b.gy = heightAt(b.x, b.z); } b.y = b.gy + (Math.sin(tNow * 9 + b.ph) > 0.6 ? -0.03 : 0); }
       else if (b.st === 'up') { b.fly = 1; b.vy = Math.max(1.5, b.vy - dt * 0.8); b.y += b.vy * dt; b.x += Math.sin(b.yaw) * 7 * dt; b.z += Math.cos(b.yaw) * 7 * dt; if (b.y > heightAt(b.x, b.z) + 40) { b.y = -999; b.st = 'away'; } }
       else if (b.st === 'land') { b.fly = 1; const gy = heightAt(b.x, b.z); b.y -= dt * 4; if (b.y <= gy) { b.y = gy; b.st = 'peck'; b.tt = 1; } }
     }
@@ -273,21 +277,73 @@ export function addAnimals(L, ctx) {
   const foxes = agents.filter((a) => a.kind === 'fox');
   // 🌋 كل الحيوانات تهرب من مكان (البركان): القطعان تركض بعيد، وطيور الأرض تطير، والأسراب تبتعد
   const scare = (fx, fz) => { for (const a of agents) goFlee(a, fx, fz, R() * 2); for (const g of ground) if (!g.gone) { g.gone = 25 + R() * 20; for (const b of birds) if (b.grp === g) { b.st = 'up'; b.vy = 4 + R() * 2; b.yaw = Math.atan2(b.x - fx, b.z - fz) + (R() - 0.5) * 0.8; } } for (const f of flocks) { const d = Math.hypot(f.x - fx, f.z - fz) || 1; f.vx = (f.x - fx) / d; f.vz = (f.z - fz) / d; } };
-  L.animals = { agents, rabbits, squirrels, birds, ground, flocks, scare };
+  /* ===== 🦌 (15.6) ركوب الغزلان والأيائل: تمشي له بهدوء ← ✋ اركب. العصا توجّهه، 🏃 السرعة = ركض كامل، ⬆️ يقفز، ✋ تنزل ===== */
+  const RIDE = { deer: 1.45, stag: 1.6 };
+  let ride = null, cand = null, rideHint = false; const rc = new THREE.Raycaster(), rv = new V(), rd = new V();
+  /* 📏 نقيس ظهر الحيوان الحقيقي (أعلى سطح جسمه تحت الراكب) وعرض جسمه — عشان الراكب يقعد فوق الظهر بالضبط، ورجوله تلف حول الجسم مو داخله */
+  const measure = (s, P, by) => {
+    const hits = (o, d) => { rc.set(o, d); rc.far = 4; const h = rc.intersectObject(s.o, true); return h.length ? h[0] : null; };
+    s.o.traverse((c) => { if (c.isSkinnedMesh) c.boundingSphere = null; });
+    const top = hits(rv.set(P.pos.x, by + 1.6, P.pos.z), rd.set(0, -1, 0)); ride.top = top ? top.point.y - by : 0.12;
+    const lx = Math.cos(P.yaw), lz = -Math.sin(P.yaw), y = by + ride.top - 0.22; let w = 0, n = 0;
+    for (const sg of [1, -1]) { const h = hits(rv.set(P.pos.x + lx * sg * 1.5, y, P.pos.z + lz * sg * 1.5), rd.set(-lx * sg, 0, -lz * sg)); if (h) { w += 1.5 - h.distance; n++; } }
+    ride.halfW = n ? w / n : 0.28;
+  };
+  const rideU = { pos: new V(), r: 2.8, label: '🦌 اركب', off: true, use: () => { if (ride) stopRide(); else if (cand) startRide(cand); } };
+  (L.usables = L.usables || []).push(rideU);
+  const startRide = (a) => {
+    const P = L.P; if (!P || !a.slot) return; a.st = 'ridden'; a.sp = 0; const back = a.slot.o.getObjectByName('Back');
+    ride = { a, mul: RIDE[a.kind], back, off: 0, seat: 0.4, top: null, halfW: 0.28, bot: 0.9 }; P.riding = ride; P.prone = false;
+    P.pos.x = a.x; P.pos.z = a.z; P.yaw = a.yaw; P.vel.set(0, 0, 0);
+    if (back) { a.slot.holder.updateMatrixWorld(true); const bp = back.getWorldPosition(new V()); ride.off = (bp.x - a.slot.holder.position.x) * Math.sin(a.yaw) + (bp.z - a.slot.holder.position.z) * Math.cos(a.yaw) + REAL[a.kind] * a.s * (a.kind === 'stag' ? 0.15 : -0.04); ride.base = bp.y - a.slot.holder.position.y - 0.9; ride.seat = ride.base; } /* يقعد ورا الكتف (مو على الورك) */
+    const g = P.g; g && g.sfx && g.sfx.tone && (g.sfx.tone(392, 523, 0.18, 'sine', 0.06), setTimeout(() => g.sfx.tone(523, 784, 0.2, 'sine', 0.06), 140));
+    if (!rideHint) { rideHint = true; L.say && L.say(a.kind === 'stag' ? '🦌 ركبت الأيل! حرّك العصا يمشي، 🏃 «سرعة» يركض، ⬆️ يقفز، ✋ «انزل»' : '🦌 ركبت الغزال! حرّك العصا يمشي، 🏃 «سرعة» يركض، ⬆️ يقفز، ✋ «انزل»'); }
+  };
+  const stopRide = () => {
+    const P = L.P; if (!ride) return; const a = ride.a; a.st = 'graze'; a.tt = 3 + R() * 3; a.cool = 5; a.want = null;
+    if (P) { P.riding = null; const s = Math.sin(P.yaw), c = Math.cos(P.yaw); P.pos.x += c * 1.3; P.pos.z -= s * 1.3; P.vel.set(0, 2.5, 0); }
+    ride = null;
+  };
+  const rideTick = (dt, P) => {
+    if (ride) {
+      const a = ride.a; rideU.off = false; rideU.pos.copy(P.pos); rideU.label = '⬇️ انزل';
+      if (!(P.state === 'ground' || P.state === 'air' || P.state === 'attack') || P.driving || P.carry) { stopRide(); return; }
+      a.yaw += angDiff(a.yaw, P.yaw) * Math.min(1, dt * 12); a.x = P.pos.x - Math.sin(a.yaw) * ride.off; a.z = P.pos.z - Math.cos(a.yaw) * ride.off; a.sp = Math.hypot(P.vel.x, P.vel.z);
+      return;
+    }
+    cand = null; let best = 3.2;
+    if (P.state === 'ground' && !P.carry && !P.driving) for (const k of ['stag', 'deer']) for (const s of pools[k]) { const a = s.agent; if (!a || a.st === 'flee' || a.delay > 0) continue; const d = Math.hypot(a.x - P.pos.x, a.z - P.pos.z); if (d < best) { best = d; cand = a; } }
+    rideU.off = !cand; if (cand) { rideU.pos.set(cand.x, P.pos.y, cand.z); rideU.label = cand.kind === 'stag' ? '🦌 اركب الأيل' : '🦌 اركب الغزال'; }
+  };
+  L.animals = { agents, rabbits, squirrels, birds, ground, flocks, scare, get ride() { return ride; }, rideU, startRide, stopRide };
+  let firstDone = false;
   L.anim.push((dt) => {
     const P = L.P; if (!P) return; tNow += dt; dt = Math.min(dt, 0.05);
+    if (ready) rideTick(dt, P);
     // الحيوانات البعيدة حيل تتحدّث أبطأ (أخف)
-    for (const a of agents) { const far = Math.abs(a.x - P.pos.x) + Math.abs(a.z - P.pos.z) > 200; if (far) { a.acc = (a.acc || 0) + dt; if (a.acc < 0.25) continue; stepAgent(a, a.acc, P); a.acc = 0; } else stepAgent(a, dt, P); }
+    for (const a of agents) { const far = Math.abs(a.x - P.pos.x) + Math.abs(a.z - P.pos.z) > 150; if (far) { a.acc = (a.acc || 0) + dt; if (a.acc < 0.25) continue; stepAgent(a, a.acc, P); a.acc = 0; } else stepAgent(a, dt, P); }
     // الثعلب يطارد الأرانب أحياناً (سلسلة الطبيعة)
     for (const f of foxes) if (f.st !== 'flee' && f.st !== 'alert') { for (const r of rabbits) { if (r.hid) continue; const d = Math.hypot(r.x - f.x, r.z - f.z); if (d < 14 && d > 0.8) { f.st = 'hunt'; f.tt = 3; f.yaw += Math.max(-4 * dt, Math.min(4 * dt, angDiff(f.yaw, Math.atan2(r.x - f.x, r.z - f.z)))); const nx = f.x + Math.sin(f.yaw) * 7 * dt, nz = f.z + Math.cos(f.yaw) * 7 * dt; if (ok(nx, nz)) { f.x = nx; f.z = nz; } f.sp = 7; break; } } if (f.st === 'hunt' && f.tt <= 0) { f.st = 'sniff'; f.tt = 3; } }
-    for (const r of rabbits) stepRabbit(r, dt, P, foxes);
-    for (const s of squirrels) stepSquirrel(s, dt, P);
+    /* ⚡ (15.6) الأرانب والسناجب البعيدة (ما تبان) تتحدّث مرتين بالثانية بدل كل إطار — نفس الحركة، أخف بكثير */
+    if (!firstDone) { firstDone = true; rabbits.forEach((r) => (r.dirty = true)); squirrels.forEach((q2) => (q2.dirty = true)); }
+    const px = P.pos.x, pz = P.pos.z, nearA = (o, R2) => { const dx = o.x - px, dz = o.z - pz; return dx * dx + dz * dz < R2; };
+    for (const r of rabbits) { if (nearA(r, 8100)) { stepRabbit(r, dt, P, foxes); r.dirty = true; } else { r.acc = (r.acc || 0) + dt; if (r.acc >= 0.5) { stepRabbit(r, r.acc, P, foxes); r.acc = 0; r.dirty = true; } } }
+    for (const s of squirrels) { if (nearA(s, 6400)) { stepSquirrel(s, dt, P); s.dirty = true; } else { s.acc = (s.acc || 0) + dt; if (s.acc >= 0.5) { stepSquirrel(s, s.acc, P); s.acc = 0; s.dirty = true; } } }
     stepBirds(dt, P);
 
     // 🦌 الموديلات المتحركة
     if (ready) {
       if ((assignT -= dt) <= 0) { assignT = 0.4; assign(P); }
       for (const k of ['deer', 'stag', 'fox']) for (const s of pools[k]) { const a = s.agent; if (!a) continue;
+        if (a.st === 'ridden') { /* 🦌 الحيوان تحت الراكب: يتبع اللاعب، وحركته حسب السرعة، والراكب يقعد على ظهره ويطلع وينزل معه */
+          const hs = a.sp, air = P.state === 'air', gy = heightAt(a.x, a.z), y = air ? Math.max(gy, P.pos.y) : P.pos.y, L2 = REAL[k] * 0.45, hf = heightAt(a.x + Math.sin(a.yaw) * L2, a.z + Math.cos(a.yaw) * L2), hb = heightAt(a.x - Math.sin(a.yaw) * L2, a.z - Math.cos(a.yaw) * L2);
+          s.holder.position.set(a.x, y - 0.04, a.z); eul.set(air ? -Math.max(-0.4, Math.min(0.4, P.vel.y * 0.05)) : -Math.atan2(hf - hb, L2 * 2) * 0.8, a.yaw, 0); s.holder.quaternion.setFromEuler(eul); s.holder.scale.setScalar(a.s);
+          const nm = air && s.acts.Gallop_Jump ? 'Gallop_Jump' : hs > 3.2 ? 'Gallop' : hs > 0.35 ? 'Walk' : 'Idle'; play(s, nm);
+          const act = s.acts[s.cur]; if (act) act.timeScale = s.cur === 'Walk' ? Math.max(0.7, Math.min(2.6, hs / (SPEED[k].walk * 0.95))) : s.cur === 'Gallop' ? Math.max(0.75, Math.min(1.5, hs / (SPEED[k].run * 0.85))) : 1;
+          s.mixer.update(dt); s.acc = 0; if (!s.sh) { s.sh = true; s.o.traverse((c) => { if (c.isMesh) c.castShadow = true; }); }
+          if (ride && ride.back) { s.holder.updateMatrixWorld(true); const by = ride.back.getWorldPosition(pos).y; if (ride.top == null) measure(s, P, by); const want = by + ride.top + 0.015 - P.pos.y - ride.bot; ride.seat += (want - ride.seat) * Math.min(1, dt * 30); } /* الراكب يطلع وينزل مع ظهر الحيوان، بس بحدود عشان ما يغوص فيه وقت القفزة */
+          continue;
+        }
         const h = heightAt(a.x, a.z), L2 = REAL[k] * 0.45, hf = heightAt(a.x + Math.sin(a.yaw) * L2, a.z + Math.cos(a.yaw) * L2), hb = heightAt(a.x - Math.sin(a.yaw) * L2, a.z - Math.cos(a.yaw) * L2);
         s.holder.position.set(a.x, h - 0.04, a.z); eul.set(-Math.atan2(hf - hb, L2 * 2) * 0.8, a.yaw, 0); s.holder.quaternion.setFromEuler(eul); s.holder.scale.setScalar(a.s);
         const st = a.st === 'flee' && a.delay > 0 ? 'alert' : a.st, name = ANIM[st] || 'Idle'; play(s, name);
@@ -298,12 +354,12 @@ export function addAnimals(L, ctx) {
       }
     }
     // 🐇
-    for (let i = 0; i < rabbits.length; i++) { const r = rabbits[i]; if (r.hid) { m4.makeScale(0, 0, 0); rabbitI.setMatrixAt(i, m4); continue; }
+    for (let i = 0; i < rabbits.length; i++) { const r = rabbits[i]; if (!r.dirty) continue; r.dirty = false; if (r.hid) { m4.makeScale(0, 0, 0); rabbitI.setMatrixAt(i, m4); continue; }
       const hop = r.hop > 0 ? Math.abs(Math.sin(r.hop)) : 0, h = heightAt(r.x, r.z), nib = r.st === 'nibble' ? Math.max(0, Math.sin(tNow * 6 + i)) * 0.15 : 0, fr = r.st === 'freeze' ? -0.18 : 0;
       eul.set(nib - hop * 0.35 * Math.cos(r.hop) + fr, r.yaw, 0); q.setFromEuler(eul); m4.compose(pos.set(r.x, h + hop * (r.st === 'flee' ? 0.4 : 0.18), r.z), q, scl.set(1, 1 + (r.st === 'freeze' ? 0.12 : 0), 1 + hop * 0.15)); rabbitI.setMatrixAt(i, m4); }
     rabbitI.instanceMatrix.needsUpdate = true;
     // 🐿️
-    for (let i = 0; i < squirrels.length; i++) { const s = squirrels[i]; const h = heightAt(s.x, s.z);
+    for (let i = 0; i < squirrels.length; i++) { const s = squirrels[i]; if (!s.dirty) continue; s.dirty = false; const h = heightAt(s.x, s.z);
       if (s.st === 'climb' || s.st === 'hide' || s.st === 'down') { const t = s.tree; eul.set(s.st === 'down' ? Math.PI / 2 : -Math.PI / 2, s.ang + Math.PI, 0, 'YXZ'); q.setFromEuler(eul); m4.compose(pos.set(s.x, t.y + 0.2 + s.climb, s.z), q, scl.setScalar(s.st === 'hide' ? 0.001 : 1)); }
       else { const bob = s.st === 'run' || s.st === 'toTree' ? Math.abs(Math.sin(tNow * 22 + i)) * 0.05 : 0; eul.set(-s.sit * 0.9 + (s.st === 'forage' ? Math.max(0, Math.sin(tNow * 5 + i)) * 0.3 : 0), s.yaw, 0, 'YXZ'); q.setFromEuler(eul); m4.compose(pos.set(s.x, h + bob, s.z), q, scl.setScalar(1)); }
       sqI.setMatrixAt(i, m4); }

@@ -56,6 +56,7 @@ The game must run at the same real speed on every device: a 20 fps phone, a 60 H
 | Player-world islands (60.8, sky-mine.js) | The golden wind stream from the hub to the workshop pushes at up to 18 m/s (strongest at the centre of a 3.4 m radius) | Each player world becomes an island; its portal loads the world through the same path as `?w=`. |
 | Hood cars and lights (61, hood.js `LIGHT`) | Cars 7 m/s; they brake to stop at the line 5.2 m before the crossing on yellow/walk, and about 1.5 m short of the player (honking under 5 m). Light cycle: cars 9 s, yellow 2 s, walk 8 s. Rain falls at 24 m/s, and the wet level fades in and out with `1 - 0.4^dt` | All of it advances only in `L.anim`, so pause stops it. |
 | Hub sky day (60.9, sky-beauty.js `SKYDAY`) | 380 s total: day 200 + dusk 45 + night 100 + dawn 35. Shooting stars every 5–11 s (1.1 s each); birds circle at 0.03–0.07 rad/s | The clock advances only in `simulate`, so pause stops it. The dial jumps to the next phase. |
+| Sprint button and riding (61.5, main.js `sprintTick`, player.js `max`, animals.js `RIDE`) | Sprint ×1.5 on the ground = 7.5 m/s (×1.08 in the air); it turns off after 0.7 s without stick input. Riding: deer ×1.45, stag ×1.6 of the run (≈7.3 / 8.1 m/s); sprint while riding ×1.7 (≈12.4 / 13.7 m/s, real deer gallop 13–18) | Mounting needs a calm animal within 3.2 m: in the land below a walk (threat under 1.3) is calm, in the valley only crawling (under 0.5) |
 
 ## Required verification before push
 

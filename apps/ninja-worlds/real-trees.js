@@ -74,7 +74,7 @@ export function addRealTrees(L, o) {
       const im = new THREE.InstancedMesh(flat(c), mat, cap); im.count = 0; im.visible = false; im.castShadow = true; im.receiveShadow = true; im.userData.nobatch = true;
       im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); L.add(im); parts.push({ im, leaf, lod }); });
     sets[k] = { parts }; api.kinds[k] = true; api.ready = true; key = ''; update(); };
-  for (const k of kinds) load(VARIANTS[k].model).then((g) => { if (!dead) build(k, g); }).catch((e) => console.warn('🌳 real trees', VARIANTS[k].model, e));
+  for (const k of kinds) load(VARIANTS[k].model).then((g) => { if (!dead) { build(k, g); L.warm && L.warm(); } }).catch((e) => console.warn('🌳 real trees', VARIANTS[k].model, e));
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V(0, 1, 0), sc = new V(), pp = new V(), z0 = new THREE.Matrix4().makeScale(0, 0, 0), col = new THREE.Color(), white = new THREE.Color(1, 1, 1);
   const saved = new Map(); let cur = new Set(), key = '', tick = 0;

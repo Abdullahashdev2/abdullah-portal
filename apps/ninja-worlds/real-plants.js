@@ -21,7 +21,7 @@ export function addRealPlants(L, o) {
   const api = { n: 0, ready: false, counts: {} }; L.realPlants = api;
   let dead = false; (L.onDispose = L.onDispose || []).push(() => { dead = true; });
   GLB = GLB || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('models/nature/plants.glb?v=' + MODEL_V);
-  GLB.then((g) => { if (!dead) build(g); }).catch((e) => console.warn('🌿 real plants', e));
+  GLB.then((g) => { if (!dead) { build(g); L.warm && L.warm(); } }).catch((e) => console.warn('🌿 real plants', e));
 
   const uC = { value: new THREE.Vector3(0, -999, 0) }, uF = { value: 1 }, wind = L.windT || { value: 0 };
   /* 📱 لو الجهاز ثقل (أقل من ٣٤ إطار ٤ ثواني) نصغّر دائرة النباتات، ولو رجع سلس نرجّعها */

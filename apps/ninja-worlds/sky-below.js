@@ -112,7 +112,7 @@ export function addSkyBelow(K, L, S, lite) {
 
   /* 🦌 حيوانات تعيش بالأرض (نفس حيوانات الوادي) */
   const slopeAt = (x, z) => Math.hypot(heightAt(x + 1, z) - heightAt(x - 1, z), heightAt(x, z + 1) - heightAt(x, z - 1)) / 2;
-  try { addAnimals(L, { heightAt, slopeAt, M: { waterY: WY, volcano: { x: 9e4, z: 9e4, r: 1 }, spring: { x: 9e4, z: 9e4, r: 1 } }, trees, lite }); if (L.animals) L.animals.flocks.forEach((f, i) => { f.y = BASE + 24 + i * 6; }); } catch (err) { console.warn('land animals', err); }
+  try { addAnimals(L, { heightAt, slopeAt, M: { waterY: WY, volcano: { x: 9e4, z: 9e4, r: 1 }, spring: { x: 9e4, z: 9e4, r: 1 } }, trees, lite, tame: true }); if (L.animals) L.animals.flocks.forEach((f, i) => { f.y = BASE + 24 + i * 6; }); } catch (err) { console.warn('land animals', err); }
 
   /* ☁️ داخل الغيم: الضباب يكثف، وتحته يخف شوي عشان تشوف الأرض */
   let fogK = 1, below = false, guided = false;

@@ -14,11 +14,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const easeOut = (k) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
 const ATK = [0, 0.3, 0.3, 0.46];
 
+const _rv = new V();
 export class Player {
   constructor(game, hero) {
     this.g = game; this.h = hero; this.pos = new V(); this.vel = new V(); this.yaw = 0;
     this.state = 'air'; this.onGround = false; this.ground = null; this.t = 0; this.coyote = 0; this.jumpBuf = 0; this.noGrab = 0;
-    this.hp = 3; this.maxHp = 3; this.inv = 0; this.carry = null; this.combo = 0; this.lastAtkEnd = -9; this.lastWall = null;
+    this.hp = 3; this.maxHp = 3; this.inv = 0; this.carry = null; this.riding = null; this.combo = 0; this.lastAtkEnd = -9; this.lastWall = null;
     this.phase = 0; this.flip = 0; this.landT = 0; this.stepT = 0; this.contacts = []; this.st = {};
   }
   get fwd() { return new V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
@@ -157,6 +158,7 @@ export class Player {
     if (this.ground && this.ground.active && (this.onGround || this.state === 'hang')) this.pos.add(this.ground.delta);
     const W = this.g.waterAt && this.g.waterAt(this.pos);
     if (W && this.state !== 'swim' && this.state !== 'climb' && this.state !== 'hang' && this.pos.y + 1.0 < W.y1 && this.vel.y <= 0 && this.t > (this.leapT || 0)) this.startSwim(W);
+    if (this.riding) { inp.rollP = inp.spP = inp.proneP = inp.atkP = inp.flyP = inp.ropeP = false; } /* 🦌 راكب: بس يمشي ويقفز */
     if (inp.proneP) this.toggleProne();
     if (this.lockProne) { inp.jumpP = inp.rollP = inp.atkP = inp.spP = false; this.prone = true; }
     if (this.prone && !this.lockProne && (inp.jumpP || inp.rollP || (inp.atkP && !this.aiming) || this.state !== 'ground' || this.carry || this.holding || this.dragging)) { if (this.state === 'ground') { inp.jumpP = inp.rollP = false; if (!this.aiming) inp.atkP = false; } this.prone = false; this.jumpBuf = 0; this.g.sfx.S && this.g.sfx.S('cloth', 0.4); } // تقوم
@@ -199,7 +201,7 @@ export class Player {
   locomotion(dt, inp) {
     const { v, m } = this.moveInput(inp);
     this.onBeam = this.onGround && this.ground && this.ground.beam;
-    const max = this.prone ? 1.35 : this.carry ? C.carry : this.holding ? 1.5 : this.dragging ? 2.0 : this.aiming ? 2.4 : this.onBeam ? C.beam : (this.onGround && !(this.g.cheat && this.g.cheat.speed > 1) ? C.run * (this.g.spdMul || 1) : C.run) * (this.g.mods && this.g.mods.speed || 1) * (this.g.cheat && this.g.cheat.speed || 1); // 🏃 سرعة الجري من الإعدادات (الأساسي ٥ م/ث)، وبالهوا نفس مدى القفزة الأصلي، و«برق» يسرّعها
+    const max = this.riding ? C.run * (this.g.spdMul || 1) * this.riding.mul * (this.g.sprint ? 1.7 : 1) : this.prone ? 1.35 : this.carry ? C.carry : this.holding ? 1.5 : this.dragging ? 2.0 : this.aiming ? 2.4 : this.onBeam ? C.beam : (this.onGround && !(this.g.cheat && this.g.cheat.speed > 1) ? C.run * (this.g.spdMul || 1) * (this.g.sprint ? 1.5 : 1) : C.run * (this.g.sprint ? 1.08 : 1)) * (this.g.mods && this.g.mods.speed || 1) * (this.g.cheat && this.g.cheat.speed || 1); // 🏃 سرعة الجري من الإعدادات (الأساسي ٥ م/ث)، وبالهوا نفس مدى القفزة الأصلي، و«برق» يسرّعها
     this.airLock = Math.max(0, (this.airLock || 0) - dt);
     if (this.onGround) this.airLock = 0;
     if (this.airLock <= 0) this.steer(dt, v.clone().multiplyScalar(max), this.onGround ? C.accel : C.airAccel);
@@ -643,8 +645,9 @@ export class Player {
     if (this.dragging) { P.shLx = P.shRx = 0.95; P.elL = P.elR = 0.35; P.shLz = P.shRz = 0.15; P.spineX = 0.6; P.hipY -= 0.3; P.knL += 0.6; P.knR += 0.6; P.thLx += 0.4; P.thRx += 0.4; } // منحني لقدّام، ماسك الجثة من تحت إبطيها
     if (this.carry) { P.shLx = P.shRx = 2.75; P.elL = P.elR = 0.55; P.shLz = P.shRz = 0.25; P.spineY = 0; }
     if (this.landT > 0) { const k = this.landT / 0.16; P.hipY -= 0.22 * k; P.knL += 0.9 * k; P.knR += 0.9 * k; P.thLx += 0.5 * k; P.thRx += 0.5 * k; }
+    if (this.riding) { const b = Math.sin(t * 9) * Math.min(1, hs / 8) * 0.06; P.thLx = P.thRx = 0.8; P.knL = P.knR = 1.1; P.thLz = P.thRz = Math.asin(Math.max(0.3, Math.min(0.95, (this.riding.halfW + 0.07 - 0.11) / 0.42))); P.spineX = 0.18 + b; P.chestX = 0; P.headX = -0.12 - b; P.shLx = P.shRx = 0.75; P.elL = P.elR = 1.0; P.shLz = P.shRz = 0.1; P.hipY = 0; P.rootPitch = 0; P.rootRoll = 0; rate = 14; } /* 🦌 قاعد على ظهر الحيوان */
     blendPose(h, P, dt, rate, fast);
-    h.root.position.copy(this.pos); h.root.rotation.order = 'YXZ'; h.root.rotation.y = this.yaw;
+    h.root.position.copy(this.pos); if (this.riding) { h.root.position.y += this.riding.seat; if (h.body.visible && h.hips) { h.root.updateMatrixWorld(true); this.riding.bot = h.hips.getWorldPosition(_rv).y - h.root.position.y - 0.15 * h.root.scale.y; } } h.root.rotation.order = 'YXZ'; h.root.rotation.y = this.yaw;
     const tiltT = this.state === 'swing' ? -this.st.th : this.state === 'swim' ? (hs > 1.2 ? 1.2 : 0.15) : this.state === 'fly' ? clamp(0.12 + 1.25 * clamp(hs / 9, 0, 1) - this.vel.y * 0.05, -0.2, 1.45) : this.state === 'glide' ? clamp(1.5 - Math.atan2(-this.vel.y, Math.max(1, hs)) * 0.7, 0.95, 1.55) : 0;
     this.rootTilt = (this.rootTilt || 0) + (tiltT - (this.rootTilt || 0)) * (this.state === 'swing' ? 1 : Math.min(1, dt * (this.state === 'swim' || this.state === 'fly' || this.state === 'glide' ? 4 : 12)));
     if (this.state === 'swim') h.root.position.y += 0.9 * Math.sin(this.rootTilt);

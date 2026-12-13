@@ -226,7 +226,7 @@ export function w16(K, L, S) {
     const n = { g, mixer: null, anim, name, s }; NPC.push(n);
     loadLook(look).then((kit) => {
       if (!g.parent) return;
-      const model = skClone(kit.scene), inner = new THREE.Group(); inner.add(model); inner.scale.setScalar(kit.s * s); inner.position.copy(kit.off).multiplyScalar(s); g.add(inner);
+      const model = skClone(kit.scene), inner = new THREE.Group(); inner.add(model); inner.scale.setScalar(kit.s * s); inner.position.copy(kit.off).multiplyScalar(s); g.add(inner); L.warm && L.warm();
       model.traverse((o) => { o.userData.dyn = true; if (o.isMesh) o.castShadow = true; });
       n.mixer = new THREE.AnimationMixer(model); n.play = (a) => { const C = guardClips(); const c = C && (C[a] || C.Idle_Loop); if (!c) return; if (n.act) n.act.fadeOut(0.3); n.act = n.mixer.clipAction(c); n.act.reset().fadeIn(0.3).play(); }; n.play(anim);
     }).catch((e) => console.warn('hood npc', e));
