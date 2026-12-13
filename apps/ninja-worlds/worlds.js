@@ -7,6 +7,7 @@ import { addSkyPlanet } from './sky-planet.js';
 import { addSkyCreatures } from './sky-creatures.js';
 import { addSkyGear } from './sky-gear.js';
 import { addSkyMine } from './sky-mine.js';
+import { addSkyBeauty } from './sky-beauty.js';
 import * as THREE from 'three';
 import { textSprite } from './fx.js';
 import { w13 } from './valley.js';
@@ -82,6 +83,7 @@ export function hub(K, L, S) {
     const I = L.skyMine.isles.find((i) => 'f-' + i.id === from), C = L.skyMine.SHOP;
     if (I) { const f = Math.atan2(C.x - I.x, C.z - I.z); cfg.spawn = { pos: new V(I.x + Math.sin(f) * 5.5, I.y, I.z + Math.cos(f) * 5.5), yaw: f }; }
   }
+  addSkyBeauty(K, L, S, !!S._lite); /* 🌅 60.9 جمال السما: غروب وليل ونجوم وطيور */
   addSkyGear(K, L, S); /* 🪂🪝 60.7 بدلة الجناح وحبل الخطّاف */
   /* الشرح يطلع بعد أول عالم (اللاعب الجديد يبدأ بالمغامرة أول) */
   if (from || Object.values(S.done || {}).some(Boolean)) setTimeout(() => L.guide && L.guide({ id: 'sky_fly', ico: '🕊️', title: 'تقدر تطير من الساحة!', short: '🕊️ زر «طيران» (أو V) — كل بوابة لها جزيرة بالسما بنفس اتجاهها',

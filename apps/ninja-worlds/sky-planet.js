@@ -123,7 +123,7 @@ export function addSkyPlanet(K, L, S, lite) {
     const pl = L.player, p = pl && pl.pos; if (!p) return;
     const on = onMars(p);
     mk += ((on ? 1 : 0) - mk) * Math.min(1, dt * 1.5);
-    if (fog && fog0) fog.color.copy(fog0).lerp(fogMars, mk * 0.75);
+    if (fog && fog0) fog.color.copy(L.skyClock ? L.fogBase : fog0).lerp(fogMars, mk * 0.75); /* 🌅 60.9: فوق لون سما الساعة */
     if (on && !said) { said = true; L.guide && L.guide({ id: 'sky_mars', ico: '🔴', title: 'الكوكب الأحمر!', short: '🔴 الجاذبية خفيفة — نط وشوف! دوّر على ٦ بلّورات حمرا تشغّل المحطة',
       lines: ['🦘 الجاذبية هنا خفيفة: تنط ٥ متر!', '🔴 دوّر على ٦ بلّورات حمرا بالحفر والبركان.', '🛰️ رجّعها للمحطة المهجورة وشغّلها.', '🌪️ زوابع الغبار ترفعك، و☄️ النيازك تطيح وتخلّي حجر يلمع: الحقه قبل ما يطفي!'] }); }
     /* زوابع */

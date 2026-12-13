@@ -54,6 +54,7 @@ The game must run at the same real speed on every device: a 20 fps phone, a 60 H
 | Creatures (60.6, sky-creatures.js) | Riding the wind bird multiplies flight speed by 1.6 (`level.flyMul`), up to about 42 m/s. The bird flies home at 20 m/s. Giant turtle 0.85 m/s (17 m circle, 0.05 rad/s); sky whale 7 m/s (330 m circle); jellyfish bounce 17 m/s; fluffballs hop at 0.8 m/s and flee at 4.5 m/s | Turtle and whale backs are moving platforms (`b.path` in kit.js), and the player is carried by `ground.delta`. |
 | Wingsuit + rope (60.7, player.js GLIDE/ROPE, sky-gear.js) | Glide starts when jump is held while falling faster than 11 m/s. Base 16 m/s, up to 36 m/s in a dive, 3 m/s sink when level, 9 m/s in a dive. Rope reaches hooks within 42 m, reels in at 14 m/s down to 8 m, pump 7 m/s², ends after 14 s | Glide and rope both scale with dt. Releasing the rope keeps the swing velocity. |
 | Player-world islands (60.8, sky-mine.js) | The golden wind stream from the hub to the workshop pushes at up to 18 m/s (strongest at the centre of a 3.4 m radius) | Each player world becomes an island; its portal loads the world through the same path as `?w=`. |
+| Hub sky day (60.9, sky-beauty.js `SKYDAY`) | 380 s total: day 200 + dusk 45 + night 100 + dawn 35. Shooting stars every 5–11 s (1.1 s each); birds circle at 0.03–0.07 rad/s | The clock advances only in `simulate`, so pause stops it. The dial jumps to the next phase. |
 
 ## Required verification before push
 
