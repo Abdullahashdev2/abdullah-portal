@@ -258,7 +258,7 @@ html,body{color:#e2e8f0}
     <div class="badge">✏️ فكرة ورسم: <span id="creditName">بطلنا</span></div>
     <h1>رحّال</h1>
     <p>قيادة، طيران، وروقان — في عالم واحد</p>
-    <button class="verBtn" id="verBtn" type="button">الإصدار ٣٫٢ • ما الجديد؟ ✨</button>
+    <button class="verBtn" id="verBtn" type="button">الإصدار ٣٫٣ • ما الجديد؟ ✨</button>
   </div>
   <canvas id="homeCanvas"></canvas>
   <div class="sceneTag" id="sceneTag">🌧️ ممطر</div>
@@ -2773,6 +2773,7 @@ ghostLoadMine();buildOpts();applyLook();$('#sceneTag').textContent=THEMES[homeG.
 })();
 </script>
 <div id="verSheet"><div class="in"><h3>✨ الإصدارات</h3>
+<div class="v"><b>الإصدار ٣٫٣</b><small>١٤ ديسمبر ٢٠٢٦</small><ul><li>▶ إصلاح «تشغيل» اللي يعلّق: الضغط وقت التجهيز ما عاد يعيده من الصفر، ويشتغل لحاله أول ما يخلص</li><li>⏳ نسبة التجهيز تطلع (١٠٪… ٩٠٪)</li><li>💾 الصوت ينحفظ بجوالك: المرة الجاية يشتغل فوراً</li><li>📴 يشتغل بدون نت (بعد أول مرة تفتحه والنت شغّال)</li></ul></div>
 <div class="v"><b>الإصدار ٣٫٢</b><small>١٤ ديسمبر ٢٠٢٦</small><ul><li>😴 وضع النوم يكمّل طول المدة اللي تختارها (حتى ٤ ساعات وطول الليل): القيادة اللي ورا الشاشة السوداء ما عاد ترسم، فما تخلص البطارية ولا يسخن الجوال</li><li>🌑 «ظلام تام» يخلّي الجوال يطفي شاشته لحاله والصوت يكمّل</li><li>🔒 إصلاح: بعد ما تطفي الشاشة وترجع، الجوال صار يرجع يمنع انطفاء الشاشة وقت القيادة</li></ul></div>
 <div class="v"><b>الإصدار ٣٫١</b><small>١٤ ديسمبر ٢٠٢٦</small><ul><li>🌙 كل القوائم صارت داكنة: وضع الروقان، زيّن سيارتك، الكلاسيكية، المعرض، والقوائم وقت القيادة — ما فيه شاشة بيضا تعمي عينك بالليل</li></ul></div>
 <div class="v"><b>الإصدار ٣٫٠</b><small>٢٦ نوفمبر ٢٠٢٦</small><ul>
@@ -3003,12 +3004,13 @@ function longMusic(ctx,id,out,N,len,F,chain,bufFrom){
 
 /* ---------- render the whole mix to one seamless loop ---------- */
 const LONG=new Set(['m_night','m_strings','m_ocean','m_piano','m_drone']);
-async function renderMix(mix){
+async function renderMix(mix,onPct){
  const LOOP=Object.keys(mix).some(k=>LONG.has(k)&&mix[k]>0)?180:60,REPS=LOOP===180?1:4;
  const len=(LOOP+XF)*SR;const ctx=new OfflineAudioContext(2,len,SR);const N=noiseBufs(ctx,len);
  const master=ctx.createGain();master.gain.value=.9;const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;master.connect(comp);comp.connect(ctx.destination);
  let any=false;for(const [id] of SOUNDS){const v=+mix[id]||0;if(v<=0)continue;any=true;const g=ctx.createGain();g.gain.value=Math.pow(v/100,1.6)*1.4;g.connect(master);build(ctx,id,g,N,len);}
  if(!any)return null;
+ if(onPct){const T=len/SR;for(let i=1;i<10;i++){const at=T*i/10;ctx.suspend(at).then(()=>{try{onPct(i*10);}catch(e){}ctx.resume();}).catch(()=>{});}}
  const buf=await ctx.startRendering();const L=LOOP*SR,X=XF*SR,out=[];
  for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch),o=new Float32Array(L);o.set(d.subarray(0,L));for(let i=0;i<X;i++){const a=i/X;o[i]=d[i]*Math.sqrt(a)+d[L+i]*Math.sqrt(1-a);}out.push(o);}
  return wav(out,REPS);}
@@ -3016,7 +3018,7 @@ function wav(chs,REPS){const n1=chs[0].length,n=n1*REPS,b=new ArrayBuffer(44+n*4
  W(0,'RIFF');v.setUint32(4,36+n*4,true);W(8,'WAVE');W(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,SR,true);v.setUint32(28,SR*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);W(36,'data');v.setUint32(40,n*4,true);
  const one=new Int16Array(n1*2);for(let i=0;i<n1;i++)for(let c=0;c<2;c++){const x=Math.max(-1,Math.min(1,chs[c][i]));one[i*2+c]=x<0?x*32768:x*32767;}
  const dst=new Int16Array(b,44,n*2);for(let r=0;r<REPS;r++)dst.set(one,r*n1*2);
- return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));}
+ return new Blob([b],{type:'audio/wav'});}
 
 /* ---------- playback (one <audio> element = keeps playing with the screen off) ---------- */
 let audio=null,url=null,playing=false,endAt=0,timerIv=null,renderTok=0,artURL='',baseVol=1;
@@ -3028,13 +3030,29 @@ function clean(m){const o={};for(const k in m)if(m[k]>0)o[k]=m[k];return o;}
 function setMedia(){if(!('mediaSession' in navigator))return;try{navigator.mediaSession.metadata=new MediaMetadata({title:'😴 وضع النوم',artist:'رحّال',album:mixName(),artwork:[{src:art(),sizes:'512x512',type:'image/png'}]});
  navigator.mediaSession.setActionHandler('play',()=>play());navigator.mediaSession.setActionHandler('pause',()=>pause());navigator.mediaSession.setActionHandler('stop',()=>pause());}catch(e){}}
 function status(t){$('#slpStatus').textContent=t;}
-async function prepare(){const tok=++renderTok;status(Object.keys(st.mix).some(k=>LONG.has(k)&&st.mix[k]>0)?'⏳ أجهّز الموسيقى الطويلة… (حوالي ١٥ ثانية)':'⏳ أجهّز الأصوات… (ثواني)');let u;try{u=await renderMix(st.mix);}catch(e){status('ما قدرت أجهّز الصوت 😕');console.error(e);return;}
- if(tok!==renderTok){if(u)URL.revokeObjectURL(u);return;}
- if(!u){status('اختر صوت واحد على الأقل 🎧');if(audio){audio.pause();}return;}
- const old=audio,oldUrl=url;const a=new Audio(u);a.loop=false;a.preload='auto';a.setAttribute('playsinline','');a.volume=0;guard(a);audio=a;url=u;
- if(playing){try{await a.play();}catch(e){}fadeTo(a,targetVol(),1500);if(old){fadeTo(old,0,1500,()=>{old.pause();if(oldUrl)URL.revokeObjectURL(oldUrl);});}}
- else if(old){old.pause();if(oldUrl)URL.revokeObjectURL(oldUrl);}
- status(playing?'🎧 شغّال — '+mixName():'✅ جاهز — اضغط تشغيل');setMedia();}
+/* تجهيز الصوت: مرة وحدة بس (الضغط على «تشغيل» وقت التجهيز ما يعيده من الصفر)، ويشتغل لحاله أول ما يخلص،
+   وينحفظ بالجوال (Cache Storage) فالمرة الجاية يشتغل فوراً وبدون نت */
+const SND_V='1',SCACHE='rahhal-sleep-v'+SND_V;let job=null,readyKey='',wantPlay=false;
+const mixKey=()=>JSON.stringify(Object.keys(clean(st.mix)).sort().map(k=>[k,st.mix[k]]));
+const keyUrl=k=>{let h=5381;for(let i=0;i<k.length;i++)h=(h*33^k.charCodeAt(i))>>>0;return './__sleep/'+SND_V+'-'+h.toString(36)+'.wav';};
+async function cacheGet(k){try{if(!window.caches)return null;const c=await caches.open(SCACHE);const r=await c.match(keyUrl(k));return r?await r.blob():null;}catch(e){return null;}}
+async function cachePut(k,blob){try{if(!window.caches)return;const c=await caches.open(SCACHE);await c.put(keyUrl(k),new Response(blob,{headers:{'Content-Type':'audio/wav'}}));const ks=await c.keys();for(let i=0;i<ks.length-4;i++)await c.delete(ks[i]);}catch(e){}}
+function prepare(){const k=mixKey();if(k===readyKey&&audio)return Promise.resolve();if(job&&job.k===k)return job.p;
+ if(job){job.again=true;return job.p;}
+ const me={k,again:false};me.p=(async()=>{const long=Object.keys(st.mix).some(x=>LONG.has(x)&&st.mix[x]>0);
+  let blob=await cacheGet(k),fromCache=!!blob;
+  if(!blob){status((long?'⏳ أجهّز الموسيقى الطويلة… ':'⏳ أجهّز الأصوات… ')+'٠٪');updPlay();
+   try{blob=await renderMix(st.mix,pc=>{if(job===me)status((long?'⏳ أجهّز الموسيقى الطويلة… ':'⏳ أجهّز الأصوات… ')+pc.toLocaleString('ar-EG')+'٪'+(wantPlay?' — ويشتغل لحاله':''));});}catch(e){console.error(e);job=null;status('ما قدرت أجهّز الصوت 😕 جرّب مرة ثانية');wantPlay=false;updPlay();return;}}
+  if(!blob){job=null;status('اختر صوت واحد على الأقل 🎧');wantPlay=false;if(audio)audio.pause();updPlay();return;}
+  if(!fromCache)cachePut(k,blob);
+  const u=URL.createObjectURL(blob),old=audio,oldUrl=url;const a=new Audio(u);a.loop=false;a.preload='auto';a.setAttribute('playsinline','');a.volume=0;guard(a);audio=a;url=u;readyKey=k;job=null;
+  if(playing){try{await a.play();}catch(e){}fadeTo(a,targetVol(),1500);if(old)fadeTo(old,0,1500,()=>{old.pause();if(oldUrl)URL.revokeObjectURL(oldUrl);});}
+  else if(old){old.pause();if(oldUrl)URL.revokeObjectURL(oldUrl);}
+  setMedia();
+  if(me.again&&mixKey()!==k){return prepare();}
+  if(!playing&&wantPlay){wantPlay=false;await play();return;}
+  status(playing?'🎧 شغّال — '+mixName():'✅ جاهز — اضغط تشغيل'+(fromCache?' (محفوظ بجوالك)':''));updPlay();})();
+ job=me;return me.p;}
 let retries=[];
 function guard(a){
  // jump back to the start just before the end, so the player never goes idle (some Android phones stop a looping file in the background)
@@ -3043,12 +3061,12 @@ function guard(a){
  a.addEventListener('pause',()=>{if(a!==audio||!playing)return;const now=Date.now();retries=retries.filter(t=>now-t<60000);if(retries.length>=4)return;retries.push(now);setTimeout(()=>{if(a===audio&&playing&&a.paused)a.play().catch(()=>{});},400);});}
 function fadeTo(a,v,ms,done){const s=a.volume,t0=performance.now();const step=()=>{const k=Math.min(1,(performance.now()-t0)/ms);try{a.volume=s+(v-s)*k;}catch(e){}if(k<1)setTimeout(step,60);else if(done)done();};step();}
 function targetVol(){if(!endAt)return baseVol;const left=(endAt-Date.now())/60000,fade=Math.min(10,(st.timer||0)/3);return left>=fade?baseVol:Math.max(0,baseVol*left/fade);}
-async function play(){if(!audio){await prepare();if(!audio)return;}playing=true;try{await audio.play();}catch(e){status('اضغط تشغيل مرة ثانية ▶');playing=false;return;}
+async function play(){if(!audio||readyKey!==mixKey()){if(!audio||job){wantPlay=true;status('⏳ يجهّز… ويشتغل لحاله أول ما يخلص');updPlay();prepare();return;}}wantPlay=false;playing=true;try{await audio.play();}catch(e){status('اضغط تشغيل مرة ثانية ▶');playing=false;return;}
  fadeTo(audio,targetVol(),st.light?30000:1800);if(st.timer>0&&!endAt)endAt=Date.now()+st.timer*60000;tick();clearInterval(timerIv);timerIv=setInterval(tick,15000);
  if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';status('🎧 شغّال — '+mixName());updPlay();gameVol();}
 function pause(){playing=false;retries=[];if(audio){if(document.hidden){try{audio.volume=0;}catch(e){}audio.pause();}else fadeTo(audio,0,900,()=>audio&&audio.pause());}clearInterval(timerIv);endAt=0;if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';status('⏸ موقوف');updPlay();updClock();}
 function tick(){if(!playing||!audio)return;if(endAt){if(Date.now()>=endAt){pause();status('🌙 انتهى المؤقت — تصبح على خير');return;}try{audio.volume=targetVol();}catch(e){}}updClock();}
-function updPlay(){$('#slpPlay').textContent=playing?'⏸ إيقاف':'▶ تشغيل';}
+function updPlay(){$('#slpPlay').textContent=playing?'⏸ إيقاف':wantPlay?'⏳ يجهّز… (اضغط للإلغاء)':'▶ تشغيل';}
 function gameVol(){const m=window.__gameMaster,a=window.__gameAC;if(!m||!a)return;try{m.gain.setTargetAtTime(layerOn?(st.game/100):1,a.currentTime,.4);}catch(e){}}
 
 /* ---------- screen layer ---------- */
@@ -3081,7 +3099,7 @@ function mount(){
  const L=document.createElement('div');L.id='slpLayer';L.innerHTML='<div id="slpClock"><b id="slpTime"></b><small id="slpLeft"></small><div id="slpDot"></div></div><div id="slpHint">تنفّس مع النقطة: شهيق لما تكبر، زفير لما تصغر 🌙<br>المس الشاشة للتحكم • تقدر تطفي الشاشة والصوت يكمّل</div>';document.body.appendChild(L);
  L.addEventListener('click',()=>panel(!$('#slpPanel').classList.contains('on')));
  const P=document.createElement('div');P.id='slpPanel';P.innerHTML=`
-  <h3>😴 وضع النوم</h3><p class="sub">أصوات هادئة تتولّد داخل جوالك وتشتغل بدون نت.<br>شغّلها وطفّ الشاشة — الصوت يكمّل لين يخلص المؤقت.</p>
+  <h3>😴 وضع النوم</h3><p class="sub">أصوات هادئة تتولّد داخل جوالك وتنحفظ فيه، وتشتغل بدون نت.<br>شغّلها وطفّ الشاشة — الصوت يكمّل لين يخلص المؤقت.</p>
   <div class="slpChips"><button type="button" id="slpLightBtn"></button></div>
   <div class="slpSci" id="slpLightInfo">🛡️ <b>للنوم الخفيف والأرق:</b> الأبحاث تقول إن <b>الصوت الثابت المتواصل</b> (مثل «حاجب الأصوات») يرفع الحد اللي يصحّيك من الأصوات المفاجئة — يغطّي الباب والسيارات والحركة. الأهم: <b>ثابت طول الليل</b> بدون انقطاع (عشان كذا المؤقت صار «بدون»)، وبصوت <b>أوطى من الكلام العادي</b>. الشاشة صارت ظلام تام، والصوت يبدأ بالتدريج خلال ٣٠ ثانية. الأصوات اللي عليها ⚠️ فيها نغمات أو طقطقة مفاجئة.<br>💡 للأرق المزمن: أقوى علاج معتمد عالمياً هو <b>العلاج السلوكي المعرفي للأرق (CBT-I)</b> مع مختص — الصوت يساعد لكنه مو بديل.</div>
   <div class="lbl">✨ جاهزة</div><div class="slpChips" id="slpPresets"></div>
@@ -3095,7 +3113,7 @@ function mount(){
   <div class="slpBtm"><button type="button" id="slpHide">🙈 إخفاء اللوحة</button><button type="button" class="x" id="slpExit">✕ إنهاء وضع النوم</button></div>
   <p class="slpNote">💡 إذا طفّيت الشاشة بزر الجوال، الصوت يكمّل والمؤقت يخفّض الصوت بهدوء آخر دقائق.<br>🌑 «ظلام تام»: الجوال يطفي شاشته لحاله بعد شوي، والصوت يكمّل. والقيادة اللي ورا تتوقف عشان البطارية.<br>🔋 وللنوم الطويل خلّ الجوال على الشاحن.</p>`;
  document.body.appendChild(P);
- $('#slpPlay').onclick=()=>playing?pause():play();$('#slpLightBtn').onclick=()=>{setLight(!st.light);renderPanel();};
+ $('#slpPlay').onclick=()=>{if(playing)pause();else if(wantPlay){wantPlay=false;status('⏸ لغيت التشغيل');updPlay();}else play();};$('#slpLightBtn').onclick=()=>{setLight(!st.light);renderPanel();};
  $('#slpHide').onclick=()=>panel(false);$('#slpExit').onclick=closeAll;
  $('#slpDim').oninput=e=>{st.dimLvl=+e.target.value;st.screen='dim';applyScreen();};$('#slpDim').onchange=()=>{save();renderPanel();};
  $('#slpGame').oninput=e=>{st.game=+e.target.value;gameVol();};$('#slpGame').onchange=save;
@@ -3109,6 +3127,7 @@ function start(fromHome){
  openLayer();panel(true);if(!audio)prepare();}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();updClock();}});
 mount();
+try{if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});}catch(e){}
 })();
 </script>
 </body>

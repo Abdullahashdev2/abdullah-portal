@@ -728,4 +728,6 @@
   GX("event", "visit");
   paintHero(true);
   boot();
+  /* 📴 البوابة والألعاب تفتح بدون نت (sw.js: الشبكة أولاً، والمحفوظ احتياط) */
+  try { if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {}); } catch (e) {}
 })();

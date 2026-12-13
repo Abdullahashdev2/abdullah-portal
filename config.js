@@ -60,6 +60,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "rahhal-offline-33",
+      date: "2026-12-14",
+      title: "📴 وضع النوم بدون نت + «تشغيل» ما يعلّق",
+      items: [
+        "▶ اضغط تشغيل مرة وحدة: يكمّل التجهيز ويشتغل لحاله",
+        "💾 الصوت ينحفظ بجوالك: المرة الجاية يشتغل فوراً",
+        "📴 البوابة و«رحّال» يفتحون بدون نت",
+      ],
+      app: "saeq-albatal",
+    },
+    {
       id: "rahhal-sleep-32",
       date: "2026-12-14",
       title: "😴 وضع النوم يكمّل طول الليل",
@@ -1747,7 +1758,7 @@ window.PORTAL = {
       name: "رحّال",
       description: "قيادة 3D، وطيران في عالم السماء، ووضع روقان ونوم 🚗✈️🌙",
       icon: "✈️",
-      version: "3.2",
+      version: "3.3",
       color: "#fde68a",
       category: "games",
       url: "apps/saeq-albatal/",
