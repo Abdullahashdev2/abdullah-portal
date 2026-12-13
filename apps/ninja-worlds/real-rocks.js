@@ -32,7 +32,7 @@ export function addRealRocks(L, o) {
     api.ready = true; update(); }
   /* على المنحدر: نحط الصخرة على أوطى نقطة حولها عشان ما تطفو من الجهة النازلة */
   const yOf = new Map(), hT = L.terrain && L.terrain.h ? (x, z) => L.terrain.h(x, z) : null;
-  const baseY = (t) => { if (yOf.has(t)) return yOf.get(t); let y = t.y; if (hT) { const r = t.s * 0.8; for (let a = 0; a < 6; a++) y = Math.min(y, hT(t.x + Math.cos(a * 1.047) * r, t.z + Math.sin(a * 1.047) * r)); } y -= t.s * 0.2; yOf.set(t, y); return y; };
+  const baseY = (t) => { if (yOf.has(t)) return yOf.get(t); let y = t.y; if (hT && Math.abs(hT(t.x, t.z) - t.y) < 8) { /* 🌍 الأرض البعيدة تحت الغيم ما تأثّر على صخور فوق */ const r = t.s * 0.8; for (let a = 0; a < 6; a++) y = Math.min(y, hT(t.x + Math.cos(a * 1.047) * r, t.z + Math.sin(a * 1.047) * r)); } y -= t.s * 0.2; yOf.set(t, y); return y; };
   function update() {
     const P = L.P; if (!P || !P.pos || !parts.length) return; const px = P.pos.x, pz = P.pos.z;
     const sc0 = []; for (const t of o.rocks) { const d = Math.hypot(t.x - px, t.z - pz); if (d < 75) sc0.push([cur.has(t) ? d * 0.85 : d, t]); }

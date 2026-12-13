@@ -48,6 +48,7 @@ The game must run at the same real speed on every device: a 20 fps phone, a 60 H
 | Volcano (valley, 11.7) | warning at 480 s, warn 100 s, erupt 80 s, cool 60 s | `VOLC` in volcano.js. Lava front about 3.2 m/s. Heat outside a shelter: 1 heart per `9/(1-prot)` s. Bomb telegraph ring 1.3 s. |
 | Steep slope | `MAX_SLOPE` 1.3 (about 52°) | player.js blocks uphill and slides downhill; contestants treat a rise above look×1.3 as a wall. |
 | Flight (60.1, hub only, or cheat «طير») | `FLY` in player.js: 14 m/s, boost to 26 m/s after 1.6 s at full stick; up/down 7 m/s | Superhero speed on purpose (islands are 120–200 m away). Lands when touching ground while descending. |
+| Wind race and air currents (60.3, sky-race.js) | Updraft 15–18 m/s up (also lifts you when not flying); wind river 16–18 m/s along its axis, added on top of flight speed | Medal times come from course length: gold = length ÷ 21 m/s, silver ÷ 16.5, bronze ÷ 12.5. Countdown 3 s; the race ends after 2.5 s on the ground or 150 s. The timer runs on `dt`, so pause freezes it. |
 
 ## Required verification before push
 

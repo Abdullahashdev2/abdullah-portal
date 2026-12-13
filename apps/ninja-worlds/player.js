@@ -163,6 +163,8 @@ export class Player {
       if (inp.jumpH) this.vel.y = Math.min(8, this.vel.y + (C.grav + 16) * dt); else if (this.vel.y < -4) this.vel.y = -4;
     }
     if (inp.flyP) this.toggleFly();
+    /* 🌬️ تيار صاعد يرفعك وأنت بالهوا أو واقف داخله (الطيران يتعامل معه بنفسه) */
+    if (this.state === 'air' || this.state === 'ground') { const w = this.g.wind && this.g.wind(this.pos); if (w && w.y > 0) { this.vel.y += (w.y - this.vel.y) * Math.min(1, dt * 4); if (this.onGround && this.vel.y > 1) { this.onGround = false; this.ground = null; this.state = 'air'; } } }
     switch (this.state) {
       case 'ground': case 'air': this.locomotion(dt, inp); break;
       case 'fly': this.flyUpd(dt, inp); break;
@@ -456,10 +458,11 @@ export class Player {
     this.flyBoost = m > 0.9 ? Math.min(1, (this.flyBoost || 0) + dt / 1.6) : Math.max(0, (this.flyBoost || 0) - dt * 1.5);
     const sp = FLY.speed + (FLY.boost - FLY.speed) * this.flyBoost;
     this.steer(dt, v.clone().multiplyScalar(sp), FLY.acc * (1 + this.flyBoost));
-    const vyT = inp.jumpH ? FLY.up : inp.rollH ? -FLY.up : Math.sin(this.flyT * 2) * 0.25;
+    const w = this.g.wind && this.g.wind(this.pos); this.inWind = !!w; /* 🌬️ تيار الهوا يدفعك فوق سرعتك */
+    const vyT = (inp.jumpH ? FLY.up : inp.rollH ? -FLY.up : Math.sin(this.flyT * 2) * 0.25) + (w ? w.y : 0);
     this.vel.y += (vyT - this.vel.y) * Math.min(1, dt * 3.5);
     if (m > 0.1) this.yaw += angDiff(this.yaw, Math.atan2(v.x, v.z)) * Math.min(1, dt * (4 - 2 * this.flyBoost));
-    this.contacts.length = 0; this.moveH('x', this.vel.x * dt); this.moveH('z', this.vel.z * dt);
+    this.contacts.length = 0; this.moveH('x', (this.vel.x + (w ? w.x : 0)) * dt); this.moveH('z', (this.vel.z + (w ? w.z : 0)) * dt);
     this.moveV(dt);
     if (this.onGround && this.flyT > 0.5 && !inp.jumpH) { this.state = 'ground'; this.vel.y = 0; this.landT = 0.16; this.flyBoost = 0; this.g.dust && this.g.dust(this.pos, 12); this.g.onFly && this.g.onFly(false); return; }
     this.onGround = false;

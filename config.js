@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "race-148",
+      date: "2026-12-13",
+      title: "🏁 سباق الريح!",
+      items: [
+        "🏁 منصة سباق بالسما: ٣ مسارات حلقات بوقت",
+        "🥇 ميداليات وأفضل وقت ينحفظ",
+        "🌬️ تيارات هوا ترفعك وأنهار ريح تدفعك",
+      ],
+    },
+    {
       id: "feathers-147",
       date: "2026-12-13",
       title: "🪶 أسرار الجزر: ريش السما",
@@ -1608,7 +1618,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "14.7",
+      version: "14.8",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
