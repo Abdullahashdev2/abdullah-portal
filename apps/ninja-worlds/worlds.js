@@ -5,6 +5,7 @@ import { addSkyRace } from './sky-race.js';
 import { addSkyBelow } from './sky-below.js';
 import { addSkyPlanet } from './sky-planet.js';
 import { addSkyCreatures } from './sky-creatures.js';
+import { addSkyGear } from './sky-gear.js';
 import * as THREE from 'three';
 import { textSprite } from './fx.js';
 import { w13 } from './valley.js';
@@ -75,6 +76,7 @@ export function hub(K, L, S) {
   addSkyBelow(K, L, S, !!S._lite); /* 🌍 60.4 أرض تحت الغيم */
   addSkyPlanet(K, L, S, !!S._lite); /* 🔴 60.5 الكوكب الأحمر */
   addSkyCreatures(K, L, S, !!S._lite); /* 🦅 60.6 جزيرة المخلوقات */
+  addSkyGear(K, L, S); /* 🪂🪝 60.7 بدلة الجناح وحبل الخطّاف */
   /* الشرح يطلع بعد أول عالم (اللاعب الجديد يبدأ بالمغامرة أول) */
   if (from || Object.values(S.done || {}).some(Boolean)) setTimeout(() => L.guide && L.guide({ id: 'sky_fly', ico: '🕊️', title: 'تقدر تطير من الساحة!', short: '🕊️ زر «طيران» (أو V) — كل بوابة لها جزيرة بالسما بنفس اتجاهها',
     lines: ['🕊️ اضغط زر «طيران» (أو V بالكيبورد) وتطير.', '🕹️ العصا = الاتجاه. ⬆️ القفز = اطلع، ⬇️ التدحرج = انزل. ادفع العصا للآخر وتسرّع.', '🏝️ كل بوابة لها جزيرة بالسما بنفس اتجاهها، وعليها بوابة ثانية لعالمها.', '🌀 حلقات الريح الزرقا بين الجزر: طير من داخلها واجمعها كلها!', '🛬 تهبط لما تلمس الأرض وأنت نازل، أو اضغط «هبوط».'] }), 1400);

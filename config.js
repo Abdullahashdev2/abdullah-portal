@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "gear-152",
+      date: "2026-12-13",
+      title: "🪂 بدلة الجناح وحبل الخطّاف!",
+      items: [
+        "🪂 وأنت طايح اضغط القفز مطوّل وانزلق بالأجنحة",
+        "🪝 زر الخطّاف: امسك حلقة ذهبية وتمرجح",
+        "✨ ٤٠ حلقة بالسما والجزر والكوكب الأحمر",
+      ],
+    },
+    {
       id: "creatures-151",
       date: "2026-12-13",
       title: "🦅 جزيرة المخلوقات!",
@@ -1648,7 +1658,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "15.1",
+      version: "15.2",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

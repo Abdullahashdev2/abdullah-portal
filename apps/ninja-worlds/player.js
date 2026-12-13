@@ -5,6 +5,9 @@ const V = THREE.Vector3;
 export const R = 0.32, RF = 0.2, H = 1.75, STEP = 0.38, MAX_SLOPE = 1.3; // MAX_SLOPE: tan(52°)
 /* 🕊️ الطيران (60.1): سرعة عادية ١٤ م/ث، وبعد ١٫٦ ث بأقصى دفع تسرّع لين ٢٦ م/ث. الطلوع والنزول ٧ م/ث */
 export const FLY = { speed: 14, boost: 26, up: 7, acc: 9 };
+/* 🪂 بدلة الجناح (60.7): سرعة أفقية ١٦ وتوصل ٣٦ إذا غطست، وتنزل ٣–١٢ م/ث. 🪝 الحبل: ينسحب لين ٨ م */
+export const GLIDE = { base: 16, max: 36, sink: 3, dive: 9 };
+export const ROPE = { reel: 14, min: 8, pump: 7, maxT: 14 };
 export const C = { run: 7.2, accel: 46, airAccel: 18, grav: 28, jump: 10.4, beam: 3.0, carry: 5.0, wr: 7.6, wrTime: 1.4, wrGrav: 0.15, wu: 7.2, wuTime: 0.55 };
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -163,11 +166,15 @@ export class Player {
       if (inp.jumpH) this.vel.y = Math.min(8, this.vel.y + (C.grav + 16) * dt); else if (this.vel.y < -4) this.vel.y = -4;
     }
     if (inp.flyP) this.toggleFly();
+    if (inp.ropeP) this.tryRope();
+    if (this.state === 'air' && inp.jumpH && this.vel.y < -11 && !this.carry && !this.holding && this.g.glideOK && this.g.glideOK()) this.startGlide(); /* 🪂 طايح من عالي + القفز مطوّل */
     /* 🌬️ تيار صاعد يرفعك وأنت بالهوا أو واقف داخله (الطيران يتعامل معه بنفسه) */
     if (this.state === 'air' || this.state === 'ground') { const w = this.g.wind && this.g.wind(this.pos); if (w && w.y > 0) { this.vel.y += (w.y - this.vel.y) * Math.min(1, dt * 4); if (this.onGround && this.vel.y > 1) { this.onGround = false; this.ground = null; this.state = 'air'; } } }
     switch (this.state) {
       case 'ground': case 'air': this.locomotion(dt, inp); break;
       case 'fly': this.flyUpd(dt, inp); break;
+      case 'glide': this.glideUpd(dt, inp); break;
+      case 'rope': this.ropeUpd(dt, inp); break;
       case 'wallrun': this.wallRun(dt); break;
       case 'wallup': this.wallUp(dt); break;
       case 'hang': this.hangUpd(dt, inp); break;
@@ -444,7 +451,7 @@ export class Player {
     if (inp.atkP && !this.carry) { this.startAttack(); }
   }
   /* 🕊️ الطيران: زر «طيران» يبدأ ويوقف. العصا = الاتجاه، القفز = اطلع، التدحرج = انزل. تلمس الأرض وأنت نازل = تهبط */
-  canFly() { return !!(this.g.flyOK && this.g.flyOK()) && !this.carry && !this.driving && !this.prone && !this.holding && !this.dragging && (this.state === 'ground' || this.state === 'air' || this.state === 'fly'); }
+  canFly() { return !!(this.g.flyOK && this.g.flyOK()) && !this.carry && !this.driving && !this.prone && !this.holding && !this.dragging && (this.state === 'ground' || this.state === 'air' || this.state === 'fly' || this.state === 'glide' || this.state === 'rope'); }
   toggleFly() {
     if (this.state === 'fly') { this.state = 'air'; this.flyBoost = 0; this.g.onFly && this.g.onFly(false); return; }
     if (!this.canFly()) return;
@@ -467,6 +474,50 @@ export class Player {
     if (this.onGround && this.flyT > 0.5 && !inp.jumpH) { this.state = 'ground'; this.vel.y = 0; this.landT = 0.16; this.flyBoost = 0; this.g.dust && this.g.dust(this.pos, 12); this.g.onFly && this.g.onFly(false); return; }
     this.onGround = false;
     if (this.flyBoost > 0.35 && this.g.fx && Math.random() < dt * 30) { const s = new V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.g.fx.emit(this.pos.clone().addScaledVector(s, -0.6).add(new V((Math.random() - 0.5) * 0.8, 0.9 + (Math.random() - 0.5) * 0.6, 0)), { color: this.g.flyGold && this.g.flyGold() ? 0xfde047 : 0xf8fafc, count: 1, speed: 0.3, life: 0.35, size: 0.12, grav: 0 }); }
+  }
+  /* ---------- 🪂 بدلة الجناح ---------- */
+  startGlide() { this.state = 'glide'; this.glT = 0; this.glS = Math.max(GLIDE.base * 0.7, Math.hypot(this.vel.x, this.vel.z)); this.flip = 0; this.g.sfx.jump(); this.g.onGlide && this.g.onGlide(true); }
+  endGlide(st = 'air') { this.state = st; this.g.onGlide && this.g.onGlide(false); }
+  glideUpd(dt, inp) {
+    if (!(this.g.glideOK && this.g.glideOK())) return this.endGlide();
+    const { v, m } = this.moveInput(inp); this.glT += dt;
+    if (!inp.jumpH && this.glT > 0.3) return this.endGlide();
+    if (m > 0.1) this.yaw += angDiff(this.yaw, Math.atan2(v.x, v.z)) * Math.min(1, dt * 2.2);
+    const flare = inp.rollH, hsT = flare ? 8 : GLIDE.base + (GLIDE.max - GLIDE.base) * m, w = this.g.wind && this.g.wind(this.pos);
+    const vyT = (flare ? -1.2 : -(GLIDE.sink + GLIDE.dive * m)) + (w ? w.y : 0);
+    this.glS += (hsT - this.glS) * Math.min(1, dt * (hsT > this.glS ? 0.9 : 1.6));
+    this.vel.x = Math.sin(this.yaw) * this.glS; this.vel.z = Math.cos(this.yaw) * this.glS;
+    this.vel.y += (vyT - this.vel.y) * Math.min(1, dt * 2.5);
+    this.contacts.length = 0; this.moveH('x', (this.vel.x + (w ? w.x : 0)) * dt); this.moveH('z', (this.vel.z + (w ? w.z : 0)) * dt); this.moveV(dt);
+    if (this.contacts.length) this.glS *= 0.35;
+    if (this.onGround) { this.endGlide('ground'); this.landT = 0.2; this.g.dust && this.g.dust(this.pos, 16); this.g.sfx.land(Math.min(1.5, this.glS / 20)); return; }
+    if (this.g.fx && this.glS > 20 && Math.random() < dt * 24) { const s = new V(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), side = Math.random() < 0.5 ? -1 : 1; this.g.fx.emit(this.pos.clone().addScaledVector(s, side * 1.4).add(new V(0, 1.0, 0)), { color: 0xffedd5, count: 1, speed: 0.2, life: 0.35, size: 0.1, grav: 0 }); }
+  }
+  /* ---------- 🪝 حبل الخطّاف ---------- */
+  tryRope() {
+    if (this.state === 'rope') return this.endRope(false);
+    if (this.carry || this.driving || this.prone || this.holding || this.dragging) return;
+    if (!['ground', 'air', 'fly', 'glide'].includes(this.state)) return;
+    const a = this.g.ropeTarget && this.g.ropeTarget(); if (!a) return;
+    if (this.state === 'fly') this.g.onFly && this.g.onFly(false); if (this.state === 'glide') this.g.onGlide && this.g.onGlide(false);
+    const c = this.pos.clone(); c.y += 1.8;
+    this.state = 'rope'; this.rope = { a: a.clone(), len: Math.max(4, c.distanceTo(a)), t: 0 }; this.onGround = false; this.ground = null; this.flip = 0;
+    if (this.vel.y < -6) this.vel.y *= 0.5; if (this.state === 'rope' && c.y - 1.8 <= this.pos.y + 0.05 && this.vel.y < 7) this.vel.y = 7; /* من الأرض: نطّة تبدأ المرجحة */ this.g.sfx.grab(); this.g.sfx.jump();
+  }
+  endRope(jump) { this.state = 'air'; this.rope = null; if (jump) this.vel.y = Math.max(this.vel.y + 5, 8); }
+  ropeUpd(dt, inp) {
+    const r = this.rope; if (!r) { this.state = 'air'; return; } r.t += dt;
+    if (inp.jumpP || r.t > ROPE.maxT) return this.endRope(inp.jumpP);
+    if (r.len > ROPE.min) r.len = Math.max(ROPE.min, r.len - ROPE.reel * dt);
+    const { v, m } = this.moveInput(inp);
+    this.vel.y -= C.grav * (this.g.gravK ? this.g.gravK() : 1) * dt; this.vel.x += v.x * ROPE.pump * dt; this.vel.z += v.z * ROPE.pump * dt;
+    this.contacts.length = 0; this.moveH('x', this.vel.x * dt); this.moveH('z', this.vel.z * dt); this.moveV(dt);
+    const c = new V(this.pos.x, this.pos.y + 1.8, this.pos.z), d = c.clone().sub(r.a), L = d.length();
+    const taut = L > r.len; if (taut) { d.multiplyScalar(1 / L); const np = r.a.clone().addScaledVector(d, r.len); this.pos.set(np.x, np.y - 1.8, np.z); const out = this.vel.dot(d); if (out > 0) this.vel.addScaledVector(d, -out); }
+    this.vel.multiplyScalar(Math.exp(-0.08 * dt));
+    const hs = Math.hypot(this.vel.x, this.vel.z); if (hs > 1) this.yaw += angDiff(this.yaw, Math.atan2(this.vel.x, this.vel.z)) * Math.min(1, dt * 4);
+    if (this.onGround && !taut && this.vel.y <= 0 && r.t > 0.8) { this.rope = null; this.state = 'ground'; }
+    else this.onGround = false;
   }
   startSlam() { this.state = 'slam'; this.vel.set(0, 4, 0); this.st.sT = 0; this.g.sfx.slash(3); }
   slamUpd(dt) {
@@ -568,6 +619,17 @@ export class Player {
       P.shLx = 0.4 - 0.65 * k; P.shLz = 0.6 - 0.35 * k + b * 0.05 * (1 - k); P.elL = 0.35 - 0.2 * k;
       P.thLx = 0.15 - 0.2 * k; P.knL = 0.35 - 0.27 * k; P.thRx = 0.25 - 0.1 * k + b * 0.06; P.knR = 0.5 + 0.1 * k;
       P.spineX = 0.05 - 0.2 * k; P.headX = -0.15 - 0.85 * k; P.hipY = 0; rate = 8;
+    } else if (st === 'glide') {
+      /* 🪂 الجناح مفرود: ذراعين للجنب، رجلين مفتوحة شوي، الراس يطالع قدّام */
+      const b = Math.sin(t * 9) * 0.03;
+      P.shRx = 0.35; P.shRz = 1.45 + b; P.elR = 0.08; P.shLx = 0.35; P.shLz = 1.45 - b; P.elL = 0.08;
+      P.thLx = 0.05; P.thRx = 0.05; P.thLz = 0.28; P.thRz = 0.28; P.knL = 0.12; P.knR = 0.12;
+      P.spineX = -0.1; P.headX = -0.95; P.hipY = 0; rate = 10;
+    } else if (st === 'rope') {
+      /* 🪝 ماسك الحبل بيدينه فوق راسه، والرجلين تتمرجح */
+      const sw = Math.sin(t * 3) * 0.15;
+      P.shRx = 2.95; P.shRz = 0.12; P.elR = 0.12; P.shLx = 2.75; P.shLz = 0.18; P.elL = 0.25;
+      P.thLx = 0.25 + sw; P.thRx = 0.15 - sw; P.knL = 0.35; P.knR = 0.2; P.spineX = -0.05; P.headX = -0.25; P.hipY = 0; rate = 12;
     } else if (st === 'charge') {
       const n = this.st.cN, k = clamp(this.st.cT / this.st.cD, 0, 1), up = k < 0.35 ? k / 0.35 : 1, e = easeOut((k - 0.35) / 0.4);
       P.thLx = 0.6; P.knL = 0.6; P.thRx = -0.5; P.knR = 0.4; P.hipY = -0.12; rate = 32;
@@ -583,12 +645,12 @@ export class Player {
     if (this.landT > 0) { const k = this.landT / 0.16; P.hipY -= 0.22 * k; P.knL += 0.9 * k; P.knR += 0.9 * k; P.thLx += 0.5 * k; P.thRx += 0.5 * k; }
     blendPose(h, P, dt, rate, fast);
     h.root.position.copy(this.pos); h.root.rotation.order = 'YXZ'; h.root.rotation.y = this.yaw;
-    const tiltT = this.state === 'swing' ? -this.st.th : this.state === 'swim' ? (hs > 1.2 ? 1.2 : 0.15) : this.state === 'fly' ? clamp(0.12 + 1.25 * clamp(hs / 9, 0, 1) - this.vel.y * 0.05, -0.2, 1.45) : 0;
-    this.rootTilt = (this.rootTilt || 0) + (tiltT - (this.rootTilt || 0)) * (this.state === 'swing' ? 1 : Math.min(1, dt * (this.state === 'swim' || this.state === 'fly' ? 4 : 12)));
+    const tiltT = this.state === 'swing' ? -this.st.th : this.state === 'swim' ? (hs > 1.2 ? 1.2 : 0.15) : this.state === 'fly' ? clamp(0.12 + 1.25 * clamp(hs / 9, 0, 1) - this.vel.y * 0.05, -0.2, 1.45) : this.state === 'glide' ? clamp(1.5 - Math.atan2(-this.vel.y, Math.max(1, hs)) * 0.7, 0.95, 1.55) : 0;
+    this.rootTilt = (this.rootTilt || 0) + (tiltT - (this.rootTilt || 0)) * (this.state === 'swing' ? 1 : Math.min(1, dt * (this.state === 'swim' || this.state === 'fly' || this.state === 'glide' ? 4 : 12)));
     if (this.state === 'swim') h.root.position.y += 0.9 * Math.sin(this.rootTilt);
     else if (this.rootTilt && this.state !== 'swing') { /* 🕊️ ندوّر حول الورك (مو القدم) عشان الجسم يبقى بمكانه وهو ينمدّ */ const a2 = this.rootTilt, k2 = 0.95 * Math.sin(a2); h.root.position.y += 0.95 * (1 - Math.cos(a2)); h.root.position.x -= Math.sin(this.yaw) * k2; h.root.position.z -= Math.cos(this.yaw) * k2; }
     h.root.rotation.x = this.rootTilt; h.root.rotation.y += this.state === 'spin' ? (this.st.spT / 0.55) * Math.PI * 4 : this.state === 'charge' && (this.st.cN === 2 || this.st.cN === 99) ? (this.st.cT / this.st.cD) * Math.PI * 4 : 0;
     h.root.visible = !(this.inv > 0 && this.hp > 0 && this.state !== 'roll' && Math.floor(this.t * 16) % 2 === 0 && this.inv < 1.15);
-    h.sword.visible = !this.carry && !h.spy && !h.noSword && this.state !== 'fly'; /* 🕊️ بالطيران السيف يرجع غمده (ما يطلع واقف من اليد) */
+    h.sword.visible = !this.carry && !h.spy && !h.noSword && this.state !== 'fly' && this.state !== 'glide' && this.state !== 'rope'; /* 🕊️ بالطيران السيف يرجع غمده (ما يطلع واقف من اليد) */
   }
 }

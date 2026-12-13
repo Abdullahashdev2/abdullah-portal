@@ -222,6 +222,9 @@ const G = {
   /* 🕊️ الطيران مسموح بالعوالم المفتوحة (cfg.fly) أو بكلمة السر «طير» */
   flyOK: () => !!((cfg && cfg.fly) || CHEAT.fly),
   wind: (p) => (level && level.wind ? level.wind(p) : null),
+  glideOK: () => G.flyOK(), /* 🪂 60.7 */
+  ropeTarget: () => (level && level.ropeTarget && player ? level.ropeTarget(player.pos, player.yaw, cam.yaw) : null),
+  onGlide: (on) => { document.body.classList.toggle('m-glide', on); if (on) sfx.noise && sfx.noise(0.4, 900, 0.5, 0.08, 'bandpass'); },
   flyMul: () => (level && level.flyMul) || 1,
   gravK: () => (level && level.gravK && player ? level.gravK(player.pos) : 1), /* 🔴 60.5: ١ = عادي */ /* 🌬️ تيارات الهوا (60.3): ترجع متجه دفع م/ث أو null */
   flyGold: () => !!SAVE.skyGold, /* 🌟 جمعت كل ريش السما = أثر ذهبي وأنت طاير */
@@ -862,6 +865,7 @@ function touchLabels() {
   if (player.driving) { setBtn('jumpBtn', lab('brake', 'فرامل يد')); setBtn('rollBtn', lab('dash', 'نيترو')); setBtn('atkBtn', lab('horn', 'بوري')); setBtn('actBtn', lab('back', 'انزل')); return; }
   if (cfg && cfg.city && cars.nearest(player.pos, 3.3)) setBtn('actBtn', lab('car', 'اركب'));
   const swim = player.state === 'swim', fly = player.state === 'fly';
+  { const roping = player.state === 'rope', rt = level && level.hooks ? (roping ? null : G.ropeTarget()) : null; if (level) level.ropeNow = rt; document.body.classList.toggle('ropemode', !!(level && level.hooks)); document.body.classList.toggle('m-rope', roping); setBtn('ropeBtn', lab('rope', roping ? 'اترك' : 'خطّاف')); setOff('ropeBtn', !roping && !rt); } /* 🪝 60.7 */
   document.body.classList.toggle('flymode', G.flyOK()); document.body.classList.toggle('m-fly', fly); setBtn('flyBtn', lab('fly', fly ? 'هبوط' : 'طيران')); setOff('flyBtn', !fly && !player.canFly());
   if (fly) { setBtn('jumpBtn', lab('up', 'اطلع')); setBtn('rollBtn', lab('down', 'انزل')); setOff('rollBtn', false); return; }
   if (swim) { setBtn('jumpBtn', lab('swimup', 'اطلع لفوق')); setBtn('rollBtn', lab('dive', 'غوص')); setBtn('atkBtn', lab(cfg && cfg.outfit === 'diver' ? 'fist' : 'sword', 'ضرب')); setBtn('actBtn', lab('hand', 'شيل')); }
@@ -1112,13 +1116,14 @@ function readInput() {
     aimP: edge('aim', !!keys.KeyR) || edge('gaim', gaim) || vin.aim > 0,
     throwP: edge('throw', !!keys.KeyG) || edge('gthrow', !!(gp && gp.buttons[11] && gp.buttons[11].pressed)) || vin.throw > 0,
     flyP: edge('fly', !!keys.KeyV) || vin.fly > 0,
+    ropeP: edge('rope', !!keys.KeyH) || vin.rope > 0,
     proneP: edge('prone', !!keys.KeyZ) || edge('gprone', !!(gp && gp.buttons[10] && gp.buttons[10].pressed)) || vin.prone > 0,
     jumpH: !!keys.Space || held.jump || gj || remote.jumpH || !!(__virt && __virt.jumpH),
     rollH: !!(keys.KeyK || keys.ShiftLeft || keys.ShiftRight || keys.KeyC) || held.roll || gr || remote.rollH || !!(__virt && __virt.rollH),
   };
-  vin.jump = vin.atk = vin.roll = vin.act = vin.sp = vin.aim = vin.prone = vin.throw = vin.fly = 0;
+  vin.jump = vin.atk = vin.roll = vin.act = vin.sp = vin.aim = vin.prone = vin.throw = vin.fly = vin.rope = 0;
   /* 🎬 مشهد سينمائي بالعالم (مثل الطيحة بالنفق): الأزرار ما تحرّك البطل لين يخلص */
-  if (level && level.cine) Object.assign(inp, { mx: 0, mz: 0, ix: 0, iy: 0, jumpP: false, atkP: false, rollP: false, actP: false, spP: false, aimP: false, throwP: false, proneP: false, flyP: false, jumpH: false, rollH: false });
+  if (level && level.cine) Object.assign(inp, { mx: 0, mz: 0, ix: 0, iy: 0, jumpP: false, atkP: false, rollP: false, actP: false, spP: false, aimP: false, throwP: false, proneP: false, flyP: false, ropeP: false, jumpH: false, rollH: false });
   if (G.demo) { /* 🎓 درس التدريب «شوف»: اللعبة تحرّك البطل بنفسها (مثل فيديو) وأزرار اللاعب ما تأثر */
     const d = G.demo() || {}, a = d.ix || 0, b = d.iy || 0, fw = new V(Math.sin(cam.yaw), 0, Math.cos(cam.yaw)), rt = new V(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)), m2 = fw.multiplyScalar(b).add(rt.multiplyScalar(a));
     Object.assign(inp, { mx: m2.x, mz: m2.z, ix: a, iy: b, jumpP: !!d.jumpP, jumpH: !!d.jumpH, atkP: !!d.atkP, actP: !!d.actP, rollP: !!d.rollP, rollH: false, spP: false, aimP: false, throwP: false, proneP: !!d.proneP });
@@ -1491,7 +1496,7 @@ function simulate(dt) {
     if (cars.list.length) cars.update(STEP, player, inp);
     enemies.update(STEP, player);
     if (G.crowd.on) { G.crowd.update(STEP, player); G.charge.update(STEP, player); G.bases.update(STEP, player); G.officers.update(STEP, player); }
-    inp.jumpP = inp.atkP = inp.rollP = inp.actP = inp.spP = inp.proneP = inp.throwP = inp.flyP = false; acc -= STEP; n++;
+    inp.jumpP = inp.atkP = inp.rollP = inp.actP = inp.spP = inp.proneP = inp.throwP = inp.flyP = inp.ropeP = false; acc -= STEP; n++;
   }
   if (n === 14) acc = 0;
   net.update(dt);
