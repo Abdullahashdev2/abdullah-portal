@@ -57,7 +57,7 @@ export class Player {
     }
     p.y = ny; if (this.onGround) { this.onGround = false; this.ground = null; this.coyote = 0.11; }
   }
-  phys(dt, gs = 1) { this.vel.y -= C.grav * gs * dt; if (this.vel.y < -40) this.vel.y = -40; this.contacts.length = 0; this.moveH('x', this.vel.x * dt); this.moveH('z', this.vel.z * dt); this.moveV(dt); this.slide(dt); }
+  phys(dt, gs = 1) { this.vel.y -= C.grav * gs * (this.g.gravK ? this.g.gravK() : 1) * dt; /* 🔴 الكوكب الأحمر: جاذبية خفيفة */ if (this.vel.y < -40) this.vel.y = -40; this.contacts.length = 0; this.moveH('x', this.vel.x * dt); this.moveH('z', this.vel.z * dt); this.moveV(dt); this.slide(dt); }
   // ⛰️ إذا وقفت على ميلان حاد (طحت عليه من فوق) تنزلق لتحت بدل ما تثبت عليه
   slide(dt) {
     const T = this.g.level.terrain; if (!T || !this.onGround || this.ground !== T.box) return; const p = this.pos;
@@ -456,7 +456,7 @@ export class Player {
     const { v, m } = this.moveInput(inp);
     this.flyT += dt;
     this.flyBoost = m > 0.9 ? Math.min(1, (this.flyBoost || 0) + dt / 1.6) : Math.max(0, (this.flyBoost || 0) - dt * 1.5);
-    const sp = FLY.speed + (FLY.boost - FLY.speed) * this.flyBoost;
+    const sp = (FLY.speed + (FLY.boost - FLY.speed) * this.flyBoost) * (this.g.flyMul ? this.g.flyMul() : 1); /* 🦅 راكب طائر الريح = أسرع */
     this.steer(dt, v.clone().multiplyScalar(sp), FLY.acc * (1 + this.flyBoost));
     const w = this.g.wind && this.g.wind(this.pos); this.inWind = !!w; /* 🌬️ تيار الهوا يدفعك فوق سرعتك */
     const vyT = (inp.jumpH ? FLY.up : inp.rollH ? -FLY.up : Math.sin(this.flyT * 2) * 0.25) + (w ? w.y : 0);

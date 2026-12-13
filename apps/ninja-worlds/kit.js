@@ -23,6 +23,9 @@ export class Level {
         const cur = b.center; b.delta.subVectors(nc, cur); cur.copy(nc);
         b.min.add(b.delta); b.max.add(b.delta); b.mesh.position.add(b.delta);
       }
+      if (b.path) { /* 🐢 60.6: منصة تمشي على مسار (ظهر سلحفاة، ظهر حوت) */
+        const nc = b.path(this.t); b.delta.subVectors(nc, b.center); b.center.copy(nc); b.min.add(b.delta); b.max.add(b.delta); if (b.mesh) b.mesh.position.add(b.delta);
+      }
       if (b.sink) {
         const k = b.sink; k.off = player.ground === b ? Math.max(-k.depth, k.off - dt * k.rate) : Math.min(0, k.off + dt * 0.6);
         const ny = b.base.y + k.off, dy = ny - b.center.y; b.delta.y = dy; b.center.y = ny; b.min.y += dy; b.max.y += dy; b.mesh.position.y += dy;

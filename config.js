@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "planet-150",
+      date: "2026-12-13",
+      title: "🔴 الكوكب الأحمر فوق السما!",
+      items: [
+        "🔴 كوكب أحمر معلّق فوق الساحة، وجسر ريح يوصلك له",
+        "🦘 جاذبية خفيفة: تنط ٥ متر!",
+        "☄️ نيازك، زوابع، و٦ بلّورات تشغّل المحطة المهجورة",
+      ],
+    },
+    {
       id: "land-149",
       date: "2026-12-13",
       title: "🌍 أرض تحت الغيم!",
@@ -1628,7 +1638,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "14.9",
+      version: "15.0",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

@@ -221,7 +221,9 @@ const G = {
   get cheat() { return CHEAT; },
   /* 🕊️ الطيران مسموح بالعوالم المفتوحة (cfg.fly) أو بكلمة السر «طير» */
   flyOK: () => !!((cfg && cfg.fly) || CHEAT.fly),
-  wind: (p) => (level && level.wind ? level.wind(p) : null), /* 🌬️ تيارات الهوا (60.3): ترجع متجه دفع م/ث أو null */
+  wind: (p) => (level && level.wind ? level.wind(p) : null),
+  flyMul: () => (level && level.flyMul) || 1,
+  gravK: () => (level && level.gravK && player ? level.gravK(player.pos) : 1), /* 🔴 60.5: ١ = عادي */ /* 🌬️ تيارات الهوا (60.3): ترجع متجه دفع م/ث أو null */
   flyGold: () => !!SAVE.skyGold, /* 🌟 جمعت كل ريش السما = أثر ذهبي وأنت طاير */
   onFly: (on) => { document.body.classList.toggle('m-fly', on); if (on) { sfx.noise && sfx.noise(0.5, 700, 0.6, 0.1, 'bandpass'); if (level && level.onFly) level.onFly(); } },
   get spdMul() { return (VIS.spd || 0.7) * ((level && level.survSpeed) || 1); },

@@ -50,6 +50,7 @@ The game must run at the same real speed on every device: a 20 fps phone, a 60 H
 | Flight (60.1, hub only, or cheat «طير») | `FLY` in player.js: 14 m/s, boost to 26 m/s after 1.6 s at full stick; up/down 7 m/s | Superhero speed on purpose (islands are 120–200 m away). Lands when touching ground while descending. |
 | Wind race and air currents (60.3, sky-race.js) | Updraft 15–18 m/s up (also lifts you when not flying); wind river 16–18 m/s along its axis, added on top of flight speed | Medal times come from course length: gold = length ÷ 21 m/s, silver ÷ 16.5, bronze ÷ 12.5. Countdown 3 s; the race ends after 2.5 s on the ground or 150 s. The timer runs on `dt`, so pause freezes it. |
 | Land under the clouds (60.4, sky-below.js) | Ground 150 m below the hub; hub `killY` is −320. Return updraft 20 m/s (about 8 s up to the hub). Fog ×7 inside the cloud band (−56 to −30 m) and ×0.75 below it, eased with `dt` | Falling off the hub now lands you on the ground; there is no fall damage. |
+| Red planet (60.5, sky-planet.js) | Gravity ×0.38 on and near the planet (`level.gravK`, used in `player.phys`): a 10.4 m/s jump reaches about 5 m. Wind bridge 24 m/s; dust devils lift you at 9 m/s and swirl you at 6 m/s. A meteor falls every 22–40 s and takes 2.2 s to land; its stone glows for 40 s | Only `phys` reads gravity, so flight is unchanged. |
 
 ## Required verification before push
 
