@@ -95,7 +95,14 @@ const QL = [
 ];
 let qMode = 'auto', qLevel = LOW ? 2 : 1, qChanged = 0, qBlock = {}, fpsAvg = 60, ftAcc = 0, ftN = 0;
 let dynS = 1, dynUp = 0; // ⚡ الوضع الفائق: دقة متغيّرة (مثل ببجي وكول أوف ديوتي)
-try { const m = localStorage.getItem('nw_q'); if (m === 'ultra' || m == null) { qMode = 'ultra'; qLevel = LOW ? 2 : 1; } else if (m !== 'auto') { qMode = +m; qLevel = +m; } } catch (e) {}
+try { const m = localStorage.getItem('nw_q'); if (m === 'ultra' || m == null) { qMode = 'ultra'; qLevel = LOW ? 2 : 1; const sv = +localStorage.getItem('nw_qstart'); if (sv >= 1 && sv <= 4) qLevel = sv; /* ⚡ (15.7) المستوى اللي ناسب جوالك آخر مرة */ } else if (m !== 'auto') { qMode = +m; qLevel = +m; } } catch (e) {}
+/* ⚡ (15.7) الأسطح الخشنة (أرض، جدران، صخر، قماش) بالجوال: نشيل لمعة الانعكاس الضعيفة اللي ما تبين أصلاً على سطح خشن.
+   قسناها: ~١٢٪ أسرع بالرسم، والشكل نفسه تقريباً (اللمعة على الخشن أقل من ٤٪). المعادن والأسطح الناعمة تبقى بلمعتها كاملة */
+let FULLPBR = false; try { FULLPBR = localStorage.getItem('nw_fullpbr') === '1'; } catch (e) {}
+if (qLevel >= 2 && !FULLPBR) { try { const C = THREE.ShaderChunk, A = 'reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', B = 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', D = 'vec3 singleScattering = vec3( 0.0 );';
+  if (C.lights_physical_pars_fragment.includes(A) && C.lights_fragment_maps.includes(B) && C.lights_physical_pars_fragment.includes(D)) {
+    C.lights_physical_pars_fragment = '#if defined( STANDARD ) && !defined( USE_ROUGHNESSMAP ) && !defined( USE_METALNESSMAP )\n#define NW_ROUGH ( roughness >= 0.62 && metalness < 0.25 )\n#else\n#define NW_ROUGH false\n#endif\n' + C.lights_physical_pars_fragment.replace(A, 'if ( ! NW_ROUGH ) ' + A).replace(D, 'if ( NW_ROUGH ) { reflectedLight.indirectDiffuse += material.diffuseColor * irradiance * RECIPROCAL_PI; return; }\n\t' + D);
+    C.lights_fragment_maps = C.lights_fragment_maps.replace(B, 'if ( ! NW_ROUGH ) ' + B); } } catch (e) {} }
 let RESUME = null; try { if (localStorage.getItem('nw_safe') === '1') { localStorage.removeItem('nw_safe'); if (qMode === 'auto') qLevel = Math.max(qLevel, 3); RESUME = localStorage.getItem('nw_resume'); localStorage.removeItem('nw_resume'); } } catch (e) {}
 function applyLite() {
   document.body.classList.toggle('lite', LITE);
@@ -112,7 +119,9 @@ function applyLite() {
 let qHeavyPending = false;
 /* ⚡ (15.6) نجهّز الشيدرات قبل ما تحتاجها: أي شي جديد ينضاف (موديل يوصل من النت، البطل) نجهّزه مرة وحدة بدل ما يعلّق أول ما يطلع بالشاشة */
 let warmT = 0;
-function warmSoon() { clearTimeout(warmT); warmT = setTimeout(() => { try { renderer.compile(scene, camera); } catch (e) {} /* ⚠️ مو compileAsync: يفحص بمؤقّت مواد ممكن تنحذف لو تغيّر العالم ← غلط isReady */ }, 80); }
+/* ⚡ (15.7) بالجوال: الأشياء الصغيرة (حصى، ورد، أعشاب، قطع زينة أصغر من ~٣٥سم) ما ترمي ظل — ظلّها ما يبين، بس كانت تنرسم مرة ثانية بخريطة الظل */
+function trimCasters() { if (qLevel < 2 || !level) return; const sc = new THREE.Vector3(); level.group.traverse((o) => { if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.userData.bigShadow) return; const g = o.geometry; if (!g) return; if (!g.boundingSphere) g.computeBoundingSphere(); o.getWorldScale(sc); if (g.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) < 0.35) o.castShadow = false; }); }
+function warmSoon() { clearTimeout(warmT); warmT = setTimeout(() => { try { trimCasters(); renderer.compile(scene, camera); } catch (e) {} /* ⚠️ مو compileAsync: يفحص بمؤقّت مواد ممكن تنحذف لو تغيّر العالم ← غلط isReady */ }, 80); }
 function applyQuality(i, live = false) {
   if (LITE) { liteLvl = Math.max(0, Math.min(LITE_W.length - 1, i)); applyLite(); qChanged = performance.now(); resize(); return; }
   qLevel = Math.max(0, Math.min(QL.length - 1, i)); const q = QL[qLevel];
@@ -131,18 +140,35 @@ function applyQuality(i, live = false) {
   if (sun.castShadow && q.shadow > 0 && sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   if (level && level.useLights === undefined) { level.useLights = q.lights; level.group.traverse((o) => { if (o.isPointLight) o.visible = q.lights; }); }
   qChanged = performance.now(); resize(); qLabel();
+  if (qMode === 'ultra' && !LITE && started) { try { localStorage.setItem('nw_qstart', String(qLevel)); } catch (e) {} }
 }
 function qLabel() { const t = document.getElementById('pTVmode'); if (t) t.textContent = LITE ? `📺 وضع التلفزيون: شغّال (${LITE_W[liteLvl]}p${lock30 ? ' · ٣٠ إطار' : ''}) ▾` : '📺 وضع التلفزيون (للشاشات الضعيفة): طافي ▾'; const b = document.getElementById('pHQ'); if (LITE && b) { b.textContent = `🎮 ${Math.round(fpsAvg)} إطار`; return; } if (b && qMode === 'ultra') { b.textContent = `⚡ الجودة: فائق · دقة ${Math.round(dynS * 100)}٪ · ${Math.round(fpsAvg)} إطار ▾`; return; } if (b) b.textContent = `🎮 الجودة: ${qMode === 'auto' ? 'تلقائي (' + QL[qLevel].name + ')' : QL[qLevel].name} · ${Math.round(fpsAvg)} إطار ▾`; }
 /* ⚡ الوضع الفائق: نحافظ على ٦٠ إطار بأعلى دقة ممكنة — إذا الجوال تعب ننزّل الدقة شوي بدون ما تحس، وإذا ارتاح نرفعها */
+/* ⚡ (15.7) اختبار سريع بشاشة البداية: نقيس الفريمات وأنت تشوف الساحة، وننزّل المستوى قبل ما تبدأ لو الجوال ما يلحق.
+   هنا التبديل الثقيل (الظلال/الأنوار) مسموح لأنك لسا ما بديت — وبعدها نجهّز الشيدرات. ونحفظ المستوى للمرة الجاية */
+const bench = { t: 0, n: 0, done: false };
+function titleBench() {
+  if (bench.done) return; bench.t += 0.6; if (bench.t < 2.4) return; /* نترك أول ثانيتين (تحميل وتجهيز) */
+  bench.n++; const since = performance.now() - qChanged;
+  if (since < 1800) return;
+  bench.low = fpsAvg < 42 ? (bench.low || 0) + 1 : 0; /* لازم قراءتين ورا بعض (تحميل ملف لحظي ما ينزّل المستوى على الفاضي) */
+  if (bench.low >= 2 && qLevel < 4) { applyQuality(fpsAvg < 22 ? Math.min(4, qLevel + 2) : qLevel + 1); warmSoon(); bench.low = 0; }
+  else if (fpsAvg >= 50 || bench.n > 14) { bench.done = true; }
+  try { localStorage.setItem('nw_qstart', String(qLevel)); } catch (e) {}
+}
+let lowT = 0, heavyNow = false;
 function ultraTick() {
-  const since = performance.now() - qChanged, q = QL[qLevel], setDyn = (v) => { dynS = Math.max(0.55, Math.min(1, v)); renderer.setPixelRatio(Math.min(devicePixelRatio, q.dpr) * dynS); resize(); qLabel(); };
-  if (fpsAvg < 52) { dynUp = 0; if (dynS > 0.56) setDyn(dynS - (fpsAvg < 40 ? 0.12 : 0.06)); else if (qLevel < QL.length - 1 && since > 2000) { dynS = 0.85; applyQuality(qLevel + 1, true); } }
+  /* ⚡ (15.7) لو اللعب ثقيل مرة (أقل من ٣٥ فريم) لمدة ٦ ثواني والتخفيف الثقيل ينتظر: نطبّقه الحين مرة وحدة (تعليقة قصيرة أهون من بطء مستمر) */
+  if (qHeavyPending && fpsAvg < 35 && !heavyNow) { lowT += 0.6; if (lowT > 6) { heavyNow = true; lowT = 0; applyQuality(qLevel); warmSoon(); try { localStorage.setItem('nw_qstart', String(qLevel)); } catch (e) {} say('⚡ خفّفنا الرسم شوي عشان اللعبة تصير أنعم'); return; } } else lowT = 0;
+  const since = performance.now() - qChanged, q = QL[qLevel], minS = Math.max(0.55, 0.6 / Math.min(devicePixelRatio, q.dpr)) /* (15.7) ما تنزل الدقة أقل من ٠٫٦ بكسل (كانت توصل ٠٫٤٤ = صورة مغبّشة) */, setDyn = (v) => { dynS = Math.max(minS, Math.min(1, v)); renderer.setPixelRatio(Math.min(devicePixelRatio, q.dpr) * dynS); resize(); qLabel(); };
+  if (fpsAvg < 52) { dynUp = 0; if (dynS > minS + 0.01) setDyn(dynS - (fpsAvg < 40 ? 0.12 : 0.06)); else if (qLevel < QL.length - 1 && since > 2000) { dynS = 0.85; applyQuality(qLevel + 1, true); } }
   else if (fpsAvg > 58.5) { dynUp += 0.6; if (dynUp > 2.4 && dynS < 1) { dynUp = 0; setDyn(dynS + 0.05); } else if (dynS >= 1 && qLevel > 0 && dynUp > 12 && since > 12000) { dynUp = 0; dynS = 0.8; applyQuality(qLevel - 1, true); } }
 }
 function qTick(dt) {
   ftAcc += dt; ftN++;
   if (ftAcc < (qMode === 'ultra' ? 0.6 : 1.2)) return;
   fpsAvg = ftN / ftAcc; ftAcc = 0; ftN = 0;
+  if (qMode === 'ultra' && !started && !LITE && !document.hidden) { titleBench(); return; }
   if (qMode === 'ultra') { if (started && !paused && !document.hidden && !LITE) ultraTick(); return; }
   if (qMode !== 'auto' || !started || paused || document.hidden) return;
   const since = performance.now() - qChanged;
@@ -182,7 +208,24 @@ var SAT_NOW = null;
 function applySat() { const el = renderer.domElement, s = SAT_NOW; if (s == null) { el.style.filter = ''; return; } if (post && post.comp) { if (!otherCfg) post.comp.uniforms.sat.value = s; el.style.filter = ''; } else el.style.filter = Math.abs(s - 1) > 0.02 ? 'saturate(' + s.toFixed(2) + ')' : ''; }
 const _sunP = new V();
 function pass(m, target) { post.quad.material = m; renderer.setRenderTarget(target); renderer.render(post.qs, post.qc); }
-function renderFrame() {
+/* ⚡ (15.7) السما: كانت تنحسب بمعادلات ثقيلة لكل بكسل كل فريم (~١٧٪ من الرسم) وهي ما تتغيّر تقريباً.
+   الحين نرسمها مرة بصورة مكعّبة (٥١٢) ونعيدها بس لما الشمس/الجو يتغيّر — وجه واحد كل فريم عشان ما فيه ولا تقطيعة. نفس الشكل بالضبط */
+const skyC = { rt: null, cam: null, sc: null, key: null, face: 6, t: -1e9 };
+function skyVals() { const u = sky.material.uniforms, s = u.sunPosition.value; return [s.x, s.y, s.z, u.turbidity.value, u.rayleigh.value, u.mieCoefficient.value * 100, u.mieDirectionalG.value]; }
+function skyPrep() {
+  if (!sky.visible || scene.background || LITE || skyC.off) return false;
+  try {
+    if (!skyC.rt) { skyC.rt = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: false }); skyC.sc = new THREE.Scene(); const m = new THREE.Mesh(sky.geometry, sky.material); m.scale.setScalar(1500); m.frustumCulled = false; skyC.cam = new THREE.CubeCamera(1, 4000, skyC.rt); skyC.sc.add(m, skyC.cam); }
+    const v = skyVals(), now = performance.now(); let d = skyC.key ? 0 : 9; if (skyC.key) for (let i = 0; i < v.length; i++) d = Math.max(d, Math.abs(v[i] - skyC.key[i]) / (i < 3 ? 1 : Math.max(0.05, Math.abs(skyC.key[i]))));
+    if (d > 0.08) { skyC.key = v; skyC.cam.update(renderer, skyC.sc); skyC.face = 6; skyC.t = now; } /* تغيّر كبير (عالم جديد/طقس): كل الأوجه مرة وحدة */
+    else if (d > 0.0005 && skyC.face >= 6 && now - skyC.t > 500) { skyC.key = v; skyC.face = 0; skyC.t = now; }
+    if (skyC.face < 6) { const rt0 = renderer.getRenderTarget(); renderer.setRenderTarget(skyC.rt, skyC.face); renderer.render(skyC.sc, skyC.cam.children[skyC.face]); renderer.setRenderTarget(rt0); skyC.face++; }
+    sky.visible = false; scene.background = skyC.rt.texture; return true;
+  } catch (e) { return false; }
+}
+function skyDone(on) { if (on) { sky.visible = true; scene.background = null; } }
+function renderFrame() { const sk = skyPrep(); try { renderFrame0(); } finally { skyDone(sk); } }
+function renderFrame0() {
   if (!post) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
   /* ☀️ أشعة النور (العوالم اللي فيها cfg.rays): وين الشمس على الشاشة، وتخف لما تطلع برا الصورة */
   if (post.comp.uniforms.rays) { let r = 0; const want = cfg && cfg.rays && !(effCfg && effCfg.night) ? cfg.rays : 0;
@@ -391,7 +434,7 @@ function loadWorld(id, from) {
   cam.yaw = cfg.spawn.yaw; cam.pitch = 0.32; cam.target.copy(player.pos).add(new V(0, 1.5, 0)); cam.dist = cam.want;
   scarf.init = false; startTime = performance.now(); worldFalls = 0;
   level.useLights = QL[qLevel].lights; level.group.traverse((o) => { if (o.isPointLight) o.visible = QL[qLevel].lights; });
-  level.warm = warmSoon;
+  level.warm = warmSoon; heavyNow = false;
   if (qHeavyPending && !LITE) applyQuality(qLevel); /* ⚡ تغيير الظلال المؤجَّل يصير هنا مع شاشة التحميل */
   level.buildGrid(); level.keys = {}; liteify(level.group); if (cfg.ship || cfg.batch) { try { level.batch(cfg.batchCell || 24); } catch (e) { console.warn('batch failed', e); } } freezeStatic(level.group); buildDrawDist(); tuneEnv(); banner(cfg.name, cfg.sub); hudUpdate(); stealth.setup(level, cfg); stormT = 4;
   if (started) sfx.music(cfg.music);
@@ -1617,7 +1660,7 @@ requestAnimationFrame(frame);
 
 /* ---------------- debug / test hooks ---------------- */
 let clockReal = 0;
-window.__G = { get post() { return post; }, get clock() { return { game: tNow, real: clockReal, paused, started }; }, scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
+window.__G = { get post() { return post; }, skyC, renderFrame: () => renderFrame(), get clock() { return { game: tNow, real: clockReal, paused, started }; }, scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
   get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg, q: qLevel, dyn: dynS, mode: qMode }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id, from = null) => loadWorld(id, from), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },

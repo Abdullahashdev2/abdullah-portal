@@ -60,6 +60,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "speed-157",
+      date: "2026-12-13",
+      title: "⚡ اللعبة صارت أسرع — بنفس الجمال",
+      items: [
+        "☁️ السما تنرسم مرة وتنحفظ بدل كل فريم",
+        "📱 جوالك يختار جودته وأنت بشاشة البداية ويحفظها",
+        "🌑 ظلال أخف ورسم أسرع بدون ما يتغيّر الشكل",
+      ],
+      app: "ninja-worlds",
+    },
+    {
       id: "ride-156",
       date: "2026-12-13",
       title: "🦌 اركب الغزلان! + زر السرعة + لعب أنعم",
@@ -1700,7 +1711,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "15.6",
+      version: "15.7",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
