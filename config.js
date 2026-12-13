@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "land-149",
+      date: "2026-12-13",
+      title: "🌍 أرض تحت الغيم!",
+      items: [
+        "🌍 انزل تحت الغيم: تلال ونهر وغابات وجبال",
+        "🌲 شجرة عملاقة، شلال، وقرية مهجورة",
+        "🗿 دوّر على ٥ ألواح قديمة — والحيوانات تعيش هناك",
+      ],
+    },
+    {
       id: "race-148",
       date: "2026-12-13",
       title: "🏁 سباق الريح!",
@@ -1618,7 +1628,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "14.8",
+      version: "14.9",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
