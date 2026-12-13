@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "creatures-151",
+      date: "2026-12-13",
+      title: "🦅 جزيرة المخلوقات!",
+      items: [
+        "🦅 اركب طائر الريح وطر أسرع",
+        "🐢 وقف على ظهر سلحفاة عملاقة، و🐋 حوت يلف بالسما",
+        "🪼 قناديل ترميك لفوق، و📖 دفتر المخلوقات",
+      ],
+    },
+    {
       id: "planet-150",
       date: "2026-12-13",
       title: "🔴 الكوكب الأحمر فوق السما!",
@@ -1638,7 +1648,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "15.0",
+      version: "15.1",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
