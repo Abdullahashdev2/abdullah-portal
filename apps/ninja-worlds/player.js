@@ -463,7 +463,7 @@ export class Player {
     this.moveV(dt);
     if (this.onGround && this.flyT > 0.5 && !inp.jumpH) { this.state = 'ground'; this.vel.y = 0; this.landT = 0.16; this.flyBoost = 0; this.g.dust && this.g.dust(this.pos, 12); this.g.onFly && this.g.onFly(false); return; }
     this.onGround = false;
-    if (this.flyBoost > 0.35 && this.g.fx && Math.random() < dt * 30) { const s = new V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.g.fx.emit(this.pos.clone().addScaledVector(s, -0.6).add(new V((Math.random() - 0.5) * 0.8, 0.9 + (Math.random() - 0.5) * 0.6, 0)), { color: 0xf8fafc, count: 1, speed: 0.3, life: 0.35, size: 0.12, grav: 0 }); }
+    if (this.flyBoost > 0.35 && this.g.fx && Math.random() < dt * 30) { const s = new V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.g.fx.emit(this.pos.clone().addScaledVector(s, -0.6).add(new V((Math.random() - 0.5) * 0.8, 0.9 + (Math.random() - 0.5) * 0.6, 0)), { color: this.g.flyGold && this.g.flyGold() ? 0xfde047 : 0xf8fafc, count: 1, speed: 0.3, life: 0.35, size: 0.12, grav: 0 }); }
   }
   startSlam() { this.state = 'slam'; this.vel.set(0, 4, 0); this.st.sT = 0; this.g.sfx.slash(3); }
   slamUpd(dt) {

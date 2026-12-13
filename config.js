@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "feathers-147",
+      date: "2026-12-13",
+      title: "🪶 أسرار الجزر: ريش السما",
+      items: [
+        "🪶 ١٤ ريشة ذهبية مخبّاة بجزر السما",
+        "🧰 صناديق، 🔮 كرات تلمسها بسرعة، و👀 ريش تحت الجزر",
+        "🌟 اجمعها كلها وأثرك وأنت طاير يصير ذهبي",
+      ],
+    },
+    {
       id: "sky-146",
       date: "2026-12-13",
       title: "🕊️ طير من ساحة البوابات!",
@@ -1598,7 +1608,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "14.6",
+      version: "14.7",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

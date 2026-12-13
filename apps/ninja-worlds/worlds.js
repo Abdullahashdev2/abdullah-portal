@@ -1,5 +1,6 @@
 // World layouts. Units: metres. Jump ≈ 2 m high / 5 m long; wall-run ≈ 10 m; wall-climb ≈ 4 m then ledge-grab.
 import { addSkyHub } from './sky-hub.js';
+import { addSkySecrets } from './sky-secrets.js';
 import * as THREE from 'three';
 import { textSprite } from './fx.js';
 import { w13 } from './valley.js';
@@ -65,6 +66,7 @@ export function hub(K, L, S) {
   });
   // 🕊️ سماء البوابات: جزيرة لكل عالم بنفس اتجاه بوابته + حلقات الريح
   addSkyHub(K, L, S, RING, plan);
+  addSkySecrets(K, L, S); /* 🪶 60.2 أسرار الجزر */
   /* الشرح يطلع بعد أول عالم (اللاعب الجديد يبدأ بالمغامرة أول) */
   if (from || Object.values(S.done || {}).some(Boolean)) setTimeout(() => L.guide && L.guide({ id: 'sky_fly', ico: '🕊️', title: 'تقدر تطير من الساحة!', short: '🕊️ زر «طيران» (أو V) — كل بوابة لها جزيرة بالسما بنفس اتجاهها',
     lines: ['🕊️ اضغط زر «طيران» (أو V بالكيبورد) وتطير.', '🕹️ العصا = الاتجاه. ⬆️ القفز = اطلع، ⬇️ التدحرج = انزل. ادفع العصا للآخر وتسرّع.', '🏝️ كل بوابة لها جزيرة بالسما بنفس اتجاهها، وعليها بوابة ثانية لعالمها.', '🌀 حلقات الريح الزرقا بين الجزر: طير من داخلها واجمعها كلها!', '🛬 تهبط لما تلمس الأرض وأنت نازل، أو اضغط «هبوط».'] }), 1400);
