@@ -6,6 +6,7 @@ import { addSkyBelow } from './sky-below.js';
 import { addSkyPlanet } from './sky-planet.js';
 import { addSkyCreatures } from './sky-creatures.js';
 import { addSkyGear } from './sky-gear.js';
+import { addSkyMine } from './sky-mine.js';
 import * as THREE from 'three';
 import { textSprite } from './fx.js';
 import { w13 } from './valley.js';
@@ -53,7 +54,7 @@ export function hub(K, L, S) {
   const PARENT = { dojo: 'w1', vtrain: 'w13', vexplore: 'w13', w9: 'w8', w10: 'w8', w11: 'w8' };
   const back = RING.find((w) => w.id === (PARENT[from] || from));
   const cfg = {
-    id: 'hub', name: 'ساحة البوابات', sub: 'مركز العوالم', music: 'hub', killY: -320, motes: 0xfff3c4, fly: true, batch: true,
+    id: 'hub', name: 'ساحة البوابات', sub: 'مركز العوالم', music: 'hub', killY: -320, motes: 0xfff3c4, fly: true, batch: true, batchCell: 64,
     sky: { elev: 26, azim: 160, turb: 5, ray: 1.4, mie: 0.004, mieG: 0.8 }, exposure: 0.5, env: 0.3, fog: [0xb4cbe6, 0.0021], sun: [0xfff1d6, 2.8], hemi: [0xcfe8ff, 0x6b5a4a, 0.9],
     spawn: from === 'w14' ? { pos: new V(2.6, 0, -16.2), yaw: -Math.PI / 2 } : back ? { pos: new V(Math.sin(back.a) * (R - 6), 0, Math.cos(back.a) * (R - 6)), yaw: back.a + Math.PI } : { pos: new V(0, 0, 7.2), yaw: 0 },
   };
@@ -76,6 +77,11 @@ export function hub(K, L, S) {
   addSkyBelow(K, L, S, !!S._lite); /* 🌍 60.4 أرض تحت الغيم */
   addSkyPlanet(K, L, S, !!S._lite); /* 🔴 60.5 الكوكب الأحمر */
   addSkyCreatures(K, L, S, !!S._lite); /* 🦅 60.6 جزيرة المخلوقات */
+  addSkyMine(K, L, S); /* 🛠️ 60.8 جزر عوالمك + ورشة العوالم */
+  if (from && from.startsWith('f-') && L.skyMine) { /* رجعت من عالمك ← تطلع عند جزيرته */
+    const I = L.skyMine.isles.find((i) => 'f-' + i.id === from), C = L.skyMine.SHOP;
+    if (I) { const f = Math.atan2(C.x - I.x, C.z - I.z); cfg.spawn = { pos: new V(I.x + Math.sin(f) * 5.5, I.y, I.z + Math.cos(f) * 5.5), yaw: f }; }
+  }
   addSkyGear(K, L, S); /* 🪂🪝 60.7 بدلة الجناح وحبل الخطّاف */
   /* الشرح يطلع بعد أول عالم (اللاعب الجديد يبدأ بالمغامرة أول) */
   if (from || Object.values(S.done || {}).some(Boolean)) setTimeout(() => L.guide && L.guide({ id: 'sky_fly', ico: '🕊️', title: 'تقدر تطير من الساحة!', short: '🕊️ زر «طيران» (أو V) — كل بوابة لها جزيرة بالسما بنفس اتجاهها',

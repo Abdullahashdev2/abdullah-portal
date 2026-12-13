@@ -94,7 +94,7 @@ export function addSkyPlanet(K, L, S, lite) {
   /* 🌬️ جسر الريح الأحمر (من الساحة لين حافة الكوكب) + زوابع الغبار */
   const BR = { x: MARS.x, z: MARS.z - MARS.R - 8, y0: -20, y1: MARS.y + 12, r: 5, s: 24 };
   const tex = (() => { const cv = document.createElement('canvas'); cv.width = 32; cv.height = 128; const x = cv.getContext('2d'); for (let i = 0; i < 10; i++) { const y = Math.random() * 128; const gr = x.createLinearGradient(0, y, 0, y + 24); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,200,170,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(Math.random() * 26, y, 4, 24); } const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(8, 24); return t; })();
-  const brM = new THREE.MeshBasicMaterial({ map: tex, color: 0xfb923c, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }); brM.userData.own = true;
+  const brM = new THREE.MeshBasicMaterial({ map: tex, color: 0xfb923c, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, fog: false }); brM.userData.own = true;
   const bridge = new THREE.Mesh(new THREE.CylinderGeometry(BR.r, BR.r, BR.y1 - BR.y0, 20, 1, true), brM); bridge.position.set(BR.x, (BR.y0 + BR.y1) / 2, BR.z); bridge.userData.nobatch = true; bridge.userData.keepVis = true; bridge.renderOrder = 2; L.add(bridge);
   /* قاعدة الجسر: منصة صغيرة بالهوا جنب الساحة (توصلها بنطّة طيران قصيرة) */
   K.plat({ x: BR.x, y: 1, z: BR.z - 9, w: 6, d: 6, h: 1, m: 'marble', tile: 3, rockDepth: 5 });

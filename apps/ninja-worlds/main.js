@@ -1403,6 +1403,8 @@ function worldLogic(dt) {
 function unlockCheck() { addCoins(25, player.pos); }
 function enterPortal(P) {
   if (level.onExit && P.to === 'hub') { if (!level.exited) { level.exited = true; sfx.portal(); level.onExit(); } return; } /* 📄 عالم من ملف بيانات: نهايته الخاصة (بدون نجوم) */
+  if (typeof P.to === 'string' && P.to.startsWith('pw:')) { /* 🛠️ 60.8 جزيرة عالم اللاعب ← نفس طريقة ?w= */
+    if (pwBusy || loading) return; pwBusy = true; setTimeout(() => { pwBusy = false; }, 3000); sfx.portal(); loadDataWorld(P.to.slice(3)); return; }
   sfx.portal(); sparks.emit(P.pos.clone().add(new V(0, 1.7, 0)), { color: P.color, count: 60, speed: 6, life: 0.9, size: 0.35 });
   if (P.to === 'hub') {
     if (cfg.ship && level.complete && !level.alarms) { addCoins(150); if (!SAVE.shards.includes('w7-10')) SAVE.shards.push('w7-10'); say('👻 شبح السفينة! ما انكشفت ولا مرة: +١٥٠ 🪙 وشظية الشبح 💎'); }
@@ -1530,7 +1532,7 @@ async function loadDataWorld(name) {
     if (!started) loadWorld(id, null); else goWorld(id, worldId);
   } catch (e) { console.warn('data world', e); say('⚠️ ' + (e.message || e)); }
 }
-let DATA_WORLD = null;
+let DATA_WORLD = null, pwBusy = false;
 if (/^[a-z0-9-]{1,40}$/.test(WFILE)) loadDataWorld(WFILE);
 setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { const L = $('#loader'); L.classList.add('out'); setTimeout(() => L.classList.remove('on', 'out', 'boot'), 460); })), 200);
 function frame(now) {

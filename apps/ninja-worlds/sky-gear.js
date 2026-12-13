@@ -16,6 +16,7 @@ export function addSkyGear(K, L, S) {
   if (L.skyCreatures) { const I = L.skyCreatures.ISLE; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => add(I.x + sx * 26, I.y + 14, I.z + sz * 26, 14)); }
   if (L.skyBelow) { const B = L.skyBelow; add(B.TREE.x + 15, -150 + 76, B.TREE.z, 2); add(B.TREE.x - 12, -150 + 64, B.TREE.z + 8, 2); add(B.SPIRE.x, -150 + B.SPIRE.h + 12, B.SPIRE.z, 12); }
   if (L.skyRace) { const P = L.skyRace.COURSES[0].P; const f = P[P.length - 1]; add(f.x + 6, f.y + 8, f.z, 14); }
+  (L.extraHooks || []).forEach(([x, y, z, pl]) => add(x, y, z, pl)); /* 🛠️ 60.8 جزر عوالمك */
   L.hooks = H;
   /* أعمدة + حلقات (نسخ جماعية) */
   const gold = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.3 }), pole = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.8 });

@@ -41,7 +41,7 @@ export function addSkyRace(K, L, S) {
   S.skyBest = S.skyBest || {}; S.skyMedal = S.skyMedal || {};
   /* 🌬️ شكل التيارات: أسطوانة شفافة خطوطها تمشي (رسمة وحدة لكل تيار) */
   const tex = windTex(), tex2 = tex.clone(); tex2.needsUpdate = true; tex.repeat.set(6, 3); tex2.repeat.set(4, 6);
-  const wm = new THREE.MeshBasicMaterial({ map: tex, color: 0xe0f2fe, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
+  const wm = new THREE.MeshBasicMaterial({ map: tex, color: 0xe0f2fe, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, fog: false });
   const sm = wm.clone(); sm.map = tex2; wm.userData.own = sm.userData.own = true;
   const tag = (o) => { o.userData.nobatch = true; o.userData.keepVis = true; o.renderOrder = 2; L.add(o); return o; };
   UPS.forEach((u) => { const m = tag(new THREE.Mesh(new THREE.CylinderGeometry(u.r, u.r * 1.15, u.h, 18, 1, true), wm)); m.position.set(u.p.x, u.p.y + u.h / 2, u.p.z); });

@@ -260,10 +260,13 @@ export function makeKit(L) {
   /* -------- scenery -------- */
   K.mountains = ({ color = 0x8a7bb0, r0 = 260, n = 16, hmin = 60, hmax = 160, y = -40, k = 0.7, dz = 80 }) => {
     const mm = own(new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }));
+    /* ⚡ 60.8: كل الجبال قطعة وحدة (كانت ١٦ رسمة) — نفس الأشكال والأماكن */
+    const im = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7, 3), mm, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.2, r = r0 + Math.random() * 120, hh = hmin + Math.random() * (hmax - hmin);
-      const c = new THREE.Mesh(new THREE.ConeGeometry(hh * k, hh, 7, 3), mm); c.userData.far = true; c.position.set(Math.cos(a) * r, y + hh / 2, Math.sin(a) * r + dz); c.rotation.y = Math.random() * 3; L.add(c);
+      q.setFromEuler(e.set(0, Math.random() * 3, 0)); m4.compose(new V(Math.cos(a) * r, y + hh / 2, Math.sin(a) * r + dz), q, new V(hh * k, hh, hh * k)); im.setMatrixAt(i, m4);
     }
+    im.computeBoundingSphere(); im.userData.far = true; im.userData.nobatch = true; L.add(im);
   };
   /* ☁️ السحب: كانت ٣٠–٩٠ صورة (كل وحدة رسمة). الحين قطعة وحدة: مربعات تلف للكاميرا داخل الشيدر */
   K.clouds = ({ y = -30, n = 70, color = 0xffffff, spread = 340, opacity = 0.85 }) => {

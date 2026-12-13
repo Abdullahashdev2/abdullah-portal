@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "mine-153",
+      date: "2026-12-13",
+      title: "🛠️ جزر عوالمك!",
+      items: [
+        "🏝️ كل عالم تسوّيه يصير جزيرة بالسما وتدخله من بوابته",
+        "🛠️ ورشة العوالم: ✋ «ابنِ عالمك» وسوّ عالم جديد",
+        "🌬️ تيار ريح ذهبي يوصلك للورشة",
+      ],
+    },
+    {
       id: "gear-152",
       date: "2026-12-13",
       title: "🪂 بدلة الجناح وحبل الخطّاف!",
@@ -1658,7 +1668,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "15.2",
+      version: "15.3",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

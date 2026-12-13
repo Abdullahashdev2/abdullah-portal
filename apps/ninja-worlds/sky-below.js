@@ -105,7 +105,7 @@ export function addSkyBelow(K, L, S, lite) {
   /* ⬆️ عمود الرجوع: تيار كبير من الأرض لين جنب الساحة */
   const UP = { x: 34, z: -30, r: 6, y0: BASE - 5, y1: 6, s: 20 };
   const tex = (() => { const cv = document.createElement('canvas'); cv.width = 32; cv.height = 128; const x = cv.getContext('2d'); for (let i = 0; i < 10; i++) { const y = Math.random() * 128; const gr = x.createLinearGradient(0, y, 0, y + 24); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,250,220,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(Math.random() * 26, y, 4, 24); } const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(8, 10); return t; })();
-  const um = new THREE.MeshBasicMaterial({ map: tex, color: 0xfde68a, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }); um.userData.own = true;
+  const um = new THREE.MeshBasicMaterial({ map: tex, color: 0xfde68a, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, fog: false }); um.userData.own = true;
   const upM = new THREE.Mesh(new THREE.CylinderGeometry(UP.r, UP.r * 1.3, UP.y1 - UP.y0, 20, 1, true), um); upM.position.set(UP.x, (UP.y0 + UP.y1) / 2, UP.z); upM.userData.nobatch = true; upM.userData.keepVis = true; upM.renderOrder = 2; L.add(upM);
   const prevWind = L.wind, wv = new V();
   L.wind = (p) => { const w = prevWind && prevWind(p); if (w) return w; const y = p.y + 0.9; if (y > UP.y0 && y < UP.y1 && Math.hypot(p.x - UP.x, p.z - UP.z) < UP.r) return wv.set(0, UP.s * (y > UP.y1 - 8 ? (UP.y1 - y) / 8 + 0.15 : 1), 0); return null; };
