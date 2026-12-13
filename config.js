@@ -60,6 +60,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "sky-146",
+      date: "2026-12-13",
+      title: "🕊️ طير من ساحة البوابات!",
+      items: [
+        "🕊️ زر «طيران» جديد بالساحة: اطلع وانزل وسرّع",
+        "🏝️ جزيرة طايرة لكل عالم وفيها بوابته",
+        "🌀 اجمع حلقات الريح بين الجزر",
+      ],
+    },
+    {
       id: "draws-145",
       date: "2026-12-12",
       title: "⚡ العوالم القديمة صارت أخف",
@@ -1588,7 +1598,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "14.5",
+      version: "14.6",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

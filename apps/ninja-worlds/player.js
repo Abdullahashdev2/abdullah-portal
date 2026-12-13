@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { blendPose, BASE } from './hero.js';
 const V = THREE.Vector3;
 export const R = 0.32, RF = 0.2, H = 1.75, STEP = 0.38, MAX_SLOPE = 1.3; // MAX_SLOPE: tan(52°)
+/* 🕊️ الطيران (60.1): سرعة عادية ١٤ م/ث، وبعد ١٫٦ ث بأقصى دفع تسرّع لين ٢٦ م/ث. الطلوع والنزول ٧ م/ث */
+export const FLY = { speed: 14, boost: 26, up: 7, acc: 9 };
 export const C = { run: 7.2, accel: 46, airAccel: 18, grav: 28, jump: 10.4, beam: 3.0, carry: 5.0, wr: 7.6, wrTime: 1.4, wrGrav: 0.15, wu: 7.2, wuTime: 0.55 };
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -160,8 +162,10 @@ export class Player {
     if (this.g.cheat && this.g.cheat.fly && this.state === 'air') { // 🕊️ كلمة «طير»: اضغط القفز مطوّل وتطير، وإذا تركته تنزل بهدوء
       if (inp.jumpH) this.vel.y = Math.min(8, this.vel.y + (C.grav + 16) * dt); else if (this.vel.y < -4) this.vel.y = -4;
     }
+    if (inp.flyP) this.toggleFly();
     switch (this.state) {
       case 'ground': case 'air': this.locomotion(dt, inp); break;
+      case 'fly': this.flyUpd(dt, inp); break;
       case 'wallrun': this.wallRun(dt); break;
       case 'wallup': this.wallUp(dt); break;
       case 'hang': this.hangUpd(dt, inp); break;
@@ -437,6 +441,30 @@ export class Player {
     const wasG = this.onGround; this.moveV(dt); if (this.onGround && !wasG) this.vel.y = 0; this.onGround = false;
     if (inp.atkP && !this.carry) { this.startAttack(); }
   }
+  /* 🕊️ الطيران: زر «طيران» يبدأ ويوقف. العصا = الاتجاه، القفز = اطلع، التدحرج = انزل. تلمس الأرض وأنت نازل = تهبط */
+  canFly() { return !!(this.g.flyOK && this.g.flyOK()) && !this.carry && !this.driving && !this.prone && !this.holding && !this.dragging && (this.state === 'ground' || this.state === 'air' || this.state === 'fly'); }
+  toggleFly() {
+    if (this.state === 'fly') { this.state = 'air'; this.flyBoost = 0; this.g.onFly && this.g.onFly(false); return; }
+    if (!this.canFly()) return;
+    this.state = 'fly'; this.onGround = false; this.ground = null; this.vel.y = Math.max(this.vel.y, 6); this.flyT = 0; this.flyBoost = 0; this.flip = 0;
+    this.g.sfx.jump(); this.g.dust && this.g.dust(this.pos, 14); this.g.onFly && this.g.onFly(true);
+  }
+  flyUpd(dt, inp) {
+    if (!(this.g.flyOK && this.g.flyOK())) { this.state = 'air'; return; }
+    const { v, m } = this.moveInput(inp);
+    this.flyT += dt;
+    this.flyBoost = m > 0.9 ? Math.min(1, (this.flyBoost || 0) + dt / 1.6) : Math.max(0, (this.flyBoost || 0) - dt * 1.5);
+    const sp = FLY.speed + (FLY.boost - FLY.speed) * this.flyBoost;
+    this.steer(dt, v.clone().multiplyScalar(sp), FLY.acc * (1 + this.flyBoost));
+    const vyT = inp.jumpH ? FLY.up : inp.rollH ? -FLY.up : Math.sin(this.flyT * 2) * 0.25;
+    this.vel.y += (vyT - this.vel.y) * Math.min(1, dt * 3.5);
+    if (m > 0.1) this.yaw += angDiff(this.yaw, Math.atan2(v.x, v.z)) * Math.min(1, dt * (4 - 2 * this.flyBoost));
+    this.contacts.length = 0; this.moveH('x', this.vel.x * dt); this.moveH('z', this.vel.z * dt);
+    this.moveV(dt);
+    if (this.onGround && this.flyT > 0.5 && !inp.jumpH) { this.state = 'ground'; this.vel.y = 0; this.landT = 0.16; this.flyBoost = 0; this.g.dust && this.g.dust(this.pos, 12); this.g.onFly && this.g.onFly(false); return; }
+    this.onGround = false;
+    if (this.flyBoost > 0.35 && this.g.fx && Math.random() < dt * 30) { const s = new V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.g.fx.emit(this.pos.clone().addScaledVector(s, -0.6).add(new V((Math.random() - 0.5) * 0.8, 0.9 + (Math.random() - 0.5) * 0.6, 0)), { color: 0xf8fafc, count: 1, speed: 0.3, life: 0.35, size: 0.12, grav: 0 }); }
+  }
   startSlam() { this.state = 'slam'; this.vel.set(0, 4, 0); this.st.sT = 0; this.g.sfx.slash(3); }
   slamUpd(dt) {
     this.st.sT += dt; if (this.st.sT > 0.15) this.vel.y = -22; this.vel.x = this.vel.z = 0; this.phys(dt, this.st.sT > 0.15 ? 0 : 1);
@@ -530,6 +558,13 @@ export class Player {
       const sw = Math.sin(t * 7), mv = Math.min(1, hs / 3);
       P.shLx = 2.4 + sw * 0.9 * mv; P.shRx = 2.4 - sw * 0.9 * mv; P.shLz = P.shRz = 0.4 + 0.3 * (1 - mv); P.elL = P.elR = 0.4;
       P.thLx = Math.sin(t * 9) * 0.4; P.thRx = -Math.sin(t * 9) * 0.4; P.knL = P.knR = 0.3; P.spineX = 0.1; P.headX = -0.5 * mv; rate = 10;
+    } else if (st === 'fly') {
+      /* 🦸 وضعية الطيران: بسرعة = ممدود، يد قدّام والثانية جنبه، رجلين مستقيمة (وحدة منثنية شوي). واقف بالهوا = ذراعين مفتوحة ورجلين مرتخية */
+      const k = clamp(hs / 9, 0, 1), b = Math.sin(t * 2.4);
+      P.shRx = 0.5 + 2.45 * k; P.shRz = 0.6 - 0.5 * k; P.elR = 0.3 - 0.25 * k;
+      P.shLx = 0.4 - 0.65 * k; P.shLz = 0.6 - 0.35 * k + b * 0.05 * (1 - k); P.elL = 0.35 - 0.2 * k;
+      P.thLx = 0.15 - 0.2 * k; P.knL = 0.35 - 0.27 * k; P.thRx = 0.25 - 0.1 * k + b * 0.06; P.knR = 0.5 + 0.1 * k;
+      P.spineX = 0.05 - 0.2 * k; P.headX = -0.15 - 0.85 * k; P.hipY = 0; rate = 8;
     } else if (st === 'charge') {
       const n = this.st.cN, k = clamp(this.st.cT / this.st.cD, 0, 1), up = k < 0.35 ? k / 0.35 : 1, e = easeOut((k - 0.35) / 0.4);
       P.thLx = 0.6; P.knL = 0.6; P.thRx = -0.5; P.knR = 0.4; P.hipY = -0.12; rate = 32;
@@ -545,11 +580,12 @@ export class Player {
     if (this.landT > 0) { const k = this.landT / 0.16; P.hipY -= 0.22 * k; P.knL += 0.9 * k; P.knR += 0.9 * k; P.thLx += 0.5 * k; P.thRx += 0.5 * k; }
     blendPose(h, P, dt, rate, fast);
     h.root.position.copy(this.pos); h.root.rotation.order = 'YXZ'; h.root.rotation.y = this.yaw;
-    const tiltT = this.state === 'swing' ? -this.st.th : this.state === 'swim' ? (hs > 1.2 ? 1.2 : 0.15) : 0;
-    this.rootTilt = (this.rootTilt || 0) + (tiltT - (this.rootTilt || 0)) * (this.state === 'swing' ? 1 : Math.min(1, dt * (this.state === 'swim' ? 4 : 12)));
+    const tiltT = this.state === 'swing' ? -this.st.th : this.state === 'swim' ? (hs > 1.2 ? 1.2 : 0.15) : this.state === 'fly' ? clamp(0.12 + 1.25 * clamp(hs / 9, 0, 1) - this.vel.y * 0.05, -0.2, 1.45) : 0;
+    this.rootTilt = (this.rootTilt || 0) + (tiltT - (this.rootTilt || 0)) * (this.state === 'swing' ? 1 : Math.min(1, dt * (this.state === 'swim' || this.state === 'fly' ? 4 : 12)));
     if (this.state === 'swim') h.root.position.y += 0.9 * Math.sin(this.rootTilt);
+    else if (this.rootTilt && this.state !== 'swing') { /* 🕊️ ندوّر حول الورك (مو القدم) عشان الجسم يبقى بمكانه وهو ينمدّ */ const a2 = this.rootTilt, k2 = 0.95 * Math.sin(a2); h.root.position.y += 0.95 * (1 - Math.cos(a2)); h.root.position.x -= Math.sin(this.yaw) * k2; h.root.position.z -= Math.cos(this.yaw) * k2; }
     h.root.rotation.x = this.rootTilt; h.root.rotation.y += this.state === 'spin' ? (this.st.spT / 0.55) * Math.PI * 4 : this.state === 'charge' && (this.st.cN === 2 || this.st.cN === 99) ? (this.st.cT / this.st.cD) * Math.PI * 4 : 0;
     h.root.visible = !(this.inv > 0 && this.hp > 0 && this.state !== 'roll' && Math.floor(this.t * 16) % 2 === 0 && this.inv < 1.15);
-    h.sword.visible = !this.carry && !h.spy && !h.noSword;
+    h.sword.visible = !this.carry && !h.spy && !h.noSword && this.state !== 'fly'; /* 🕊️ بالطيران السيف يرجع غمده (ما يطلع واقف من اليد) */
   }
 }

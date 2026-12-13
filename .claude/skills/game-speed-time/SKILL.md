@@ -47,6 +47,7 @@ The game must run at the same real speed on every device: a 20 fps phone, a 60 H
 | Physics substep | `STEP` 1/120 (1/60 lite), fixed-step accumulator | |
 | Volcano (valley, 11.7) | warning at 480 s, warn 100 s, erupt 80 s, cool 60 s | `VOLC` in volcano.js. Lava front about 3.2 m/s. Heat outside a shelter: 1 heart per `9/(1-prot)` s. Bomb telegraph ring 1.3 s. |
 | Steep slope | `MAX_SLOPE` 1.3 (about 52°) | player.js blocks uphill and slides downhill; contestants treat a rise above look×1.3 as a wall. |
+| Flight (60.1, hub only, or cheat «طير») | `FLY` in player.js: 14 m/s, boost to 26 m/s after 1.6 s at full stick; up/down 7 m/s | Superhero speed on purpose (islands are 120–200 m away). Lands when touching ground while descending. |
 
 ## Required verification before push
 

@@ -15,6 +15,8 @@ const P = {
   cancel: '<circle cx="32" cy="32" r="18"/><path d="M24 24l16 16M40 24L24 40"/>',
   back: '<path d="M26 18L12 32l14 14"/><path d="M12 32h26a12 12 0 0 1 0 24h-6"/>',
   climb: '<path d="M10 22h44" opacity=".7"/><path d="M24 22v-6M40 22v-6"/><circle cx="32" cy="34" r="5"/><path d="M24 22l6 8M40 22l-6 8M32 39v8l-6 9M32 47l6 9"/>',
+  down: '<path d="M32 12v38"/><path d="M18 36l14 14 14-14"/><path d="M14 10h36" opacity=".5"/>',
+  fly: '<path d="M32 30c-6-10-16-14-26-12 6 4 9 9 10 14 5-2 11-2 16-2z"/><path d="M32 30c6-10 16-14 26-12-6 4-9 9-10 14-5-2-11-2-16-2z"/><path d="M32 30v14"/><path d="M26 50c2-3 4-4 6-4s4 1 6 4" opacity=".6"/>',
   up: '<path d="M32 52V14"/><path d="M18 28l14-14 14 14"/><path d="M14 54h36" opacity=".5"/>',
   can: '<rect x="24" y="14" width="16" height="26" rx="3"/><path d="M24 20h16M24 34h16" opacity=".6"/><path d="M14 50q18-14 36-4" stroke-dasharray="4 5"/>',
   prone: '<circle cx="14" cy="34" r="5"/><path d="M20 38h26l8 4"/><path d="M24 38l-6 8"/><path d="M8 52h48" opacity=".5"/>',

@@ -346,7 +346,7 @@ export function makeKit(L) {
   };
   K.portal = ({ x, y, z, rot = 0, to, label, color = 0xffc94d, active = true, locked, modes }) => {
     const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; L.add(g);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.16, 12, 48), mat('gold')); ring.position.y = 1.7; ring.castShadow = true; g.add(ring);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.16, 12, 48), mat('gold')); ring.position.y = 1.7; ring.castShadow = true; ring.userData.keepVis = true; g.add(ring); /* 🕊️ الحلقة والقرص يبانون من بعيد (تشوفها وأنت طاير) */
     [-1, 1].forEach((s) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.6), mat('dark')); p.position.set(s * 1.45, 0.3, 0); g.add(p); });
     const step = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2, 0.2, 16), mat('dark')); step.position.y = 0.1; step.receiveShadow = true; g.add(step);
     const um = own(new THREE.ShaderMaterial({
@@ -354,7 +354,7 @@ export function makeKit(L) {
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: 'varying vec2 vUv;uniform float t;uniform vec3 c;uniform float on;void main(){vec2 p=vUv-.5;float r=length(p)*2.;float a=atan(p.y,p.x);float s=sin(a*6.+t*3.-r*10.)*.5+.5;float core=1.-r;vec3 col=mix(c*.7,vec3(1.),pow(max(core,0.),3.));col*=.8+s*.6;float al=(1.-smoothstep(.9,1.,r))*(.35+.5*s*core+.25);vec3 off=vec3(.25,.27,.33)*(.6+.4*s);gl_FragColor=vec4(mix(off,col,on),al*mix(.55,1.,on));}',
     }));
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.32, 48), um); disc.position.y = 1.7; g.add(disc);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.32, 48), um); disc.position.y = 1.7; disc.userData.keepVis = true; g.add(disc);
     const gl = glowSprite(color, 5, active ? 0.6 : 0.1); gl.position.y = 1.7; g.add(gl);
     const lab = textSprite(label + (L.starsOf && to && to !== 'hub' && active ? '  ' + L.starsOf(to) : ''), { scale: 0.85, glow: '#' + new THREE.Color(color).getHexString() }); lab.position.y = 3.75; g.add(lab);
     const P = { pos: new V(x, y, z), to, active, locked, um, gl, label: lab, color, modes, name: label }; // modes: بوابة وحدة وفيها خيارات (عادي / تدريب)

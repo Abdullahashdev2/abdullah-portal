@@ -324,6 +324,7 @@ export class Skin {
     else if (st === 'attack' || st === 'slam') { want = 'attack'; const k = P.combo + ':' + Math.round(P.st.aT > 0.05 ? 1 : 0); if (P.st.aT < 0.05 && this.atkKey !== P.combo + '@' + P.t.toFixed(1)) { restart = true; this.atkKey = P.combo + '@' + P.t.toFixed(1); if (this.atkSet && this.atkSet.length) this.clips.attack = this.atkSet[(P.combo || 0) % this.atkSet.length]; } }
     else if (st === 'spin') want = 'spin';
     else if (st === 'swim') want = 'swim';
+    else if (st === 'fly') want = 'fall'; /* 🕊️ ذراعين مفتوحة مثل الطير، والجسم ممدود من دوران الجذر */
     else if (st === 'hurt') want = 'hurt';
     this.play(want, 0.16, restart);
     if (this.cur && (this.curName === 'run' || this.curName === 'walk')) this.cur.timeScale = Math.max(0.6, Math.min(1.6, hs / (this.curName === 'run' ? 7 : 3)));

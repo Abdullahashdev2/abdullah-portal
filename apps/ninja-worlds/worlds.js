@@ -1,4 +1,5 @@
 // World layouts. Units: metres. Jump ≈ 2 m high / 5 m long; wall-run ≈ 10 m; wall-climb ≈ 4 m then ledge-grab.
+import { addSkyHub } from './sky-hub.js';
 import * as THREE from 'three';
 import { textSprite } from './fx.js';
 import { w13 } from './valley.js';
@@ -46,8 +47,8 @@ export function hub(K, L, S) {
   const PARENT = { dojo: 'w1', vtrain: 'w13', vexplore: 'w13', w9: 'w8', w10: 'w8', w11: 'w8' };
   const back = RING.find((w) => w.id === (PARENT[from] || from));
   const cfg = {
-    id: 'hub', name: 'ساحة البوابات', sub: 'مركز العوالم', music: 'hub', killY: -25, motes: 0xfff3c4,
-    sky: { elev: 26, azim: 160, turb: 5, ray: 1.4, mie: 0.004, mieG: 0.8 }, exposure: 0.5, env: 0.3, fog: [0xb4cbe6, 0.0035], sun: [0xfff1d6, 2.8], hemi: [0xcfe8ff, 0x6b5a4a, 0.9],
+    id: 'hub', name: 'ساحة البوابات', sub: 'مركز العوالم', music: 'hub', killY: -60, motes: 0xfff3c4, fly: true, batch: true,
+    sky: { elev: 26, azim: 160, turb: 5, ray: 1.4, mie: 0.004, mieG: 0.8 }, exposure: 0.5, env: 0.3, fog: [0xb4cbe6, 0.0021], sun: [0xfff1d6, 2.8], hemi: [0xcfe8ff, 0x6b5a4a, 0.9],
     spawn: from === 'w14' ? { pos: new V(2.6, 0, -16.2), yaw: -Math.PI / 2 } : back ? { pos: new V(Math.sin(back.a) * (R - 6), 0, Math.cos(back.a) * (R - 6)), yaw: back.a + Math.PI } : { pos: new V(0, 0, 7.2), yaw: 0 },
   };
   K.plat({ x: 0, y: 0, z: 0, w: 36, d: 36, h: 1.5, m: 'marble', tile: 3, rockDepth: 18 });
@@ -62,6 +63,11 @@ export function hub(K, L, S) {
     // مشعل بين كل بوابتين
     const b = w.a + Math.PI / RING.length; K.brazier({ x: Math.sin(b) * (R + 0.6), y: 0, z: Math.cos(b) * (R + 0.6), light: false });
   });
+  // 🕊️ سماء البوابات: جزيرة لكل عالم بنفس اتجاه بوابته + حلقات الريح
+  addSkyHub(K, L, S, RING, plan);
+  /* الشرح يطلع بعد أول عالم (اللاعب الجديد يبدأ بالمغامرة أول) */
+  if (from || Object.values(S.done || {}).some(Boolean)) setTimeout(() => L.guide && L.guide({ id: 'sky_fly', ico: '🕊️', title: 'تقدر تطير من الساحة!', short: '🕊️ زر «طيران» (أو V) — كل بوابة لها جزيرة بالسما بنفس اتجاهها',
+    lines: ['🕊️ اضغط زر «طيران» (أو V بالكيبورد) وتطير.', '🕹️ العصا = الاتجاه. ⬆️ القفز = اطلع، ⬇️ التدحرج = انزل. ادفع العصا للآخر وتسرّع.', '🏝️ كل بوابة لها جزيرة بالسما بنفس اتجاهها، وعليها بوابة ثانية لعالمها.', '🌀 حلقات الريح الزرقا بين الجزر: طير من داخلها واجمعها كلها!', '🛬 تهبط لما تلمس الأرض وأنت نازل، أو اضغط «هبوط».'] }), 1400);
   // البلّورة بالنص
   K.plat({ x: 0, y: 0.5, z: 0, w: 3.2, d: 3.2, h: 0.5, m: 'dark', rock: false });
   K.crystal({ x: 0, y: 0.5, z: 0, color: 0x7dd3fc, s: 1.15, light: true, n: 7 });
@@ -71,7 +77,7 @@ export function hub(K, L, S) {
   K.crystal({ x: 15, y: 3.8, z: -15, color: 0xfacc15, s: 0.7 });
   [[-15.5, 15.5], [15.5, 15.5]].forEach(([x, z]) => K.tree({ x, y: 0, z, s: 1.2 }));
   K.banner({ x: -17.6, y: 4, z: 15, color: 0x0e7490, rot: Math.PI / 2 }); K.banner({ x: 17.6, y: 4, z: 15, color: 0x9a3412, rot: -Math.PI / 2 });
-  K.mountains({ color: 0x8fa3c4, y: -60, hmin: 90, hmax: 190 }); K.clouds({ y: -26, n: 60 }); K.floaters({ center: new V(0, 0, 0), r: 140, color: 0x8a8097 });
+  K.mountains({ color: 0x8fa3c4, y: -60, hmin: 90, hmax: 190 }); K.clouds({ y: -42, n: 70, spread: 520 }); K.floaters({ center: new V(0, 0, 0), r: 140, color: 0x8a8097 });
   // 🕳️ سرّ الساحة (المرحلة ٥٢): شق بالأرض ورا بوابة البركان — هوا بارد ونور أزرق طالع منه. تضغطه ✋ → تطيح للأنفاق المنسية
   { const hx = 0, hz = -16.2, found = !!(S.done.w14 || S.w14Found);
     const crack = new THREE.Mesh(new THREE.CircleGeometry(1.1, 7), new THREE.MeshBasicMaterial({ color: 0x020409 })); crack.material.userData.own = true;
