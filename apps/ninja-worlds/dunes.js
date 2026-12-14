@@ -253,7 +253,8 @@ export function w17(K, L, S) {
   const distToGate = (c) => { const g = G[(c.rc.gates + 1) % NG]; let d = (g.i - c.si + N) % N; if (d > N - 30) d = 0; return d * 1.5; };
   function ai(c, dt) {
     const R = race;
-    if (!R || R.st === 'count' || R.st === 'idle' || (c.rc.done && R.st !== 'run')) { c.speed *= Math.exp(-dt * 3); return; }
+    /* قبل السباق وبعده: يوقفون (ما يلفّون لحالهم) */
+    if (!R || R.st !== 'run') { c.speed *= Math.exp(-dt * 3); return; }
     c.si = nearIdx(c.pos, c.si);
     const look = Math.round(8 + Math.abs(c.speed) * 0.45), j = (c.si + look) % N, p = TP[j], t = TT[j], lane = c.rc.lane;
     const tx = p.x + t.z * lane, tz = p.z - t.x * lane;
