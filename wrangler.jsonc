@@ -14,5 +14,19 @@
     "directory": ".",
     "binding": "ASSETS",
     "run_worker_first": ["/docs", "/docs/*", "/api/*"]
+  },
+  // 🧪 Developer copy (branch "dev"): a second Worker, deployed with `npx wrangler deploy --env dev`.
+  // Lock it with Cloudflare Access (owner email only) in the dashboard. Its secrets are set separately.
+  "env": {
+    "dev": {
+      "name": "abdullah-portal-dev",
+      "workers_dev": true,
+      "preview_urls": false,
+      "assets": {
+        "directory": ".",
+        "binding": "ASSETS",
+        "run_worker_first": ["/docs", "/docs/*", "/api/*"]
+      }
+    }
   }
 }
