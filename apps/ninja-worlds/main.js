@@ -255,8 +255,8 @@ const ambFor = () => {
   if (k === 'breeze' && cfg.ship) k = 'sea'; /* 🚢 السفينة والجو هادي: موج */
   return k;
 };
-const SURF = { hub: 'conc', w1: 'conc', w2: 'grass', w3: 'snow', w4: 'conc', w5: 'conc', w6: 'conc', w7: 'metal', w8: 'conc', w9: 'conc', w10: 'wood', w11: 'snow', w12: 'grass', w13: 'grass', w14: 'conc', w15: 'grass', w16: 'conc' };
-const AMB = { hub: 'breeze', w1: 'breeze', w2: 'wind', w3: 'wind', w4: 'breeze', w5: 'night', w6: 'fire', w7: 'storm', w8: 'city', w9: 'wind', w10: 'sea', w11: 'wind', w12: 'wind', w13: 'breeze', w14: 'cave', w15: 'breeze', w16: 'city' };
+const SURF = { hub: 'conc', w1: 'conc', w2: 'grass', w3: 'snow', w4: 'conc', w5: 'conc', w6: 'conc', w7: 'metal', w8: 'conc', w9: 'conc', w10: 'wood', w11: 'snow', w12: 'grass', w13: 'grass', w14: 'conc', w15: 'grass', w16: 'conc', w17: 'snow' };
+const AMB = { hub: 'breeze', w1: 'breeze', w2: 'wind', w3: 'wind', w4: 'breeze', w5: 'night', w6: 'fire', w7: 'storm', w8: 'city', w9: 'wind', w10: 'sea', w11: 'wind', w12: 'wind', w13: 'breeze', w14: 'cave', w15: 'breeze', w16: 'city', w17: 'wind' };
 const ROOM = { w5: 0.2, w7: 0.12, w1: 0.12, w14: 0.38 };
 addEventListener('resize', resize); resize();
 
@@ -396,6 +396,7 @@ const GRADES = {
   w12: { sat: 1.1, con: 1.08, tint: [1.03, 0.99, 0.95], mood: 'rgba(200,90,50,.05)', vig: .45 },
   w14: { sat: 1.15, con: 1.12, tint: [0.92, 1.0, 1.08], mood: 'rgba(20,160,200,.10)', vig: .62 },
   w16: { sat: 1.06, con: 1.03, tint: [1.02, 1.0, 0.97], mood: 'rgba(255,230,190,.04)', vig: .22 },
+  w17: { sat: 1.08, con: 1.05, tint: [1.04, 1.0, 0.94], mood: 'rgba(255,200,140,.05)', vig: .24 },
   w15: { sat: 0.3, con: 1.04, tint: [1.0, 1.0, 1.0], mood: 'rgba(210,225,255,.05)', vig: .3 },
 };
 var GRADE = GRADES.hub; const OTHER_GRADE = { sat: 0.55, con: 1.18, tint: [1.12, 0.86, 0.92], mood: 'rgba(120,10,40,.22)', vig: .75 }; let otherCfg = null;
@@ -416,7 +417,7 @@ function loadWorld(id, from) {
   sfx.ear = camera; sfx.surface = SURF[cfg.id] || 'conc'; sfx.room = ROOM[cfg.id] || 0; if (sfx.ctx) { sfx.amb(ambFor()); }
   setSpy(hero, !!(cfg.ship || cfg.city || cfg.outfit), cfg.outfit || (cfg.city ? 'street' : 'spy')); player.spy = !!cfg.ship; hero.sword.visible = !(cfg.ship || cfg.city || cfg.outfit === 'diver');
   wearWorldOutfit(true);
-  for (const d of level.carDefs || []) cars.spawn(d); // في السفينة: بدلة تجسس وقتال بالأيدي
+  for (const d of level.carDefs || []) { const c = cars.spawn(d); if (d.onSpawn) d.onSpawn(c); } // في السفينة: بدلة تجسس وقتال بالأيدي
   if (cfg.ship && matchMedia('(pointer: coarse)').matches && qMode === 'auto' && !LITE && qLevel < 2) applyQuality(2);
   level.emit = (p, o) => sparks.emit(p, o); level.alarms = 0;
   level.onCrumble = (b) => { sfx.crumble(); dust.emit(b.center.clone(), { color: 0xc4b5fd, count: 20, speed: 3, life: 0.8, size: 0.5, grav: 3, spread: 1.5 }); };
@@ -627,12 +628,13 @@ const WMETA = {
   w8: { sub: 'عالم السيارات', tease: 'مدينة ما تنام… اسرق سيارة، طِر من المنحدرات، وسوق لأي عالم تبيه', sky: ['#0f0524', '#4c1d95', '#f472b6'] },
   w13: { sub: 'الحياة أو الموت', tease: 'وادي ورود وشجر وبحيرة زرقاء… جميل، بس مو كل شي فيه مثل ما يبان', sky: ['#1e3a5f', '#f9a8d4', '#fde68a'] },
   w12: { sub: 'عالم الساموراي', tease: 'وادي الضباب الأحمر… ألف سيف ينتظرونك، وجيشك يحتاجك', sky: ['#2a0a0a', '#9b1c1c', '#f59e0b'] },
+  w17: { sub: 'سباق الطعوس', tease: 'صحرا طعوس ذهبية… اركب سيارتك وتسابق مع ٤ سوّاقين لفّتين، وطِر من رؤوس الطعوس، واجمع الجواهر', sky: ['#c2410c', '#fcd9a0', '#e7bb7c'] },
   w16: { sub: 'يوم بالحارة', tease: 'بيتك وبيت جدتك والبقالة والمدرسة والحديقة… يوم كامل مشاوير: اقطع الشارع صح، وجيب الغسيل قبل المطر، ونزّل القطوة من الشجرة', sky: ['#7c5a3a', '#f3e9d2', '#7fb85a'] },
   w15: { sub: 'فانوس الطقس', tease: 'وادي فقد ألوانه… ومعك فانوس يسوي طقس حولك: مطر يكبّر البذور، شمس تفتح الزهور، صقيع يجمّد النهر، وريح تطيّرك', sky: ['#1e3a5f', '#86efac', '#fde68a'] },
   w14: { sub: 'العالم المخفي', tease: 'تحت الساحة… أنفاق ومناجم محد يعرف عنها، وجذور البلّورة تضوي بالظلام', sky: ['#020409', '#0c1a2e', '#155e75'] },
   w7: { sub: 'عالم التسلّل', tease: 'ليلة عاصفة… سفينة مليانة حراس، وبوصلة الظل مخبّاة فوق الجسر', sky: ['#020617', '#1e293b', '#64748b'] },
 };
-const WORLD_NAMES = { w16: '🏘️ حارتي', w15: '🏮 وادي الفصول', w14: '🕳️ الأنفاق المنسية', vtrain: '🌸 تدريب البقاء', vexplore: '🌿 استكشاف الوادي', dojo: '🎓 ساحة التدريب', w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
+const WORLD_NAMES = { w17: '🏜️ طعوس', w16: '🏘️ حارتي', w15: '🏮 وادي الفصول', w14: '🕳️ الأنفاق المنسية', vtrain: '🌸 تدريب البقاء', vexplore: '🌿 استكشاف الوادي', dojo: '🎓 ساحة التدريب', w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
 const TIPS = ['💡 الجدار المضيء بالرونات تقدر تركض عليه.', '💡 اضغط قفز قدّام الجدار = تطلع عليه.', '💡 في السفينة: ادفع للجدار = تلتصق فيه وتطل من الزاوية.', '💡 السفينة: اقفز جنب الحاجز = تتعلّق برّا والحراس ما يشوفونك.', '💡 امسك الحارس من الخلف ⚔️ وارمه في البحر عند الحافة 🌊.', '💡 القنّاصة: احبس نفسك 🫁 عشان يثبت المنظار.', '💡 الموجة الكبيرة = الحراس يتمسكون وما يشوفون — استغلها!', '💡 اخنق حارس = تاخذ الراديو، وتقلّد صوت القائد 📻.', '💡 الكوينز تشتري فيها ترقيات من 🛒 المتجر.', '💡 لا تطوّل وأنت ماسك الحارس — بيفلت ويعلن الإنذار!'];
 function drawLoaderArt(id) {
   const cv = $('#ldArt'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = Math.round(innerWidth * dpr), H = cv.height = Math.round(innerHeight * dpr), g = cv.getContext('2d');
@@ -922,7 +924,7 @@ function touchLabels() {
   setBtn('actBtn', aim ? lab(stealth.weapon === 'pistol' ? 'sniper' : 'pistol', stealth.weapon === 'pistol' ? 'قنّاصة' : 'مسدس') : hold ? lab('wave', 'ارمِ') : player.state === 'hug' ? lab('knock', 'طق') : hang ? lab('none', '—') : lab('hand', 'شيل'));
   document.body.classList.toggle('m-drive', !!player.driving);
   if (player.driving) { setBtn('jumpBtn', lab('brake', 'فرامل يد')); setBtn('rollBtn', lab('dash', 'نيترو')); setBtn('atkBtn', lab('horn', 'بوري')); setBtn('actBtn', lab('back', 'انزل')); return; }
-  if (cfg && cfg.city && cars.nearest(player.pos, 3.3)) setBtn('actBtn', lab('car', 'اركب'));
+  if (cfg && (cfg.city ? cars.nearest(player.pos, 3.3) : cars.list.some((c) => c.mine && Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 4))) setBtn('actBtn', lab('car', 'اركب'));
   const swim = player.state === 'swim', fly = player.state === 'fly';
   { const roping = player.state === 'rope', rt = level && level.hooks ? (roping ? null : G.ropeTarget()) : null; if (level) level.ropeNow = rt; document.body.classList.toggle('ropemode', !!(level && level.hooks)); document.body.classList.toggle('m-rope', roping); setBtn('ropeBtn', lab('rope', roping ? 'اترك' : 'خطّاف')); setOff('ropeBtn', !roping && !rt); } /* 🪝 60.7 */
   setBtn('runBtn', lab('run', sprint.on ? 'مسرّع' : 'سرعة'));
@@ -933,7 +935,7 @@ function touchLabels() {
   if (!swim) setBtn('rollBtn', aim ? lab('back', 'رجوع') : hold ? lab('shove', 'دفّه') : hang ? lab('none', '—') : player.state === 'hang' ? lab('back', 'نزول') : lab(G.upg.dash ? 'dash' : 'roll', 'تدحرج'));
   // 💡 الأزرار اللي تقدر تستخدمها الحين تضوي — واللي ما لها فايدة الحين تطفى
   const P = player.pos, near = (q, r) => q && Math.hypot(q.x - P.x, q.z - P.z) < r && Math.abs(q.y - P.y) < 1.4;
-  const actOK = player.driving || (cars.list.length && cars.list.some((c) => c.cheat && Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 4)) || aim || hold || player.state === 'hug' || !!player.carry || player.inLocker || !!stealth.dragging
+  const actOK = player.driving || (cars.list.length && cars.list.some((c) => (c.cheat || c.mine) && Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) < 4)) || aim || hold || player.state === 'hug' || !!player.carry || player.inLocker || !!stealth.dragging
     || (cfg && cfg.city && !!cars.nearest(P, 3.3)) || !!nearItem()
     || (level.panels || []).some((x) => !x.done && near(x.front, 1.5)) || (level.keypads || []).some((x) => !x.open && near(x.front, 1.4)) || (level.notes || []).some((x) => x.pos.distanceTo(P) < 1.8) || !!nearUsable()
     || (stealth.on && (enemies.list.some((x) => x.ship && x.alive && x.st === 'sleep' && !x.hidden && x.pos.distanceTo(P) < 1.8) || !!(stealth.nearLocker && stealth.nearLocker(1.4))));
@@ -1000,7 +1002,7 @@ function interact() {
   { const RU = level.animals && level.animals.rideU; if (RU && !RU.off && Math.hypot(RU.pos.x - player.pos.x, RU.pos.z - player.pos.z) < RU.r) { RU.use(); return; } } /* 🦌 جنب غزال/أيل أو راكب: الركوب/النزول أول شي */
   if (!(cfg && cfg.city) && cars.list.length) { // 🚗 سيارة كلمة السر تشتغل بكل العوالم
     if (player.driving) { cars.exit(player); sfx.tone(140, 90, 0.2, 'triangle', 0.08); return; }
-    const c = cars.nearest(player.pos, 4); if (c && c.cheat && !player.carry) { cars.enter(c, player); say('🚗 العصا: فوق = بنزين، تحت = فرامل/رجوع • ✋ = تنزل'); return; }
+    const c = cars.nearest(player.pos, 4); if (c && (c.cheat || c.mine) && !player.carry) { cars.enter(c, player); say(c.mine ? '🚙 العصا: فوق = بنزين، تحت = فرامل/رجوع، يمين/يسار = دركسون • 🅿️ = فرامل يد • 💨 = نيترو • ✋ = انزل' : '🚗 العصا: فوق = بنزين، تحت = فرامل/رجوع • ✋ = تنزل'); return; }
   }
   if (cfg && cfg.battle) { G.charge.tryRage(player); return; }
   if (cfg && cfg.city) {
@@ -1438,10 +1440,10 @@ function worldLogic(dt) {
   let label = '';
   { const spb = $('#spBtn'), want = !!(stealth.gadgetLabel() || G.upg.spin || (cfg && cfg.battle)); if (spb && spb.dataset.v !== String(want)) { spb.dataset.v = String(want); spb.style.display = want ? '' : 'none'; } }
   touchLabels();
-  if (cfg.city && !stealth.on) {
+  if ((cfg.city || cars.list.some((c) => c.mine)) && !stealth.on) {
     let cl = '';
     if (player.driving) { const c = player.driving; cl = `🚗 ${Math.round(Math.abs(c.speed) * 3.6)} كم/س  •  💨 ${'▮'.repeat(Math.round(c.nitro * 5))}${'▯'.repeat(5 - Math.round(c.nitro * 5))}`; }
-    else { const c = cars.nearest(player.pos, 3.3); if (c) cl = c.driver ? 'اسحب السائق واركب 🚗 ✋' : 'اركب السيارة 🚗 ✋'; }
+    else { const c = cars.nearest(player.pos, 3.3); if (c && !c.noEnter) cl = c.driver ? 'اسحب السائق واركب 🚗 ✋' : 'اركب السيارة 🚗 ✋'; }
     if (cl) label = cl;
   }
   const edgeN = stealth.on && stealth.seaEdge();

@@ -60,6 +60,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "dunes-158",
+      date: "2026-12-15",
+      title: "🏜️ عالم جديد «طعوس»: سباق سيارات بالطعوس",
+      items: [
+        "🚙 اركب سيارتك الذهبية وتسابق مع ٤ سوّاقين لفّتين",
+        "⛰️ طِر من رؤوس الطعوس واجمع ١٦ جوهرة",
+        "👻 أحسن سباق لك يصير «شبح» يتسابق معك",
+      ],
+      app: "ninja-worlds",
+    },
+    {
       id: "rahhal-offline-33",
       date: "2026-12-14",
       title: "📴 وضع النوم بدون نت + «تشغيل» ما يعلّق",
@@ -1743,7 +1754,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "15.7",
+      version: "15.8",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

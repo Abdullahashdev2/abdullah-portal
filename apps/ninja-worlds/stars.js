@@ -3,6 +3,7 @@ const PUZZLES = { w14: 'حل «لغز حجارة الصدى» 🪨', w1: 'حل �
 const CHALLENGE = {
   w5: ['noalarm', 'خلّصه بدون ولا إنذار 🚨'], w7: ['noalarm', 'خلّصها بدون ولا إنذار 🚨'],
   w12: ['ko', 'اهزم ٣٠٠ جندي ⚔️'], w9: ['nohit', 'خلّصه بدون ما تنضرب ❤️'],
+  w17: ['win', 'اطلع الأول بسباق الطعوس 🥇'],
 };
 export const NO_STARS = ['hub', 'w13', 'dojo', 'vtrain', 'vexplore'];
 export function starDefs(id) {

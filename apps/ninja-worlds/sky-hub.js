@@ -15,6 +15,7 @@ const THEME = {
   w7: { m: 'wood', deco: (K, x, y, z) => { K.column({ x: x + 5, y, z: z - 5, h: 7, r: 0.3, m: 'wood' }); K.banner({ x: x + 5, y: y + 6, z: z - 5, color: 0x0f172a, h: 2.4 }); } },
   w8: { m: 'metal', deco: (K, x, y, z) => { K.monolith({ x: x - 6, y, z: z - 4, color: 0xf472b6 }); K.monolith({ x: x + 6, y, z: z - 4, color: 0x22d3ee }); } },
   w12: { m: 'rock', deco: (K, x, y, z) => { K.tree({ x: x - 6, y, z: z + 5, s: 1.1, color: 0xdc2626 }); K.banner({ x: x + 6, y: y + 3, z: z - 5, color: 0xb91c1c }); } },
+  w17: { m: 'sand', deco: (K, x, y, z) => { K.palm({ x: x - 7, y, z: z + 5, s: 1.2 }); K.palm({ x: x + 6, y, z: z - 6 }); K.brazier({ x: x + 6, y, z: z + 5, color: 0xff9a3c }); } },
   w15: { m: 'marble', deco: (K, x, y, z) => { K.tree({ x: x - 6, y, z: z + 5, s: 1.1, color: 0xfacc15 }); K.brazier({ x: x + 6, y, z: z + 5, color: 0xfbbf24 }); } },
   w13: { m: 'rock', deco: (K, x, y, z) => { K.tree({ x: x - 6, y, z: z + 5, s: 1.2, color: 0xf9a8d4 }); K.tree({ x: x + 6, y, z: z - 5, color: 0xf9a8d4 }); } },
 };

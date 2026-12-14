@@ -70,7 +70,7 @@ export class Cars {
   spawn(o) {
     const kind = o.kind || BODY_KINDS[(this.list.length * 3 + 1) % BODY_KINDS.length], color = o.color ?? COLORS[this.list.length % COLORS.length], m = buildCar(color, kind);
     m.g.position.set(o.x, o.y || 0, o.z); this.g.scene.add(m.g);
-    const c = { ...m, free: !!o.free, kind: o.kind || 'car', pos: m.g.position, yaw: o.yaw || 0, speed: 0, vy: 0, air: false, steer: 0, path: o.path || null, pi: o.pi || 0, driver: !!o.path, color, nitro: 1, spin: 0, cool: 0 };
+    const c = { ...m, free: !!o.free, mine: !!o.mine, dune: !!o.dune, pit: 0, rol: 0, kind: o.kind || 'car', pos: m.g.position, yaw: o.yaw || 0, speed: 0, vy: 0, air: false, steer: 0, path: o.path || null, pi: o.pi || 0, driver: !!o.path, color, nitro: 1, spin: 0, cool: 0 };
     if (c.path) { const p = c.path[c.pi % c.path.length]; c.pos.set(p[0], 0, p[1]); }
     this.list.push(c); return c;
   }
@@ -122,7 +122,7 @@ export class Cars {
   crash(c, s) { if (c.cool > 0) return; c.cool = 0.4; if (this.g.sfx.crash) this.g.sfx.crash(Math.min(1, s / 25), c.pos); else this.g.sfx.noise(0.3, 300, 0.7, Math.min(0.4, s / 60), 'lowpass'); if (c === this.driving) this.g.shake(Math.min(0.5, s / 40)); this.g.fx.emit(c.pos.clone().add(new V(0, 0.8, 0)), { color: 0xfde68a, count: Math.min(30, s | 0), speed: 4, life: 0.4, size: 0.18 }); }
   /* -------- سواقة اللاعب -------- */
   drive(c, dt, inp) {
-    const thr = inp.iy || 0, st = inp.ix || 0, hand = inp.jumpH, nitro = inp.rollH && c.nitro > 0.02;
+    const thr = inp.iy || 0, st = inp.ix || 0, hand = inp.jumpH, nitro = inp.rollH && c.nitro > 0.02; c.thr = thr;
     const max = nitro ? 40 : 27, acc = nitro ? 26 : 15;
     if (!c.air) {
       if (thr > 0.1) c.speed += (c.speed < 0 ? acc * 2 : acc) * thr * dt;
@@ -174,19 +174,51 @@ export class Cars {
     if (c.bumped > 0) { c.bumped -= dt; want = 0; }
     c.speed += (want - c.speed) * Math.min(1, dt * (want < c.speed ? 4 : 1.2));
   }
+  /* -------- 🏜️ الطعوس (٦٤): السيارة تميل مع الأرض، تطير من رأس الطعس، الطلعة تبطّي والنزلة تسرّع، والرمل الناعم يبطّي -------- */
+  slopeF(c, a = 1.2) { const H = this.g.level.terrain.h, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); return (H(c.pos.x + fx * a, c.pos.z + fz * a) - H(c.pos.x - fx * a, c.pos.z - fz * a)) / (2 * a); }
+  duneDrive(c, dt) {
+    const sl = clamp(this.slopeF(c), -1.2, 1.2), park = Math.abs(c.speed) < 1.5 && !(c === this.driving && Math.abs(c.thr || 0) > 0.1);
+    /* واقف بدون بنزين = الفرامل ماسكة (ما تنزلق بالطعس) */
+    if (!park) c.speed -= 11 * sl / Math.sqrt(1 + sl * sl) * dt;
+    const cap = this.g.level.sandCap ? this.g.level.sandCap(c.pos.x, c.pos.z) : Infinity;
+    if (c.speed > cap) c.speed -= (c.speed - cap) * (1 - Math.exp(-dt * 1.6));
+  }
+  duneGround(c, gy, dt) {
+    if (c.air) return;
+    const need = (gy - c.pos.y) / dt;
+    /* الأرض تنزل أسرع من ما تقدر الجاذبية تلحقها = تطير (مثل رأس الطعس) */
+    if (gy < c.pos.y - 0.02 && need < c.vy - 24 * dt - 0.5) { c.air = true; c.vy = Math.min(c.vy, 10); return; }
+    c.vy = clamp(need, -30, 14); c.pos.y = gy;
+  }
+  duneLand(c, dt) {
+    const gv = this.slopeF(c) * c.speed, hit = gv - c.vy;
+    if (hit > 8) { this.crash(c, Math.min(30, hit * 1.2)); c.speed *= 0.85; }
+    else if (hit > 3 && c === this.driving) this.g.sfx.noise(0.18, 260, 0.6, Math.min(0.2, hit / 40), 'lowpass');
+    c.vy = gv;
+  }
+  duneTilt(c, dt) {
+    const H = this.g.level.terrain.h, a = c.Lh * 0.64, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
+    let pt, rl;
+    if (c.air) { pt = -Math.atan2(c.vy, Math.max(6, Math.abs(c.speed))) * 0.7; rl = c.rol * 0.98; }
+    else { pt = -Math.atan2(H(c.pos.x + fx * a, c.pos.z + fz * a) - H(c.pos.x - fx * a, c.pos.z - fz * a), 2 * a); rl = Math.atan2(H(c.pos.x + rx, c.pos.z + rz) - H(c.pos.x - rx, c.pos.z - rz), 2); }
+    const k = 1 - Math.exp(-dt * (c.air ? 3 : 12)); c.pit += (pt - c.pit) * k; c.rol += (rl - c.rol) * k;
+    c.body.rotation.x = c.pit; c.body.rotation.z += c.rol;
+  }
   update(dt, player, inp) {
     for (const c of this.list) {
       c.cool = Math.max(0, c.cool - dt);
-      if (c === this.driving) this.drive(c, dt, inp); else this.traffic(c, dt, player);
+      if (c === this.driving) this.drive(c, dt, inp); else if (c.ai) c.ai(c, dt); else this.traffic(c, dt, player);
+      if (c.hold) c.speed = 0;
+      if (c.dune && !c.air) this.duneDrive(c, dt);
       const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
       c.pos.x += fx * c.speed * dt; c.pos.z += fz * c.speed * dt;
       // منحدرات القفز
       if (!c.air) for (const r of this.g.level.ramps || []) {
         if (c.pos.x > r.x0 && c.pos.x < r.x1 && c.pos.z > r.z0 && c.pos.z < r.z1 && (fx * r.dx + fz * r.dz) * c.speed > 14) { c.air = true; c.vy = Math.abs(c.speed) * 0.6; this.g.sfx.noise(0.3, 500, 0.8, 0.12, 'bandpass'); if (c === this.driving) this.g.say && !this.g.level._rampTip && (this.g.level._rampTip = true, this.g.say('🛫 طيران! دوّر الشظايا المعلّقة فوق المنحدرات')); }
       }
-      let gy = 0; if (c.free) { gy = this.groundUnder(c); if (!c.air) { if (gy < c.pos.y - 0.3) { c.air = true; c.vy = 0; } else c.pos.y = Math.max(c.pos.y, gy); } }
+      let gy = 0; if (c.free) { gy = this.groundUnder(c); if (c.dune) this.duneGround(c, gy, dt); else if (!c.air) { if (gy < c.pos.y - 0.3) { c.air = true; c.vy = 0; } else c.pos.y = Math.max(c.pos.y, gy); } }
       if (c.free && c.pos.y < this.g.level.cfg.killY) { if (c === this.driving) this.exit(this.g.player); c.g.removeFromParent(); this.list = this.list.filter((o) => o !== c); continue; }
-      if (c.air) { c.vy -= 24 * dt; c.pos.y += c.vy * dt; if (c.pos.y <= gy) { c.pos.y = gy; c.air = false; this.crash(c, Math.min(30, -c.vy * 1.5)); c.vy = 0; } }
+      if (c.air) { c.vy -= 24 * dt; c.pos.y += c.vy * dt; if (c.pos.y <= gy) { c.pos.y = gy; c.air = false; if (c.dune) this.duneLand(c, dt); else { this.crash(c, Math.min(30, -c.vy * 1.5)); c.vy = 0; } } }
       this.collide(c);
       // شكل: دوران العجلات + ميلان
       /* 🔭 السيارة البعيدة (أكثر من ٤٥ م): العجلات والضوء تحتها ما تنرسم — توفّر ٩ رسمات لكل سيارة */
@@ -196,6 +228,7 @@ export class Cars {
       roll[0].rotation.y = roll[1].rotation.y = c === this.driving ? c.steer * 0.45 : 0;
       c.body.rotation.z = (c === this.driving ? -c.steer * clamp(c.speed / 25, -1, 1) * 0.06 : 0) + (c.spin || 0) * 0.1;
       c.body.rotation.x = c.air ? clamp(-c.vy * 0.02, -0.25, 0.25) : 0;
+      if (c.dune) this.duneTilt(c, dt);
       if (c.g.userData.siren) { const on = Math.floor(performance.now() / 180) % 2; c.g.userData.siren[0].visible = !!on; c.g.userData.siren[1].visible = !on; }
       // دعس الأعداء
       if (c === this.driving && Math.abs(c.speed) > 7) for (const e of this.g.enemies.list) if (e.alive && Math.hypot(e.pos.x - c.pos.x, e.pos.z - c.pos.z) < 2.0 && Math.abs(e.pos.y - c.pos.y) < 2) this.g.enemies.hurt(e, 3, c.pos, 8);
