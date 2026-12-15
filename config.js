@@ -60,6 +60,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "cars-159",
+      date: "2026-12-15",
+      title: "🚗 السيارات انقلبت: شكل جديد بالكامل",
+      items: [
+        "✨ جسم ناعم، زجاج وأعمدة، أنوار بعدسات، وجنوط ببرامق",
+        "🚙 ٨ أنواع: عائلية، جيب، غمارة، رياضية بجناح، كهربائية…",
+        "🛣️ نفس السيارات الجديدة بـ«عالم العوالم» و«رحّال»",
+      ],
+      app: "ninja-worlds",
+    },
+    {
       id: "dunes-158",
       date: "2026-12-15",
       title: "🏜️ عالم جديد «طعوس»: سباق سيارات بالطعوس",
@@ -1754,7 +1765,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "15.8",
+      version: "15.9",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
@@ -1769,7 +1780,7 @@ window.PORTAL = {
       name: "رحّال",
       description: "قيادة 3D، وطيران في عالم السماء، ووضع روقان ونوم 🚗✈️🌙",
       icon: "✈️",
-      version: "3.3",
+      version: "3.4",
       color: "#fde68a",
       category: "games",
       url: "apps/saeq-albatal/",

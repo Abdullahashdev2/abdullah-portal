@@ -184,7 +184,6 @@
       capS[sgn] = s;
     }
     if (K.bed) { /* أرضية الصندوق قبل البحث عن السطح */ }
-    if (lod !== 2) {
     const hit = Hitter(O.mats, ['paint', 'dark', 'under']);
     /* رقعة تلتصق بالسطح (نور، شبك، لوحة، خط باب). ax: المحور اللي نرمي عليه، sgn: من أي جهة */
     const stick = (ax, sgn, m, u0, u1, v0, v1, off = 0.006, round = 0.3, col, nu, nv) => {
@@ -202,6 +201,12 @@
       for (let i = 0; i < nv; i++) for (let j = 0; j < nu; j++) { const a = G[i][j], b = G[i][j + 1], c = G[i + 1][j + 1], d = G[i + 1][j]; if (a && b && c && d) O.quad(m, a.p, b.p, c.p, d.p, a.n, b.n, c.n, d.n, col); }
     };
     const F = capS[1], B = capS[-1], RED2 = [0.45, 0.02, 0.03];
+    /* البعيدة (lod 2 مع lights): أنوار بس */
+    if (lod === 2 && opt.lights) for (const sx of [-1, 1]) {
+      const xa = Math.min(sx * F.w * 0.45, sx * F.w * 1.02), xb = Math.max(sx * F.w * 0.45, sx * F.w * 1.02), ya = Math.min(sx * B.w * 0.48, sx * B.w * 1.02), yb2 = Math.max(sx * B.w * 0.48, sx * B.w * 1.02);
+      stick('z', 1, 'head', xa, xb, F.yt - 0.15, F.yt - 0.04, 0.01, 0, null, 2, 1); stick('z', -1, 'tail', ya, yb2, B.yt - 0.17, B.yt - 0.05, 0.01, 0, null, 2, 1);
+    }
+    if (lod !== 2) {
     /* ---------- الوجه الأمامي ---------- */
     {
       const wE = F.w, ly1 = F.yt - 0.035, lh = K.lights === 'slim' ? 0.075 : kind === 'luxsuv' || kind === 'pickup' ? 0.15 : 0.12, ly0 = ly1 - lh;
@@ -294,7 +299,7 @@
         if (top) return 'glass'; if (corner) return 'paint';
         return gl && z > zD + 0.16 ? 'glass' : 'paint';
       }, (i) => [0, belt(zc[i]) - 0.4, zc[i]], false, K.police ? (i, j, m) => (m === 'paint' ? DK : null) : null);
-      if (lod === 2) return { kind, mats: O.mats, wheel: {}, axles: [], wr, Lh: L, W, roof: K.roof };
+      if (lod === 2) { const wx = W - 0.035 - tw / 2, axles = []; if (opt.lights) for (const a of K.ax) for (const sx of [-1, 1]) axles.push({ x: sx * wx, y: wr, z: a, side: sx }); return { kind, mats: O.mats, wheel: opt.lights ? wheelGeo(wr, tw, rimR, Math.min(K.spokes, 5), 2, false).mats : {}, axles, wr, Lh: L, W, roof: K.roof }; }
       /* مرايات: علبة بلون السيارة وزجاجها لورا، على ذراع صغير */
       for (const sx of [-1, 1]) {
         const z = zA - 0.12, b = base(z), y = b.y + 0.05, xb = sx * (b.x + 0.02), xm = sx * (b.x + 0.13);
@@ -336,7 +341,7 @@
   }
 
   function wheelGeo(wr, tw, rimR, spokes, lod, sporty) {
-    const O = Out(), S = lod ? 14 : 28, h = tw / 2;
+    const O = Out(), S = lod === 2 ? 10 : lod ? 14 : 28, h = tw / 2;
     const lathe = (pr, m, inward, col) => {
       const rows = pr.map(([r, x]) => [...Array(S)].map((_, k) => { const a = (k / S) * Math.PI * 2; return [x, Math.cos(a) * r, Math.sin(a) * r]; }));
       O.grid(rows, () => m, (i, j) => { const p = rows[i][j]; return inward ? [p[0], p[1] * 2, p[2] * 2] : [p[0] - (pr[i][1] > 0 ? 1 : -1) * 0.001, p[1] * 0.5, p[2] * 0.5]; }, true, col ? () => col : null);
@@ -386,7 +391,7 @@
   const cache = {};
   globalThis.CarGen = {
     KINDS, COL,
-    build(kind, opt = {}) { const key = kind + '|' + (opt.lod || 0); return cache[key] || (cache[key] = build(kind, opt)); },
+    build(kind, opt = {}) { const key = kind + '|' + (opt.lod || 0) + (opt.lights ? 'L' : ''); return cache[key] || (cache[key] = build(kind, opt)); },
     mirrorX,
     tris(o) { let n = 0; for (const k in o.mats) n += o.mats[k].p.length / 9; let w = 0; for (const k in o.wheel) w += o.wheel[k].p.length / 9; return { body: n, wheel: w, total: n + w * o.axles.length }; },
   };
