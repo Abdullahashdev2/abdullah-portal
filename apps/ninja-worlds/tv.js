@@ -1,6 +1,7 @@
 // «الشاشة الكبيرة»: the game runs on the TV/PC, a phone becomes a wireless controller (WebRTC via PeerJS)
 const loadScript = (src) => new Promise((res, rej) => { if (document.querySelector(`script[data-src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.dataset.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const PAD_KEYS = ['jump', 'atk', 'roll', 'act', 'sp', 'pause', 'aim', 'throw', 'prone', 'fly', 'rope', 'run', 'zin', 'zout', '__ok'];
 export const remote = { on: false, mx: 0, my: 0, jumpH: false, rollH: false };
 let peer = null, conn = null, last = {}, hooks = null, code = '';
 const $ = (s) => document.querySelector(s);
@@ -27,21 +28,24 @@ function create() {
   peer.on('connection', (c) => {
     if (conn) try { conn.close(); } catch (e) {}
     conn = c; last = {};
-    c.on('open', () => { remote.on = true; status('✅ الجوال متصل! استمتع 🎮'); hooks.onConnect(); setTimeout(closeTV, 1400); });
+    c.on('open', () => { remote.on = true; lastLayout = ''; status('✅ الجوال متصل! استمتع 🎮'); hooks.onConnect(); setTimeout(closeTV, 1400); });
     c.on('data', onData);
     c.on('close', () => { if (conn !== c) return; remote.on = false; remote.mx = remote.my = 0; remote.jumpH = remote.rollH = false; conn = null; hooks.onDisconnect(); });
   });
 }
 function render() {
-  const url = new URL('pad.html?c=' + code, location.href).href;
+  /* 70.1: يد تحكم وحدة للبوابة كلها (نفس أزرار اللعب بالضبط) — p=nw يعني اتصل بالعالم مباشرة */
+  const url = new URL('../../pad.html?p=nw&c=' + code, location.href).href;
   $('#tvCode').textContent = code; $('#tvUrl').textContent = url.replace(/^https?:\/\//, '');
   try { const qr = window.qrcode(0, 'M'); qr.addData(url); qr.make(); $('#tvQr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) {}
   status('📱 امسح الرمز بكاميرا الجوال، أو افتح الرابط واكتب الكود');
 }
 function onData(d) {
   if (!d || typeof d !== 'object') return;
-  remote.mx = clamp(+d.x || 0, -1, 1); remote.my = clamp(+d.y || 0, -1, 1); remote.jumpH = !!d.j; remote.rollH = !!d.r;
-  if (d.c && typeof d.c === 'object') for (const k of ['jump', 'atk', 'roll', 'act', 'sp', 'pause', 'aim']) {
+  const h = d.h && typeof d.h === 'object' ? d.h : {};
+  remote.mx = clamp(+d.x || 0, -1, 1); remote.my = clamp(+d.y || 0, -1, 1); remote.jumpH = !!(d.j || h.jump); remote.rollH = !!(d.r || h.roll);
+  /* 70.1: كل أزرار اللعب (مو بس ٥) — الرمي والانبطاح والطيران والخطّاف والسرعة والتكبير */
+  if (d.c && typeof d.c === 'object') for (const k of PAD_KEYS) {
     const v = d.c[k] | 0, p = last[k];
     if (p != null && v > p && v - p < 20) hooks.press(k, v - p);
     last[k] = v;
@@ -49,6 +53,9 @@ function onData(d) {
   if (d.dx || d.dy) hooks.look(clamp(+d.dx || 0, -400, 400), clamp(+d.dy || 0, -400, 400));
 }
 const portalCast = () => { try { return window.parent !== window && window.parent.PortalCast ? window.parent.PortalCast : null; } catch (e) { return null; } };
+/* يرسل للجوال (اتصال مباشر بس — البوابة ترسل الترتيب بنفسها) ترتيب الأزرار لما يتغيّر */
+let lastLayout = '';
+export function sendLayout(L) { if (!conn || !conn.open || !L) return; const s = JSON.stringify(L); if (s === lastLayout) return; lastLayout = s; try { conn.send({ layout: L }); } catch (e) {} }
 export function sendTV(o) { if (conn && conn.open) { try { conn.send(o); } catch (e) {} return; } const pc = portalCast(); if (pc && remote.on) pc.send(o); }
 // inside the family portal: the portal owns the phone connection and forwards raw controller packets here
 export function attachPortal(h, layout, force) {

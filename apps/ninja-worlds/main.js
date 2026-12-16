@@ -21,7 +21,7 @@ import { Officers } from './battle/officers.js';
 import { Net } from './net.js';
 import { Weather, WEATHERS, TIMES } from './weather.js';
 import { icon } from './icons.js';
-import { remote, openTV, closeTV, sendTV, attachPortal } from './tv.js';
+import { remote, openTV, closeTV, sendTV, sendLayout, attachPortal } from './tv.js';
 import { joyDown, joyMove, joyUp, openEditor, initControlSheet, editing, G as VIS } from './controls.js';
 import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadRealHero, attachWorld, aimBone } from './skin.js';
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
@@ -804,8 +804,9 @@ syncGuideBtn();
 const tvHooks = {
   press: (k, n) => {
     if (k === 'pause') { if ($('#tv').classList.contains('on')) closeTV(); else if (started) togglePause(); return; }
-    if (activeMenu()) { if (k === 'jump' || k === 'act' || k === 'atk') menuSelect(); else if (k === 'roll') menuBack(); return; }
+    if (activeMenu()) { if (k === 'jump' || k === 'act' || k === 'atk' || k === '__ok') menuSelect(); else if (k === 'roll') menuBack(); return; }
     if (k === 'zin' || k === 'zout') { stealth.zoomStep(k === 'zin' ? 1 : -1); return; }
+    if (!PAD_EMO[k]) return; /* زر غير معروف (مثل __ok برّا القوائم) */
     vin[k] = (vin[k] || 0) + n;
   },
   look: (dx, dy) => { cam.dx += dx; cam.dy += dy; },
@@ -830,7 +831,22 @@ const ninjaLayout = () => ({ title: 'عالم العوالم', stick: true, look
 // 🎮 يد التحكم بالجوال تاخذ نفس أيقونات وألوان أزرار اللعبة بالضبط
 const padLayout = () => { const L2 = ninjaLayout(); for (const b of L2.buttons) { const el = document.getElementById(b.id + 'Btn'), h = touchCache[b.id + 'Btn'];
   if (el && h) { const sv = h.match(/<svg[\s\S]*<\/svg>/), sm = h.match(/<small>([\s\S]*?)<\/small>/); if (sv) b.svg = sv[0]; if (sm) b.name = sm[1]; const cs = getComputedStyle(el); b.c = cs.getPropertyValue('--c').trim(); b.br = cs.borderRadius; b.off = el.classList.contains('off'); } }
-  return L2; };
+  if (!started || activeMenu()) return L2;
+  /* 🪞 70.1 يد التحكم = نفس أزرار اللعب بالضبط: كل زر ظاهر الحين (حسب الموقف) بمكانه وحجمه وشكله ولونه من CSS نفسه */
+  const box = document.querySelector('#touch .btns'); if (!box) return L2;
+  const px = (v) => (v === 'auto' || v == null ? 0 : Math.round(parseFloat(v) || 0)), bc = getComputedStyle(box), list = [];
+  for (const el of box.querySelectorAll('button[data-btn]')) {
+    const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const id = el.dataset.btn, h = el.innerHTML, sv = h.match(/<svg[\s\S]*<\/svg>/), sm = h.match(/<small>([\s\S]*?)<\/small>/), name = sm ? sm[1].replace(/<[^>]*>/g, '') : '';
+    const tr = cs.translate && cs.translate !== 'none' ? cs.translate.split(' ').map(px) : [0, 0];
+    list.push({ id, label: (PAD_EMO[id] || '🔘') + ' ' + name, name, svg: sv ? sv[0] : null, c: cs.getPropertyValue('--c').trim(), br: cs.borderRadius, off: el.classList.contains('off'), rot: document.body.classList.contains('bs-sym'),
+      pos: { r: px(cs.right) - (tr[0] || 0), b: px(cs.bottom) - (tr[1] || 0), w: px(cs.width), h: px(cs.height), s: parseFloat(cs.scale) || 1 } });
+  }
+  if (stealth.aiming) { const sv = (q) => { const m = (document.querySelector(q) || {}).innerHTML; const x = m && m.match(/<svg[\s\S]*<\/svg>/); return x ? x[0] : null; }; /* نفس أزرار التكبير ونَفَس القنّاص اللي تطلع بالنص */
+    list.push({ id: 'zin', label: '🔍 تكبير', name: 'تكبير', svg: sv('#zIn'), c: '74,222,128', row: true }, { id: 'zout', label: '🔎 تصغير', name: 'تصغير', svg: sv('#zOut'), c: '74,222,128', row: true });
+    if (!list.some((x) => x.id === 'jump')) list.push({ id: 'jump', label: '🫁 احبس نفسك', name: 'نَفَس (مطوّل)', svg: sv('#zBreath'), c: '125,211,252', row: true }); }
+  return { ...L2, buttons: list, mirror: true, box: { w: px(bc.width), h: px(bc.height), r: px(bc.right), b: px(bc.bottom), s: parseFloat(bc.scale) || 1 } }; };
+const PAD_EMO = { jump: '🦘', atk: '⚔️', roll: '🌀', act: '✋', aim: '🔫', throw: '🥫', prone: '⬇️', fly: '🕊️', rope: '🪝', run: '🏃', sp: '✴️' };
 attachPortal(tvHooks, padLayout);
 if (STREAM) attachPortal(tvHooks, padLayout, true);
 $('#pTV').onclick = () => { togglePause(false); openBig(); };
@@ -1644,7 +1660,7 @@ function frame(now) {
   sparks.update(dt); dust.update(dt); motes.update(dt);
   updateCamera(dt); applySwell(dt);
   { /* 🏃 وأنت مسرّع الكاميرا توسع شوي (إحساس بالسرعة) */ const want = sprint.on && Math.hypot(player.vel.x, player.vel.z) > 5.5 ? 5 : 0, nx = sprintFov + (want - sprintFov) * (1 - Math.pow(0.03, dt)); if (!stealth.aiming && Math.abs(nx - sprintFov) > 0.01) { camera.fov += nx - sprintFov; camera.updateProjectionMatrix(); sprintFov = nx; } }
-  if (remote.on && (tvSendT -= dt) <= 0) { tvSendT = 0.35; sendTV({ hp: player.hp, max: player.maxHp, sh: $('#shards').textContent, sp: !!G.upg.spin }); }
+  if (remote.on && (tvSendT -= dt) <= 0) { tvSendT = 0.35; sendTV({ hp: player.hp, max: player.maxHp, sh: $('#shards').textContent, sp: !!G.upg.spin }); sendLayout(padLayout()); }
   { if (player.onGround) blobY = player.pos.y; const hgt = Math.max(0, player.pos.y - blobY), k = Math.max(0, 1 - hgt / 4); blob.visible = k > 0.05 && !player.driving && player.state !== 'swim' && !player.inLocker && !cam.noHero; blob.position.set(player.pos.x, blobY + 0.03, player.pos.z); blob.scale.setScalar((player.prone ? 1.6 : 1) * (0.7 + 0.3 * k)); blob.material.opacity = k; }
   sun.position.copy(player.pos).addScaledVector(lightDir, 60); sun.target.position.copy(player.pos);
   sky.position.copy(camera.position);

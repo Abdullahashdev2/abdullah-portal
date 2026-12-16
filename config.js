@@ -60,6 +60,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "pad-161",
+      date: "2026-12-16",
+      title: "🎮 يد التحكم بالجوال = نفس أزرار اللعبة",
+      items: [
+        "📱 لما تربط الجوال بالشاشة الكبيرة تطلع لك كل أزرار اللعب بنفس أماكنها وشكلها",
+        "🔫 تتغيّر حسب الموقف: المسدس والرمي والانبطاح والطيران والخطّاف والتكبير",
+        "✅ فحص تلقائي يتأكد إن ولا زر ينقص بعد اليوم",
+      ],
+      app: "ninja-worlds",
+    },
+    {
       id: "ship-160",
       date: "2026-12-16",
       title: "🚢 السفينة 3.0: مهمة جديدة وشكل جديد",
@@ -1776,7 +1787,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "16.0",
+      version: "16.1",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
