@@ -17,6 +17,7 @@ import { vexplore } from './vexplore.js';
 import { w14 } from './tunnels.js';
 import { runLessons, walkTo, steerTo } from './lessons.js';
 import { ship2 } from './ship2.js';
+import { ship3 } from './ship3.js';
 import { w15 } from './lantern.js';
 import { w16 } from './hood.js';
 import { w17 } from './dunes.js';
@@ -634,16 +635,12 @@ export function w7(K, L, S) {
   const DECK = { x0: -14, x1: 14, z0: 1, z1: 479 }, ENG = { x0: -14, x1: 14, z0: 3, z1: 49 }, HOLD = { x0: -14, x1: 14, z0: 51, z1: 117 };
   K.ocean({ y: -3, cz: 120, hole: [-15.6, 15.6, -0.6, 480.6] }); K.rain(); // البحر ما يدخل جسم السفينة
   // حافة السطح المكشوف: من هنا ترمي الحراس في البحر (السطح الرئيسي y≈0 فقط)
-  L.seaEdge = (p) => { if (p.y < -0.6 || p.y > 1.6) return null; if (p.x > 13.6) return new V(1, 0, 0); if (p.x < -13.6) return new V(-1, 0, 0); if (p.z < 2.4) return new V(0, 0, -1); if (p.z > 477.6) return new V(0, 0, 1); return null; };
+  L.seaEdge = (p) => { if (p.y < -0.6 || p.y > 1.6) return null; if (p.x > 13.6) return new V(1, 0, 0); if (p.x < -13.6) return new V(-1, 0, 0); if (p.z < 2.4) return new V(0, 0, -1); return null; };
   /* ---------- hull ---------- */
-  const hullM = new THREE.MeshStandardMaterial({ color: 0x5a1d1d, roughness: 0.7, metalness: 0.3 }); hullM.userData.own = true;
   // الهيكل: قاع تحت أرضية السرداب + كسوة حمراء من برّا الجدران (قبل: صندوق كان سقفه يقطع السرداب على ارتفاع ٣م ويغطي الكاميرا)
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(31.4, 1.2, 481.4), hullM); hull.position.set(0, -11.2, 240); L.add(hull);
-  [-1, 1].forEach((sd) => { const c = new THREE.Mesh(new THREE.BoxGeometry(0.12, 10.6, 481.4), hullM); c.position.set(sd * 15.62, -6.3, 240); L.add(c); });
-  [-0.62, 480.62].forEach((zz) => { const c = new THREE.Mesh(new THREE.BoxGeometry(31.4, 10.6, 0.12), hullM); c.position.set(0, -6.3, zz); L.add(c); });
-  const bowM = new THREE.Mesh(new THREE.ConeGeometry(15.5, 18, 4, 1), hullM); bowM.rotation.set(Math.PI / 2, Math.PI / 4, 0); bowM.scale.set(1, 1, 0.3); bowM.position.set(0, -3.5, 489); L.add(bowM);
+  /* 🚢 70: الهيكل المنحوت الحقيقي صار في ship3.js (قبل: صناديق + مخروط) */
   [-1, 1].forEach((sd) => { K.wall({ x: sd * 15.25, y: 1.2, z: 240, w: 0.5, d: 480, h: 7.7, m: 'metal', ledge: false }).hull = true; }); // hull = تقدر تتعلّق من برّا
-  K.wall({ x: 0, y: 1.2, z: -0.25, w: 31, d: 0.5, h: 7.7, m: 'metal', ledge: false }); K.wall({ x: 0, y: 1.2, z: 480.25, w: 31, d: 0.5, h: 7.7, m: 'metal', ledge: false });
+  K.wall({ x: 0, y: 1.2, z: -0.25, w: 31, d: 0.5, h: 7.7, m: 'metal', ledge: false }); K.wall({ x: 0, y: 0, z: 480.25, w: 31, d: 0.5, h: 6.5, m: 'metal', ledge: false }); /* فوق السطح: جدار المقدّمة ببابه (ship3) */
   K.slab({ x0: -15, x1: 15, z0: 0, z1: 118, y: -6, h: 0.5 }); // lower deck floor
   // main deck with two stairwell holes (H1 stern: x 9.2..12.8, z 21.6..30 ; H2 cargo: x -12.8..-9.2, z 100..108.4)
   const deck = (x0, x1, z0, z1, h = 0.5) => K.slab({ x0, x1, z0, z1, y: 0, h, m: 'deck' });
@@ -781,8 +778,7 @@ export function w7(K, L, S) {
   K.ammo('a6', 13.5, 0.5, 172, 'pistol'); K.ammo('s3', -11, 5.8, 206, 'sniper');
   K.checkpoint(9, 0, 162, 0);
   L.reinforce = [{ y: 0, zone: DECK, points: [[-3, 104], [3, 104]] }, { y: -6, zone: HOLD, points: [[0, 52], [2, 53]] }, { y: 0, zone: DECK, points: [[0, 168], [3, 168]] }, { y: 0, zone: DECK, points: [[-4, 212], [4, 212]] }];
-  // deck lamps along the bulwarks
-  for (let z = 10; z < 475; z += 16) { [-14.6, 14.6].forEach((x) => { const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0x86efac })); s2.position.set(x, 1.9, z); L.add(s2); }); }
+  /* أنوار السطح على الحواف صارت في ship3.js (توهّج برسمة وحدة) */
 
   /* ================= التوسعة: نص السفينة الثاني (z 244 → 480) ================= */
   const MID = { x0: -14, x1: 14, z0: 244, z1: 371 }, LAB = { x0: -14, x1: 14, z0: 246, z1: 336 }, YARD = { x0: -14, x1: 14, z0: 374, z1: 383 }, FIN = { x0: -14, x1: 14, z0: 418, z1: 478 };
@@ -873,6 +869,7 @@ export function w7(K, L, S) {
   K.trigger({ x: 0, z: 418, r: 6, text: '🚁 المهبط الأخير — المروحية تنتظرك… بس القائد «عاصفة» هنا!' });
   L.reinforce.push({ y: 0, zone: MID, points: [[-3, 300], [3, 300]] }, { y: -6, zone: LAB, points: [[0, 300], [3, 300]] });
   ship2(K, L, S); /* 🚢 54: عاصفة حيّة + طابق السجن + مهام جانبية */
+  ship3(K, L, S, cfg); /* 🚢 70: هيكل حقيقي + مقدّمة + ممر خارجي + الصاري + «سجل الرحلة الحقيقي» */
   // 🛡️ حراس مدرّعين (بعض الدوريات) + 🎯 قنّاص على سطح الجسر + 🐕 كلاب حراسة
   L.enemyDefs.filter((d) => d.type === 'guard' && !d.group).forEach((d, i) => { if (i % 6 === 4) d.heavy = true; });
   K.enemy({ x: 0.8, y: 12, z: 155.2, type: 'guard', path: [[0.8, 155.2]], zone: { x0: 0, x1: 1.6, z0: 154.6, z1: 155.6 }, sniper: true, yaw: 0 });

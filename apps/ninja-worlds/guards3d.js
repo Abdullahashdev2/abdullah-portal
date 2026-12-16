@@ -13,6 +13,7 @@ export const GUARD_LOOKS = {
   olive: { base: 'head_m', parts: ['ranger_m', 'hair_buzzed'], hide: 'Hood', dye: [['Ranger', 0xb4c09e], ['Hair', 0x2a1e14]] },
   navy: { base: 'head_m', parts: ['peasant_m', 'hair_buzzed', 'hair_beard'], dye: [['Peasant', 0x8fa6c4], ['Hair', 0x1c1410]] },
   hood: { base: 'head_m', parts: ['ranger_m'], dye: [['Ranger', 0x8e98ab]] },
+  slicker: { base: 'head_m', parts: ['ranger_m', 'hair_buzzed'], dye: [['Ranger', 0xe0a82e], ['Hair', 0x2a1e14]] }, // 🌧️ معطف مطر أصفر بقلنسوة (حراس السفينة)
   woman: { base: 'head_f', parts: ['peasant_f', 'hair_long'], dye: [['Hair', 0x3a2a20]] }, // 👻 للهائمين
   captain: { base: 'head_m', parts: ['peasant_m', 'hair_parted', 'hair_beard'], dye: [['Peasant', 0x5a6a90], ['Hair', 0x9ca3af]] },
 };

@@ -390,7 +390,7 @@ export class Enemies {
   }
   // 🧍 الشكل الواقعي (المرحلة ٤٧): ينحمّل مرة وحدة لكل شكل، وينلبس لما يجهز
   dress(e, i) {
-    const look = e.captain ? 'captain' : ['olive', 'navy', 'hood'][i % 3];
+    const look = e.captain ? 'captain' : (e.ship ? ['slicker', 'navy', 'slicker'] : ['olive', 'navy', 'hood'])[i % 3]; /* 🌧️ 70: حراس السفينة بمعاطف مطر */
     loadLook(look).then((kit) => { if (!this.list.includes(e) || e.m.real) return; dressGuard(e, kit, { heavy: e.heavy, fold: i % 4 === 1 });
       if (this.g.liteify) this.g.liteify(e.m.real); if (e._far) e.m.real.visible = false; }).catch((err) => console.warn('guard look', err));
   }

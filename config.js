@@ -60,6 +60,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "ship-160",
+      date: "2026-12-16",
+      title: "🚢 السفينة 3.0: مهمة جديدة وشكل جديد",
+      items: [
+        "📜 اجمع ٣ صفحات من دفتر القبطان وشغّل منارة الاستغاثة",
+        "⚓ مقدّمة ومخزن سلاسل، وصاري بمصعد لعش المراقبة، وممر فوق البحر",
+        "🌊 بدن حقيقي ومدخنة ورغوة وصواعق، و٥ حراس بمعاطف مطر",
+      ],
+      app: "ninja-worlds",
+    },
+    {
       id: "cars-159",
       date: "2026-12-15",
       title: "🚗 السيارات انقلبت: شكل جديد بالكامل",
@@ -1765,7 +1776,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "15.9",
+      version: "16.0",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
