@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#05060b" />
+  <title>لعبة باسم طفلك 🎁</title>
+  <meta name="description" content="عالم لعبة كامل فيه اسم طفلك وقصته، وهو بطله. جرّبه مجاناً بدقيقة، ونسلّمه لك خلال أيام." />
+  <meta property="og:title" content="🎁 لعبة باسم طفلك… وهو بطلها" />
+  <meta property="og:description" content="اكتب اسم طفلك وجرّب عالمه الحين — مجاناً" />
+  <meta property="og:image" content="assets/trailers/gift.webp" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icon/favicon-32.png" />
+  <link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Changa:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="config.js"></script>
+  <style>
+    :root {
+      --bg: #05060b; --card: rgba(255, 255, 255, .055); --card2: rgba(255, 255, 255, .09); --line: rgba(255, 255, 255, .12); --line2: rgba(255, 255, 255, .22);
+      --ink: #f4f6ff; --ink2: #b6bdd6; --ink3: #8a92ad; --gold: #fbbf24; --gold2: #f59e0b; --b1: #7cf6ff; --b2: #8b7bff; --b3: #ff6bd6; --ok: #4ade80;
+      --grad: linear-gradient(120deg, #ffd37a, #ff9f43 45%, #ff6bd6);
+      --display: "Changa", "IBM Plex Sans Arabic", system-ui, sans-serif; --body: "IBM Plex Sans Arabic", "Changa", system-ui, sans-serif;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); }
+    body { min-height: 100vh; overflow-x: hidden; -webkit-font-smoothing: antialiased; background: radial-gradient(70% 45% at 90% -5%, #7a4a1a55, transparent 70%), radial-gradient(60% 45% at 0% 100%, #3b2a7a55, transparent 70%), var(--bg); background-attachment: fixed; }
+    h1, h2, h3 { font-family: var(--display); margin: 0; }
+    a { color: inherit; }
+    button, input { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px 110px; }
+    header.top { display: flex; align-items: center; gap: 10px; padding: 14px 0; }
+    .back { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--ink2); border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 14px; }
+    .share { margin-inline-start: auto; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 14px; color: var(--ink2); cursor: pointer; }
+
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: center; padding: 8px 0 18px; }
+    .hero > * { min-width: 0; }
+    @media (min-width: 880px) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); } }
+    .hero h1 { font-size: clamp(32px, 7vw, 56px); line-height: 1.12; }
+    .hero h1 b { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero p.lead { color: var(--ink2); font-size: clamp(16px, 2.3vw, 19px); line-height: 1.8; margin: 12px 0 0; }
+    .try { margin-top: 18px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .try input { flex: 1 1 200px; min-width: 0; padding: 14px 16px; border-radius: 16px; border: 2px solid rgba(251, 191, 36, .45); background: rgba(255, 255, 255, .06); font-size: 18px; font-weight: 600; }
+    .try input::placeholder { color: var(--ink3); font-weight: 500; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 16px; padding: 14px 22px; font-family: var(--display); font-weight: 800; font-size: 18px; cursor: pointer; text-decoration: none; }
+    .btn.gold { background: linear-gradient(180deg, #ffe08a, var(--gold2)); color: #1a1200; box-shadow: 0 10px 30px -10px rgba(245, 158, 11, .7); }
+    .btn.ghost { background: var(--card); border: 1px solid var(--line2); color: var(--ink); }
+    .btn.wa { background: linear-gradient(180deg, #4ade80, #16a34a); color: #04210f; }
+    .note { margin: 10px 0 0; color: var(--ink3); font-size: 13px; }
+    .vid { position: relative; border-radius: 22px; overflow: hidden; border: 1px solid var(--line2); background: #000 center/cover no-repeat; aspect-ratio: 16 / 9; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .9), 0 0 0 6px rgba(251, 191, 36, .06); }
+    .vid video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .vid .badge { position: absolute; top: 10px; right: 10px; background: rgba(5, 6, 11, .7); border: 1px solid var(--line2); border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; }
+
+    section { margin-top: 38px; }
+    section > h2 { font-size: clamp(22px, 4vw, 30px); margin-bottom: 14px; }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; }
+    .card .ic { font-size: 30px; }
+    .card h3 { font-size: 18px; margin: 6px 0 4px; }
+    .card p { margin: 0; color: var(--ink2); line-height: 1.7; font-size: 15px; }
+    .steps { counter-reset: s; }
+    .steps .card { position: relative; padding-top: 22px; }
+    .steps .card::before { counter-increment: s; content: counter(s, arabic-indic); position: absolute; top: -12px; right: 16px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--grad); color: #1a1200; font-family: var(--display); font-weight: 800; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chips span { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 14px; }
+
+    .plans { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+    .plan { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 18px; }
+    .plan.best { border: 2px solid rgba(251, 191, 36, .7); background: linear-gradient(180deg, rgba(251, 191, 36, .12), var(--card)); position: relative; }
+    .plan.best::after { content: "⭐ ننصحك فيها"; position: absolute; top: -12px; left: 16px; background: var(--gold2); color: #1a1200; font-weight: 800; font-size: 12px; border-radius: 999px; padding: 3px 10px; }
+    .plan h3 { font-size: 20px; }
+    .plan .pr { font-family: var(--body); font-size: 26px; font-weight: 800; color: var(--gold); }
+    .plan .pr small { font-size: 14px; color: var(--ink3); font-weight: 600; }
+    .plan ul { margin: 0; padding: 0 18px 0 0; color: var(--ink2); line-height: 1.9; font-size: 15px; flex: 1; }
+    .plan .btn { margin-top: 6px; font-size: 16px; padding: 12px 16px; }
+
+    details { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; margin-bottom: 8px; }
+    summary { cursor: pointer; font-weight: 700; font-size: 16px; }
+    details p { margin: 8px 0 0; color: var(--ink2); line-height: 1.8; }
+    .gal { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .gal img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); display: block; }
+
+    .final { text-align: center; padding: 26px 16px; border-radius: 26px; border: 1px solid rgba(251, 191, 36, .35); background: radial-gradient(80% 120% at 50% 0%, rgba(251, 191, 36, .16), transparent 70%), var(--card); }
+    .final p { color: var(--ink2); margin: 8px 0 16px; }
+    .final .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .sticky { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 20; display: flex; gap: 8px; transition: transform .25s, opacity .25s; }
+    .sticky .btn { flex: 1; font-size: 16px; padding: 13px 14px; }
+    .sticky.off { transform: translateY(140%); opacity: 0; pointer-events: none; }
+    @media (min-width: 880px) { .sticky { display: none; } }
+    @media (max-width: 879px) { body { padding-bottom: 84px; } }
+    footer { margin-top: 34px; color: var(--ink3); font-size: 13px; text-align: center; line-height: 2; }
+    footer a { color: var(--ink2); }
+    #toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, .95); border: 1px solid var(--line2); border-radius: 14px; padding: 10px 14px; font-weight: 700; z-index: 30; display: none; align-items: center; gap: 10px; max-width: calc(100vw - 24px); }
+    #toast.on { display: flex; }
+    #toast button { background: none; border: 0; color: var(--ink2); font-size: 16px; cursor: pointer; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="./">→ البوابة</a>
+    <button class="share" id="shareB" type="button">📤 شارك الصفحة</button>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>🎁 لعبة <b>باسم طفلك</b>… وهو بطلها</h1>
+      <p class="lead">عالم مغامرة كامل فيه اسمه وقصته، ومهام وجواهر، ورسالة منك تطلع له بالنهاية. يلعبه على الجوال أو الكمبيوتر أو التلفزيون.</p>
+      <form class="try" id="tryF">
+        <input id="kid" maxlength="16" autocomplete="off" placeholder="اكتب اسم طفلك… مثل سارة" aria-label="اسم الطفل" />
+        <button class="btn gold" type="submit">▶ جرّب عالمه مجاناً</button>
+      </form>
+      <p class="note">التجربة مجانية وتفتح على طول بدون تسجيل. الاسم يبقى بجهازك.</p>
+    </div>
+    <div class="vid" id="vid" style="background-image:url(assets/trailers/gift.webp)">
+      <video id="vv" src="assets/trailers/gift.mp4" poster="assets/trailers/gift.webp" autoplay muted loop playsinline preload="metadata"></video>
+      <span class="badge">🎬 من داخل اللعبة</span>
+    </div>
+  </div>
+
+  <section>
+    <h2>كيف يمشي؟</h2>
+    <div class="grid steps">
+      <div class="card"><div class="ic">✍️</div><h3>تصمّمه بدقيقة</h3><p>تختار الاسم والجو والمغامرة، وتكتب القصة ورسالة النهاية. وتجرّب المسودة على طول.</p></div>
+      <div class="card"><div class="ic">🛠️</div><h3>نبنيه لك</h3><p>نراجع طلبك ونبني العالم بأيدينا ونفحصه، ونتواصل معك على الواتساب.</p></div>
+      <div class="card"><div class="ic">🎉</div><h3>يلعبه ويفرح</h3><p>رابط خاص لكم بس، مع فيديو تعريفي تقدر ترسله للأهل.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>هدية تناسب كل مناسبة</h2>
+    <div class="chips"><span>🎂 عيد ميلاد</span><span>🏆 نجاح وتفوّق</span><span>🌙 العيد</span><span>💪 تشجيع</span><span>👶 مولود جديد (للإخوان)</span><span>✈️ رجعة من سفر</span></div>
+  </section>
+
+  <section>
+    <h2>من داخل اللعبة</h2>
+    <div class="gal">
+      <img src="assets/covers/ninja-worlds.webp" alt="عالم العوالم" loading="lazy" />
+      <img src="assets/covers/ninja-worlds-2.webp" alt="مغامرة" loading="lazy" />
+      <img src="assets/covers/ninja-worlds-3.webp" alt="مغامرة ثانية" loading="lazy" />
+    </div>
+  </section>
+
+  <section>
+    <h2>الباقات</h2>
+    <div class="plans">
+      <div class="plan"><h3>🌱 لمستي</h3><div class="pr">٤٩–٧٩ <small>ريال</small></div><ul><li>عالم جاهز باسم طفلك</li><li>ألوانه وشخصيته</li><li>رسالة خاصة منك</li><li>التسليم: يومين</li></ul><a class="btn ghost" data-plan="touch" href="request.html?plan=touch">اطلب لمستي</a></div>
+      <div class="plan best"><h3>🌍 عالمي</h3><div class="pr">١٥٠–٢٥٠ <small>ريال</small></div><ul><li>عالم جديد كامل بقصته</li><li>فيديو تعريفي ترسله للأهل</li><li>تدريب «شوف ← سوّها» للصغار</li><li>٨ طلبات تعديل خلال شهر</li><li>التسليم: ٣ أيام عمل</li></ul><a class="btn gold" data-plan="world" href="request.html?plan=world">اطلب عالمي</a></div>
+      <div class="plan"><h3>🎮 لعبتي</h3><div class="pr">من ٥٠٠ <small>ريال</small></div><ul><li>لعبة مستقلة لها رابطها</li><li>تصميم أكبر ومراحل أكثر</li><li>التسليم: أسبوع إلى أسبوعين</li></ul><a class="btn ghost" data-plan="game" href="request.html?plan=game">اطلب لعبتي</a></div>
+      <div class="plan"><h3>🏫 مدارس وشركات</h3><div class="pr"><small>سعر حسب الطلب</small></div><ul><li>لعبة تعليمية أو تسويقية</li><li>بشعاركم وأسئلتكم</li><li>تنلعب على شاشة الفصل</li></ul><a class="btn ghost" data-plan="org" href="request.html?plan=org">تواصل معنا</a></div>
+    </div>
+    <p class="note">ما تدفع شي الحين. تصمّم وترسل الطلب، ونتواصل معك ونتفق قبل ما نبدأ.</p>
+  </section>
+
+  <section>
+    <h2>أسئلة تتكرر</h2>
+    <details><summary>كم ياخذ وقت؟</summary><p>«لمستي» يومين، و«عالمي» ٣ أيام عمل، و«لعبتي» أسبوع إلى أسبوعين. ونرسل لك أول نسخة تشوفها قبل التسليم النهائي.</p></details>
+    <details><summary>كيف أدفع؟</summary><p>بعد ما ترسل الطلب نتواصل معك على الواتساب، ونأكد التفاصيل والسعر، وبعدها الدفع بتحويل بنكي. ما يبدأ الشغل إلا بعد ما نتفق.</p></details>
+    <details><summary>على وش ينلعب؟</summary><p>على الجوال (بالعرض)، والكمبيوتر واللابتوب، والتلفزيون. ويقدر يستخدم الجوال يد تحكم والتلفزيون شاشة.</p></details>
+    <details><summary>هل اسم طفلي ومعلوماته بأمان؟</summary><p>نطلب الاسم الأول بس (واختياري)، والعالم الخاص يفتح لصاحبه بس. وما نشارك أي شي مع أحد.</p></details>
+    <details><summary>أقدر أطلب شخصية كرتونية معروفة؟</summary><p>لا، لأن الشخصيات المعروفة محمية بحقوق. نسوي لكم بطل أصلي بأفكاركم، ونقدر نستخدم رسمة طفلك نفسه.</p></details>
+    <details><summary>لو ما عجبني؟</summary><p>تشوف المسودة قبل ما تطلب، ونعدّل لك قبل التسليم. وشروط الاسترجاع موجودة <a href="refund.html">هنا</a>.</p></details>
+  </section>
+
+  <section class="final">
+    <h2>جاهز تفاجئه؟ 🎁</h2>
+    <p>جرّب عالمه الحين، وبعدها اطلبه بدقيقة.</p>
+    <div class="row">
+      <a class="btn gold" href="request.html?plan=world" id="orderB">✨ صمّم عالمه واطلبه</a>
+      <a class="btn wa" id="waB" hidden target="_blank" rel="noopener">💬 كلّمنا واتساب</a>
+    </div>
+  </section>
+
+  <footer>
+    <a href="terms.html">الشروط</a> · <a href="privacy.html">الخصوصية</a> · <a href="refund.html">الاسترجاع</a>
+  </footer>
+</div>
+
+<div class="sticky" id="sticky">
+  <a class="btn gold" href="#tryF" id="stTry">▶ جرّب مجاناً</a>
+  <a class="btn ghost" href="request.html?plan=world" id="stOrder">✨ اطلب الحين</a>
+</div>
+<div id="toast" role="status"><span id="toastT"></span><button type="button" id="toastX" aria-label="إغلاق">✕</button></div>
+
+<script>
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const clean = (s) => String(s || '').replace(/[^\p{L}\p{M} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  let tT = 0; const toast = (t) => { $('#toastT').textContent = t; $('#toast').classList.add('on'); clearTimeout(tT); tT = setTimeout(() => $('#toast').classList.remove('on'), 4000); };
+  $('#toastX').onclick = () => $('#toast').classList.remove('on');
+  let K = ''; try { K = localStorage.getItem('gift_kid') || ''; } catch (e) {}
+  $('#kid').value = K;
+  const withName = () => { const n = clean($('#kid').value); document.querySelectorAll('a[href^="request.html"]').forEach((a) => { const u = new URL(a.getAttribute('href'), location.href); if (n) u.searchParams.set('name', n); else u.searchParams.delete('name'); a.href = u.pathname.split('/').pop() + u.search; }); return n; };
+  $('#kid').addEventListener('input', () => { const n = withName(); try { localStorage.setItem('gift_kid', n); } catch (e) {} });
+  withName();
+  $('#tryF').addEventListener('submit', (e) => {
+    e.preventDefault(); const n = clean($('#kid').value);
+    if (!n) { toast('✍️ اكتب اسم طفلك أول (حروف بس)'); $('#kid').focus(); return; }
+    location.href = 'apps/ninja-worlds/?w=gift&name=' + encodeURIComponent(n);
+  });
+  $('#stTry').addEventListener('click', (e) => { e.preventDefault(); $('#kid').scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('#kid').focus(), 400); });
+  /* 💬 واتساب: يطلع بس لو رقم الدعم موجود بالإعدادات (config.js ← legal.phone) */
+  const ph = ((window.PORTAL && PORTAL.legal && PORTAL.legal.phone) || '').replace(/\D/g, '');
+  if (ph.length >= 9) { const wa = $('#waB'); wa.hidden = false; wa.href = 'https://wa.me/' + ph + '?text=' + encodeURIComponent('السلام عليكم، أبغى أطلب لعبة باسم طفلي 🎁'); }
+  /* 📤 شارك الصفحة: الجوال يفتح المشاركة، والكمبيوتر ينسخ الرابط */
+  $('#shareB').onclick = async () => {
+    const url = location.href.split('#')[0].split('?')[0], text = '🎁 لعبة باسم طفلك وهو بطلها! جرّبها مجاناً:';
+    try { if (navigator.share) { await navigator.share({ title: 'لعبة باسم طفلك', text, url }); return; } } catch (e) { return; }
+    try { await navigator.clipboard.writeText(text + ' ' + url); toast('✅ انسخ الرابط — الصقه بالواتساب'); } catch (e) { toast(url); }
+  };
+  /* الفيديو: لو ما انتهى تجهيزه بعد، تبقى صورة الغلاف */
+  $('#vv').addEventListener('error', () => { $('#vv').hidden = true; });
+  /* الزر الثابت تحت يختفي لما توصل للآخر (عشان ما يغطي زر الطلب) */
+  const st = $('#sticky'), fin = document.querySelector('.final');
+  if ('IntersectionObserver' in window) new IntersectionObserver((es) => es.forEach((x) => st.classList.toggle('off', x.isIntersecting)), { threshold: 0.2 }).observe(fin);
+})();
+</script>
+</body>
+</html>

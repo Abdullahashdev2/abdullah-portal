@@ -60,6 +60,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "gift-162",
+      date: "2026-12-19",
+      title: "🎁 لعبة باسم طفلك… وهو بطلها",
+      items: [
+        "✍️ اكتب اسم طفلك وجرّب عالمه مجاناً على طول",
+        "🎬 فيديو قصير من داخل اللعبة تقدر ترسله للأهل",
+        "🌍 اطلب عالم كامل بقصته ورسالة منك بالنهاية",
+      ],
+      app: "ninja-worlds",
+    },
+    {
       id: "pad-161",
       date: "2026-12-16",
       title: "🎮 يد التحكم بالجوال = نفس أزرار اللعبة",
@@ -1787,7 +1798,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "16.1",
+      version: "16.2",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

@@ -1610,7 +1610,13 @@ async function loadDataWorld(name) {
   try {
     /* ✨ ?w=draft = مسودة من صفحة «اطلب عالمك» (محفوظة بنفس المتصفح) — نفس الفاحص يتأكد منها */
     let D;
-    if (name === 'draft') { let raw = null; try { raw = localStorage.getItem('nw_draft_world'); } catch (e) {} if (!raw) throw new Error('ما فيه مسودة — سوّها من صفحة «اطلب عالمك»'); D = JSON.parse(raw); }
+    /* 🔗 70.2 رابط خاص للعميل: ?w=link#d=… = ملف العالم كامل مضغوط داخل الرابط (ما ينحط بأي مكان عام). نفس الفاحص يتأكد منه قبل البناء */
+    if (name === 'link') {
+      const m = location.hash.match(/[#&]d=([A-Za-z0-9_-]{20,60000})/); if (!m) throw new Error('الرابط ناقص — تأكد إنك نسخته كامل');
+      const bin = Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+      const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      if (txt.length > 200000) throw new Error('العالم كبير مرة'); D = JSON.parse(txt);
+    } else if (name === 'draft') { let raw = null; try { raw = localStorage.getItem('nw_draft_world'); } catch (e) {} if (!raw) throw new Error('ما فيه مسودة — سوّها من صفحة «اطلب عالمك»'); D = JSON.parse(raw); }
     else {
       const r = await fetch('data/' + name + '.json', { cache: 'no-cache' });
       if (r.ok) D = await r.json();
@@ -1618,6 +1624,8 @@ async function loadDataWorld(name) {
         let raw = null; try { raw = localStorage.getItem('nw_world_' + name); } catch (e) {}
         if (!raw) throw new Error('ما لقيت ملف العالم «' + name + '»'); D = JSON.parse(raw); }
     }
+    /* 🎁 رابط تجربة هدية: ?w=gift&name=سارة — اسم الطفل يطلع بالعالم (حروف ومسافات بس، ١٦ حرف كحد أعلى، ويطلع كنص عادي) */
+    { const qn = (new URLSearchParams(location.search).get('name') || '').replace(/[^\p{L}\p{M} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); if (qn && !String(D.for || '').trim()) D.for = qn; }
     const id = 'f-' + name; WORLDS[id] = buildWorld(D, id);
     const th = THEME[typeof D.theme === 'string' ? D.theme : D.theme.preset];
     WORLD_NAMES[id] = String(D.name).replace(/\{name\}/g, D.for || 'البطل'); WMETA[id] = { sub: String(D.sub || 'عالم خاص').replace(/\{name\}/g, D.for || 'البطل'), tease: String(D.tease || '').replace(/\{name\}/g, D.for || 'البطل'), sky: th.art };

@@ -47,6 +47,10 @@ function fill(o) {
 }
 let saved = {}; try { saved = JSON.parse(store.get(FORM_KEY) || '{}') || {}; } catch (e) {}
 fill(saved);
+/* 🎁 70.2 من صفحة الهدية: ?name=سارة&plan=world يعبّي الاسم والباقة (الاسم حروف ومسافات بس) */
+{ const q = new URLSearchParams(location.search), nm = (q.get('name') || '').replace(/[^\p{L}\p{M} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16), pl = q.get('plan');
+  if (nm) $('#forName').value = nm;
+  if (pl && [...$('#plan').options].some((o) => o.value === pl)) $('#plan').value = pl; }
 
 /* ---------- 🎴 بطاقة اللعبة (تتحدّث مع كل تغيير) ---------- */
 const AGE = { '4-6': '٤–٦', '7-9': '٧–٩', '10-12': '١٠–١٢', '13+': '١٣+', adult: 'كبار', all: 'العائلة' };
