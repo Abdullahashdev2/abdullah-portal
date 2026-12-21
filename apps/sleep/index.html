@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>روقان ونوم</title>
+<meta name="description" content="أصوات وموسيقى حقيقية للنوم العميق والروقان: مطر، بحر، بيانو، مقام هادئ، وتنفّس قبل النوم. تشتغل بدون نت والشاشة طافية.">
+<meta name="theme-color" content="#070a1a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="روقان">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Changa:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+ --bg:#070a1a;--bg2:#0c1130;--card:rgba(255,255,255,.055);--card2:rgba(255,255,255,.09);--line:rgba(255,255,255,.10);
+ --ink:#eef1ff;--ink2:#b4bde0;--ink3:#7b84ad;--acc:#a78bfa;--acc2:#7dd3fc;--moon:#fde68a;--ok:#86efac;--warn:#fca5a5;
+ --display:"Changa","IBM Plex Sans Arabic",system-ui,sans-serif;--body:"IBM Plex Sans Arabic","Changa",system-ui,sans-serif;
+ --r:22px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body)}
+body{min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;color:inherit;cursor:pointer}
+h1,h2,h3{font-family:var(--display);margin:0;font-weight:700}
+
+/* سماء الليل: نجوم ثابتة تلمع بهدوء + شفق يتحرّك ببطء (CSS بس: خفيف على البطارية) */
+#sky{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:radial-gradient(120% 70% at 50% -10%,#1b1f55 0%,#0b0f2c 45%,var(--bg) 75%)}
+#sky .aur{position:absolute;width:140vmax;height:70vmax;left:-20vmax;top:-30vmax;filter:blur(60px);opacity:.38;background:radial-gradient(40% 40% at 30% 50%,#6d28d9 0%,transparent 70%),radial-gradient(35% 35% at 70% 40%,#0ea5e9 0%,transparent 70%),radial-gradient(30% 30% at 50% 60%,#db2777 0%,transparent 70%);animation:aur 38s ease-in-out infinite alternate}
+@keyframes aur{0%{transform:translate3d(0,0,0) rotate(0)}100%{transform:translate3d(10vmax,6vmax,0) rotate(8deg)}}
+#sky .stars,#sky .stars2{position:absolute;inset:0;background-repeat:repeat}
+#sky .stars{background-image:radial-gradient(1.2px 1.2px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 120px 80px,#c7d2fe,transparent),radial-gradient(1.4px 1.4px at 200px 150px,#fff,transparent),radial-gradient(1px 1px at 300px 40px,#e0e7ff,transparent),radial-gradient(1px 1px at 80px 220px,#fff,transparent),radial-gradient(1.2px 1.2px at 260px 260px,#fde68a,transparent);background-size:340px 300px;opacity:.7;animation:tw 7s ease-in-out infinite alternate}
+#sky .stars2{background-image:radial-gradient(1px 1px at 60px 120px,#fff,transparent),radial-gradient(1.3px 1.3px at 170px 20px,#fff,transparent),radial-gradient(1px 1px at 240px 190px,#a5b4fc,transparent),radial-gradient(1px 1px at 10px 270px,#fff,transparent);background-size:280px 320px;opacity:.5;animation:tw 11s ease-in-out infinite alternate-reverse}
+@keyframes tw{0%{opacity:.25}100%{opacity:.8}}
+.top .moon{flex:0 0 auto;margin-left:14px;width:38px;height:38px;border-radius:50%;box-shadow:inset -14px -6px 0 0 var(--moon);filter:drop-shadow(0 0 18px rgba(253,230,138,.45));transform:rotate(-18deg)}
+body.calm #sky .aur,body.calm #sky .stars,body.calm #sky .stars2{animation-play-state:paused}
+
+main{position:relative;z-index:1;max-width:620px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 110px)}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.top .brand{flex:1;padding-right:2px}
+.top h1{font-size:26px;letter-spacing:.3px}
+.top .hi{font-size:13px;color:var(--ink2)}
+.ib{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:19px;display:grid;place-items:center}
+.ib:active{transform:scale(.95)}
+
+/* القلب: زر التشغيل الكبير */
+.hero{position:relative;text-align:center;padding:18px 14px 16px;border-radius:30px;background:linear-gradient(180deg,rgba(124,58,237,.16),rgba(14,165,233,.06));border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.orbWrap{position:relative;width:184px;height:184px;margin:6px auto 10px}
+.orbWrap svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.orbWrap circle{fill:none;stroke-width:5}
+.orbWrap .trk{stroke:rgba(255,255,255,.08)}
+.orbWrap .prg{stroke:url(#pg);stroke-linecap:round;stroke-dasharray:540;stroke-dashoffset:540;transition:stroke-dashoffset .4s}
+#orb{position:absolute;inset:14px;border-radius:50%;border:0;background:radial-gradient(60% 60% at 35% 30%,#c4b5fd 0%,#7c3aed 45%,#312e81 100%);box-shadow:0 0 0 1px rgba(255,255,255,.15) inset,0 20px 60px rgba(124,58,237,.45),0 0 90px rgba(125,211,252,.18);display:grid;place-items:center;font-size:58px;color:#fff;transition:transform .2s}
+#orb:active{transform:scale(.96)}
+#orb .ic{display:block;line-height:1;filter:drop-shadow(0 3px 8px rgba(0,0,0,.35))}
+body.playing #orb{animation:orbB 10s ease-in-out infinite}
+@keyframes orbB{0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.15) inset,0 20px 60px rgba(124,58,237,.35),0 0 60px rgba(125,211,252,.12)}40%{box-shadow:0 0 0 1px rgba(255,255,255,.2) inset,0 24px 90px rgba(124,58,237,.7),0 0 140px rgba(125,211,252,.35)}}
+#mixName{font-family:var(--display);font-size:21px;font-weight:700;margin-top:2px}
+#status{font-size:13px;color:var(--acc2);min-height:20px;margin-top:4px}
+.layers{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
+.layers span{font-size:12.5px;padding:5px 10px;border-radius:999px;background:var(--card2);color:var(--ink2)}
+.row{display:flex;gap:8px;margin-top:14px}
+.row .btn{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:10px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card2);font-weight:700;font-size:15px}
+.btn.pri{background:linear-gradient(90deg,#6d28d9,#4f46e5);border-color:transparent;color:#fff}
+.btn:active{transform:scale(.97)}
+
+.chips{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0 4px;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;color:var(--ink2)}
+.chips button.on{background:linear-gradient(90deg,#7c3aed,#2563eb);color:#fff;border-color:transparent}
+.tl{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 2px 6px;font-size:13px;color:var(--ink3);font-weight:700}
+
+section{margin-top:26px}
+section>h2{font-size:19px;margin:0 2px 10px;display:flex;align-items:center;gap:8px}
+section>h2 small{font-family:var(--body);font-size:12.5px;color:var(--ink3);font-weight:500}
+
+/* المشاهد */
+.scenes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.scene{position:relative;min-height:112px;border-radius:var(--r);border:1px solid var(--line);overflow:hidden;text-align:right;padding:12px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;isolation:isolate}
+.scene::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--g)}
+.scene::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.45))}
+.scene .e{position:absolute;top:8px;left:10px;font-size:34px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
+.scene b{font-family:var(--display);font-size:16px;font-weight:700;line-height:1.25}
+.scene small{font-size:11.5px;opacity:.85;margin-top:2px}
+.scene.on{outline:2px solid #fff;outline-offset:-2px;box-shadow:0 0 30px rgba(167,139,250,.5)}
+.scene .bd{position:absolute;top:10px;right:10px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(0,0,0,.4)}
+.scene .del{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:10px;border:0;background:rgba(0,0,0,.35);font-size:13px}
+.scene:active{transform:scale(.98)}
+
+/* المكسر */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{position:relative;border-radius:18px;border:1px solid var(--line);background:var(--card);padding:10px 6px 8px;text-align:center;min-height:86px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.tile .e{font-size:26px;line-height:1}
+.tile b{font-size:12.5px;font-weight:600;color:var(--ink2);line-height:1.3}
+.tile.on{background:linear-gradient(180deg,rgba(124,58,237,.35),rgba(37,99,235,.18));border-color:rgba(167,139,250,.6)}
+.tile.on b{color:#fff}
+.tile input{width:100%;margin:4px 0 0;accent-color:#c4b5fd;height:26px}
+.tile .w{position:absolute;top:5px;left:7px;font-size:11px;opacity:.8}
+.tile.dim{opacity:.5}
+.tile .net{position:absolute;top:5px;right:7px;font-size:10px;opacity:.7}
+
+.card{border-radius:var(--r);border:1px solid var(--line);background:var(--card);padding:14px}
+.note{font-size:13px;line-height:1.9;color:var(--ink2)}
+.note b{color:var(--ink)}
+.brs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.brs button{border-radius:18px;border:1px solid var(--line);background:var(--card);padding:12px 6px;min-height:92px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.brs b{font-family:var(--display);font-size:16px}
+.brs small{font-size:11.5px;color:var(--ink3)}
+
+/* سجل الليالي */
+.bars{display:flex;align-items:flex-end;gap:8px;height:120px;margin-top:6px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.bars i{display:block;width:100%;max-width:34px;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,#a78bfa,#4f46e5);min-height:4px}
+.bars i.z{background:var(--card2)}
+.bars span{font-size:11px;color:var(--ink3)}
+.bars em{font-style:normal;font-size:10.5px;color:var(--ink2)}
+.stats{display:flex;gap:8px;margin-top:12px}
+.stats div{flex:1;text-align:center;border-radius:16px;background:var(--card2);padding:10px 4px}
+.stats b{display:block;font-family:var(--display);font-size:20px}
+.stats small{font-size:11.5px;color:var(--ink3)}
+
+/* الشريط الثابت تحت */
+#mini{position:fixed;z-index:20;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);max-width:596px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:22px;background:rgba(17,20,52,.88);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 40px rgba(0,0,0,.5);transform:translateY(150%);transition:transform .3s}
+#mini.on{transform:none}
+#mini .pp{width:48px;height:48px;border-radius:50%;border:0;background:linear-gradient(135deg,#8b5cf6,#4f46e5);font-size:20px;color:#fff;flex:0 0 auto}
+#mini .t{flex:1;min-width:0}
+#mini .t b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mini .t small{font-size:12px;color:var(--ink3)}
+#mini .ib{width:44px;height:44px}
+
+/* شاشة النوم */
+#night{position:fixed;inset:0;z-index:50;background:#000;display:none;color:#94a3b8;touch-action:manipulation}
+#night.on{display:block}
+#nClock{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;opacity:.5;transition:opacity 1.2s}
+#nClock b{display:block;font-size:68px;font-weight:300;letter-spacing:2px;color:#64748b;font-family:var(--body)}
+#nClock small{font-size:14px;color:#475569}
+#nDot{width:12px;height:12px;border-radius:50%;background:#6366f1;margin:22px auto 0;animation:dot 10s ease-in-out infinite}
+@keyframes dot{0%,100%{transform:scale(.6);opacity:.2}40%{transform:scale(1.7);opacity:.75}}
+#nHint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 26px);text-align:center;font-size:13px;color:#334155;line-height:1.9;transition:opacity 1s}
+#night.void #nClock,#night.void #nHint{opacity:0}
+#night.void.peek #nClock{opacity:.35}
+#night.void.peek #nHint{opacity:1}
+#nBar{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 80px);display:flex;gap:8px;justify-content:center;opacity:0;pointer-events:none;transition:opacity .4s}
+#night.peek #nBar{opacity:1;pointer-events:auto}
+#nBar button{min-height:48px;padding:10px 16px;border-radius:16px;border:1px solid #1e293b;background:#0b1222;color:#94a3b8;font-weight:700;font-size:14px}
+
+/* التنفّس */
+#breath{position:fixed;inset:0;z-index:40;display:none;background:radial-gradient(80% 60% at 50% 40%,#1e1b4b 0%,#05060f 80%);color:#e0e7ff;text-align:center}
+#breath.on{display:block}
+#bCircle{position:absolute;left:50%;top:44%;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#c4b5fd,#6d28d9 55%,#1e1b4b);box-shadow:0 0 80px rgba(139,92,246,.55);transform:scale(.45);transition-property:transform;transition-timing-function:cubic-bezier(.45,0,.55,1)}
+#bWord{position:absolute;left:0;right:0;top:calc(44% + 140px);font-family:var(--display);font-size:28px;font-weight:700}
+#bCount{position:absolute;left:0;right:0;top:calc(44% + 182px);font-size:15px;color:#a5b4fc}
+#bTop{position:absolute;top:calc(env(safe-area-inset-top) + 16px);left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#a5b4fc}
+#bTop button{min-height:44px;padding:8px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#e0e7ff;font-weight:700}
+
+/* الإعدادات */
+#sheetBg{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s}
+#sheetBg.on{opacity:1;pointer-events:auto}
+#sheet{position:fixed;z-index:31;left:0;right:0;bottom:0;max-width:620px;margin:0 auto;max-height:86vh;overflow-y:auto;background:#0d1233;border-radius:26px 26px 0 0;border:1px solid var(--line);padding:16px 16px calc(env(safe-area-inset-bottom) + 20px);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.9,.3,1.05)}
+#sheet.on{transform:none}
+#sheet h3{font-size:20px;text-align:center;margin-bottom:6px}
+.opt{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--card);margin-top:8px;min-height:56px}
+.opt .tx{flex:1}
+.opt .tx b{display:block;font-size:15px}
+.opt .tx small{font-size:12.5px;color:var(--ink3);line-height:1.6}
+.sw{position:relative;width:52px;height:30px;flex:0 0 auto;border-radius:999px;border:0;background:#334155;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw.on{background:#7c3aed}
+.sw.on::after{transform:translateX(-22px)}
+.opt input[type=range]{width:46%;accent-color:#c4b5fd}
+
+#toast{position:fixed;z-index:60;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:12px 12px 12px 8px;border-radius:16px;background:rgba(30,27,75,.96);border:1px solid rgba(167,139,250,.4);box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:14px;transform:translateY(-160%);transition:transform .3s}
+#toast.on{transform:none}
+#toast span{flex:1;line-height:1.6}
+#toast button{width:36px;height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.1)}
+.save{display:flex;gap:8px;margin-top:10px}
+.save[hidden]{display:none}
+.save input{flex:1;min-width:0;min-height:46px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink);padding:0 12px;font-family:inherit;font-size:15px}
+@media (prefers-reduced-motion:reduce){#sky .aur,#sky .stars,#sky .stars2,body.playing #orb,#nDot{animation:none}}
+@media (min-width:560px){.scenes{grid-template-columns:repeat(3,minmax(0,1fr))}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div id="sky" aria-hidden="true"><div class="aur"></div><div class="stars"></div><div class="stars2"></div></div>
+
+<main>
+ <div class="top">
+  <div class="brand"><h1>روقان 🌙</h1><div class="hi" id="hi">مساء الخير</div></div>
+  <span class="moon" aria-hidden="true"></span><button class="ib" id="setB" aria-label="الإعدادات">⚙️</button>
+ </div>
+
+ <div class="hero">
+  <div class="orbWrap">
+   <svg viewBox="0 0 184 184" aria-hidden="true"><defs><linearGradient id="pg" x1="0" x2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient></defs><circle class="trk" cx="92" cy="92" r="86"/><circle class="prg" id="prg" cx="92" cy="92" r="86"/></svg>
+   <button id="orb" aria-label="تشغيل"><span class="ic" id="orbIc">▶</span></button>
+  </div>
+  <div id="mixName">—</div>
+  <div id="status"></div>
+  <div class="layers" id="layers"></div>
+  <div class="tl"><span>⏰ يطفي بعد</span><span id="leftT"></span></div>
+  <div class="chips" id="timers"></div>
+  <div class="row">
+   <button class="btn pri" id="nightB">🌙 شاشة النوم</button>
+   <button class="btn" id="saveB">💾 احفظ المزيج</button>
+  </div>
+  <div class="save" id="saveBox" hidden><input id="saveName" maxlength="24" placeholder="اسم المزيج (مثلاً: مطر الجمعة)"><button class="btn pri" id="saveOk">حفظ</button></div>
+ </div>
+
+ <section>
+  <h2>✨ مشاهد <small>اضغط وحدة وتشتغل على طول</small></h2>
+  <div class="chips" id="sceneTabs"></div>
+  <div class="scenes" id="scenes" style="margin-top:8px"></div>
+ </section>
+
+ <section id="mixSec">
+  <h2>🎚️ اصنع مزيجك <small>اضغط الصوت يشتغل، وحرّك الشريط</small></h2>
+  <div class="chips" id="groupTabs"></div>
+  <div class="tiles" id="tiles" style="margin-top:8px"></div>
+ </section>
+
+ <section>
+  <h2>😮‍💨 تنفّس قبل النوم <small>دقيقتين تهدّي الجسم</small></h2>
+  <div class="brs" id="brs"></div>
+ </section>
+
+ <section>
+  <h2>📊 لياليك <small>كم استعملته آخر ٧ ليالي</small></h2>
+  <div class="card"><div class="bars" id="bars"></div><div class="stats" id="stats"></div></div>
+ </section>
+
+ <section>
+  <h2>🔬 ليش يساعد؟</h2>
+  <div class="card note">
+   <b>الصوت الثابت</b> (مطر، ضوضاء وردية، حاجب الأصوات) يغطّي الأصوات المفاجئة اللي تصحّيك. و<b>الضوضاء الوردية</b> ارتبطت بدراسات بنوم أعمق. <b>الموسيقى البطيئة بدون كلام</b> تساعد على النوم، وعشان كذا الموسيقى هنا بطيئة جداً وبدون إيقاع ولا بدايات حادة. و<b>التنفّس البطيء</b> يهدّي الجهاز العصبي.<br>
+   🎻 الموسيقى عزف آلات حقيقية مسجّلة (مكتبة VSCO 2 المجانية، CC0)، وباقي الأصوات تتولّد داخل جوالك.<br>
+   💡 خلّ الصوت <b>أوطى من الكلام العادي</b>، والجوال بعيد عن راسك شوي، وعلى الشاحن.<br>
+   ⚕️ لو الأرق مستمر أسابيع، أقوى علاج معتمد هو <b>العلاج السلوكي المعرفي للأرق (CBT-I)</b> مع مختص. الصوت يساعد، بس مو بديل.
+  </div>
+ </section>
+</main>
+
+<div id="mini" role="region" aria-label="المشغّل"><button class="pp" id="miniPP" aria-label="تشغيل">▶</button><div class="t"><b id="miniName">—</b><small id="miniSub"></small></div><button class="ib" id="miniNight" aria-label="شاشة النوم">🌙</button></div>
+
+<div id="night" aria-label="شاشة النوم"><div id="nClock"><b id="nTime"></b><small id="nLeft"></small><div id="nDot"></div></div><div id="nBar"><button id="nPP">⏸ إيقاف</button><button id="nBack">↩ رجوع</button></div><div id="nHint">تنفّس مع النقطة: شهيق لما تكبر، زفير لما تصغر 🌙<br>المس الشاشة للتحكم • تقدر تطفي الشاشة والصوت يكمّل</div></div>
+
+<div id="breath"><div id="bTop"><span id="bLeft"></span><button id="bStop">✕ إنهاء</button></div><div id="bCircle"></div><div id="bWord">استعد…</div><div id="bCount"></div></div>
+
+<div id="sheetBg"></div>
+<div id="sheet" role="dialog" aria-label="الإعدادات">
+ <h3>⚙️ الإعدادات</h3>
+ <div class="opt"><div class="tx"><b>🛡️ نومي خفيف وأصحى من أي شي</b><small>صوت ثابت يغطّي الباب والسيارات، بدون مؤقت، وظلام تام، ويبدأ بالتدريج خلال ٣٠ ثانية</small></div><button class="sw" id="swLight" aria-label="نومي خفيف"></button></div>
+ <div class="opt"><div class="tx"><b>📉 يخفّ تدريجياً</b><small>الصوت يوطى بهدوء لـ٦٠٪ خلال أول ٣٠ دقيقة، وقت ما تغفى</small></div><button class="sw" id="swEase" aria-label="يخفّ تدريجياً"></button></div>
+ <div class="opt"><div class="tx"><b>🌑 ظلام تام بشاشة النوم</b><small>بدون ساعة ولا ضوء، والجوال يطفي شاشته لحاله والصوت يكمّل. لو طفّيته: تطلع ساعة خافتة والشاشة تبقى شغّالة</small></div><button class="sw" id="swVoid" aria-label="ظلام تام"></button></div>
+ <div class="opt"><div class="tx"><b>🌙 شاشة النوم لحالها</b><small>بعد ٣٠ ثانية من التشغيل بدون لمس</small></div><button class="sw" id="swAuto" aria-label="شاشة النوم لحالها"></button></div>
+ <div class="opt"><div class="tx"><b>📳 اهتزاز خفيف بالتنفّس</b><small>تعرف المرحلة وعيونك مسكّرة</small></div><button class="sw" id="swVib" aria-label="اهتزاز"></button></div>
+ <div class="opt"><div class="tx"><b>🔊 الصوت</b><small id="volT"></small></div><input type="range" id="vol" min="10" max="100" step="5" aria-label="الصوت"></div>
+ <div class="opt" id="instOpt" hidden><div class="tx"><b>📲 ثبّته على الشاشة الرئيسية</b><small id="instT">يفتح مثل التطبيق بضغطة، وبدون نت</small></div><button class="btn pri" id="instB">ثبّت</button></div>
+ <p class="note" style="margin-top:14px">🔋 الصوت يكمّل والشاشة طافية، وبعد ما يجهز أول مرة يشتغل <b>بدون نت</b>. على آيفون: الصوت يتحكّم فيه زر الجوال (التخفيف التدريجي ما يشتغل هناك).</p>
+ <button class="btn" id="sheetX" style="width:100%;margin-top:6px">تمام</button>
+</div>
+
+<div id="toast" role="status"><span id="toastT"></span><button id="toastX" aria-label="إغلاق">✕</button></div>
+
+<script src="../shared/seamless-audio.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
