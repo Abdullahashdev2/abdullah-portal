@@ -61,6 +61,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "sleep-11",
+      date: "2026-12-22",
+      title: "🎬 «روقان»: مشاهد حيّة للشاشة الكبيرة",
+      items: [
+        "🔥 مدفأة، 🌧️ مطر على شبّاك الكوخ، 🌌 شفق فوق البحيرة، 🌊 بحر القمر، 🏜️ نار المخيم",
+        "📺 تترسم بدقة شاشتك (حتى 4K) بدون تكرار ولا قطع، وكل مشهد معه صوته",
+        "🎮 افتحه على التلفزيون وتحكّم بالريموت",
+      ],
+      app: "sleep",
+    },
+    {
       id: "sleep-10",
       date: "2026-12-21",
       title: "🌙 جديد: «روقان» للنوم العميق",
@@ -1805,7 +1816,7 @@ window.PORTAL = {
       category: "relax",
       url: "apps/sleep/",
       open: "inside",
-      version: "1.0",
+      version: "1.1",
       cover: "assets/covers/sleep.webp", accent: "#a78bfa", genre: "نوم • روقان", featured: true,
       tagline: "نوم عميق… بأصوات حقيقية",
     },

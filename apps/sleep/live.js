@@ -1,0 +1,468 @@
+/* 🎬 روقان: مشاهد حيّة للشاشة الكبيرة
+   كل مشهد يترسم لحظة بلحظة على كرت الشاشة نفسه (WebGL)، بدقة الشاشة نفسها: على تلفزيون 4K يترسم 4K.
+   ما فيه ملف فيديو، فما فيه نقطة تكرار ولا قطع، ولا تحميل كبير، وكل الرسم من تصميمنا.
+   الدقة تتكيّف: لو الجهاز ضعيف نخفّفها شوي ونكبّرها بنعومة، ولو قوي نرفعها لين دقة الشاشة الكاملة. */
+
+const HEAD = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec2 R; uniform float T;
+float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
+float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+1.),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+float fbm3(vec2 p){float a=.5,s=0.;for(int i=0;i<3;i++){s+=a*vn(p);p=p*2.07+vec2(5.1,1.3);a*=.5;}return s;}
+float sdSeg(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h);}
+vec3 heat(float k){k=max(k,0.);return vec3(1.5,.38,.06)*smoothstep(.02,.42,k)+vec3(.9,.55,.18)*smoothstep(.3,.8,k)+vec3(1.,.92,.75)*smoothstep(.7,1.25,k);}
+float flick(float t){return .82+.1*sin(t*7.3)+.07*sin(t*13.1+1.)+.08*(vn(vec2(t*4.,1.))-.5);}
+/* لهب: q = إحداثيات محلية (القاعدة y=0، العرض تقريباً ±0.4) */
+float flame(vec2 q,float t,float seed){
+  float base=exp(-pow((q.x+.17)/.12,2.))*.95+exp(-pow(q.x/.15,2.))*1.15+exp(-pow((q.x-.19)/.11,2.))*.85;
+  vec2 w=vec2(q.x*3.4+seed,q.y*2.3-t*1.3);
+  float n=fbm(w+vec2(fbm(w*.8+vec2(t*.35,seed))*1.7-.85,0.));
+  float n2=fbm3(vec2(q.x*8.+seed,q.y*5.-t*2.6));
+  float tg=fbm3(vec2(q.x*7.5+seed*3.,q.y*1.6-t*1.9));
+  float h=.34*(.65+.7*n)*(.75+.5*tg);
+  float shape=base*smoothstep(-.04,.03,q.y)*exp(-max(q.y,0.)/h);
+  float f=shape*(.4+1.1*n)-.45*n2*smoothstep(.0,.22,q.y)-max(q.y,0.)*(.35+.5*(1.-tg));
+  return max(f,0.)*1.3;
+}
+/* شرار يطلع لفوق */
+float sparks(vec2 q,float t,float width){
+  float s=0.;
+  for(int L=0;L<2;L++){
+    float fl=float(L),sc=11.+fl*7.;
+    vec2 g=vec2(q.x*sc,q.y*sc-t*(1.6+fl*.7)*sc*.12);
+    vec2 id=floor(g),f=fract(g)-.5;
+    vec2 r=h22(id+fl*17.);
+    if(r.x>.86){
+      vec2 c=vec2((r.y-.5)*.6+.18*sin(t*2.+r.x*30.+q.y*6.),0.);
+      float d=length(f-c);
+      float life=smoothstep(.55,.0,q.y)*smoothstep(-.02,.06,q.y)*smoothstep(width,width*.3,abs(q.x));
+      s+=smoothstep(.09,.0,d)*life*(.6+.4*sin(t*9.+r.y*40.));
+    }
+  }
+  return s;
+}
+vec3 grade(vec3 c,vec2 uv){
+  c=1.-exp(-c*1.15);
+  c=pow(c,vec3(.95));
+  float v=smoothstep(1.25,.25,length((uv-.5)*vec2(1.25,1.)));
+  c*=mix(.55,1.,v);
+  c+=(h21(uv*R+fract(T*7.)*91.)-.5)*.012;
+  return c;
+}
+`;
+
+/* 🔥 المدفأة */
+const FIRE = `
+vec3 scene(vec2 p,float t){
+  float F=flick(t);
+  vec2 fc=vec2(0.,-.12);
+  float dl=length((p-fc)*vec2(.8,1.1));
+  vec3 light=vec3(1.,.46,.14)*F*(.07/(.04+dl*dl*1.6));
+  /* الطوب الخلفي */
+  vec2 b=p*vec2(7.,15.);b.x+=step(1.,mod(floor(b.y),2.))*.5;
+  vec2 bf=fract(b),bi=floor(b);
+  float mortar=smoothstep(.0,.06,min(min(bf.x,1.-bf.x)*.5,min(bf.y,1.-bf.y)));
+  float bv=.55+.45*h21(bi)+.25*(fbm3(p*30.)-.5);
+  float soot=smoothstep(.55,-.1,abs(p.x)*1.2)*smoothstep(-.35,.35,p.y);
+  vec3 brick=vec3(.32,.13,.07)*bv*mix(1.,.28,soot)*mix(.35,1.,mortar);
+  vec3 col=brick*(.12+light*1.6);
+  /* أرضية الموقد */
+  float fl=smoothstep(-.33,-.36,p.y);
+  vec3 hearth=vec3(.22,.2,.19)*(.6+.4*fbm3(p*vec2(6.,30.)))*(.1+light*1.3);
+  col=mix(col,hearth,fl);
+  /* جمر تحت الحطب */
+  float bed=smoothstep(.5,.1,abs(p.x))*smoothstep(-.42,-.33,p.y)*smoothstep(-.24,-.31,p.y);
+  float e=fbm(p*vec2(22.,30.)+vec2(0.,t*.05));
+  float glow=pow(smoothstep(.45,.85,e),2.)*(.7+.3*sin(t*1.3+e*20.));
+  col=mix(col,vec3(.05,.04,.035)+vec3(.04),bed*.85);
+  col+=heat(glow*1.1)*bed*1.3;
+  /* لهب ورا الحطب */
+  vec2 q=p-vec2(0.,-.27);
+  float f=flame(q,t,0.);
+  col+=heat(f)*1.25;
+  /* الحطب */
+  float d1=sdSeg(p,vec2(-.44,-.33),vec2(.27,-.25))-.052;
+  float d2=sdSeg(p,vec2(.45,-.34),vec2(-.22,-.24))-.05;
+  float d3=sdSeg(p,vec2(-.3,-.215),vec2(.3,-.2))-.04;
+  float d=min(min(d1,d2),d3);
+  if(d<.004){
+    vec2 ax=d==d1?normalize(vec2(.71,.08)):d==d2?normalize(vec2(-.67,.1)):vec2(1.,.02);
+    float along=dot(p,ax),across=dot(p,vec2(-ax.y,ax.x));
+    float bark=fbm(vec2(along*14.,across*70.));
+    vec3 wood=mix(vec3(.05,.03,.02),vec3(.22,.12,.06),bark);
+    float topL=smoothstep(.0,-.05,d)*clamp(1.-dl*1.6,0.,1.);
+    wood*=.25+light*1.4+topL*.4;
+    float cr=fbm(vec2(along*34.,across*90.)+3.);
+    float under=smoothstep(.02,-.04,across*sign(ax.x+.001)+.0)*.6+.4;
+    float crack=smoothstep(.68,.78,cr)*.8*smoothstep(-.05,-.005,d)*under*(.65+.35*sin(t*1.7+along*9.));
+    float edgeG=smoothstep(-.012,.0,d)*smoothstep(.45,.0,abs(p.x))*.5;
+    wood+=heat((crack*.95+edgeG*.6)*F)*1.1;
+    float aa=smoothstep(.004,-.004,d);
+    col=mix(col,wood,aa);
+  }
+  /* ألسنة لهب قدّام الحطب (أقصر) */
+  float f2=flame((p-vec2(.04,-.25))*vec2(1.3,1.25),t*1.08,5.3)*.45;
+  col+=heat(f2)*smoothstep(-.22,-.16,p.y)*.9;
+  col+=vec3(1.,.42,.13)*F*.32*exp(-dl*dl*7.)*fl;
+  col+=vec3(1.,.55,.2)*sparks(p-vec2(0.,-.2),t,.35)*1.6;
+  col+=vec3(1.,.42,.12)*F*.05*exp(-dl*dl*5.);
+  return col;
+}`;
+
+/* 🌧️ مطر على شبّاك الكوخ */
+const RAIN = `
+vec3 bokeh(vec2 p,float blur){
+  vec3 c=mix(vec3(.01,.015,.04),vec3(.025,.04,.08),smoothstep(.5,-.5,p.y));
+  c+=vec3(.06,.05,.09)*smoothstep(.0,-.25,p.y)*smoothstep(-.6,-.2,p.y);
+  for(int L=0;L<2;L++){
+    float fl=float(L),cs=.16-fl*.06;
+    vec2 g=p/cs; vec2 id0=floor(g);
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+      vec2 id=id0+vec2(float(i),float(j));
+      vec2 r=h22(id+fl*31.);
+      float band=smoothstep(.2,-.05,id.y*cs)*smoothstep(-.55,-.25,id.y*cs);
+      if(r.x>.55-band*.3){
+        vec2 c0=(id+.2+.6*r)*cs;
+        float rad=cs*(.12+blur*.45)*(.6+.6*h21(id+3.));
+        float dd=length(p-c0);
+        float disc=smoothstep(rad,rad*(1.-.35*blur-.08),dd)*(.55+.45*smoothstep(rad*.6,rad,dd)*blur);
+        vec3 lc=r.y>.3?vec3(1.,.62,.28):vec3(.45,.62,1.);
+        float tw=.8+.2*sin(T*.7+r.x*40.);
+        c+=lc*disc*(.35+.4*h21(id+7.))*tw*(1.1-fl*.4)/(1.+blur*3.);
+      }
+    }
+  }
+  return c;
+}
+vec3 drops(vec2 uv,float t){
+  vec2 cell=vec2(.085,.3);
+  vec2 g=uv/cell; g.y+=t*.02;
+  vec2 id=floor(g),lp=fract(g);
+  vec2 r=h22(id);
+  float P=4.+5.*r.x,ph=fract(t/P+r.y);
+  float sl=ph+.18*sin(ph*18.85)*ph;
+  float yy=.92-.84*clamp(sl,0.,1.);
+  float xx=.5+(r.x-.5)*.55+.06*sin(ph*9.+r.y*6.);
+  vec2 d=(lp-vec2(xx,yy))*cell;
+  float rr=.009+.007*r.y;
+  float L=length(d*vec2(1.,.8));
+  float m=smoothstep(rr,rr*.55,L);
+  vec2 o=-d/rr*m;
+  float tr=smoothstep(.014,.0,abs(d.x))*step(yy,lp.y)*smoothstep(1.,yy,lp.y)*smoothstep(.0,.15,ph);
+  float ty=fract(lp.y*cell.y*55.),tid=floor(lp.y*cell.y*55.);
+  vec2 td=vec2(d.x+(h11(tid+id.x*7.)-.5)*.004,(ty-.5)/55.);
+  float tm=smoothstep(.0028,.001,length(td))*tr*step(.6,h11(tid*3.1+id.x));
+  o+=-td/.003*tm*.6;
+  vec2 sg=uv/.032,sid=floor(sg),sf=fract(sg)-.5;
+  vec2 sr=h22(sid+71.);
+  float life=.5+.5*sin(t*.35+sr.x*30.);
+  float srr=(.1+.18*sr.y);
+  float sm=smoothstep(srr,srr*.55,length(sf-(sr-.5)*.5))*smoothstep(.25,.7,life)*step(.35,sr.x);
+  o+=-(sf-(sr-.5)*.5)/srr*sm*.4;
+  return vec3(o,max(max(m,tm),sm*.9)+tr*.25);
+}
+vec3 scene(vec2 p,float t){
+  vec3 D=drops(p,t);
+  float lens=clamp(D.z,0.,1.);
+  vec3 bgB=bokeh(p,1.);
+  vec3 bgS=bokeh(p+D.xy*.06-vec2(0.,.0),.18);
+  vec3 col=mix(bgB*1.05+vec3(.012,.014,.02),bgS*1.3,lens);
+  float hl=smoothstep(.6,1.,dot(normalize(D.xy+1e-4),vec2(.6,-.8)))*lens;
+  col+=vec3(.7,.75,.9)*hl*.08;
+  float F=flick(t);
+  col+=vec3(1.,.45,.15)*F*.05*smoothstep(.3,-.6,p.y)*smoothstep(.2,-.9,p.x);
+  /* إطار الشبّاك الخشبي، منوّر بنار المدفأة من جوّا */
+  float bar=min(abs(p.x-.02)-.018,abs(p.y-.1)-.016);
+  float ed=min(min(.5-abs(p.y),abs(p.x)-.0),1.)-.0;
+  float fr=smoothstep(.003,-.002,bar);
+  vec3 wood=vec3(.16,.08,.04)*(.6+.4*fbm(p*vec2(3.,40.)))*(.25+F*.55*smoothstep(.6,-.6,p.y));
+  col=mix(col,wood,fr);
+  float edge=smoothstep(.06,.0,.5-abs(p.y))+smoothstep(.06,.0,R.x/R.y*.5-abs(p.x));
+  col=mix(col,wood*.8,clamp(edge,0.,1.)*.9);
+  return col;
+}`;
+
+/* 🌌 الشفق القطبي فوق البحيرة */
+const AURORA = `
+float ridge(float x,float a,float f,float s){return a*fbm(vec2(x*f+s,s))-a*.5;}
+vec3 skyA(vec2 p,float t){
+  vec3 c=mix(vec3(.02,.06,.1),vec3(.005,.01,.035),smoothstep(-.2,.5,p.y));
+  vec2 sg=p*vec2(90.),si=floor(sg);float sr=h21(si);
+  if(sr>.982){float tw=.6+.4*sin(t*(1.+sr*3.)+sr*90.);c+=vec3(.9,.95,1.)*smoothstep(.35,.0,length(fract(sg)-.5))*tw*(sr-.982)*40.;}
+  float a=0.;vec3 ac=vec3(0.);
+  for(int i=0;i<3;i++){
+    float fi=float(i);
+    float x=p.x*(1.-fi*.15)+fi*.7;
+    float yc=.05+fi*.06+.16*fbm(vec2(x*.8+t*.012,fi*3.))+.05*sin(x*2.+t*.05+fi);
+    float dy=p.y-yc;
+    float band=smoothstep(-.015,.01,dy)*exp(-max(dy,0.)/(.16+fi*.05));
+    float rays=.35+.65*pow(vn(vec2(x*38.+fbm(vec2(x*2.,t*.04))*6.,t*.15+fi)),2.);
+    float sh=.6+.4*vn(vec2(x*5.-t*.25,fi));
+    float v=band*rays*sh*(1.-fi*.25);
+    vec3 cc=mix(vec3(.15,1.,.55),vec3(.65,.25,.85),smoothstep(.0,.22,dy));
+    ac+=cc*v;
+  }
+  c+=ac*.75;
+  return c;
+}
+vec3 land(vec2 p,float t,out float m){
+  m=0.;vec3 c=vec3(0.);
+  float y2=-.06+ridge(p.x,.16,1.6,3.)+.03*abs(sin(p.x*3.1+1.))-.02*fbm3(vec2(p.x*12.,2.));
+  float y1=-.13+ridge(p.x,.1,2.6,9.)-.015*fbm3(vec2(p.x*18.,6.));
+  if(p.y<y2){m=1.;float sn=smoothstep(y2-.06,y2,p.y)*smoothstep(.0,.5,fbm(p*vec2(9.,22.)));c=vec3(.025,.04,.07)+vec3(.12,.2,.25)*sn*.5;}
+  if(p.y<y1){m=1.;float sn=smoothstep(y1-.05,y1,p.y)*smoothstep(.1,.6,fbm(p*vec2(12.,30.)+4.));c=vec3(.012,.02,.035)+vec3(.12,.22,.22)*sn*.45;}
+  float tx=p.x/.022,tid=floor(tx),tf=fract(tx)-.5;
+  float th=.025+.05*h11(tid*1.7)*step(.25,h11(tid));
+  float ty=p.y+.2;
+  if(ty>0.&&ty<th&&abs(tf)<(1.-ty/th)*.45+.04){m=1.;c=vec3(.004,.008,.012);}
+  return c;
+}
+vec3 scene(vec2 p,float t){
+  float wl=-.2;
+  if(p.y>wl){float m;vec3 l=land(p,t,m);return mix(skyA(p,t),l,m);}
+  vec2 q=vec2(p.x+.004*sin(p.y*140.+t*1.2)+.002*sin(p.y*260.-t*2.),2.*wl-p.y);
+  float m;vec3 l=land(q,t,m);
+  vec3 c=mix(skyA(q,t),l,m)*.5;
+  c*=.85+.15*sin(p.y*300.+t*1.5+vn(vec2(p.x*20.,t*.3))*6.);
+  return c+vec3(.005,.01,.015);
+}`;
+
+/* 🌊 بحر القمر */
+const MOON = `
+const vec3 MD=vec3(.36,.22,1.);
+vec3 skyM(vec3 d,float t){
+  vec3 md=normalize(MD);
+  float y=d.y;
+  vec3 c=mix(vec3(.06,.09,.16),vec3(.01,.015,.05),smoothstep(.0,.45,y));
+  float mu=dot(d,md);
+  c+=vec3(.5,.55,.7)*pow(max(mu,0.),60.)*.25+vec3(.3,.35,.5)*pow(max(mu,0.),8.)*.08;
+  float disc=smoothstep(.99955,.9997,mu);
+  float maria=.85+.15*fbm(d.xy*300.);
+  c=mix(c,vec3(1.,.97,.88)*maria*1.4,disc);
+  vec2 sp=d.xy/max(d.z,.1);
+  vec2 sg=sp*95.,si=floor(sg);float sr=h21(si);
+  if(sr>.985&&y>.03){c+=vec3(.9)*smoothstep(.35,.0,length(fract(sg)-.5))*(sr-.985)*60.*(.6+.4*sin(t+sr*70.))*(1.-disc);}
+  float cl=fbm(sp*vec2(2.2,6.)+vec2(t*.008,0.));
+  float cm=smoothstep(.55,.8,cl)*smoothstep(.02,.15,y)*smoothstep(.5,.2,y);
+  vec3 cc=vec3(.08,.09,.13)+vec3(.5,.5,.55)*pow(max(mu,0.),12.)*.6;
+  return mix(c,cc,cm*.8);
+}
+float wav(vec2 x,float t){
+  float h=0.;
+  h+=.30*sin(dot(x,vec2(.8,.6))*.55+t*.9);
+  h+=.20*sin(dot(x,vec2(-.7,.7))*.8+t*1.15);
+  h+=.12*sin(dot(x,vec2(.2,1.))*1.5+t*1.6);
+  h+=.25*fbm3(x*.35+vec2(t*.12,t*.08));
+  h+=.08*vn(x*1.8+vec2(-t*.5,t*.3));
+  return h;
+}
+vec3 scene(vec2 p,float t){
+  vec3 d=normalize(vec3(p.x,p.y-.02,1.2));
+  if(d.y>0.)return skyM(d,t);
+  float H=3.;
+  float dist=H/(-d.y);
+  vec3 P=d*dist;
+  vec2 x=P.xz;
+  float e=.06+dist*.004;
+  float h0=wav(x,t),hx=wav(x+vec2(e,0.),t),hz=wav(x+vec2(0.,e),t);
+  vec3 n=normalize(vec3(-(hx-h0)/e,1.,-(hz-h0)/e)*vec3(1.,1.6,1.));
+  n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(30.,160.,dist)));
+  vec3 r=reflect(d,n);r.y=abs(r.y);
+  float fr=.02+.98*pow(1.-max(dot(n,-d),0.),5.);
+  vec3 c=vec3(.004,.012,.022)+skyM(r,t)*fr*1.2;
+  vec3 md=normalize(MD);
+  float sp=pow(max(dot(r,md),0.),900.)*35.+pow(max(dot(r,md),0.),90.)*.6;
+  c+=vec3(1.,.95,.85)*sp*smoothstep(260.,20.,dist);
+  c=mix(c,vec3(.05,.07,.12),smoothstep(60.,260.,dist)*.9);
+  return c;
+}`;
+
+/* 🏜️ نار المخيم بالصحراء */
+const CAMP = `
+vec3 scene(vec2 p,float t){
+  float F=flick(t);
+  vec3 c=mix(vec3(.03,.04,.09),vec3(.004,.006,.02),smoothstep(-.1,.5,p.y));
+  vec2 mw=vec2(p.x*.85+p.y*.55,p.y*.85-p.x*.55);
+  float band=exp(-pow(mw.y/.13,2.));
+  float dust=fbm(mw*vec2(3.,9.)+2.);
+  c+=vec3(.2,.18,.25)*band*smoothstep(.35,.8,dust)*.5+vec3(.05,.04,.06)*band;
+  c-=vec3(.03)*band*smoothstep(.55,.75,fbm(mw*vec2(6.,18.)));
+  for(int L=0;L<2;L++){float fl=float(L);vec2 sg=p*(110.+fl*80.),si=floor(sg);float sr=h21(si+fl*9.);float thr=.975-band*.04;
+    if(sr>thr){c+=vec3(.9,.92,1.)*smoothstep(.4,.0,length(fract(sg)-.5))*(sr-thr)*28.*(.7+.3*sin(t*(1.+sr*2.)+sr*80.));}}
+  float d1=-.12+.07*sin(p.x*1.6+.5)+.03*fbm(vec2(p.x*2.,1.));
+  float d2=-.24+.05*sin(p.x*2.3+2.)+.02*fbm(vec2(p.x*3.,5.));
+  vec2 fc=vec2(.05,-.36);
+  float dl=length((p-fc)*vec2(.7,1.));
+  vec3 fire=vec3(1.,.45,.15)*F*(.02/(.015+dl*dl*2.2));
+  if(p.y<d1){float rp=.5+.5*sin((p.x*40.+p.y*90.)+fbm(p*8.)*3.);c=vec3(.03,.032,.05)*(.92+.08*rp)+fire*.45*vec3(.9,.7,.5);}
+  if(p.y<d2){float rp=.5+.5*sin((p.x*60.-p.y*120.)+fbm(p*10.)*3.);c=vec3(.045,.04,.05)*(.9+.1*rp)+fire*vec3(.95,.72,.5)*(.85+.15*rp);}
+  vec2 q=(p-fc)*vec2(2.6,2.4);
+  float dlg=min(sdSeg(q,vec2(-.32,-.05),vec2(.3,.03)),sdSeg(q,vec2(.3,-.06),vec2(-.28,.04)))-.05;
+  if(dlg<0.){float g=fbm(q*vec2(20.,40.));c=mix(vec3(.04,.025,.015),vec3(.18,.1,.05),g)*(.4+fire.r*1.5)+heat(smoothstep(.62,.75,fbm(q*vec2(28.,60.)+2.))*F)*.9;}
+  float f=flame(q-vec2(0.,.02),t,2.);
+  c+=heat(f)*1.2;
+  c+=vec3(1.,.55,.2)*sparks((p-fc-vec2(0.,.03))*vec2(1.6,1.),t,.25)*1.4;
+  return c;
+}`;
+
+const TAIL = `
+void main(){
+  vec2 uv=gl_FragCoord.xy/R;
+  vec2 p=(gl_FragCoord.xy-.5*R)/R.y;
+  vec3 c=scene(p,T);
+  gl_FragColor=vec4(grade(c,uv),1.);
+}`;
+
+export const LIVE = [
+  { id: 'fire', n: 'المدفأة', e: '🔥', d: 'حطب يحترق وجمر يتوهّج، ومطر برّا', src: FIRE, mix: { fire: 62, rain: 22 } },
+  { id: 'rain', n: 'مطر على شبّاك الكوخ', e: '🌧️', d: 'قطرات على الزجاج وأضواء بعيدة، ودفا النار جوّا', src: RAIN, mix: { window: 65, fire: 22 } },
+  { id: 'aurora', n: 'الشفق فوق البحيرة', e: '🌌', d: 'أنوار الشمال تتمايل فوق الجبال والماء', src: AURORA, mix: { r_strings: 50, wind: 18 } },
+  { id: 'moon', n: 'بحر القمر', e: '🌊', d: 'أمواج هادية وطريق القمر على الماء', src: MOON, mix: { waves: 65, r_harp: 28 } },
+  { id: 'camp', n: 'نار المخيم بالصحراء', e: '🏜️', d: 'نار صغيرة تحت درب التبّانة بين الطعوس', src: CAMP, mix: { fire: 45, desert: 40, r_maqam: 25 } },
+];
+
+const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+
+/* ---------- الرسّام ---------- */
+class Painter {
+  constructor(canvas) {
+    this.c = canvas;
+    const opt = { antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' };
+    this.gl = canvas.getContext('webgl', opt) || canvas.getContext('experimental-webgl', opt);
+    if (!this.gl) throw new Error('webgl');
+    const gl = this.gl; const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    this.progs = {}; this.scale = 0; this.maxScale = 1; this.ft = []; this.t0 = performance.now(); this.tOff = Math.random() * 400;
+  }
+  prog(sc) {
+    if (this.progs[sc.id]) return this.progs[sc.id];
+    const gl = this.gl;
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(sc.id + ': ' + gl.getShaderInfoLog(s)); return s; };
+    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, HEAD + sc.src + TAIL)); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(sc.id + ': ' + gl.getProgramInfoLog(p));
+    const o = { p, R: gl.getUniformLocation(p, 'R'), T: gl.getUniformLocation(p, 'T') }; this.progs[sc.id] = o; return o;
+  }
+  /* الدقة: نبدأ بـ١٠٨٠p تقريباً، ونرفع لين دقة الشاشة الكاملة (حتى 4K) لو الجهاز يلحق، أو ننزل لو ما يلحق */
+  size(force) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3), W = this.c.clientWidth * dpr, H = this.c.clientHeight * dpr, full = W * H;
+    if (!this.scale || force) this.scale = Math.min(1, Math.sqrt(2.1e6 / full));
+    const w = Math.max(320, Math.round(W * this.scale)), h = Math.max(180, Math.round(H * this.scale));
+    if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; }
+  }
+  /* نقيس الوقت بين الصور: لو ما يلحق ٣٠ صورة بالثانية نخفّف الدقة، ولو مرتاح نرفعها. وما نرجع نرفع فوق مستوى سبق وتعب فيه (عشان ما تتذبذب) */
+  adapt(dt) {
+    this.ft.push(dt); if (this.ft.length < 24) return; const a = this.ft.slice().sort((x, y) => x - y)[12]; this.ft = [];
+    const old = this.scale;
+    if (a > 44 && this.scale > .3) { this.maxScale = Math.max(.3, this.scale * .97); this.scale = Math.max(.3, this.scale * .8); }
+    else if (a < 37 && this.scale < this.maxScale) this.scale = Math.min(this.maxScale, this.scale * 1.15);
+    if (old !== this.scale) this.size();
+  }
+  draw(sc, t) {
+    const gl = this.gl, P = this.prog(sc); this.size();
+    gl.viewport(0, 0, this.c.width, this.c.height); gl.useProgram(P.p);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(P.R, this.c.width, this.c.height);
+    /* الوقت يرجع كل ساعة تقريباً عشان دقة الأرقام بكرت الشاشة ما تخرب الرسم بعد ساعات */
+    gl.uniform1f(P.T, t % 3000);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  time() { return (performance.now() - this.t0) / 1000 + this.tOff; }
+}
+
+/* ---------- الواجهة ---------- */
+let el = null, painter = null, cur = 0, raf = 0, last = 0, hideT = 0, hooks = null, on = false, clockOn = true, lock = null;
+export const isLiveOn = () => on;
+function css() {
+  const s = document.createElement('style');
+  s.textContent = `
+#live{position:fixed;inset:0;z-index:70;background:#000;display:none;cursor:none;touch-action:manipulation}
+#live.on{display:block}
+#live canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:auto}
+#live .lt{position:absolute;top:calc(env(safe-area-inset-top) + 16px);right:18px;left:18px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;opacity:0;transition:opacity .5s;pointer-events:none}
+#live .lt b{font-family:var(--display);font-size:clamp(18px,2.4vw,34px);color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.7)}
+#live .lt small{display:block;font-size:clamp(12px,1.3vw,18px);color:rgba(255,255,255,.75);text-shadow:0 2px 8px rgba(0,0,0,.7)}
+#live .lb{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 18px);display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 12px;opacity:0;transition:opacity .5s;pointer-events:none}
+#live.ui{cursor:default}
+#live.ui .lt,#live.ui .lb{opacity:1}
+#live.ui .lb{pointer-events:auto}
+#live .lb button{min-width:54px;min-height:54px;padding:10px 16px;border-radius:18px;border:1px solid rgba(255,255,255,.18);background:rgba(10,12,30,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font-size:clamp(15px,1.5vw,22px);font-weight:700;font-family:inherit}
+#live .lb button:focus-visible{outline:3px solid #c4b5fd;outline-offset:2px}
+#live .clk{position:absolute;left:24px;bottom:calc(env(safe-area-inset-bottom) + 20px);font-size:clamp(16px,2vw,30px);font-weight:300;color:rgba(255,255,255,.42);letter-spacing:1px;text-shadow:0 1px 8px rgba(0,0,0,.6);pointer-events:none}
+#live.ui .clk{opacity:0}
+#live .gate{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.25)}
+#live .gate button{min-height:70px;padding:16px 34px;border-radius:24px;border:0;background:linear-gradient(90deg,#7c3aed,#2563eb);color:#fff;font-size:clamp(20px,2.4vw,34px);font-weight:800;font-family:inherit;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#live .err{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:30px;font-size:18px;line-height:1.9}`;
+  document.head.appendChild(s);
+}
+function build() {
+  css();
+  el = document.createElement('div'); el.id = 'live';
+  el.innerHTML = '<canvas></canvas><div class="lt"><div><b class="ln"></b><small class="ld"></small></div><div style="text-align:left"><small class="lq"></small></div></div><div class="clk"></div><div class="lb"><button data-k="prev" aria-label="المشهد اللي قبل">→</button><button data-k="snd" aria-label="الصوت">🔊</button><button data-k="next" aria-label="المشهد اللي بعد">←</button><button data-k="clock" aria-label="الساعة">🕐</button><button data-k="full" aria-label="ملء الشاشة">⛶</button><button data-k="x" aria-label="خروج">✕ خروج</button></div>';
+  document.body.appendChild(el);
+  try { painter = new Painter(el.querySelector('canvas')); } catch (e) { painter = null; }
+  el.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') showUI(); });
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.k) { act(b.dataset.k); showUI(); return; } if (e.target.closest('.gate')) return; el.classList.contains('ui') ? hideUI() : showUI(); });
+  addEventListener('keydown', (e) => {
+    if (!on) return; const k = e.key;
+    if (k === 'ArrowLeft') { act(document.dir === 'rtl' ? 'next' : 'prev'); showUI(); e.preventDefault(); }
+    else if (k === 'ArrowRight') { act(document.dir === 'rtl' ? 'prev' : 'next'); showUI(); e.preventDefault(); }
+    else if (k === 'Escape' || k === 'Backspace' || k === 'GoBack' || k === 'BrowserBack') { if (!document.fullscreenElement) { act('x'); e.preventDefault(); } }
+    else if (k === 'Enter' || k === ' ' || k === 'MediaPlayPause') { if (!el.classList.contains('ui') && !el.querySelector('.gate')) { showUI(); e.preventDefault(); } }
+    else showUI();
+  });
+  document.addEventListener('visibilitychange', () => { if (on && !document.hidden) wake(true); });
+}
+function showUI() { label(); el.classList.add('ui'); clearTimeout(hideT); hideT = setTimeout(hideUI, 4500); const f = el.querySelector('.lb button[data-k="snd"]'); if (f && !el.contains(document.activeElement)) try { f.focus({ preventScroll: true }); } catch (e) { /* */ } }
+function hideUI() { el.classList.remove('ui'); clearTimeout(hideT); }
+async function wake(v) { try { if (v && 'wakeLock' in navigator && !document.hidden) { if (!lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } else if (!v && lock) { await lock.release(); lock = null; } } catch (e) { lock = null; } }
+function label() {
+  const sc = LIVE[cur]; el.querySelector('.ln').textContent = sc.e + ' ' + sc.n; el.querySelector('.ld').textContent = sc.d;
+  el.querySelector('[data-k="snd"]').textContent = hooks && hooks.playing() ? '🔊' : '🔇';
+  el.querySelector('.clk').style.display = clockOn ? '' : 'none';
+}
+function act(k) {
+  if (k === 'next' || k === 'prev') { cur = (cur + (k === 'next' ? 1 : LIVE.length - 1)) % LIVE.length; try { localStorage.setItem('rawqan_live', LIVE[cur].id); } catch (e) { /* */ } if (hooks && hooks.playing()) hooks.playMix(LIVE[cur].mix); label(); }
+  else if (k === 'snd') { if (!hooks) return; if (hooks.playing()) hooks.pause(); else hooks.playMix(LIVE[cur].mix); setTimeout(label, 300); }
+  else if (k === 'clock') { clockOn = !clockOn; label(); }
+  else if (k === 'full') { const d = document; if (d.fullscreenElement) d.exitFullscreen().catch(() => {}); else (el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => {}); }
+  else if (k === 'x') close();
+}
+function loop(now) {
+  if (!on) return; raf = requestAnimationFrame(loop);
+  /* ٣٠ صورة بالثانية تكفي للمشاهد الهادية، وتنص شغل كرت الشاشة */
+  if (now - last < 31) return;
+  const dt = last ? now - last : 33; last = now;
+  if (!painter) return;
+  painter.draw(LIVE[cur], painter.time()); if (dt < 400) painter.adapt(dt);
+  if (Math.floor(now / 15000) !== Math.floor((now - dt) / 15000)) clock();
+}
+function clock() { const n = new Date(); el.querySelector('.clk').textContent = (n.getHours() % 12 || 12) + ':' + String(n.getMinutes()).padStart(2, '0'); }
+/* h = { playMix(mix), pause(), playing() } */
+export function openLive(id, h, gate) {
+  if (!el) build(); hooks = h;
+  let i = LIVE.findIndex((s) => s.id === id); if (i < 0) { try { i = LIVE.findIndex((s) => s.id === localStorage.getItem('rawqan_live')); } catch (e) { /* */ } } cur = Math.max(0, i);
+  on = true; el.classList.add('on'); document.body.classList.add('calm'); label(); clock(); wake(true);
+  el.querySelectorAll('.gate,.err').forEach((x) => x.remove());
+  if (!painter) { const d = document.createElement('div'); d.className = 'err'; d.textContent = 'هذا الجهاز ما يدعم الرسم الحي (WebGL) 😕 جرّب متصفح ثاني أو جهاز ثاني'; el.appendChild(d); }
+  else { try { painter.prog(LIVE[cur]); painter.size(true); } catch (e) { console.error(e); } }
+  if (gate) {
+    const g = document.createElement('div'); g.className = 'gate'; g.innerHTML = '<button type="button">▶ ابدأ بالصوت</button>'; el.appendChild(g);
+    const b = g.querySelector('button'); b.onclick = (e) => { e.stopPropagation(); g.remove(); h.playMix(LIVE[cur].mix); setTimeout(label, 400); (el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => {}); };
+    setTimeout(() => { try { b.focus(); } catch (e) { /* */ } }, 50);
+  } else { h.playMix(LIVE[cur].mix); showUI(); }
+  last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+}
+export function close() {
+  if (!on) return; on = false;
+  if (/[?&]live=/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch (e) { /* */ } cancelAnimationFrame(raf); if (el) { el.classList.remove('on', 'ui'); } document.body.classList.remove('calm'); wake(false);
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (hooks && hooks.closed) hooks.closed();
+}
+/* للفحوصات: ارسم لحظة معيّنة */
+export function __frame(id, t) { if (!el) build(); el.classList.add('on'); const sc = LIVE.find((s) => s.id === id); painter.size(true); painter.draw(sc, t); painter.gl.finish(); }

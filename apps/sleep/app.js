@@ -1,5 +1,6 @@
 /* 🌙 روقان: الواجهة والتشغيل */
 import { SOUNDS, GROUPS, EVENTFUL, renderMix, cacheGet, cachePut, mixKey, clean, needsNet } from './engine.js';
+import { LIVE, openLive, isLiveOn } from './live.js';
 
 const $ = (s) => document.querySelector(s);
 const AR = (n) => Number(n).toLocaleString('ar-EG');
@@ -147,7 +148,7 @@ async function wake(on) {
 let nightOn = false, autoT = 0, peekT = 0;
 function openNight() { nightOn = true; const n = $('#night'); n.classList.add('on'); n.classList.toggle('void', !!st.void); n.classList.remove('peek'); document.body.classList.add('calm'); updClock(); wake(!st.void); updLeft(); }
 function closeNight() { nightOn = false; $('#night').classList.remove('on', 'peek'); document.body.classList.remove('calm'); wake(false); }
-function armAuto() { clearTimeout(autoT); if (st.auto && playing && !nightOn) autoT = setTimeout(() => { if (playing && !nightOn && !document.hidden && !$('#sheet').classList.contains('on') && !brOn) openNight(); }, 30000); }
+function armAuto() { clearTimeout(autoT); if (st.auto && playing && !nightOn) autoT = setTimeout(() => { if (playing && !nightOn && !isLiveOn() && !document.hidden && !$('#sheet').classList.contains('on') && !brOn) openNight(); }, 30000); }
 ['pointerdown', 'keydown', 'scroll'].forEach((ev) => addEventListener(ev, () => { if (!nightOn) armAuto(); }, { passive: true }));
 $('#night').addEventListener('click', (e) => {
   if (e.target.closest('#nBar')) return; const n = $('#night');
@@ -291,10 +292,34 @@ function startBreath(b) {
 function stopBreath() { brOn = false; clearTimeout(brT); $('#breath').classList.remove('on'); if (!nightOn) document.body.classList.remove('calm'); if (!nightOn) wake(false); armAuto(); }
 $('#bStop').onclick = stopBreath;
 
+/* ---------- 🎬 مشاهد حيّة للشاشة ---------- */
+const liveHooks = {
+  playMix(mix) { const k = mixKey(mix); if (mixKey(st.mix) !== k) { st.mix = { ...mix }; st.scene = ''; changed(true); } if (!playing) play(); },
+  pause() { pause(); }, playing: () => playing || wantPlay, closed() { updUI(); renderScenes(); armAuto(); },
+};
+function renderLive() {
+  const box = $('#lives'); box.innerHTML = '';
+  for (const sc of LIVE) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'live';
+    b.innerHTML = '<img alt="" loading="lazy" src="live/' + sc.id + '.webp"><span class="e"></span><b></b><small></small>';
+    b.querySelector('.e').textContent = sc.e; b.querySelector('b').textContent = sc.n; b.querySelector('small').textContent = sc.d;
+    b.onclick = () => { if (nightOn) closeNight(); history.replaceState(null, '', '?live=' + sc.id); openLive(sc.id, liveHooks, false); };
+    box.appendChild(b);
+  }
+}
+$('#tvB').onclick = async () => {
+  const u = location.origin + location.pathname + '?live=' + LIVE[0].id;
+  try { if (navigator.share) { await navigator.share({ title: 'روقان 📺', url: u }); return; } } catch (e) { return; }
+  try { await navigator.clipboard.writeText(u); toast('📋 نسخت الرابط. افتحه بمتصفح التلفزيون'); } catch (e) { toast(u); }
+};
+addEventListener('popstate', () => { if (isLiveOn() && !/live=/.test(location.search)) import('./live.js').then((m) => m.close()); });
+
 /* ---------- البداية ---------- */
 function greet() { const h = new Date().getHours(); $('#hi').textContent = h < 5 ? 'تأخّر الوقت… خلّنا نهدّيك 🌙' : h < 12 ? 'صباح الخير ☀️ وقت روقان' : h < 17 ? 'وقت قيلولة أو روقان 🌤️' : h < 20 ? 'مساء الخير 🌆' : 'تصبح على خير… جاهز للنوم؟ 🌙'; }
-greet(); renderTimers(); renderTabs(); renderScenes(); renderGroups(); renderTiles(); renderBreaths(); renderLog(); updUI(); setMedia();
+greet(); renderTimers(); renderTabs(); renderScenes(); renderGroups(); renderTiles(); renderBreaths(); renderLog(); updUI(); setMedia(); renderLive();
+/* رابط مباشر للتلفزيون: ?live=fire يفتح المشهد على طول، وضغطة وحدة تشغّل الصوت (المتصفح يمنع الصوت بدون ضغطة) */
+{ const q = new URLSearchParams(location.search).get('live'); if (q != null) openLive(q, liveHooks, true); }
 /* نجهّز آخر مزيج من البداية بهدوء: لما تضغط تشغيل يشتغل على طول */
 cacheGet(mixKey(st.mix)).then((r) => { if (r) prepare(); else setTimeout(() => { if (!audio && !job) prepare(); }, 900); });
 try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); } catch (e) { /* */ }
-window.__rq = { st, get playing() { return playing; }, get ready() { return readyKey === mixKey(st.mix) && !!audio; }, get audio() { return audio; }, prepare, play, pause, openNight, closeNight, SCENES };
+window.__rq = { st, get playing() { return playing; }, get ready() { return readyKey === mixKey(st.mix) && !!audio; }, get audio() { return audio; }, prepare, play, pause, openNight, closeNight, SCENES, LIVE };
