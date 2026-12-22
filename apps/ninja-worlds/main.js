@@ -20,7 +20,7 @@ import { starDefs, starsOf, starTotal, starIcons, HERO_NEED, NO_STARS } from './
 import { Officers } from './battle/officers.js';
 import { Net } from './net.js';
 import { Weather, WEATHERS, TIMES } from './weather.js';
-import { icon } from './icons.js';
+import { icon, NW_LOGO } from './icons.js';
 import { remote, openTV, closeTV, sendTV, sendLayout, attachPortal } from './tv.js';
 import { joyDown, joyMove, joyUp, openEditor, initControlSheet, editing, G as VIS } from './controls.js';
 import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadRealHero, attachWorld, aimBone } from './skin.js';
@@ -536,7 +536,7 @@ function guide(g) {
   if (!g || !g.id || G.storyOn) return; /* 📖 القصة: بدون بطاقات شرح (ولا تنحسب مقروءة) */
   if (!g.force && (guideSeen[g.id] || guideOff)) { /* force: اللاعب طلبه بنفسه (مثل «لوح الجبل») */ if (g.short) say(g.short); else if (guideOff && !guideSeen[g.id]) say(g.ico + ' ' + g.title + ' — ' + (g.lines || [])[0]); guideSeen[g.id] = 1; guideSave(); return; }
   if ((guideOn && guideOn.id === g.id) || guideQ.some((q) => q.id === g.id)) return;
-  guideQ.push(g); if (!guideOn) nextGuide();
+  guideQ.push(g); if (!guideOn && (started || G.storyOn)) nextGuide(); /* قبل «ابدأ»: الشرح ينتظر، ما يطلع فوق الواجهة الأمامية */
 }
 function nextGuide() {
   const g = guideQ.shift(); if (!g) return;
@@ -898,6 +898,8 @@ $('#pTod').onclick = () => dropdown($('#pTod'), TIMES, weather.tod, (v) => { wea
 wxLabel();
 $('#pHQ').onclick = () => dropdown($('#pHQ'), [['ultra', '⚡ فائق: أعلى دقة بدون تعليق (مُوصى)'], ['auto', 'تلقائي (حسب جوالك)'], ...QL.map((q, i) => [i, q.name])], qMode, (v) => { qMode = v; dynS = 1; if (v === 'ultra') { try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} } try { localStorage.setItem('nw_q', String(qMode)); } catch (e) {} applyQuality(qMode === 'auto' || qMode === 'ultra' ? (LOW ? 2 : 1) : qMode); });
 $('#pUpg').onclick = () => { renderShop(); $('#upgList').classList.toggle('on'); };
+try { $('#tLogo').innerHTML = NW_LOGO; document.querySelectorAll('#title .ti[data-i]').forEach((e) => { e.innerHTML = icon(e.dataset.i); }); } catch (e) {}
+if ($('#storyBtn')) $('#storyBtn').onclick = (ev) => { ev.stopPropagation(); location.href = '?story'; };
 import('./dojo.js').then((m) => { const b = $('#dojoBtn'); if (b && !m.dojoDone()) b.classList.add('new'); });
 if ($('#dojoBtn')) $('#dojoBtn').onclick = (ev) => { ev.stopPropagation(); $('#startBtn').click(); RESUME = null; setTimeout(() => goWorld('dojo', worldId), 320); };
 $('#startBtn').onclick = () => {
@@ -906,6 +908,7 @@ $('#startBtn').onclick = () => {
   try { if (TOUCH && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
   if (RESUME && RESUME !== worldId) { const r = RESUME; RESUME = null; setTimeout(() => goWorld(r, null), 300); }
   else setTimeout(() => banner(cfg.name, cfg.sub), 400);
+  setTimeout(() => { if (!guideOn && guideQ.length) nextGuide(); }, 1300);
   setTimeout(() => { const t = level.triggers.find((t) => !t.fired && Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z) < t.r); if (t) { t.fired = true; say(t.text); } }, 900);
 };
 
@@ -1312,7 +1315,14 @@ function applySwell(dt) {
   camera.rotateZ(roll * k); camera.rotateX(pitch * k * 0.6);
 }
 let regenT = 0;
-function charLabel() { const b = $('#pChar'), c = charOf(SAVE.char); if (b) b.textContent = '🧑‍🤝‍🧑 الشخصية: ' + c.em + ' ' + c.name + ' ▾'; const t = $('#titleChar'); if (t) t.textContent = c.em + ' شخصيتك: ' + c.name + ' (غيّر ▾)'; }
+function charLabel() { const b = $('#pChar'), c = charOf(SAVE.char); if (b) b.textContent = '🧑‍🤝‍🧑 الشخصية: ' + c.em + ' ' + c.name + ' ▾'; const t = $('#titleChar .tl'); if (t) t.textContent = c.name; titleStats(); }
+/* 🌌 الواجهة الأمامية: أيقوناتنا + تقدّمك (شظايا، عوالم، عملات) + «كمّل» لو بديت */
+function titleStats() {
+  const el = $('#tStats'); if (!el) return; const n = SAVE.shards.length, w = Object.keys(SAVE.done).filter((k) => SAVE.done[k] && /^w\d/.test(k)).length, c = SAVE.coins || 0;
+  el.innerHTML = n || w || c ? '<span class="g">' + icon('gem') + n + ' شظية</span><span class="w">' + icon('globe') + w + ' عوالم</span><span class="c">' + icon('coin') + c + '</span>' : '';
+  el.querySelectorAll('svg').forEach((s) => { const sp = document.createElement('span'); sp.className = 'ti'; s.replaceWith(sp); sp.appendChild(s); });
+  const l = $('#startBtn .tl'); if (l) l.textContent = n || w ? 'كمّل المغامرة' : 'ابدأ المغامرة';
+}
 let customSkin = false, heroTok = 0;
 async function wearHero(c) { // 🦸 نلبس البطل ثلاثي الأبعاد الجاهز، أو نرجع للنينجا المرسوم
   const tok = ++heroTok; if (customSkin) return;

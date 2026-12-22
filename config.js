@@ -61,6 +61,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "nw-17",
+      date: "2026-12-22",
+      title: "🌌 عالم العوالم ١٧: واجهة أمامية جديدة",
+      items: [
+        "✨ لوح زجاجي فوق العالم الحي، وشعار وأيقونات من تصميمنا",
+        "💎 تقدّمك على الواجهة، والزر «كمّل المغامرة» لو بديت",
+        "🎬 حركة من ضباب، ولما تبدأ اللوح يذوب ويبان العالم",
+        "📖 الشرح ما عاد يطلع فوق الواجهة قبل ما تبدأ",
+      ],
+      app: "ninja-worlds",
+    },
+    {
       id: "rawqan-30",
       date: "2026-12-22",
       title: "🌙 روقان ٣٫٠: رفيق نومك كل ليلة",
@@ -1907,7 +1919,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "16.2",
+      version: "17.0",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
