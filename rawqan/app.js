@@ -52,10 +52,11 @@ const byHour = (h) => (h >= 5 && h < 11 ? 'coffee' : h < 16 ? 'forest' : h < 20 
 /* ---------- الحالة (تنحفظ بالجوال) ---------- */
 const KEY = 'rawqan_v1';
 const st = (() => {
-  const d = { mix: { r_piano: 60, window: 35 }, scene: 'بيانو ومطر', title: '', titleKey: '', timer: 60, ease: true, void: true, auto: true, vib: true, light: false, vol: 100, favs: [], log: [], usage: {}, tab: 'all', grp: 'music', amb: true, ambScene: '', cloud: true, uis: true };
+  const d = { mix: { r_piano: 60, window: 35 }, scene: 'بيانو ومطر', title: '', titleKey: '', timer: 60, ease: true, void: true, auto: true, vib: true, light: false, vol: 100, favs: [], log: [], usage: {}, tab: 'all', grp: 'music', amb: true, ambScene: '', cloud: true, uis: true, ritB: true, wake: { on: false, t: '06:30' }, bed: '', q: {}, askedQ: '' };
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) Object.assign(d, s); else { const o = JSON.parse(localStorage.getItem('sb_sleep') || 'null'); if (o) { d.timer = o.timer ?? d.timer; d.light = !!o.light; } } } catch (e) { /* */ }
   d.mix = clean(d.mix); if (!Object.keys(d.mix).length) d.mix = { r_piano: 60, window: 35 };
   if (!d.usage || typeof d.usage !== 'object') d.usage = {};
+  if (!d.q || typeof d.q !== 'object') d.q = {}; if (!d.wake || typeof d.wake !== 'object') d.wake = { on: false, t: '06:30' };
   return d;
 })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* */ } };
@@ -195,8 +196,8 @@ async function wake(on) {
 
 /* ---------- 🌙 شاشة النوم ---------- */
 let nightOn = false, autoT = 0, peekT = 0;
-function openNight() { closePlayer(); nightOn = true; const n = $('#night'); n.classList.add('on'); n.classList.toggle('void', !!st.void); n.classList.remove('peek'); document.body.classList.add('calm'); updClock(); wake(!st.void); updLeft(); ambSync(); }
-function closeNight() { nightOn = false; $('#night').classList.remove('on', 'peek'); document.body.classList.remove('calm'); wake(false); ambSync(); }
+function openNight() { closePlayer(); nightOn = true; armWake(); const n = $('#night'); n.classList.add('on'); n.classList.toggle('void', !!st.void); n.classList.remove('peek'); document.body.classList.add('calm'); updClock(); wake(!st.void); updLeft(); ambSync(); }
+function closeNight() { if (waking) stopWake(false); nightOn = false; $('#night').classList.remove('on', 'peek'); document.body.classList.remove('calm'); wake(false); ambSync(); }
 function armAuto() { clearTimeout(autoT); if (st.auto && playing && !nightOn) autoT = setTimeout(() => { if (playing && !nightOn && !isLiveOn() && !document.hidden && !$('#sheet').classList.contains('on') && !$('#player').classList.contains('on') && !brOn && !shOn && document.activeElement !== $('#askIn')) openNight(); }, 30000); }
 ['pointerdown', 'keydown', 'scroll'].forEach((ev) => addEventListener(ev, () => { if (!nightOn) armAuto(); }, { passive: true }));
 $('#night').addEventListener('click', (e) => {
@@ -226,10 +227,11 @@ function logTick() {
 function renderLog() {
   const days = []; const now = Date.now(); for (let i = 6; i >= 0; i--) { const t = now - i * 864e5; const k = nightOf(t); const m = st.log.filter((x) => x.d === k).reduce((a, x) => a + x.m, 0); days.push([new Date(t - 12 * 3600e3), m]); }
   const mx = Math.max(60, ...days.map((d) => d[1]));
-  $('#bars').innerHTML = days.map(([d, m], i) => '<div><em>' + (m ? (m >= 60 ? AR(Math.round(m / 6) / 10) + 'س' : AR(m) + 'د') : '') + '</em><i class="' + (m ? '' : 'z') + '" style="height:' + Math.max(4, 84 * m / mx) + 'px;animation-delay:' + i * 60 + 'ms"></i><span>' + d.toLocaleDateString('ar-SA-u-nu-arab', { weekday: 'short' }) + '</span></div>').join('');
+  $('#bars').innerHTML = days.map(([d, m], i) => '<div><em>' + (m ? (m >= 60 ? AR(Math.round(m / 6) / 10) + 'س' : AR(m) + 'د') : '') + '</em><i class="' + (m ? 'q' + (st.q[nightOf(d.getTime() + 12 * 3600e3)] || 0) : 'z') + '" style="height:' + Math.max(4, 84 * m / mx) + 'px;animation-delay:' + i * 60 + 'ms"></i><span>' + d.toLocaleDateString('ar-SA-u-nu-arab', { weekday: 'short' }) + '</span></div>').join('');
   let streak = 0; for (let i = 0; i < 60; i++) { const k = nightOf(now - i * 864e5); const m = st.log.filter((x) => x.d === k).reduce((a, x) => a + x.m, 0); if (m >= 10) streak++; else if (i > 0) break; }
   const tot = st.log.reduce((a, x) => a + x.m, 0); const fav = Object.entries(st.log.reduce((a, x) => { a[x.n] = (a[x.n] || 0) + x.m; return a; }, {})).sort((a, b) => b[1] - a[1])[0];
-  $('#stats').innerHTML = '<div><b>' + AR(streak) + '</b><small>ليالي ورا بعض</small></div><div><b>' + AR(Math.round(tot / 60)) + '</b><small>ساعة كلها</small></div><div><b style="font-size:14px;line-height:2">' + (fav ? esc(fav[0]) : '—') + '</b><small>الأكثر عندك</small></div>';
+  const qs = []; for (let i = 0; i < 7; i++) { const v = st.q[nightOf(now - i * 864e5)]; if (v) qs.push(v); }
+  $('#stats').innerHTML = '<div><b>' + AR(streak) + '</b><small>ليالي ورا بعض</small></div><div><b>' + (qs.length ? AR(Math.round(qs.reduce((a, b) => a + b, 0) / qs.length * 10) / 10) + '<span style="font-size:12px;opacity:.6"> /٥</span>' : AR(Math.round(tot / 60))) + '</b><small>' + (qs.length ? 'راحتك هالأسبوع' : 'ساعة كلها') + '</small></div><div><b style="font-size:14px;line-height:2">' + (fav ? esc(fav[0]) : '—') + '</b><small>الأكثر عندك</small></div>';
 }
 
 /* ---------- 🧭 التنقل بين الأقسام ---------- */
@@ -239,8 +241,14 @@ function renderTabs() {
   VIEWS.forEach(([v, icon, label], i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.setAttribute('aria-label', label); b.innerHTML = ic(icon) + '<span>' + label + '</span>'; b.onclick = () => { vib(6); if (v !== view) snd.tab(i); go(v); }; nav.appendChild(b); });
 }
 function go(v) { if (!VIEWS.some((x) => x[0] === v)) v = 'now'; if (location.hash.slice(1) !== v) location.hash = v; else show(v); }
+const VT = !!document.startViewTransition && !REDUCED;
+if (VT) document.documentElement.classList.add('vt');
 function show(v) {
   if (!VIEWS.some((x) => x[0] === v)) v = 'now';
+  if (VT && view && v !== view && !document.hidden) { const oi = VIEWS.findIndex((x) => x[0] === view), ni = VIEWS.findIndex((x) => x[0] === v); document.documentElement.dataset.dir = ni > oi ? 'f' : 'b'; try { document.startViewTransition(() => showNow(v)); return; } catch (e) { /* */ } }
+  showNow(v);
+}
+function showNow(v) {
   const oi = VIEWS.findIndex((x) => x[0] === view), ni = VIEWS.findIndex((x) => x[0] === v);
   if (v === view) return; view = v;
   document.querySelectorAll('.view').forEach((s) => { const on = s.dataset.v === v; s.classList.toggle('on', on); s.classList.toggle('fromL', on && ni < oi); });
@@ -248,7 +256,7 @@ function show(v) {
   $('#tabInd').style.transform = 'translateX(' + (-100 * ni) + '%)';
   scrollTo({ top: 0, behavior: 'instant' in document.documentElement.style ? 'instant' : 'auto' });
   if (v === 'me') { renderPlus(); renderAcct(); auth(); }
-  if (v === 'sleep') renderLog();
+  if (v === 'sleep') { renderLog(); renderNightly(); }
 }
 addEventListener('hashchange', () => show(location.hash.slice(1)));
 
@@ -537,13 +545,96 @@ function renderLight() { $('#lightC').classList.toggle('on', !!st.light); $('#li
 $('#lightC').onclick = () => { vib(8); st.light = !st.light; save(); flipped('light'); renderOpts(); };
 $('#shI').innerHTML = ic('shield'); $('#ltI').innerHTML = ic('calm');
 $('#shieldB').onclick = () => openShield();
-$('#sleepGo').innerHTML = ic('play') + 'نوّمني الحين'; $('#sleepGo').onclick = () => {
-  const p = st.light ? { title: '🛡️ نوم خفيف محمي', mix: { mask: 55, brown: 28, rain: 20 }, timer: 0 } : { ...MOMENTS.find((m) => m.id === 'sleep').plan };
-  const keep = Object.keys(st.mix).length && !/^(☕|📺|🎯)/.test(mixName());
-  if (keep) { if (!playing) play(); } else applyPlan(p);
-  setTimeout(() => openNight(), 400);
-};
+$('#sleepGo').innerHTML = ic('sleep') + 'ابدأ طقس الليلة'; $('#sleepGo').onclick = () => ritual();
 $('#nightB').innerHTML = ic('sleep') + 'شاشة النوم'; $('#nightB').onclick = () => { if (!playing && !wantPlay) play(); openNight(); };
+
+/* ---------- 🌙 طقس الليلة: ضغطة وحدة كل ليلة ----------
+   ١) يبدأ أحسن جو نمت معه (أو جو النوم) بهدوء  ٢) تنفّس دقيقتين  ٣) شاشة النوم والمنبّه يتجهّز لحاله */
+const NIGHT_KEY = (t = Date.now()) => nightOf(t);
+const hm = (s) => { const [h, m] = String(s || '').split(':').map(Number); return [h || 0, m || 0]; };
+const fmtT = (s) => { const [h, m] = hm(s); return AR(h % 12 || 12) + ':' + String(m).padStart(2, '0').replace(/\d/g, (d) => AR(+d)) + (h < 12 ? ' ص' : ' م'); };
+/* 🧠 يتعلّم منك: أي جو نمت معه أحسن (من جوابك الصبح «كيف نمت؟») */
+function learned() {
+  const by = {};
+  for (const e of st.log) { const q = st.q[e.d]; if (!q || e.m < 20 || !e.k) continue; const b = by[e.k] || (by[e.k] = { n: e.n, k: e.k, s: 0, c: 0 }); b.s += q; b.c++; b.n = e.n; }
+  const arr = Object.values(by).map((b) => ({ ...b, avg: b.s / b.c })).filter((b) => b.avg >= 3.5).sort((a, b) => b.avg - a.avg || b.c - a.c);
+  const best = arr[0]; if (!best) return null; const u = Object.values(st.usage).find((x) => mixKey(x.mix) === best.k);
+  return u ? { ...best, mix: { ...u.mix } } : null;
+}
+function ritualPlan() {
+  if (st.light) return { title: '🛡️ نوم خفيف محمي', mix: { mask: 55, brown: 28, rain: 20 }, timer: 0 };
+  const L = learned(); if (L) return { title: L.n, mix: L.mix, timer: st.timer || 60 };
+  const keep = Object.keys(st.mix).length && !/^(☕|📺|🎯)/.test(mixName()); if (keep) return null;
+  return { ...MOMENTS.find((m) => m.id === 'sleep').plan };
+}
+function ritual() {
+  vib(10); snd.chime(); const p = ritualPlan();
+  /* المنبّه شغّال: الصوت يكمّل طول الليل بهدوء، لأن الجوال ممكن يوقّف الصفحة لو سكتت، فما يقدر يصحّيك */
+  if (st.wake.on) { const q = p || { title: mixName(), mix: { ...st.mix } }; applyPlan({ ...q, timer: 0, night: false, live: null, breath: null }); }
+  else if (p) applyPlan({ ...p, night: false, live: null, breath: null }); else if (!playing) play();
+  if (st.wake.on) toast('🌅 بصحّيك ' + fmtT(st.wake.t) + ' بهدوء (خلّ روقان مفتوح والجوال على الشاحن)', 5200);
+  setTimeout(() => { if (st.ritB) startBreath(BREATHS[0]); else openNight(); }, 650);
+}
+function renderNightly() {
+  const L = learned(), el = $('#learn');
+  if (el) { el.hidden = !L; if (L) { el.innerHTML = ic('sparkle') + '<span>نمت أحسن مع <b></b> (' + AR(Math.round(L.avg * 10) / 10) + ' من ٥)، والطقس يبدأ فيه</span>'; el.querySelector('b').textContent = '«' + L.n.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '') + '»'; } }
+  const w = $('#wakeC'); if (w) { w.classList.toggle('on', !!st.wake.on); $('#wakeT').value = st.wake.t; $('#wakeS').textContent = st.wake.on ? 'شغّال: شروق وأجراس تكبر شوي شوي. خلّ روقان مفتوح والجوال على الشاحن' : 'أجراس هادية تكبر شوي شوي، وشروق على الشاشة'; $('#wakeSw').setAttribute('aria-checked', String(!!st.wake.on)); $('#wakeSw').classList.toggle('on', !!st.wake.on); }
+  const bd = $('#bedT'); if (bd) { bd.value = st.bed || ''; $('#bedS').textContent = st.bed ? 'نذكّرك بالطقس لما تفتح روقان قريب ' + fmtT(st.bed) : 'حدّد وقتك، ونجهّز لك الطقس كل ليلة'; }
+  const rb = $('#ritB'); if (rb) { rb.setAttribute('aria-checked', String(!!st.ritB)); rb.classList.toggle('on', !!st.ritB); }
+}
+$('#wakeSw').onclick = () => { vib(6); snd.tick(); st.wake.on = !st.wake.on; save(); renderNightly(); if (st.wake.on) { snd.wake(.25); toast('🌅 المنبّه الهادي شغّال ' + fmtT(st.wake.t)); } };
+$('#wakeT').onchange = () => { st.wake.t = $('#wakeT').value || '06:30'; st.wake.on = true; save(); renderNightly(); armWake(); toast('🌅 بصحّيك ' + fmtT(st.wake.t)); };
+$('#bedT').onchange = () => { st.bed = $('#bedT').value || ''; save(); renderNightly(); renderTonight(); };
+$('#ritB').onclick = () => { vib(6); snd.tick(); st.ritB = !st.ritB; save(); renderNightly(); };
+$('#wkI').innerHTML = ic('sun'); $('#bdI').innerHTML = ic('clock');
+/* كرت «الليلة» بالرئيسية: يطلع قرب وقت نومك (أو بعد ٩ بالليل) */
+function renderTonight() {
+  const box = $('#tonight'); if (!box) return; const n = new Date(), mins = n.getHours() * 60 + n.getMinutes();
+  let near; if (st.bed) { const [h, m] = hm(st.bed); let d = mins - (h * 60 + m); if (d < -720) d += 1440; if (d > 720) d -= 1440; near = d >= -75 && d <= 240; } else near = n.getHours() >= 21 || n.getHours() < 3;
+  box.hidden = !near; if (!near) return; const L = learned();
+  box.innerHTML = '<span class="tnM"></span><div><small>' + (st.bed ? 'وقت نومك ' + fmtT(st.bed) : 'الليلة') + '</small><b>جاهز لطقس الليلة؟</b><p>' + (L ? 'بنبدأ بجوّك اللي ترتاح معه، وتنفّس دقيقتين، وبعدها شاشة النوم' : 'جو هادي، وتنفّس دقيقتين، وبعدها شاشة النوم') + (st.wake.on ? '، وأصحّيك ' + fmtT(st.wake.t) : '') + '</p></div><button class="btn pri" type="button">' + ic('sleep') + 'ابدأ</button>';
+  box.querySelector('button').onclick = () => ritual();
+}
+
+/* ---------- 🌅 المنبّه الهادي: شروق على الشاشة وأجراس تكبر شوي شوي ---------- */
+let wakeAt = 0, waking = false, wakeIv = 0, wakeT0 = 0, wakePaused = false;
+function armWake() {
+  if (!st.wake.on) { wakeAt = 0; return; }
+  const [h, m] = hm(st.wake.t), d = new Date(); d.setHours(h, m, 0, 0); if (d.getTime() <= Date.now() + 60000) d.setDate(d.getDate() + 1);
+  if (!wakeAt || wakeAt < Date.now()) wakeAt = d.getTime();
+}
+function wakeCheck() { if (!st.wake.on || waking || !wakeAt) return; if (!(nightOn || playing)) return; if (Date.now() >= wakeAt) startWake(); }
+function startWake() {
+  waking = true; wakeT0 = Date.now(); if (!nightOn) openNight(); const n = $('#night'); n.classList.remove('void'); n.classList.add('dawn'); wake(true);
+  $('#dawnS').textContent = 'الساعة ' + fmtT(new Date().getHours() + ':' + new Date().getMinutes()); vib([30, 200, 30]);
+  const ring = () => { const k = Math.min(1, (Date.now() - wakeT0) / 150000); snd.wake(k); if (Date.now() - wakeT0 > 60000 && playing && !wakePaused) { wakePaused = true; pause('🌅 صباح الخير'); } if (Date.now() - wakeT0 > 900000) stopWake(false); };
+  clearInterval(wakeIv); wakeIv = setInterval(ring, 11000); wakePaused = false; ring();
+}
+function stopWake(snooze) {
+  clearInterval(wakeIv); waking = false; $('#night').classList.remove('dawn');
+  if (snooze) { wakeAt = Date.now() + 9 * 60000; toast('😴 ٩ دقايق وأرجع أصحّيك'); if (st.void) $('#night').classList.add('void'); return; }
+  wakeAt = 0; st.askedQ = ''; save();
+}
+$('#dUp').onclick = (e) => { e.stopPropagation(); stopWake(false); if (playing) pause('☀️ صباح الخير'); closeNight(); setTimeout(() => morningAsk(true), 500); };
+$('#dSn').onclick = (e) => { e.stopPropagation(); stopWake(true); };
+
+/* ---------- ☀️ «كيف نمت؟»: سؤال واحد الصبح، وروقان يتعلّم منه ---------- */
+const QS = [[1, 'تعبان'], [2, 'مو زين'], [3, 'عادي'], [4, 'زين'], [5, 'ممتاز']];
+const FACE = (q) => '<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="20" cy="20" r="16"/><circle cx="14" cy="17" r="1.6" fill="currentColor" stroke="none"/><circle cx="26" cy="17" r="1.6" fill="currentColor" stroke="none"/><path d="' + ['M13 28c4-4 10-4 14 0', 'M13 27c4-2 10-2 14 0', 'M13 26h14', 'M13 25c4 2 10 2 14 0', 'M12 24c4 5 12 5 16 0'][q - 1] + '"/></svg>';
+function morningAsk(force) {
+  if (nightOn || brOn || shOn || $('#sheet').classList.contains('on')) return;
+  const h = new Date().getHours(), k = NIGHT_KEY(); if (!force && (h < 4 || h > 14)) return;
+  if (st.q[k] || (!force && st.askedQ === k)) return;
+  const es = st.log.filter((e) => e.d === k), m = es.reduce((a, e) => a + e.m, 0); if (m < 30) return;
+  st.askedQ = k; save(); const top = es.sort((a, b) => b.m - a.m)[0];
+  sheet('<div class="shTop"><h3>☀️ صباح الخير</h3><button class="ib" type="button" data-x aria-label="إغلاق">' + ic('close') + '</button></div><p class="mq">روّقت معنا <b>' + (m >= 60 ? AR(Math.round(m / 6) / 10) + ' ساعة' : AR(m) + ' دقيقة') + '</b> مع «' + esc(top.n) + '». كيف كان نومك؟</p><div class="qs">' + QS.map(([v, l]) => '<button type="button" data-q="' + v + '">' + FACE(v) + '<span>' + l + '</span></button>').join('') + '</div><p class="note" style="margin:10px 0 0">جوابك يخلّي روقان يعرف أي جو يريّحك أكثر، ويبدأ فيه طقس الليلة.</p>');
+  snd.chime();
+  $('#sheetC [data-x]').onclick = () => { snd.close(); closeSheet(); };
+  $('#sheetC').querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => {
+    const q = +b.dataset.q; st.q[k] = q; const ks = Object.keys(st.q); if (ks.length > 120) delete st.q[ks[0]]; save(); vib(12); snd.done(); b.classList.add('on');
+    setTimeout(() => { closeSheet(); renderLog(); renderNightly(); toast(q >= 4 ? '🌟 حلو! بنرجع لنفس الجو الليلة' : q <= 2 ? '🤍 الليلة نجرب جو أهدأ، وجرّب «حولي إزعاج» لو فيه صوت يصحّيك' : '👍 تمام، انحفظ'); }, 420);
+  }));
+}
 
 /* ---------- 😮‍💨 التنفّس ---------- */
 let brOn = false, brT = 0, brEnd = 0;
@@ -679,20 +770,31 @@ $('#logo').innerHTML = LOGO; $('#sparkI').innerHTML = ic('sparkle'); $('#micB').
 [['#moI', 'sparkle'], ['#recI', 'heart'], ['#scI', 'wave'], ['#brI', 'breath'], ['#lgI', 'chart'], ['#acI', 'me'], ['#stI', 'gear']].forEach(([s, i]) => { $(s).innerHTML = ic(i); });
 if (!st.ambScene) st.ambScene = byHour(new Date().getHours());
 renderTabs(); greet(); renderSugs(); renderMoments(); renderRecs(); renderFeat(); renderLives(); renderSceneTabs(); renderScenes(); renderGroups(); renderTiles();
-renderTimers(); renderBreaths(); renderLog(); renderLight(); renderPlus(); renderOpts(); updUI(); setMedia();
+renderTimers(); renderBreaths(); renderLog(); renderLight(); renderNightly(); renderTonight(); renderPlus(); renderOpts(); updUI(); setMedia();
 amb.set(st.ambScene); ambSync();
 /* ✦ شاشة الدخول: الشعار يتنفّس ويطلع الاسم، وبعدها تنكشف الواجهة بهدوء */
 {
-  const sp = $('#splash'), direct = new URLSearchParams(location.search).get('live') != null;
-  const reveal = () => { show(location.hash.slice(1) || 'now'); $('#mini').classList.remove('hide'); };
+  const qp = new URLSearchParams(location.search), sp = $('#splash'), direct = qp.get('live') != null, fromM = qp.get('from') === 'midar';
+  if (fromM) { qp.delete('from'); try { history.replaceState(null, '', location.pathname + (qp.toString() ? '?' + qp : '') + location.hash); } catch (e) { /* */ } }
+  const reveal = () => { show(location.hash.slice(1) || 'now'); $('#mini').classList.remove('hide'); setTimeout(morningAsk, 1400); };
   if (!sp || REDUCED || direct) { if (sp) sp.remove(); reveal(); }
   else {
     sp.querySelector('.sl').innerHTML = LOGO;
-    let gone = false; const end = () => { if (gone) return; gone = true; sp.classList.add('out'); reveal(); setTimeout(() => sp.remove(), 900); };
-    setTimeout(end, 1500); sp.addEventListener('pointerdown', end);
+    /* جاي من «مدار»: الشاشة نفسها كانت معروضة هناك، فنكمّل منها (بدون ما تعيد الحركة) والكورد يستقر */
+    if (fromM) { sp.classList.add('held'); snd.unlock(); snd.arrive(); }
+    let gone = false; const end = () => { if (gone) return; gone = true; sp.classList.add('out'); reveal(); setTimeout(() => sp.remove(), 1000); };
+    setTimeout(end, fromM ? 650 : 1500); sp.addEventListener('pointerdown', end);
   }
 }
-setInterval(greet, 60000);
+setInterval(() => { greet(); renderTonight(); }, 60000);
+/* الرجوع لـ«مدار»: الشاشة تغمق بهدوء مع نفَس، والبوابة تطلع من نفس اللون */
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href="/"]'); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault();
+  snd.leave(); document.body.classList.add('leaving'); setTimeout(() => { location.href = '/?from=rawqan'; }, 520);
+});
+addEventListener('pageshow', (e) => { if (e.persisted) document.body.classList.remove('leaving'); });
+setInterval(wakeCheck, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { wakeCheck(); setTimeout(morningAsk, 900); } });
 /* رابط مباشر للتلفزيون: ?live=fire يفتح المشهد على طول، وضغطة وحدة تشغّل الصوت (المتصفح يمنع الصوت بدون ضغطة) */
 { const q = new URLSearchParams(location.search).get('live'); if (q != null) { openLive(q, liveHooks, true); ambSync(); } }
 /* نجهّز آخر جو من البداية بهدوء: لما تضغط تشغيل يشتغل على طول */
@@ -700,4 +802,4 @@ cacheGet(mixKey(st.mix)).then((r) => { if (r) prepare(); else setTimeout(() => {
 try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); } catch (e) { /* */ }
 /* الحساب: نعرف لو مسجّل (بهدوء بعد ما تفتح الصفحة) */
 setTimeout(() => { if (st.cloud) auth(); }, 2500);
-window.__rq = { st, get playing() { return playing; }, get ready() { return readyKey === mixKey(st.mix) && !!audio; }, get audio() { return audio; }, prepare, play, pause, openNight, closeNight, openShield, closeShield, ask, applyPlan, go, SCENES, LIVE };
+window.__rq = { st, ritual, startWake, stopWake, morningAsk, learned, get wakeAt() { return wakeAt; }, get playing() { return playing; }, get ready() { return readyKey === mixKey(st.mix) && !!audio; }, get audio() { return audio; }, prepare, play, pause, openNight, closeNight, openShield, closeShield, ask, applyPlan, go, SCENES, LIVE };

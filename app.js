@@ -215,6 +215,7 @@
   })();
 
   window.PortalSfx = Sfx; // للاختبار
+  setTimeout(() => { if (!window.__calmLogo && APPS.some((x) => x.mood === "calm")) import("/rawqan/icons.js").then((m) => { window.__calmLogo = m.LOGO; }).catch(() => {}); }, 2500);
   /* المزاج الهادي: لما تكون بصفحة روقان، أو روقان هو المختار بالواجهة */
   Sfx.setMood(() => { try { return detailApp ? detailApp.mood === "calm" : $("#detail").hidden && !!(RAIL[sel] && RAIL[sel].mood === "calm"); } catch (e) { return false; } });
 
@@ -271,6 +272,7 @@
     const b = $("#heroBadge"); b.hidden = !(appUpdated(a) || a.isNew); b.textContent = appUpdated(a) ? "تحديث جديد" : "جديد";
     $("#heroTitle").textContent = a.name;
     $("#playBtn span").textContent = a.cta || "العب الآن";
+    $("#infoBtn span").textContent = a.mood === "calm" ? "عن " + a.name : "صفحة اللعبة";
     $("#heroTag").textContent = a.tagline || "";
     $("#heroDesc").textContent = a.description || "";
     const meta = $("#heroMeta"); meta.innerHTML = "";
@@ -545,12 +547,14 @@
     /* «page»: تطبيق منفصل (مثل روقان): ينفتح بصفحته الخاصة مو داخل البوابة، عشان يقدر يثبت نفسه كتطبيق ويبقي الشاشة والصوت */
     if (a.open === "page" && a.mood === "calm") {
       /* 🌙 دخول روقان: ستارة هادية بلون روقان نفسه، والشعار يتنفّس، وبعدها ينفتح التطبيق (يكمّل من نفس اللون) */
-      const L0 = $("#launch"); L0.classList.add("calm"); $("#lImg").src = coverOf(a) || ""; $("#lImg").hidden = !coverOf(a); $("#lTitle").textContent = a.name; $("#lSub").textContent = a.launchLine || a.tagline || "";
-      $("#newsToast").hidden = true; document.body.classList.add("launching");
-      L0.style.background = "#05061a"; L0.classList.remove("out"); L0.hidden = false; Sfx.calmLaunch();
-      setTimeout(() => L0.classList.add("dim"), 1250);
-      setTimeout(() => { location.href = new URL(a.url, location.href).href; }, 1900);
-      setTimeout(() => { L0.hidden = true; L0.classList.remove("calm", "dim"); document.body.classList.remove("launching"); }, 5000); return;
+      /* نفس شاشة دخول روقان بالضبط (الشعار والحلقات والاسم)، فلما ينفتح روقان يكمّل من نفس الصورة بدون قفزة */
+      const C = $("#calmL"); $("#newsToast").hidden = true; document.body.classList.add("launching"); store.set("sel", a.id);
+      C.querySelector(".cbg").style.backgroundImage = coverOf(a) ? "url(" + coverOf(a) + ")" : ""; C.querySelector("b").textContent = a.name; C.querySelector("small").textContent = a.launchLine || "";
+      C.hidden = false; void C.offsetWidth; C.classList.add("on"); Sfx.calmLaunch();
+      if (window.__calmLogo) C.querySelector(".sl").innerHTML = window.__calmLogo; else import("/rawqan/icons.js").then((m) => { window.__calmLogo = m.LOGO; C.querySelector(".sl").innerHTML = m.LOGO; }).catch(() => {});
+      const u = new URL(a.url, location.href); u.searchParams.set("from", "midar");
+      setTimeout(() => { location.href = u.href; }, 1650);
+      setTimeout(() => { C.hidden = true; C.classList.remove("on"); document.body.classList.remove("launching"); }, 6000); return;
     }
     if (a.open === "page") { const L0 = $("#launch"); $("#lImg").src = coverOf(a) || ""; $("#lImg").hidden = !coverOf(a); $("#lTitle").textContent = a.name; $("#lSub").textContent = a.tagline || ""; L0.style.background = `radial-gradient(circle at 50% 40%, ${accOf(a)}, #000 70%)`; L0.classList.remove("out"); L0.hidden = false; setTimeout(() => { location.href = new URL(a.url, location.href).href; }, 900); setTimeout(() => { L0.hidden = true; }, 4000); return; }
     // شاشة التشغيل السينمائية
@@ -682,8 +686,12 @@
   tick(); setInterval(tick, 20000);
 
   // ---------- ⚡ شاشة التشغيل ----------
+  /* رجعت من روقان (أو زر الرجوع): نشيل ستارة الدخول لو بقت، ونرجع بهدوء بدون مقدمة البوابة */
+  addEventListener("pageshow", (e) => { if (e.persisted) { const C = $("#calmL"); if (C) { C.hidden = true; C.classList.remove("on"); } document.body.classList.remove("launching"); } });
   function boot() {
     $("#bootName").textContent = B.name; $("#bootEn").textContent = B.en || "";
+    const fromApp = new URLSearchParams(location.search).get("from");
+    if (fromApp) { try { history.replaceState(history.state, "", location.pathname + location.hash); } catch {} $("#boot").hidden = true; document.body.classList.remove("booting"); document.body.classList.add("entered", "back-calm"); setTimeout(() => document.body.classList.remove("back-calm"), 1400); GX("event", "entered"); return; }
     const booted = (() => { try { return sessionStorage.getItem("portal:booted"); } catch { return null; } })();
     const mode = prefs.intro === "off" || location.hash.startsWith("#login") ? "off" : booted || prefs.intro === "short" ? "short" : "full";
     let entering = false;

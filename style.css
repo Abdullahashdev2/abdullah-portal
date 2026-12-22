@@ -38,6 +38,7 @@ h1, h2, h3 { font-family: var(--display); margin: 0; }
 
 /* ---------- ⚡ شاشة التشغيل ---------- */
 #boot { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(60% 50% at 50% 45%, #10132a 0%, #05060b 70%); transition: opacity .7s var(--ease), visibility .7s; }
+#boot[hidden] { display: none; }
 #boot.out { opacity: 0; visibility: hidden; }
 #boot.out .boot-core { transform: scale(2.4); opacity: 0; }
 /* 🎬 لحظة الدخول: الشعار يشحن ← وميض + موجة ← الواجهة تطلع */
@@ -492,3 +493,28 @@ video.trailer.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .launch.calm img, .launch.calm .launch-info b, .launch.calm .launch-info small { animation: none; } }
 body.launching .toast { display: none !important; }
 .launch.calm img { object-position: 70% 50%; }
+
+/* 🌙 دخول روقان من «مدار»: نفس شاشة دخول روقان (rawqan/index.html #splash) بالمقاسات والألوان، عشان الانتقال يكون صورة وحدة */
+#calmL { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-family: "IBM Plex Sans Arabic", "Changa", system-ui, sans-serif; line-height: 1.6; }
+#calmL[hidden] { display: none; }
+#calmL .cbg { position: absolute; inset: -20px; background: center/cover no-repeat; filter: blur(14px) brightness(.5); opacity: 1; transform: scale(1.04); transition: opacity 1s ease, transform 1.4s cubic-bezier(.2, .8, .2, 1); }
+#calmL .cgr { position: absolute; inset: 0; background: radial-gradient(70% 50% at 50% 45%, #1a1650 0%, #05061a 70%); opacity: 0; transition: opacity .9s ease; }
+#calmL.on .cbg { opacity: 0; transform: scale(1.12); }
+#calmL.on .cgr { opacity: 1; }
+#calmL .sl { position: relative; width: 96px; height: 96px; filter: drop-shadow(0 0 28px rgba(196, 181, 253, .6)); opacity: 0; }
+#calmL .sl svg { width: 100%; height: 100%; }
+#calmL.on .sl { animation: cSlIn 1.2s .15s cubic-bezier(.2, .8, .2, 1) both; }
+#calmL b { position: relative; font-family: "Changa", "IBM Plex Sans Arabic", system-ui, sans-serif; font-size: 40px; font-weight: 700; letter-spacing: .5px; line-height: 1.6; background: linear-gradient(100deg, #e9d5ff, #93c5fd 50%, #67e8f9); -webkit-background-clip: text; background-clip: text; color: transparent; opacity: 0; }
+#calmL small { position: relative; font-size: 14px; color: #8b93b8; letter-spacing: .4px; opacity: 0; }
+#calmL.on b { animation: cSpT .9s .5s cubic-bezier(.2, .8, .2, 1) both; }
+#calmL.on small { animation: cSpT .9s .75s cubic-bezier(.2, .8, .2, 1) both; }
+#calmL .ring { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -125px 0 0 -75px; border-radius: 50%; border: 1px solid rgba(196, 181, 253, .35); opacity: 0; }
+#calmL .ring.r2 { border-color: rgba(103, 232, 249, .28); }
+#calmL.on .ring { animation: cSpR 2.4s .25s cubic-bezier(.2, .8, .2, 1) both; }
+#calmL.on .ring.r2 { animation-delay: .6s; }
+@keyframes cSlIn { from { opacity: 0; transform: scale(.6) rotate(-14deg); filter: blur(8px); } to { opacity: 1; transform: none; filter: drop-shadow(0 0 28px rgba(196, 181, 253, .6)); } }
+@keyframes cSpT { from { opacity: 0; transform: translateY(10px); letter-spacing: 6px; } to { opacity: 1; transform: none; } }
+@keyframes cSpR { 0% { opacity: 0; transform: scale(.4); } 40% { opacity: 1; } 100% { opacity: 0; transform: scale(2.6); } }
+/* رجوع من روقان: البوابة تطلع من نفس اللون الغامق بهدوء */
+body.back-calm::after { content: ""; position: fixed; inset: 0; z-index: 95; background: #05061a; pointer-events: none; animation: backCalm 1.3s cubic-bezier(.2, .8, .2, 1) forwards; }
+@keyframes backCalm { to { opacity: 0; } }

@@ -38,6 +38,13 @@ function air(t0, dur, vol, lo, hi) {
 }
 const go = (fn) => { if (!on || document.hidden) return; if (!init()) return; if (ctx.state === 'suspended') ctx.resume().catch(() => {}); fn(ctx.currentTime + .015); };
 
+/* 🌅 منبّه الصباح: أجراس خماسية تصعد ببطء، وصوتها يكبر مع k (٠→١). يشتغل حتى لو أصوات الواجهة مطفية */
+function wakeBells(k) {
+  if (!init()) return; if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  const t = ctx.currentTime + .05, v = .015 + .085 * k, seq = [0, 2, 4, 5, 7, 9];
+  seq.forEach((n, i) => { tone(PENTA[n] / (k < .5 ? 2 : 1), t + i * .42, 3.2, { vol: v * (1 - i * .06), att: .03, wet: .7 }); });
+  tone(PENTA[0] / 2, t, 5, { vol: v * .6, att: 1.4, wet: .5 });
+}
 export const snd = {
   set(v) { on = !!v; },
   /* لما الصوت (المطر/الموسيقى) شغّال، أصوات الواجهة توطى أكثر عشان ما تقطع الجو */
@@ -57,5 +64,9 @@ export const snd = {
   think: () => go((t) => { [0, 1, 2].forEach((i) => tone(PENTA[5 + i], t + i * .11, .8, { vol: .01, att: .02, wet: .8 })); }),
   /* حاجب الإزعاج: نبضة مسح ناعمة */
   scan: () => go((t) => { air(t, 1.4, .02, 200, 2400); tone(PENTA[2], t, 1.6, { vol: .014, att: .4 }); }),
+  wake: (k) => { const d = duck; duck = 1; try { wakeBells(k); } finally { duck = d; } },
+  /* وصول من «مدار»: الكورد اللي بدأ بالبوابة يكمّل ويستقر هنا */
+  arrive: () => go((t) => { [PENTA[0] / 2, PENTA[3] / 2, PENTA[5] / 2].forEach((f, i) => tone(f, t, 3.2, { vol: .022 - i * .004, att: .5, wet: .7 })); tone(PENTA[8], t + .5, 2.4, { vol: .012, att: .03, wet: .85 }); tone(PENTA[10], t + .72, 2.6, { vol: .009, att: .03, wet: .9 }); }),
+  leave: () => go((t) => { air(t, 1.1, .02, 1200, 200); tone(PENTA[5], t, 1.4, { vol: .016, att: .03 }); tone(PENTA[2], t + .16, 1.8, { vol: .014, att: .05 }); }),
   done: () => go((t) => { tone(PENTA[3], t, 1.6, { vol: .022 }); tone(PENTA[5], t + .1, 1.8, { vol: .02 }); tone(PENTA[8], t + .22, 2.2, { vol: .014, wet: .8 }); }),
 };

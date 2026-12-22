@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html style="background:#05061a" lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -363,6 +363,53 @@ body.playing .orbHalo{opacity:1;animation:spin 14s linear infinite}
 #bWord{position:absolute;left:0;right:0;top:calc(42% + 146px);font-family:var(--display);font-size:30px;font-weight:600}
 #bCount{position:absolute;left:0;right:0;top:calc(42% + 192px);font-size:16px;color:#a5b4fc}
 
+/* 🌙 طقس الليلة */
+.learn{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:16px;background:rgba(196,181,253,.1);border:1px solid rgba(196,181,253,.22);font-size:13px;color:var(--ink2);text-align:start;position:relative;width:100%}
+.learn .ic{width:18px;height:18px;flex:none;color:#c4b5fd}.learn b{color:#fff}
+.ritSw{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:13px;color:var(--ink2);position:relative}
+.cTop{display:flex;align-items:center;justify-content:space-between}
+.card input[type=time]{appearance:none;-webkit-appearance:none;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;color:#fff;font:600 22px var(--display);padding:6px 10px;width:100%;min-height:46px;color-scheme:dark;direction:ltr;text-align:center}
+#wakeC.on{border-color:rgba(253,186,116,.5);background:linear-gradient(160deg,rgba(251,146,60,.14),rgba(253,224,71,.05))}
+#wakeC.on .ci{background:rgba(253,186,116,.22);color:#fdba74}
+.tonight{position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;margin-top:14px;padding:16px;border-radius:26px;background:radial-gradient(90% 120% at 100% 0%,rgba(129,140,248,.4),transparent 60%),linear-gradient(150deg,#1e1b4b,#0b1030);border:1px solid rgba(165,180,252,.28);box-shadow:0 20px 50px rgba(30,27,75,.5)}
+.tonight .tnM{position:absolute;inset-inline-end:-30px;top:-40px;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle at 38% 40%,#fef3c7,#fde68a 40%,rgba(253,230,138,0) 70%);opacity:.4;animation:tnB 6s ease-in-out infinite}
+.tonight div{flex:1;position:relative}.tonight small{font-size:12px;color:#c4b5fd}.tonight b{display:block;font-size:17px}.tonight p{margin:2px 0 0;font-size:12.5px;color:var(--ink3);line-height:1.6}
+.tonight .btn{position:relative;flex:none}
+@keyframes tnB{50%{transform:scale(1.08);opacity:.55}}
+.bars i.q1{background:linear-gradient(180deg,#fca5a5,#7f1d1d)}.bars i.q2{background:linear-gradient(180deg,#fdba74,#7c2d12)}.bars i.q4{background:linear-gradient(180deg,#a5f3fc,#4f46e5)}.bars i.q5{background:linear-gradient(180deg,#bbf7d0,#0891b2)}
+.mq{margin:4px 0 14px;color:var(--ink2);font-size:14.5px;line-height:1.7}.mq b{color:#fff}
+.qs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.qs button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 2px;border-radius:18px;background:var(--glass);border:1px solid var(--line);font-size:12px;color:var(--ink2);transition:transform .3s var(--ease),background .3s}
+.qs button svg{width:34px;height:34px}.qs button:active{transform:scale(.92)}
+.qs button[data-q="1"]{color:#fca5a5}.qs button[data-q="2"]{color:#fdba74}.qs button[data-q="3"]{color:#e2e8f0}.qs button[data-q="4"]{color:#a5f3fc}.qs button[data-q="5"]{color:#86efac}
+.qs button.on{background:rgba(255,255,255,.14);transform:scale(1.08)}
+/* 🌅 الشروق */
+#dawn{position:absolute;inset:0;opacity:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:calc(var(--safeB) + 90px);gap:6px;background:linear-gradient(0deg,#fdba74 0%,#f472b6 22%,#7c3aed 50%,#0b1030 80%,#000);transition:opacity 90s linear}
+#night.dawn #dawn{opacity:1;pointer-events:auto}
+#night.dawn #nClock{z-index:1;opacity:1;top:16%;pointer-events:none}
+@media (orientation:landscape) and (max-height:520px){#night.dawn #nClock{top:6%}#night.dawn #nTime{font-size:64px}#dawn{padding-bottom:22px}#dawn b{font-size:24px}.dB{margin-top:8px}.dB button{min-height:46px}}#night.dawn #nTime{color:#fff7ed}#night.dawn #nHint,#night.dawn #nBar{display:none}
+#dawn .sun{position:absolute;left:50%;bottom:-120px;width:240px;height:240px;margin-left:-120px;border-radius:50%;background:radial-gradient(circle,#fff7ed,#fde68a 35%,rgba(253,186,116,0) 70%);transform:translateY(60px);transition:transform 120s ease-out}
+#night.dawn #dawn .sun{transform:translateY(-120px)}
+#dawn b{position:relative;font:700 30px var(--display);color:#fff}#dawn small{position:relative;color:#fff7ed;opacity:.85}
+.dB{position:relative;display:flex;gap:10px;margin-top:14px}
+.dB button{min-height:54px;padding:0 22px;border-radius:18px;font-weight:800;font-size:15px;background:rgba(255,255,255,.92);color:#1e1b4b}
+.dB button+button{background:rgba(0,0,0,.25);color:#fff;border:1px solid rgba(255,255,255,.4)}
+
+/* ✨ تنقّل بين الأقسام: القسم القديم يذوب للخلف والجديد يطلع من ضباب، والشريط والمشغّل ثابتين */
+#top{view-transition-name:top}#tabs{view-transition-name:tabs}#mini{view-transition-name:mini}
+html.vt .view.on,html.vt .view.on.fromL{animation:none}
+::view-transition-old(root){animation:vtO .26s cubic-bezier(.4,0,1,1) both}
+::view-transition-new(root){animation:vtN .52s cubic-bezier(.2,.8,.2,1) both}
+html[data-dir=b]::view-transition-new(root){animation-name:vtNb}
+::view-transition-old(tabs),::view-transition-old(mini),::view-transition-old(top){display:none}
+::view-transition-new(tabs),::view-transition-new(mini),::view-transition-new(top){animation:none}
+@keyframes vtO{to{opacity:0;filter:blur(6px);transform:scale(.975)}}
+@keyframes vtN{from{opacity:0;filter:blur(10px);transform:translateX(-18px) scale(1.015)}}
+@keyframes vtNb{from{opacity:0;filter:blur(10px);transform:translateX(18px) scale(1.015)}}
+body.leaving::after{content:"";position:fixed;inset:0;z-index:120;background:radial-gradient(70% 50% at 50% 45%,#1a1650 0%,#05061a 70%);animation:leaveF .5s cubic-bezier(.4,0,.2,1) both}
+@keyframes leaveF{from{opacity:0}}
+#splash.held .sl{animation:slBr 4s ease-in-out infinite}#splash.held b,#splash.held small{animation:none}#splash.held .ring{display:none}
+
 /* ✦ شاشة الدخول */
 #splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:radial-gradient(70% 50% at 50% 45%,#1a1650 0%,#05061a 70%);transition:opacity .9s var(--ease),filter .9s var(--ease),transform .9s var(--ease)}
 #splash.out{opacity:0;filter:blur(10px);transform:scale(1.06);pointer-events:none}
@@ -425,6 +472,7 @@ body.playing .orbHalo{opacity:1;animation:spin 14s linear infinite}
     <button class="ib" type="submit" id="askGo" aria-label="جهّز"></button>
    </form>
    <div class="sugs rise" style="--i:2" id="sugs"></div>
+   <div id="tonight" class="tonight rise" style="--i:2" hidden></div>
    <div id="planBox"></div>
    <h2 class="sec rise" style="--i:3"><span id="moI"></span>لحظتك<small>ضغطة وحدة</small></h2>
    <div class="moments" id="moments"></div>
@@ -454,7 +502,11 @@ body.playing .orbHalo{opacity:1;animation:spin 14s linear infinite}
   <!-- 🌙 نوم -->
   <section class="view" data-v="sleep" aria-label="نوم">
    <div class="sleepHero rise" style="--i:0"><span class="moonA"></span><h2>تصبح على خير 🌙</h2><p>اختر جوّك، وخلّ الجوال جنبك والشاشة طافية. الصوت يكمّل لين ما ينتهي المؤقت</p>
-    <div class="acts" style="position:relative"><button class="btn pri" type="button" id="sleepGo"></button><button class="btn" type="button" id="nightB"></button></div></div>
+    <div class="acts" style="position:relative"><button class="btn pri" type="button" id="sleepGo"></button><button class="btn" type="button" id="nightB"></button></div><button class="learn" type="button" id="learn" hidden></button><div class="ritSw"><span>تنفّس دقيقتين قبل شاشة النوم</span><button class="sw" type="button" role="switch" id="ritB" aria-label="تنفّس قبل النوم"></button></div></div>
+   <div class="cards2">
+    <div class="card glass glow rise" style="--i:1" id="wakeC"><div class="cTop"><span class="ci" id="wkI"></span><button class="sw" type="button" role="switch" id="wakeSw" aria-label="المنبّه الهادي"></button></div><b>صحّيني بهدوء</b><input type="time" id="wakeT" aria-label="وقت الصحيان"><small id="wakeS"></small></div>
+    <div class="card glass glow rise" style="--i:2" id="bedC"><div class="cTop"><span class="ci" id="bdI"></span></div><b>وقت نومي</b><input type="time" id="bedT" aria-label="وقت النوم"><small id="bedS"></small></div>
+   </div>
    <div class="cards2">
     <button class="card glass glow rise" style="--i:1" type="button" id="shieldB"><span class="ci" id="shI"></span><b>حولي إزعاج</b><small>أسمع الإزعاج ٨ ثواني وأختار الصوت اللي يغطيه بالضبط</small></button>
     <button class="card glass glow rise" style="--i:2" type="button" id="lightC"><span class="ci" id="ltI"></span><b>نومي خفيف</b><small id="lightT"></small></button>
@@ -511,7 +563,7 @@ body.playing .orbHalo{opacity:1;animation:spin 14s linear infinite}
 
 <div id="shield" role="dialog" aria-label="حاجب الإزعاج"><button class="ib x" id="shX" type="button" aria-label="إغلاق"></button><canvas id="shC" width="600" height="600"></canvas><h3 id="shH"></h3><p id="shP"></p><div class="row" id="shR"></div></div>
 
-<div id="night" aria-label="شاشة النوم"><div id="nClock"><b id="nTime"></b><small id="nLeft"></small><div id="nDot"></div></div><div id="nBar"><button id="nPP" type="button"></button><button id="nBack" type="button"></button></div><div id="nHint">تنفّس مع النقطة: شهيق لما تكبر، زفير لما تصغر 🌙<br>المس الشاشة للتحكم • تقدر تطفي الشاشة والصوت يكمّل</div></div>
+<div id="night" aria-label="شاشة النوم"><div id="nClock"><b id="nTime"></b><small id="nLeft"></small><div id="nDot"></div></div><div id="nBar"><button id="nPP" type="button"></button><button id="nBack" type="button"></button></div><div id="dawn"><span class="sun"></span><b>صباح الخير</b><small id="dawnS"></small><div class="dB"><button type="button" id="dUp">صحيت ☀️</button><button type="button" id="dSn">٩ دقايق بعد</button></div></div><div id="nHint">تنفّس مع النقطة: شهيق لما تكبر، زفير لما تصغر 🌙<br>المس الشاشة للتحكم • تقدر تطفي الشاشة والصوت يكمّل</div></div>
 
 <div id="breath"><div id="bTop"><span id="bLeft"></span><button class="btn" id="bStop" type="button">إنهاء</button></div><div id="bRing"></div><div id="bCircle"></div><div id="bWord">استعد…</div><div id="bCount"></div></div>
 
