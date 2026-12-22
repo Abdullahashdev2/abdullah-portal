@@ -12,7 +12,7 @@ const BASE = process.env.BASE || 'http://localhost:8080';
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(BASE + '/apps/sleep/index.html'); await p.waitForTimeout(800);
+  await p.goto(BASE + '/rawqan/index.html'); await p.waitForTimeout(800);
   const run = (mode) => p.evaluate(async (mode) => {
     const SR = 24000, LOOP = 3, REPS = 2;
     /* ملف: ضوضاء ثابتة، نفس الحلقة مكرّرة */

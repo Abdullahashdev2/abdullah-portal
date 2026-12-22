@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """🌙 Sleep music played by real recorded instruments (VSCO 2 Community Edition, CC0).
 
-  python3 -I tools/sleep/compose.py --vsco /home/user/sgossner/vsco-2-ce --out apps/sleep/music [--only piano]
+  python3 -I tools/sleep/compose.py --vsco /home/user/sgossner/vsco-2-ce --out rawqan/music [--only piano]
 
 Each track is a seamless 4-minute loop: everything is rendered past the loop point (notes, reverb tails,
 pad fades) and the overflow is folded back onto the start, so the loop seam is inaudible.
@@ -372,7 +372,7 @@ TRACKS = {
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--vsco', default=os.environ.get('VSCO_DIR', '/home/user/sgossner/vsco-2-ce'))
-    ap.add_argument('--out', default='apps/sleep/music')
+    ap.add_argument('--out', default='rawqan/music')
     ap.add_argument('--only', default='')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)

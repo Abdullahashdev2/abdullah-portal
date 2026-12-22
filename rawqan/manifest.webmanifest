@@ -1,0 +1,25 @@
+{
+  "id": "/rawqan/",
+  "name": "روقان",
+  "short_name": "روقان",
+  "description": "مكانك للروقان والنوم: مناظر حيّة لشاشتك، وأصوات بآلات حقيقية، وذكاء يغطي إزعاج اللي حولك. يشتغل بدون نت والشاشة طافية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#05061a",
+  "theme_color": "#05061a",
+  "categories": ["health", "lifestyle", "music"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "نوّمني الحين", "url": "./#sleep", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "مشهد حي للتلفزيون", "url": "./?live=fire", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "حولي إزعاج", "url": "./#sleep", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}

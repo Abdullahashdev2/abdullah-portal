@@ -1,3 +1,4 @@
+import { ic } from './icons.js';
 /* 🎬 روقان: مشاهد حيّة للشاشة الكبيرة
    كل مشهد يترسم لحظة بلحظة على كرت الشاشة نفسه (WebGL)، بدقة الشاشة نفسها: على تلفزيون 4K يترسم 4K.
    ما فيه ملف فيديو، فما فيه نقطة تكرار ولا قطع، ولا تحميل كبير، وكل الرسم من تصميمنا.
@@ -9,7 +10,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec2 R; uniform float T;
+uniform vec2 R; uniform float T; uniform vec3 G;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
@@ -49,6 +50,8 @@ float sparks(vec2 q,float t,float width){
   return s;
 }
 vec3 grade(vec3 c,vec2 uv){
+  c*=G.y;
+  c*=mix(vec3(1.),G.x>0.?vec3(1.16,1.,.8):vec3(.82,.95,1.2),abs(G.x));
   c=1.-exp(-c*1.15);
   c=pow(c,vec3(.95));
   float v=smoothstep(1.25,.25,length((uv-.5)*vec2(1.25,1.)));
@@ -579,10 +582,97 @@ vec3 scene(vec2 p,float t){
   return c;
 }`;
 
+/* ☕ قهوة والمطر */
+const COFFEE = `
+float sdRB(vec2 p,vec2 b,float r){vec2 d=abs(p)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
+vec3 win(vec2 p,float t){
+  vec3 c=mix(vec3(.025,.03,.07),vec3(.05,.055,.11),smoothstep(.5,-.2,p.y));
+  for(int L=0;L<2;L++){
+    float fl=float(L),cs=.2-fl*.08;
+    vec2 g=p/cs,i0=floor(g);
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+      vec2 id=i0+vec2(float(i),float(j)); vec2 r=h22(id+fl*17.);
+      if(r.x<.58)continue;
+      vec2 c0=(id+.2+.6*r)*cs; float rad=cs*(.22+.26*h21(id+2.));
+      float d=length(p-c0);
+      float disc=smoothstep(rad,rad*.7,d);
+      vec3 lc=r.y>.45?vec3(1.,.6,.28):vec3(.4,.55,1.);
+      c+=lc*disc*(.07+.06*h21(id+5.))*(.85+.15*sin(t*.5+r.x*30.));
+    }
+  }
+  vec2 g=p*vec2(26.,1.); float col=floor(g.x); float r=h11(col);
+  float y=fract(p.y*.5+t*(.04+.06*r)+r*9.);
+  float lx=fract(g.x)-.5;
+  c+=vec3(.5,.55,.7)*.06*smoothstep(.1,0.,abs(lx-(r-.5)*.5))*smoothstep(.0,.1,y)*smoothstep(.5,.1,y)*step(.6,r);
+  vec2 dg=p*vec2(11.,7.)+vec2(0.,t*.03); vec2 di=floor(dg),df=fract(dg)-.5; vec2 dr=h22(di);
+  float dd=length((df-(dr-.5)*.6)*vec2(1.,.8));
+  c+=vec3(.7,.75,.9)*.08*smoothstep(.09,.06,dd)*step(.55,dr.x)*(.6+.4*smoothstep(.0,-.05,df.y-(dr.y-.5)*.6));
+  return c;
+}
+vec3 scene(vec2 p,float t){
+  float F=flick(t*.6);
+  vec2 lamp=vec2(-.5,.08);
+  float ll=exp(-dot(p-lamp,p-lamp)*1.6)*1.25;
+  float ty=-.24;
+  vec3 c=win(p,t);
+  float frm=smoothstep(.006,.0,abs(p.x+.36)-.012);
+  c=mix(c,vec3(.06,.035,.02)*(.4+ll),frm);
+  c+=vec3(1.,.55,.22)*ll*.1*F;
+  vec2 q=p-vec2(.03,ty);
+  if(p.y<ty){
+    float wd=fbm(vec2(p.x*2.5,p.y*38.)+vec2(0.,fbm3(p*vec2(3.,8.))*2.));
+    vec3 tb=mix(vec3(.12,.06,.03),vec3(.3,.16,.08),wd);
+    float lp=exp(-dot((p-vec2(-.2,ty-.05))*vec2(1.,3.),(p-vec2(-.2,ty-.05))*vec2(1.,3.))*2.);
+    tb*=.3+lp*1.2*F;
+    float sh=smoothstep(.0,.05,length((q-vec2(.09,-.012))*vec2(1.,5.))-.12);
+    tb*=mix(.35,1.,sh);
+    c=tb;
+    float refl=exp(-pow((p.x-.05)*6.,2.))*smoothstep(ty-.12,ty,p.y);
+    c+=vec3(.9,.7,.5)*refl*.06;
+  }
+  float body=sdRB(q-vec2(0.,.11),vec2(.105,.11),.025);
+  float hd=abs(length((q-vec2(.118,.115))*vec2(1.,.85))-.052)-.013;
+  hd=max(hd,-(q.x-.095));
+  float rim=length((q-vec2(0.,.22))*vec2(1.,4.4))-.105;
+  float u=clamp(q.x/.105,-1.,1.);
+  float lam=clamp(.55-.6*u+.35*sqrt(1.-u*u),0.,1.3);
+  vec3 cer=vec3(.86,.82,.75);
+  if(hd<0.){float hu=clamp((q.x-.118)/.06,-1.,1.);c=cer*(.18+.5*clamp(.4-hu*.5,0.,1.)*(.4+ll))*vec3(1.,.9,.8);}
+  if(body<0.){
+    vec3 m=cer*(.1+.7*lam*(.3+ll*1.1))*vec3(1.,.88,.74);
+    m+=vec3(1.,.9,.8)*smoothstep(.14,.0,abs(u+.55))*.18*(.5+ll);
+    m*=1.-.25*smoothstep(.06,.0,q.y);
+    c=m;
+  }
+  if(rim<0.){
+    float inner=length((q-vec2(0.,.22))*vec2(1.,4.4))-.092;
+    vec3 rc=cer*(.25+.4*ll);
+    float cof=smoothstep(.002,-.002,inner);
+    vec3 cc=vec3(.12,.06,.03)+vec3(.35,.2,.1)*smoothstep(.02,-.04,inner)*.4;
+    cc+=vec3(1.,.85,.6)*.25*smoothstep(.02,.0,length((q-vec2(-.04,.225))*vec2(1.,4.))-.012);
+    c=mix(rc,cc,cof);
+  }
+  /* بخار */
+  vec2 sq=q-vec2(0.,.23);
+  if(sq.y>0.){
+    float st=0.;
+    for(int i=0;i<3;i++){
+      float fi=float(i);
+      float x=(fi-1.)*.032+.03*sin(sq.y*9.-t*.7+fi*2.1)+.05*(fbm3(vec2(sq.y*3.-t*.25,fi*4.))-.5)*smoothstep(.0,.3,sq.y);
+      float w=.008+sq.y*.09;
+      float n=fbm(vec2(sq.x*14.+fi*3.,sq.y*7.-t*.6+fi));
+      st+=smoothstep(w,0.,abs(sq.x-x))*smoothstep(.0,.04,sq.y)*smoothstep(.45,.05,sq.y)*smoothstep(.35,.65,n);
+    }
+    c+=vec3(.9,.88,.92)*st*(.18+.2*ll);
+  }
+  return c;
+}`;
+
 const TAIL = `
 void main(){
   vec2 uv=gl_FragCoord.xy/R;
-  vec2 p=(gl_FragCoord.xy-.5*R)/R.y;
+  /* الجوال بالطول: نبعّد الكاميرا شوي عشان المشهد ما ينقص من الجنبين */
+  vec2 p=(gl_FragCoord.xy-.5*R)/min(R.y,R.x*1.85);
   vec3 c=scene(p,T);
   gl_FragColor=vec4(grade(c,uv),1.);
 }`;
@@ -597,19 +687,36 @@ export const LIVE = [
   { id: 'forest', n: 'غابة المطر', e: '🌲', d: 'مطر بين الأشجار والضباب، ودوائر على البركة', src: FOREST, mix: { rain: 60, leaves: 22 } },
   { id: 'candle', n: 'شموع هادية', e: '🕯️', d: 'ثلاث شموع تتراقص بالظلام', src: CANDLE, mix: { r_piano: 50, brown: 18 } },
   { id: 'deep', n: 'تحت البحر', e: '🫧', d: 'أشعة وفقاعات وأعشاب تتمايل', src: DEEP, mix: { under: 60, r_bells: 22 } },
+  { id: 'coffee', n: 'قهوة والمطر', e: '☕', d: 'كوب دافي وبخار، ومطر على الشبّاك', src: COFFEE, mix: { r_piano: 45, window: 40 } },
 ];
+
 
 const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 
+/* ---------- الدقة ---------- */
+/* بكسلات الشاشة (العرض × الطول). «تلقائي» يوقف عند 4K، و8K (بلس) يرسم أكثر من دقة الشاشة ويصغّرها: حدّة أعلى */
+export const QUALITY = [
+  { id: 'auto', n: 'تلقائي', px: 8.3e6, start: 0 },
+  { id: 'hd', n: 'HD', px: 2.1e6, start: 1 },
+  { id: '4k', n: '4K', px: 8.3e6, start: 1 },
+  { id: '8k', n: '8K', px: 33.2e6, start: 1, plus: true },
+];
+const CFG_KEY = 'rawqan_live_cfg';
+const cfg = (() => { const d = { q: 'auto', warm: 0, bright: 1, speed: 1, clock: true }; try { Object.assign(d, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) { /* */ } return d; })();
+const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { /* */ } };
+export const liveCfg = cfg;
+
 /* ---------- الرسّام ---------- */
 class Painter {
-  constructor(canvas) {
-    this.c = canvas;
-    const opt = { antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' };
+  /* o.fixed: دقة ثابتة نسبةً لحجم العنصر (للخلفية الحيّة)، o.px: أقصى بكسلات */
+  constructor(canvas, o = {}) {
+    this.c = canvas; this.o = { px: 8.3e6, start: 0, fixed: 0, ...o };
+    const opt = { antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: o.fixed ? 'low-power' : 'high-performance' };
     this.gl = canvas.getContext('webgl', opt) || canvas.getContext('experimental-webgl', opt);
     if (!this.gl) throw new Error('webgl');
     const gl = this.gl; const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    this.progs = {}; this.scale = 0; this.maxScale = 1; this.ft = []; this.t0 = performance.now(); this.tOff = Math.random() * 400;
+    const vp = gl.getParameter(gl.MAX_VIEWPORT_DIMS) || [4096, 4096]; this.maxDim = Math.min(vp[0], vp[1], gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 4096);
+    this.progs = {}; this.scale = 0; this.maxScale = 1; this.ft = []; this.t = Math.random() * 400; this.G = [0, 1, 1];
   }
   prog(sc) {
     if (this.progs[sc.id]) return this.progs[sc.id];
@@ -617,90 +724,160 @@ class Painter {
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(sc.id + ': ' + gl.getShaderInfoLog(s)); return s; };
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, HEAD + sc.src + TAIL)); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(sc.id + ': ' + gl.getProgramInfoLog(p));
-    const o = { p, R: gl.getUniformLocation(p, 'R'), T: gl.getUniformLocation(p, 'T') }; this.progs[sc.id] = o; return o;
+    const o = { p, R: gl.getUniformLocation(p, 'R'), T: gl.getUniformLocation(p, 'T'), G: gl.getUniformLocation(p, 'G') }; this.progs[sc.id] = o; return o;
   }
-  /* الدقة: نبدأ بـ١٠٨٠p تقريباً، ونرفع لين دقة الشاشة الكاملة (حتى 4K) لو الجهاز يلحق، أو ننزل لو ما يلحق */
+  quality(q) { this.o.px = q.px; this.o.start = q.start; this.size(true); }
+  /* الدقة: «تلقائي» يبدأ ١٠٨٠p ويرتفع لو الجهاز يلحق ٣٠ صورة بالثانية. لو اخترت دقة، يبدأ فيها، وينزل بس لو الجهاز ما يلحق */
   size(force) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 3), W = this.c.clientWidth * dpr, H = this.c.clientHeight * dpr, full = W * H;
-    if (!this.scale || force) this.scale = Math.min(1, Math.sqrt(2.1e6 / full));
-    const w = Math.max(320, Math.round(W * this.scale)), h = Math.max(180, Math.round(H * this.scale));
+    const cw = this.c.clientWidth || 1, ch = this.c.clientHeight || 1;
+    let w, h;
+    if (this.o.fixed) { w = Math.max(48, Math.round(cw * this.o.fixed)); h = Math.max(48, Math.round(ch * this.o.fixed)); }
+    else {
+      const dpr = Math.min(window.devicePixelRatio || 1, 3), W = cw * dpr, H = ch * dpr, full = W * H;
+      const cap = Math.min(2, Math.sqrt(this.o.px / full), this.maxDim / Math.max(W, H));
+      if (!this.scale || force) { this.maxScale = cap; this.scale = this.o.start ? cap : Math.min(cap, Math.sqrt(2.1e6 / full)); }
+      this.scale = Math.min(this.scale, this.maxScale);
+      w = Math.max(160, Math.round(W * this.scale)); h = Math.max(90, Math.round(H * this.scale));
+    }
     if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; }
   }
-  /* نقيس الوقت بين الصور: لو ما يلحق ٣٠ صورة بالثانية نخفّف الدقة، ولو مرتاح نرفعها. وما نرجع نرفع فوق مستوى سبق وتعب فيه (عشان ما تتذبذب) */
+  /* نقيس الوقت بين الصور: لو ما يلحق ٣٠ صورة بالثانية نخفّف الدقة، ولو مرتاح نرفعها. وما نرجع نرفع فوق مستوى سبق وتعب فيه */
   adapt(dt) {
+    if (this.o.fixed) return;
     this.ft.push(dt); if (this.ft.length < 24) return; const a = this.ft.slice().sort((x, y) => x - y)[12]; this.ft = [];
     const old = this.scale;
     if (a > 44 && this.scale > .3) { this.maxScale = Math.max(.3, this.scale * .97); this.scale = Math.max(.3, this.scale * .8); }
     else if (a < 37 && this.scale < this.maxScale) this.scale = Math.min(this.maxScale, this.scale * 1.15);
     if (old !== this.scale) this.size();
   }
-  draw(sc, t) {
+  /* الوقت يمشي بسرعة الحركة اللي تختارها، وما يقفز لو غيّرتها */
+  step(dt, speed) { this.t += Math.min(dt, 200) / 1000 * speed; }
+  draw(sc, t = this.t) {
     const gl = this.gl, P = this.prog(sc); this.size();
     gl.viewport(0, 0, this.c.width, this.c.height); gl.useProgram(P.p);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform2f(P.R, this.c.width, this.c.height);
-    /* الوقت يرجع كل ساعة تقريباً عشان دقة الأرقام بكرت الشاشة ما تخرب الرسم بعد ساعات */
+    gl.uniform2f(P.R, this.c.width, this.c.height); gl.uniform3f(P.G, this.G[0], this.G[1], this.G[2]);
+    /* الوقت يرجع كل ٥٠ دقيقة تقريباً عشان دقة الأرقام بكرت الشاشة ما تخرب الرسم بعد ساعات */
     gl.uniform1f(P.T, t % 3000);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  time() { return (performance.now() - this.t0) / 1000 + this.tOff; }
 }
 
-/* ---------- الواجهة ---------- */
-let el = null, painter = null, cur = 0, raf = 0, last = 0, hideT = 0, hooks = null, on = false, clockOn = true, lock = null;
+/* ---------- 🌌 الخلفية الحيّة للتطبيق: نفس المشهد بدقة صغيرة جداً (ناعمة وحالمة) وبطيء، فما يتعب الجوال ---------- */
+export function ambient(canvas) {
+  let P = null; try { P = new Painter(canvas, { fixed: .2 }); } catch (e) { return { set() {}, start() {}, stop() {}, ok: false }; }
+  let id = LIVE[0].id, run = false, raf = 0, last = 0;
+  const frame = (now) => {
+    if (!run) return; raf = requestAnimationFrame(frame);
+    if (now - last < 66) return; const dt = last ? now - last : 66; last = now;
+    P.step(dt, .55); try { P.draw(LIVE.find((s) => s.id === id) || LIVE[0]); } catch (e) { run = false; }
+  };
+  return {
+    ok: true,
+    set(x) { if (LIVE.some((s) => s.id === x)) id = x; if (!run) try { P.draw(LIVE.find((s) => s.id === id)); } catch (e) { /* */ } },
+    start() { if (run) return; run = true; last = 0; raf = requestAnimationFrame(frame); },
+    stop() { run = false; cancelAnimationFrame(raf); },
+  };
+}
+
+/* ---------- شاشة المشهد ---------- */
+let el = null, painter = null, cur = 0, raf = 0, last = 0, hideT = 0, hooks = null, on = false, lock = null;
 export const isLiveOn = () => on;
 function css() {
   const s = document.createElement('style');
   s.textContent = `
-#live{position:fixed;inset:0;z-index:70;background:#000;display:none;cursor:none;touch-action:manipulation}
-#live.on{display:block}
-#live canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:auto}
-#live .lt{position:absolute;top:calc(env(safe-area-inset-top) + 16px);right:18px;left:18px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;opacity:0;transition:opacity .5s;pointer-events:none}
-#live .lt b{font-family:var(--display);font-size:clamp(18px,2.4vw,34px);color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.7)}
-#live .lt small{display:block;font-size:clamp(12px,1.3vw,18px);color:rgba(255,255,255,.75);text-shadow:0 2px 8px rgba(0,0,0,.7)}
-#live .lb{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 18px);display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 12px;opacity:0;transition:opacity .5s;pointer-events:none}
+#live{position:fixed;inset:0;z-index:70;background:#000;display:none;cursor:none;touch-action:manipulation;color:#fff}
+#live.on{display:block;animation:lvIn .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes lvIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+#live canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#live .ic{width:1.25em;height:1.25em;display:block}
+#live .lt{position:absolute;top:calc(env(safe-area-inset-top) + 18px);right:20px;left:20px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;opacity:0;transform:translateY(-8px);transition:opacity .5s,transform .5s;pointer-events:none}
+#live .lt b{font-family:var(--display);font-size:clamp(20px,2.6vw,38px);text-shadow:0 2px 14px rgba(0,0,0,.7)}
+#live .lt small{display:block;font-size:clamp(12px,1.3vw,18px);color:rgba(255,255,255,.78);text-shadow:0 2px 8px rgba(0,0,0,.7);margin-top:2px}
+#live .lq{font-size:clamp(11px,1.1vw,15px);padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);white-space:nowrap;direction:ltr}
+#live .lb{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translate(-50%,10px);display:flex;gap:6px;padding:7px;border-radius:26px;background:rgba(8,10,28,.5);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);opacity:0;transition:opacity .5s,transform .5s;pointer-events:none;max-width:calc(100vw - 20px);flex-wrap:wrap;justify-content:center}
 #live.ui{cursor:default}
-#live.ui .lt,#live.ui .lb{opacity:1}
-#live.ui .lb{pointer-events:auto}
-#live .lb button{min-width:54px;min-height:54px;padding:10px 16px;border-radius:18px;border:1px solid rgba(255,255,255,.18);background:rgba(10,12,30,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font-size:clamp(15px,1.5vw,22px);font-weight:700;font-family:inherit}
-#live .lb button:focus-visible{outline:3px solid #c4b5fd;outline-offset:2px}
-#live .clk{position:absolute;left:24px;bottom:calc(env(safe-area-inset-bottom) + 20px);font-size:clamp(16px,2vw,30px);font-weight:300;color:rgba(255,255,255,.42);letter-spacing:1px;text-shadow:0 1px 8px rgba(0,0,0,.6);pointer-events:none}
+#live.ui .lt,#live.ui .lb{opacity:1;transform:translate(0,0)}
+#live.ui .lb{transform:translate(-50%,0);pointer-events:auto}
+#live .lb button{width:clamp(48px,4.6vw,64px);height:clamp(48px,4.6vw,64px);display:grid;place-items:center;border-radius:20px;border:0;background:transparent;color:#fff;font-size:clamp(18px,1.7vw,24px);transition:background .2s,transform .2s}
+#live .lb button:hover,#live .lb button:focus-visible{background:rgba(255,255,255,.14);outline:none}
+#live .lb button:active{transform:scale(.92)}
+#live .lb button.x{width:auto;padding:0 16px;font-size:clamp(14px,1.3vw,19px);font-weight:700;gap:6px;display:flex;align-items:center}
+#live .lb button.on{background:rgba(196,181,253,.25)}
+#live .clk{position:absolute;left:26px;bottom:calc(env(safe-area-inset-bottom) + 22px);font-size:clamp(16px,2.1vw,32px);font-weight:300;color:rgba(255,255,255,.42);letter-spacing:1px;text-shadow:0 1px 8px rgba(0,0,0,.6);pointer-events:none;transition:opacity .4s}
 #live.ui .clk{opacity:0}
-#live .gate{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.25)}
-#live .gate button{min-height:70px;padding:16px 34px;border-radius:24px;border:0;background:linear-gradient(90deg,#7c3aed,#2563eb);color:#fff;font-size:clamp(20px,2.4vw,34px);font-weight:800;font-family:inherit;box-shadow:0 20px 60px rgba(0,0,0,.5)}
-#live .err{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:30px;font-size:18px;line-height:1.9}`;
+#live .atmo{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 96px);left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));padding:16px 18px;border-radius:24px;background:rgba(8,10,28,.72);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);display:none;cursor:default}
+#live .atmo.on{display:block;animation:lvIn .35s ease}
+#live .atmo h4{margin:0 0 10px;font-family:var(--display);font-size:17px;display:flex;align-items:center;gap:8px}
+#live .pl{font-size:11px;padding:2px 8px;border-radius:999px;background:linear-gradient(90deg,#f0abfc,#a78bfa);color:#1e1b4b;font-weight:800}
+#live .row{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:10px;margin:8px 0;font-size:13.5px;color:rgba(255,255,255,.85)}
+#live input[type=range]{width:100%;accent-color:#c4b5fd}
+#live .qs{display:flex;gap:6px;flex-wrap:wrap}
+#live .qs button{min-height:38px;padding:0 13px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-size:13px;font-weight:700}
+#live .qs button.on{background:#c4b5fd;color:#1e1b4b;border-color:#c4b5fd}
+#live .gate{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(closest-side,rgba(0,0,0,.15),rgba(0,0,0,.55))}
+#live .gate button{min-height:72px;padding:16px 36px;border-radius:26px;border:0;background:linear-gradient(90deg,#8b5cf6,#06b6d4);color:#fff;font-size:clamp(20px,2.4vw,34px);font-weight:800;font-family:inherit;box-shadow:0 24px 70px rgba(0,0,0,.5);display:flex;align-items:center;gap:10px}
+@media (max-width:480px){#live .lb{gap:2px;padding:6px;flex-wrap:nowrap}#live .lb button{width:44px;height:44px;border-radius:16px}#live .lb button.x{padding:0 12px}#live .lb button.x span{display:none}#live .atmo{bottom:calc(env(safe-area-inset-bottom) + 84px)}#live .row{grid-template-columns:80px 1fr}}
+#live .err{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;font-size:18px;line-height:1.9}`;
   document.head.appendChild(s);
 }
 function build() {
   css();
   el = document.createElement('div'); el.id = 'live';
-  el.innerHTML = '<canvas></canvas><div class="lt"><div><b class="ln"></b><small class="ld"></small></div><div style="text-align:left"><small class="lq"></small></div></div><div class="clk"></div><div class="lb"><button data-k="prev" aria-label="المشهد اللي قبل">→</button><button data-k="snd" aria-label="الصوت">🔊</button><button data-k="next" aria-label="المشهد اللي بعد">←</button><button data-k="clock" aria-label="الساعة">🕐</button><button data-k="full" aria-label="ملء الشاشة">⛶</button><button data-k="x" aria-label="خروج">✕ خروج</button></div>';
+  el.innerHTML = '<canvas></canvas><div class="lt"><div><b class="ln"></b><small class="ld"></small></div><span class="lq"></span></div><div class="clk"></div>'
+    + '<div class="atmo" role="dialog" aria-label="جوّك الخاص"><h4>' + ic('palette') + ' جوّك الخاص <span class="pl">بلس</span></h4>'
+    + '<div class="row"><span>الدفء</span><input type="range" min="-1" max="1" step=".05" data-a="warm" aria-label="الدفء"></div>'
+    + '<div class="row"><span>الإضاءة</span><input type="range" min=".5" max="1.5" step=".05" data-a="bright" aria-label="الإضاءة"></div>'
+    + '<div class="row"><span>سرعة الحركة</span><input type="range" min=".25" max="1.75" step=".05" data-a="speed" aria-label="سرعة الحركة"></div>'
+    + '<div class="row"><span>الدقة</span><div class="qs"></div></div>'
+    + '<div class="row"><span>الساعة</span><div class="qs ck"><button type="button" data-c="1">تظهر</button><button type="button" data-c="0">تختفي</button></div></div>'
+    + '<div class="qs" style="margin-top:10px"><button type="button" data-k="reset">رجّع الافتراضي</button></div></div>'
+    + '<div class="lb"><button data-k="prev" aria-label="المشهد اللي قبل">' + ic('back') + '</button><button data-k="snd" aria-label="الصوت"></button><button data-k="next" aria-label="المشهد اللي بعد">' + ic('next') + '</button><button data-k="atmo" aria-label="جوّك الخاص">' + ic('palette') + '</button><button data-k="full" aria-label="ملء الشاشة">' + ic('expand') + '</button><button data-k="x" class="x" aria-label="خروج">' + ic('close') + '<span>خروج</span></button></div>';
   document.body.appendChild(el);
   try { painter = new Painter(el.querySelector('canvas')); } catch (e) { painter = null; }
+  const qs = el.querySelector('.atmo .qs');
+  for (const q of QUALITY) { const b = document.createElement('button'); b.type = 'button'; b.dataset.q = q.id; b.textContent = q.n + (q.plus ? ' ✦' : ''); qs.appendChild(b); }
+  el.querySelectorAll('.atmo input').forEach((r) => { r.oninput = () => { if (!plusOk('atmo')) { syncAtmo(); return; } cfg[r.dataset.a] = +r.value; applyCfg(); saveCfg(); }; });
   el.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') showUI(); });
-  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.k) { act(b.dataset.k); showUI(); return; } if (e.target.closest('.gate')) return; el.classList.contains('ui') ? hideUI() : showUI(); });
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b && b.dataset.q) { const q = QUALITY.find((x) => x.id === b.dataset.q); if (q.plus && !plusOk('8k')) return; cfg.q = q.id; saveCfg(); if (painter) painter.quality(q); syncAtmo(); showUI(); return; }
+    if (b && b.dataset.c) { cfg.clock = b.dataset.c === '1'; saveCfg(); label(); syncAtmo(); showUI(); return; }
+    if (b && b.dataset.k) { act(b.dataset.k); showUI(); return; }
+    if (e.target.closest('.gate,.atmo')) { showUI(); return; }
+    el.classList.contains('ui') ? hideUI() : showUI();
+  });
   addEventListener('keydown', (e) => {
-    if (!on) return; const k = e.key;
-    if (k === 'ArrowLeft') { act(document.dir === 'rtl' ? 'next' : 'prev'); showUI(); e.preventDefault(); }
-    else if (k === 'ArrowRight') { act(document.dir === 'rtl' ? 'prev' : 'next'); showUI(); e.preventDefault(); }
-    else if (k === 'Escape' || k === 'Backspace' || k === 'GoBack' || k === 'BrowserBack') { if (!document.fullscreenElement) { act('x'); e.preventDefault(); } }
+    if (!on) return; const k = e.key; const inAtmo = e.target && e.target.closest && e.target.closest('.atmo');
+    if ((k === 'ArrowLeft' || k === 'ArrowRight') && !inAtmo && !el.contains(document.activeElement)) { act((k === 'ArrowLeft') === (document.dir === 'rtl') ? 'next' : 'prev'); showUI(); e.preventDefault(); }
+    else if (k === 'Escape' || k === 'Backspace' || k === 'GoBack' || k === 'BrowserBack') { if (el.querySelector('.atmo.on')) { act('atmo'); e.preventDefault(); } else if (!document.fullscreenElement) { act('x'); e.preventDefault(); } }
     else if (k === 'Enter' || k === ' ' || k === 'MediaPlayPause') { if (!el.classList.contains('ui') && !el.querySelector('.gate')) { showUI(); e.preventDefault(); } }
     else showUI();
   });
   document.addEventListener('visibilitychange', () => { if (on && !document.hidden) wake(true); });
 }
-function showUI() { label(); el.classList.add('ui'); clearTimeout(hideT); hideT = setTimeout(hideUI, 4500); const f = el.querySelector('.lb button[data-k="snd"]'); if (f && !el.contains(document.activeElement)) try { f.focus({ preventScroll: true }); } catch (e) { /* */ } }
+const plusOk = (f) => !hooks || !hooks.plus || hooks.plus(f);
+function applyCfg() { if (painter) painter.G = [cfg.warm, cfg.bright, 1]; }
+function syncAtmo() {
+  el.querySelectorAll('.atmo input').forEach((r) => { r.value = cfg[r.dataset.a]; });
+  el.querySelectorAll('.atmo [data-q]').forEach((b) => b.classList.toggle('on', b.dataset.q === cfg.q));
+  el.querySelectorAll('.atmo [data-c]').forEach((b) => b.classList.toggle('on', (b.dataset.c === '1') === !!cfg.clock));
+  el.querySelector('[data-k="atmo"]').classList.toggle('on', el.querySelector('.atmo').classList.contains('on'));
+}
+function showUI() { label(); el.classList.add('ui'); clearTimeout(hideT); hideT = setTimeout(() => { if (!el.querySelector('.atmo.on')) hideUI(); }, 4500); const f = el.querySelector('.lb button[data-k="snd"]'); if (f && !el.contains(document.activeElement)) try { f.focus({ preventScroll: true }); } catch (e) { /* */ } }
 function hideUI() { el.classList.remove('ui'); clearTimeout(hideT); }
 async function wake(v) { try { if (v && 'wakeLock' in navigator && !document.hidden) { if (!lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } else if (!v && lock) { await lock.release(); lock = null; } } catch (e) { lock = null; } }
 function label() {
   const sc = LIVE[cur]; el.querySelector('.ln').textContent = sc.e + ' ' + sc.n; el.querySelector('.ld').textContent = sc.d;
-  el.querySelector('[data-k="snd"]').textContent = hooks && hooks.playing() ? '🔊' : '🔇';
-  el.querySelector('.clk').style.display = clockOn ? '' : 'none';
+  el.querySelector('[data-k="snd"]').innerHTML = ic(hooks && hooks.playing() ? 'volume' : 'mute');
+  el.querySelector('.clk').style.display = cfg.clock ? '' : 'none';
+  if (painter) { const c = painter.c; el.querySelector('.lq').textContent = c.width + '×' + c.height + (c.width >= 7000 ? ' · 8K' : c.width >= 3600 ? ' · 4K' : c.width >= 1900 ? ' · Full HD' : ''); }
 }
 function act(k) {
-  if (k === 'next' || k === 'prev') { cur = (cur + (k === 'next' ? 1 : LIVE.length - 1)) % LIVE.length; try { localStorage.setItem('rawqan_live', LIVE[cur].id); } catch (e) { /* */ } if (hooks && hooks.playing()) hooks.playMix(LIVE[cur].mix); label(); }
-  else if (k === 'snd') { if (!hooks) return; if (hooks.playing()) hooks.pause(); else hooks.playMix(LIVE[cur].mix); setTimeout(label, 300); }
-  else if (k === 'clock') { clockOn = !clockOn; label(); }
+  if (k === 'next' || k === 'prev') { cur = (cur + (k === 'next' ? 1 : LIVE.length - 1)) % LIVE.length; try { localStorage.setItem('rawqan_live', LIVE[cur].id); } catch (e) { /* */ } if (hooks && hooks.playing()) hooks.playMix(LIVE[cur].mix, LIVE[cur]); if (hooks && hooks.scene) hooks.scene(LIVE[cur].id); label(); }
+  else if (k === 'snd') { if (!hooks) return; if (hooks.playing()) hooks.pause(); else hooks.playMix(LIVE[cur].mix, LIVE[cur]); setTimeout(label, 300); }
+  else if (k === 'atmo') { const a = el.querySelector('.atmo'); a.classList.toggle('on'); syncAtmo(); }
+  else if (k === 'reset') { Object.assign(cfg, { warm: 0, bright: 1, speed: 1, q: 'auto', clock: true }); saveCfg(); applyCfg(); if (painter) painter.quality(QUALITY[0]); syncAtmo(); label(); }
   else if (k === 'full') { const d = document; if (d.fullscreenElement) d.exitFullscreen().catch(() => {}); else (el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => {}); }
   else if (k === 'x') close();
 }
@@ -710,30 +887,36 @@ function loop(now) {
   if (now - last < 31) return;
   const dt = last ? now - last : 33; last = now;
   if (!painter) return;
-  painter.draw(LIVE[cur], painter.time()); if (dt < 400) painter.adapt(dt);
-  if (Math.floor(now / 15000) !== Math.floor((now - dt) / 15000)) clock();
+  painter.step(dt, cfg.speed); painter.draw(LIVE[cur]); if (dt < 400) painter.adapt(dt);
+  if (Math.floor(now / 15000) !== Math.floor((now - dt) / 15000)) { clock(); if (el.classList.contains('ui')) label(); }
 }
 function clock() { const n = new Date(); el.querySelector('.clk').textContent = (n.getHours() % 12 || 12) + ':' + String(n.getMinutes()).padStart(2, '0'); }
-/* h = { playMix(mix), pause(), playing() } */
-export function openLive(id, h, gate) {
+/* h = { playMix(mix, scene), pause(), playing(), plus(feature), scene(id), closed() } */
+/* mix: لو جاي من خطة (الذكاء/لحظة)، يشتغل صوتها بدل صوت المشهد الافتراضي */
+export function openLive(id, h, gate, mix) {
   if (!el) build(); hooks = h;
   let i = LIVE.findIndex((s) => s.id === id); if (i < 0) { try { i = LIVE.findIndex((s) => s.id === localStorage.getItem('rawqan_live')); } catch (e) { /* */ } } cur = Math.max(0, i);
-  on = true; el.classList.add('on'); document.body.classList.add('calm'); label(); clock(); wake(true);
+  on = true; el.classList.add('on'); el.querySelector('.atmo').classList.remove('on'); document.body.classList.add('calm'); clock(); wake(true);
   el.querySelectorAll('.gate,.err').forEach((x) => x.remove());
   if (!painter) { const d = document.createElement('div'); d.className = 'err'; d.textContent = 'هذا الجهاز ما يدعم الرسم الحي (WebGL) 😕 جرّب متصفح ثاني أو جهاز ثاني'; el.appendChild(d); }
-  else { try { painter.prog(LIVE[cur]); painter.size(true); } catch (e) { console.error(e); } }
+  else {
+    let q = QUALITY.find((x) => x.id === cfg.q) || QUALITY[0]; if (q.plus && !plusOk('8k-silent')) q = QUALITY[2];
+    applyCfg(); try { painter.prog(LIVE[cur]); painter.quality(q); } catch (e) { console.error(e); }
+  }
+  label(); syncAtmo();
   if (gate) {
-    const g = document.createElement('div'); g.className = 'gate'; g.innerHTML = '<button type="button">▶ ابدأ بالصوت</button>'; el.appendChild(g);
-    const b = g.querySelector('button'); b.onclick = (e) => { e.stopPropagation(); g.remove(); h.playMix(LIVE[cur].mix); setTimeout(label, 400); (el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => {}); };
+    const g = document.createElement('div'); g.className = 'gate'; g.innerHTML = '<button type="button">' + ic('play') + ' ابدأ بالصوت</button>'; el.appendChild(g);
+    const b = g.querySelector('button'); b.onclick = (e) => { e.stopPropagation(); g.remove(); h.playMix(mix || LIVE[cur].mix, LIVE[cur]); setTimeout(label, 400); (el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => {}); };
     setTimeout(() => { try { b.focus(); } catch (e) { /* */ } }, 50);
-  } else { h.playMix(LIVE[cur].mix); showUI(); }
+  } else { h.playMix(mix || LIVE[cur].mix, LIVE[cur]); showUI(); }
   last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
 }
 export function close() {
   if (!on) return; on = false;
-  if (/[?&]live=/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch (e) { /* */ } cancelAnimationFrame(raf); if (el) { el.classList.remove('on', 'ui'); } document.body.classList.remove('calm'); wake(false);
+  if (/[?&]live=/.test(location.search)) try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* */ }
+  cancelAnimationFrame(raf); if (el) { el.classList.remove('on', 'ui'); } document.body.classList.remove('calm'); wake(false);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (hooks && hooks.closed) hooks.closed();
 }
 /* للفحوصات: ارسم لحظة معيّنة */
-export function __frame(id, t) { if (!el) build(); el.classList.add('on'); const sc = LIVE.find((s) => s.id === id); painter.size(true); painter.draw(sc, t); painter.gl.finish(); }
+export function __frame(id, t) { if (!el) build(); el.style.animation = 'none'; el.classList.add('on'); const sc = LIVE.find((s) => s.id === id); painter.quality(QUALITY[0]); painter.draw(sc, t); painter.gl.finish(); }

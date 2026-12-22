@@ -520,6 +520,8 @@
     Sfx.launch(); $("#newsToast").hidden = true;
     clearTimeout(heroTrT); document.querySelectorAll("video.trailer").forEach((v) => v.pause());
     if (a.open === "tab") { window.open(a.url, "_blank", "noopener"); return; }
+    /* «page»: تطبيق منفصل (مثل روقان): ينفتح بصفحته الخاصة مو داخل البوابة، عشان يقدر يثبت نفسه كتطبيق ويبقي الشاشة والصوت */
+    if (a.open === "page") { const L0 = $("#launch"); $("#lImg").src = coverOf(a) || ""; $("#lImg").hidden = !coverOf(a); $("#lTitle").textContent = a.name; $("#lSub").textContent = a.tagline || ""; L0.style.background = `radial-gradient(circle at 50% 40%, ${accOf(a)}, #000 70%)`; L0.classList.remove("out"); L0.hidden = false; setTimeout(() => { location.href = new URL(a.url, location.href).href; }, 900); setTimeout(() => { L0.hidden = true; }, 4000); return; }
     // شاشة التشغيل السينمائية
     const L = $("#launch"); $("#lImg").src = coverOf(a) || ""; $("#lImg").hidden = !coverOf(a); $("#lTitle").textContent = a.name; $("#lSub").textContent = a.tagline || "جاري التشغيل…";
     L.style.background = `radial-gradient(circle at 50% 40%, ${accOf(a)}, #000 70%)`;
