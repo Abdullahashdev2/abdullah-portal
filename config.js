@@ -61,6 +61,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "sleep-12",
+      date: "2026-12-22",
+      title: "❄️ «روقان»: ٤ مشاهد حيّة جديدة",
+      items: [
+        "❄️ كوخ في الثلج: شبابيك دافئة ودخان المدخنة",
+        "🌲 غابة المطر بالضباب، 🕯️ شموع هادية، 🫧 تحت البحر",
+        "🎬 صارت ٩ مشاهد، كل واحد معه صوته",
+      ],
+      app: "sleep",
+    },
+    {
       id: "sleep-11",
       date: "2026-12-22",
       title: "🎬 «روقان»: مشاهد حيّة للشاشة الكبيرة",
@@ -1816,7 +1827,7 @@ window.PORTAL = {
       category: "relax",
       url: "apps/sleep/",
       open: "inside",
-      version: "1.1",
+      version: "1.2",
       cover: "assets/covers/sleep.webp", accent: "#a78bfa", genre: "نوم • روقان", featured: true,
       tagline: "نوم عميق… بأصوات حقيقية",
     },

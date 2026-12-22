@@ -312,6 +312,273 @@ vec3 scene(vec2 p,float t){
   return c;
 }`;
 
+/* ❄️ كوخ في الثلج */
+const SNOW = `
+float flakes(vec2 p,float t,float sc,float sp,float sz){
+  vec2 g=p*sc; g.y+=t*sp; g.x+=sin(g.y*.35+t*.4)*.6;
+  vec2 id=floor(g),f=fract(g)-.5; vec2 r=h22(id);
+  if(r.x<.45)return 0.;
+  vec2 c=(r-.5)*.6+vec2(.18*sin(t*1.1+r.y*20.),0.);
+  return smoothstep(sz*(.55+.45*r.y),0.,length(f-c));
+}
+float pine(vec2 q,float H,float W,out float sn){
+  sn=0.; if(q.y<0.||q.y>H)return 0.;
+  float t=q.y/H,u=fract(t*4.5);
+  float w=W*(1.-t)*(.58+.42*(1.-u))+W*.03;
+  float m=smoothstep(.002,-.002,abs(q.x)-w);
+  float e=w-abs(q.x);
+  sn=m*(smoothstep(.016*H,.0,e)*.7+smoothstep(.6,.95,1.-u)*.0+step(u,.18)*.55)*(.6+.4*h21(floor(q*300.)));
+  return m;
+}
+vec3 forestRow(vec2 p,float base,float cw,float H,float W,float seed,vec3 tc,vec3 sc,vec3 col){
+  float id0=floor(p.x/cw);
+  for(int i=-1;i<=1;i++){
+    float id=id0+float(i); float r=h11(id*1.31+seed);
+    if(r<.25)continue;
+    float x=(id+.5+(r-.5)*.6)*cw; float hh=H*(.65+.6*h11(id*7.1+seed));
+    float sn; float m=pine(p-vec2(x,base+.01*sin(id)),hh,W*(.8+.4*r),sn);
+    col=mix(col,mix(tc,sc,clamp(sn,0.,1.)),m);
+  }
+  return col;
+}
+vec3 scene(vec2 p,float t){
+  float F=flick(t);
+  vec3 c=mix(vec3(.05,.08,.17),vec3(.01,.015,.05),smoothstep(-.2,.5,p.y));
+  vec2 md=p-vec2(-.55,.33); float ml=length(md);
+  c+=vec3(.35,.4,.55)*.12/(1.+ml*ml*40.)+vec3(.9,.92,1.)*smoothstep(.034,.03,ml);
+  vec2 sg=p*95.,si=floor(sg);float sr=h21(si);
+  if(sr>.986&&ml>.06)c+=vec3(.8)*smoothstep(.35,0.,length(fract(sg)-.5))*(sr-.986)*60.*(.7+.3*sin(t+sr*50.));
+  /* تلال بعيدة */
+  float hy=-.02+.06*fbm3(vec2(p.x*1.4,2.))+.03*sin(p.x*2.+1.);
+  if(p.y<hy)c=mix(vec3(.18,.22,.34),vec3(.1,.13,.22),smoothstep(hy,hy-.15,p.y));
+  c=forestRow(p,hy-.05,.07,.16,.035,3.,vec3(.06,.09,.15),vec3(.3,.36,.5),c);
+  c=mix(c,vec3(.12,.15,.25),.35*smoothstep(hy+.05,hy-.1,p.y));
+  float gy=-.2+.025*sin(p.x*3.1)+.015*fbm3(vec2(p.x*4.,7.));
+  c=forestRow(p,gy-.02,.12,.3,.06,9.,vec3(.02,.04,.07),vec3(.45,.52,.68),c);
+  /* الأرض والثلج */
+  vec2 cab=vec2(.2,gy-.015);
+  vec2 wl1=vec2(cab.x-.075,cab.y+.075),wl2=vec2(cab.x+.075,cab.y+.075);
+  if(p.y<gy){
+    float sh=.75+.25*fbm(p*vec2(6.,18.));
+    c=vec3(.42,.48,.64)*sh*mix(1.,.7,smoothstep(gy,gy-.3,p.y));
+    float l=exp(-pow((p.x-wl1.x)*5.,2.)-pow((p.y-gy+.06)*12.,2.))+exp(-pow((p.x-wl2.x)*5.,2.)-pow((p.y-gy+.06)*12.,2.));
+    c+=vec3(1.,.55,.22)*l*.45*F;
+    c+=vec3(.9,.95,1.)*step(.996,h21(floor(p*vec2(260.,500.))))*.4;
+  }
+  /* الكوخ */
+  vec2 q=p-cab;
+  float body=step(abs(q.x),.15)*step(0.,q.y)*step(q.y,.14);
+  float roofY=.14+(.19-abs(q.x))*.62;
+  float roof=step(abs(q.x),.19)*step(.13,q.y)*step(q.y,roofY);
+  float snowR=step(abs(q.x),.195)*step(roofY-.02,q.y)*step(q.y,roofY+.012-.01*fbm3(vec2(q.x*40.,1.)));
+  float chim=step(abs(q.x-.1),.018)*step(.14,q.y)*step(q.y,.27);
+  if(body>0.){
+    float logs=.6+.4*smoothstep(.3,.5,abs(fract(q.y*55.)-.5)*2.);
+    c=vec3(.13,.07,.04)*logs*(.6+.4*fbm(q*vec2(8.,60.)));
+    c+=vec3(1.,.5,.2)*.06*F;
+  }
+  if(roof>0.)c=vec3(.06,.04,.03);
+  if(chim>0.)c=vec3(.1,.06,.05)*(.7+.3*step(.5,fract(q.y*60.)));
+  c=mix(c,vec3(.75,.8,.95),snowR+step(abs(q.x-.1),.022)*step(.27,q.y)*step(q.y,.282));
+  /* الشبابيك المنوّرة */
+  for(int k=0;k<2;k++){
+    vec2 wc=k==0?wl1:wl2; vec2 wq=p-wc;
+    float wm=step(abs(wq.x),.032)*step(abs(wq.y),.03);
+    float mull=step(abs(wq.x),.003)+step(abs(wq.y),.003);
+    vec3 inside=vec3(1.,.62,.28)*(1.1+.25*sin(t*3.+float(k)))*F*(.85+.15*vn(wq*80.+t));
+    c=mix(c,mix(inside,vec3(.08,.05,.03),clamp(mull,0.,1.)),wm);
+    c+=vec3(1.,.55,.2)*.05*F/(1.+dot(wq,wq)*900.);
+    c=mix(c,vec3(.8,.85,.98),step(abs(wq.x),.036)*step(abs(wq.y+.033),.005));
+  }
+  float door=step(abs(q.x),.022)*step(0.,q.y)*step(q.y,.075);
+  c=mix(c,vec3(.07,.04,.02),door);
+  /* دخان المدخنة */
+  vec2 sq=p-vec2(cab.x+.1,cab.y+.285);
+  if(sq.y>0.){
+    float drift=sq.x-sq.y*.5-.04*sin(sq.y*6.-t*.5);
+    float wdt=.02+sq.y*.25;
+    float n=fbm(vec2(sq.x*9.,sq.y*6.-t*.35));
+    float sm=smoothstep(wdt,0.,abs(drift))*smoothstep(.0,.03,sq.y)*smoothstep(.45,.05,sq.y)*smoothstep(.3,.7,n);
+    c=mix(c,vec3(.35,.38,.48),sm*.55);
+  }
+  /* ثلج يتساقط */
+  c+=vec3(.85,.9,1.)*(flakes(p,t,9.,.7,.1)*.9+flakes(p+3.,t,16.,.45,.12)*.55+flakes(p+7.,t,30.,.28,.13)*.3);
+  return c;
+}`;
+
+/* 🌲 غابة المطر */
+const FOREST = `
+vec3 scene(vec2 p,float t){
+  vec3 fog=mix(vec3(.08,.16,.13),vec3(.26,.38,.32),smoothstep(-.45,.5,p.y));
+  fog+=vec3(.12,.15,.12)*exp(-pow(p.x*1.6,2.)-pow((p.y-.25)*2.2,2.));
+  vec3 c=fog;
+  float ray=pow(vn(vec2((p.x+p.y*.6)*6.,t*.03)),3.)*smoothstep(-.4,.5,p.y);
+  for(int i=0;i<5;i++){
+    float fi=float(i),k=(fi+1.)/5.;
+    vec3 lc=mix(fog,vec3(.012,.028,.024),pow(k,1.3));
+    float gl=-.2-fi*.05+.025*fbm3(vec2(p.x*2.+fi*3.,fi));
+    float cw=.1+fi*.06;
+    float id0=floor(p.x/cw);
+    for(int j=-1;j<=1;j++){
+      float id=id0+float(j),r=h11(id*1.7+fi*13.);
+      if(r<.3)continue;
+      float x=(id+.5+(r-.5)*.5)*cw;
+      float tw=(.005+fi*.008)*(.7+.6*h11(id*3.3+fi));
+      float up=max(p.y-gl,0.);
+      tw*=1.+.9*exp(-up*30.)-.12*up;
+      float d=abs(p.x-x);
+      float m=smoothstep(tw,tw-.0015-fi*.0012,d)*step(gl-.02,p.y);
+      float shade=.8+.35*smoothstep(-tw,tw,p.x-x)*k+.15*(fbm3(vec2((p.x-x)/tw*1.5,p.y*25.))-.5)*k;
+      c=mix(c,lc*shade,m);
+    }
+    float bush=gl+.03+.035*fbm3(vec2(p.x*(5.+fi*2.)+fi*7.,fi*2.))+.012*sin(p.x*(17.+fi*5.)+fi);
+    c=mix(c,lc*(.85+.15*fbm3(p*vec2(30.,30.)+fi)),smoothstep(.003,-.003,p.y-bush));
+    if(i==1)c+=vec3(.55,.7,.5)*ray*.24;
+    if(i==3)c+=vec3(.5,.62,.5)*ray*.08;
+  }
+  float lf=fbm(p*vec2(9.,11.)+vec2(.0,.01*sin(t*.3)));
+  float lf2=fbm(p*vec2(7.,9.)+vec2(3.,.008*sin(t*.35)))+fbm3(p*vec2(22.,26.)+5.)*.35;
+  float cm=smoothstep(.6,.64,lf2*.85+(p.y-.33+.04*sin(p.x*3.))*3.2);
+  c=mix(c,vec3(.015,.04,.03)*(.8+.5*lf),cm);
+  /* بركة ودوائر المطر */
+  float py=-.42+.008*sin(p.x*3.);
+  if(p.y<py){
+    vec2 rq=vec2(p.x,(p.y-py)*4.);
+    vec2 g=rq*7.,id=floor(g),f=fract(g)-.5;
+    float rip=0.;
+    for(int j=0;j<2;j++){
+      vec2 r=h22(id+float(j)*5.3);
+      float ph=fract(t*(.45+.3*r.x)+r.y);
+      float d=length((f-(r-.5)*.5)*vec2(1.,1.6));
+      rip+=smoothstep(.035,.0,abs(d-ph*.45))*(1.-ph)*step(.35,r.x);
+    }
+    vec2 rp=vec2(p.x+.003*sin(p.y*200.+t*2.),2.*py-p.y);
+    vec3 refl=mix(vec3(.09,.15,.14),vec3(.27,.36,.33),smoothstep(-.45,.5,rp.y))*.45;
+    c=mix(c*.4,refl,.75)+vec3(.35,.45,.4)*rip*.3;
+  }
+  /* خيوط المطر */
+  float rn=0.;
+  for(int L=0;L<3;L++){
+    float fl=float(L),sc=55.+fl*45.;
+    vec2 q=vec2(p.x+p.y*.08,p.y);
+    float col=floor(q.x*sc),r=h11(col+fl*31.);
+    float lx=fract(q.x*sc)-.5;
+    float y=q.y*(1.3+fl*.6)+t*(1.6+r*.8+fl*.4)+r*10.;
+    float seg=fract(y),sid=floor(y);
+    float on=step(.55,h11(sid*1.7+col*.37+fl));
+    rn+=smoothstep(.08,.0,abs(lx-(r-.5)*.6))*smoothstep(.0,.08,seg)*smoothstep(.32,.1,seg)*on*(.5-fl*.13);
+  }
+  c+=vec3(.6,.7,.66)*rn*.3;
+  return c;
+}`;
+
+/* 🕯️ شموع */
+const CANDLE = `
+vec3 candle(vec2 p,vec2 b,float h,float w,float t,float s,inout vec3 c,float F){
+  vec2 q=p-b;
+  float top=h+.006*sin(q.x/w*3.+s);
+  float body=smoothstep(w,w-.003,abs(q.x))*step(0.,q.y)*smoothstep(top+.002,top-.002,q.y);
+  float sss=exp(-(top-q.y)*14.);
+  vec3 wax=vec3(.93,.83,.68)*(.25+.15*smoothstep(-w,w,-q.x))+vec3(1.,.55,.2)*sss*.9*F;
+  c=mix(c,wax,body);
+  float drip=smoothstep(.004,.0,abs(q.x-w*.6))*step(top-.05-.02*h11(s),q.y)*step(q.y,top)*body;
+  c+=vec3(.08,.06,.04)*drip;
+  vec2 fq=q-vec2(0.,top+.012);
+  c=mix(c,vec3(.03,.02,.01),smoothstep(.0025,.0,abs(fq.x))*step(-.012,fq.y)*step(fq.y,.004));
+  float sway=.006*sin(t*1.7+s)+.004*sin(t*4.3+s*2.)+.003*(vn(vec2(t*3.,s))-.5);
+  vec2 f=fq-vec2(sway*clamp(fq.y/.05,0.,1.),.0);
+  float fy=f.y/.055;
+  float fw=.014*sqrt(max(0.,fy+.15))*(1.-smoothstep(.3,1.,fy))*(1.+.06*sin(t*9.+s));
+  float d=abs(f.x)/max(fw,.0005);
+  float fm=smoothstep(1.,.6,d)*step(-.12,fy)*step(fy,1.);
+  vec3 fc=mix(vec3(1.,.5,.12),vec3(1.,.9,.65),smoothstep(.9,.2,d)*smoothstep(.95,.3,fy));
+  fc=mix(fc,vec3(.25,.35,.9),smoothstep(.15,-.08,fy)*smoothstep(.2,.6,d)*.6);
+  c=mix(c,fc*1.6,fm);
+  float gl=length((p-b-vec2(0.,top+.035))*vec2(1.,.8));
+  return vec3(1.,.55,.2)*F*.012/(.004+gl*gl);
+}
+vec3 scene(vec2 p,float t){
+  float F=flick(t*1.3);
+  vec3 c=vec3(.025,.015,.012);
+  for(int L=0;L<2;L++){
+    vec2 g=p*(5.+float(L)*4.)+vec2(float(L)*7.,0.); vec2 id=floor(g),f=fract(g)-.5; vec2 r=h22(id);
+    if(r.x>.6&&p.y>-.15){float d=length(f-(r-.5)*.4);c+=vec3(1.,.6,.3)*smoothstep(.3,.24,d)*.05*(.6+.4*sin(t*.5+r.y*30.))/(1.+float(L));}
+  }
+  float ty=-.22;
+  vec3 glow=vec3(0.);
+  vec3 cc=c;
+  glow+=candle(p,vec2(-.24,ty),.2,.045,t,1.,cc,F);
+  glow+=candle(p,vec2(.02,ty),.3,.05,t,4.,cc,F);
+  glow+=candle(p,vec2(.25,ty),.13,.04,t,7.,cc,F);
+  c=cc+glow*.6;
+  if(p.y<ty){
+    float wood=fbm(vec2(p.x*3.,p.y*40.));
+    vec3 tb=vec3(.12,.06,.03)*(.6+.5*wood);
+    tb*=.2+glow.r*1.2;
+    vec2 rp=vec2(p.x,2.*ty-p.y);
+    vec3 rc=vec3(0.);vec3 dummy=vec3(0.);
+    float refl=smoothstep(ty-.15,ty,p.y);
+    c=tb+glow*.25*refl+vec3(1.,.6,.25)*.25*refl*F*exp(-pow((p.x-.02)*4.,2.))*smoothstep(ty-.08,ty,p.y);
+  }
+  return c;
+}`;
+
+/* 🫧 تحت البحر */
+const DEEP = `
+vec3 scene(vec2 p,float t){
+  vec3 c=mix(vec3(.0,.05,.1),vec3(.02,.28,.42),smoothstep(-.5,.55,p.y));
+  float rays=0.;
+  for(int i=0;i<2;i++){float fi=float(i);rays+=pow(vn(vec2((p.x-p.y*.25)*(6.+fi*5.)+fi*3.,t*.08+fi)),3.);}
+  c+=vec3(.25,.55,.6)*rays*smoothstep(-.4,.5,p.y)*.35;
+  float sy=-.3+.04*sin(p.x*2.3)+.03*fbm3(vec2(p.x*3.,1.));
+  /* عشب البحر: أشرطة تتمايل */
+  for(int L=0;L<2;L++){
+    float fl=float(L),cw=.11-fl*.03;
+    float id0=floor(p.x/cw);
+    for(int j=-1;j<=1;j++){
+      float id=id0+float(j),r=h11(id*2.1+fl*9.);
+      if(r<.35)continue;
+      float x0=(id+.5+(r-.5)*.5)*cw;
+      float hh=.22+.35*h11(id*5.7+fl)*(1.-fl*.3);
+      float y=p.y-sy+.01; if(y<0.||y>hh)continue;
+      float u=y/hh;
+      float xc=x0+.035*u*u*sin(t*.55+id*1.3+u*3.)+.012*u*sin(t*1.1+id+u*7.);
+      float w=(.016-fl*.004)*(1.-u*.55)*(1.+.25*sin(u*40.+id));
+      float m=smoothstep(w,w-.002,abs(p.x-xc));
+      vec3 kc=mix(vec3(.03,.16,.12),vec3(.08,.3,.2),u)*(1.-fl*.45)*(.75+.25*smoothstep(-w,w,p.x-xc));
+      c=mix(c,kc,m*(.75+fl*.2));
+    }
+  }
+  /* صخور */
+  float rk=-.33+.05*exp(-pow((p.x+.45)*7.,2.))+.08*exp(-pow((p.x-.52)*5.,2.))+.02*fbm3(vec2(p.x*9.,3.));
+  if(p.y<rk&&p.y>sy-.08)c=mix(c,vec3(.02,.07,.09)*(.7+.4*fbm(p*14.)),.9);
+  if(p.y<sy){
+    vec2 q=p*vec2(5.,9.);
+    float v=vn(q+vec2(t*.25,t*.1))+vn(q*1.6-vec2(t*.18,-t*.12));
+    float ca=pow(1.-abs(v-1.),7.);
+    c=vec3(.08,.2,.24)*(.7+.3*fbm(p*20.))+vec3(.3,.6,.6)*ca*.5*smoothstep(sy-.3,sy,p.y);
+    c*=mix(.5,1.,smoothstep(-.6,sy,p.y));
+  }
+  /* ذرات تسبح */
+  vec2 g=p*22.+vec2(t*.05,t*.03); vec2 id=floor(g),f=fract(g)-.5; vec2 r=h22(id);
+  if(r.x>.82)c+=vec3(.5,.75,.8)*smoothstep(.12,0.,length(f-(r-.5)*.6))*.3;
+  /* فقاعات تطلع */
+  for(int L=0;L<2;L++){
+    float fl=float(L),sc=7.+fl*6.;
+    vec2 bq=vec2(p.x*sc,p.y*sc-t*(.8+fl*.4)*sc*.12);
+    vec2 bid=floor(bq),bf=fract(bq)-.5; vec2 br=h22(bid+fl*11.);
+    if(br.x>.86){
+      vec2 cc=vec2((br.y-.5)*.5+.12*sin(t*2.+br.x*40.+bq.y),0.);
+      float rad=.08+.1*br.y;
+      float d=length(bf-cc);
+      float ring=smoothstep(rad,rad*.75,d)*(1.-smoothstep(rad*.8,rad*.2,d)*.7);
+      float hl=smoothstep(rad*.4,0.,length(bf-cc-vec2(-.3,.3)*rad));
+      c+=vec3(.6,.85,.95)*(ring*.35+hl*.5)*(1.-fl*.3);
+    }
+  }
+  return c;
+}`;
+
 const TAIL = `
 void main(){
   vec2 uv=gl_FragCoord.xy/R;
@@ -326,6 +593,10 @@ export const LIVE = [
   { id: 'aurora', n: 'الشفق فوق البحيرة', e: '🌌', d: 'أنوار الشمال تتمايل فوق الجبال والماء', src: AURORA, mix: { r_strings: 50, wind: 18 } },
   { id: 'moon', n: 'بحر القمر', e: '🌊', d: 'أمواج هادية وطريق القمر على الماء', src: MOON, mix: { waves: 65, r_harp: 28 } },
   { id: 'camp', n: 'نار المخيم بالصحراء', e: '🏜️', d: 'نار صغيرة تحت درب التبّانة بين الطعوس', src: CAMP, mix: { fire: 45, desert: 40, r_maqam: 25 } },
+  { id: 'snow', n: 'كوخ في الثلج', e: '❄️', d: 'ثلج يتساقط وشبابيك دافئة ودخان المدخنة', src: SNOW, mix: { blizzard: 30, fire: 35 } },
+  { id: 'forest', n: 'غابة المطر', e: '🌲', d: 'مطر بين الأشجار والضباب، ودوائر على البركة', src: FOREST, mix: { rain: 60, leaves: 22 } },
+  { id: 'candle', n: 'شموع هادية', e: '🕯️', d: 'ثلاث شموع تتراقص بالظلام', src: CANDLE, mix: { r_piano: 50, brown: 18 } },
+  { id: 'deep', n: 'تحت البحر', e: '🫧', d: 'أشعة وفقاعات وأعشاب تتمايل', src: DEEP, mix: { under: 60, r_bells: 22 } },
 ];
 
 const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
