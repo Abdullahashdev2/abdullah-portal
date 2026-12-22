@@ -44,7 +44,7 @@
    <div class="rowwrap"><div class="tiles"></div></div>
    <div class="hint"><span><b>◀ ▶</b> تنقّل</span><span><b>OK</b> افتح</span><span><b>رجوع</b> اقفل اللعبة</span><span><b>▲</b> الأزرار</span></div>`;
   document.body.appendChild(el);
-  el.querySelector('h1').textContent = (C.brand && C.brand.name) || C.title || 'بوابة عبدالله';
+  el.querySelector('h1').textContent = (C.brand && C.brand.name) || C.title || 'مدار';
   const tilesEl = el.querySelector('.tiles'), tbs = [...el.querySelectorAll('.tb')];
   let apps = [], tiles = [];
   const isImg = (i) => /\.(png|jpe?g|svg|webp|gif)$/i.test(i || '') || /^https?:/.test(i || '');

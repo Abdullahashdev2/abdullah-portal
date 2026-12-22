@@ -1,4 +1,4 @@
-/* 🎮 بوابة عبدالله — محرّك الواجهة
+/* 🎮 مدار (بوابة الألعاب والتطبيقات) — محرّك الواجهة
    شاشة تشغيل، بطل سينمائي للعبة المختارة، رف ألعاب، تحديثات، صفحة لكل لعبة، تشغيل بانتقال،
    أصوات واجهة، ويد تحكم/كيبورد. ويحافظ على نفس الواجهات اللي يستخدمها auth.js و cast.js و tvhome.js */
 (function () {
@@ -168,11 +168,19 @@
     function thump(t0, vol = 0.32) { tone(92, t0, 1.1, { vol, f2: 38, att: 0.018, wet: 0.25 }); tone(184, t0, 0.25, { type: "triangle", vol: vol * 0.22, f2: 70, att: 0.014, wet: 0.2 }); }
     const play = (fn) => { if (!ok()) return; init(); if (!ctx) return; if (ctx.state === "suspended") ctx.resume(); fn(ctx.currentTime + 0.02); };
     const D = [146.8, 220, 293.7, 370, 440, 554.4, 587.3, 659.3, 740, 880, 1108.7, 1174.7, 1480]; // نوتات D ماجور
+    /* 🌙 مزاج هادي: تطبيقات الروقان (mood: "calm") ما يناسبها أصوات ألعاب. نغمات جيبية بطيئة وصدى واسع بس */
+    let moodFn = () => false;
+    const calm = {
+      move: (t) => tone(587.3, t, 0.6, { vol: 0.016, att: 0.03, wet: 0.65 }),
+      select: (t) => { tone(440, t, 1.5, { vol: 0.035, att: 0.06, wet: 0.7 }); tone(659.3, t + 0.13, 1.7, { vol: 0.026, att: 0.08, wet: 0.75 }); },
+      back: (t) => { tone(659.3, t, 1.1, { vol: 0.026, att: 0.05, wet: 0.65 }); tone(440, t + 0.12, 1.3, { vol: 0.024, att: 0.06, wet: 0.65 }); },
+    };
     return {
       init, ready: () => Object.keys(BUF), /* 🧪 للفحص */
-      move: () => play((t) => tone(1174.7, t, 0.07, { type: "triangle", vol: 0.04, wet: 0.15 })),
-      select: () => play((t) => { if (smp("ui_ok", t, { vol: 0.55, wet: 0.15 })) return; tone(740, t, 0.35, { type: "triangle", vol: 0.09 }); tone(1108.7, t + 0.06, 0.5, { vol: 0.07 }); }),
-      back: () => play((t) => { if (smp("ui_back", t, { vol: 0.5, wet: 0.15 })) return; tone(880, t, 0.22, { vol: 0.07 }); tone(587.3, t + 0.07, 0.35, { vol: 0.07 }); }),
+      setMood(fn) { moodFn = fn; },
+      move: () => play((t) => { if (moodFn()) return calm.move(t); tone(1174.7, t, 0.07, { type: "triangle", vol: 0.04, wet: 0.15 }); }),
+      select: () => play((t) => { if (moodFn()) return calm.select(t); if (smp("ui_ok", t, { vol: 0.55, wet: 0.15 })) return; tone(740, t, 0.35, { type: "triangle", vol: 0.09 }); tone(1108.7, t + 0.06, 0.5, { vol: 0.07 }); }),
+      back: () => play((t) => { if (moodFn()) return calm.back(t); if (smp("ui_back", t, { vol: 0.5, wet: 0.15 })) return; tone(880, t, 0.22, { vol: 0.07 }); tone(587.3, t + 0.07, 0.35, { vol: 0.07 }); }),
       /* 🎬 مقدمة البوابة (٣٫٥ ث): نفَس يكبر ← ضربة مع ظهور الشعار ← كورد دافي ← لمعات فوق */
       /* 🎬 المقدمة: نفَس يكبر ٠٫٩ث ← ضربة سينمائية ثقيلة (مع وميض الشعار) + جملة أوركسترا + لمعة أجراس */
       boot: () => play((t) => {
@@ -189,6 +197,12 @@
         setTimeout(() => real(), 820); /* لو الفك تأخر: نشغّل اللي جاهز بوقته */
       }),
       badge: () => play((t) => { if (smp("ui_badge", t, { vol: 0.5, wet: 0.3 })) return; [D[6], D[8], D[9], D[11]].forEach((f, i) => tone(f, t + i * 0.07, 0.7, { type: "triangle", vol: 0.08, wet: 0.5 })); }),
+      /* 🌙 دخول تطبيق روقان: نفَس هوا بطيء + كورد دافي يكبر + جرسين بعيدين (بدون ضربة ولا وووش ألعاب) */
+      calmLaunch: () => play((t) => {
+        whoosh(t, 2.6, 0.05, 140, 900);
+        [D[0], D[1], D[3], D[4]].forEach((f, i) => tone(f, t + 0.2 + i * 0.08, 3.6, { vol: 0.03 - i * 0.004, att: 1.1, cut: 650, det: i % 2 ? 5 : -5, wet: 0.7 }));
+        tone(D[9], t + 1.1, 2.4, { vol: 0.014, att: 0.04, wet: 0.85 }); tone(D[10], t + 1.32, 2.6, { vol: 0.011, att: 0.04, wet: 0.9 });
+      }),
       /* 🚀 تشغيل لعبة: وووش ناعم يصعد ← ضربة لما يطلع الاسم ← نغمتين */
       launch: () => play((t) => {
         if (BUF.launch_sting) { whoosh(t, 0.6, 0.12, 220, 3200); smp("whoosh", t + 0.32, { vol: 0.6, wet: 0.3 }); smp("boot_hit", t + 0.5, { vol: 0.5, wet: 0.1, cut: 2400, rate: 1.15 }); smp("launch_sting", t + 0.5, { vol: 0.6, wet: 0.3 }); return; }
@@ -201,6 +215,8 @@
   })();
 
   window.PortalSfx = Sfx; // للاختبار
+  /* المزاج الهادي: لما تكون بصفحة روقان، أو روقان هو المختار بالواجهة */
+  Sfx.setMood(() => { try { return detailApp ? detailApp.mood === "calm" : $("#detail").hidden && !!(RAIL[sel] && RAIL[sel].mood === "calm"); } catch (e) { return false; } });
 
   // ---------- 🖼️ مساعدين ----------
   const isImg = (i) => /\.(png|jpe?g|svg|webp|gif)$/i.test(i || "") || /^https?:/.test(i || "");
@@ -254,13 +270,14 @@
     $("#heroGenre").textContent = a.genre || catName(a).replace(/^\S+\s/, "");
     const b = $("#heroBadge"); b.hidden = !(appUpdated(a) || a.isNew); b.textContent = appUpdated(a) ? "تحديث جديد" : "جديد";
     $("#heroTitle").textContent = a.name;
+    $("#playBtn span").textContent = a.cta || "العب الآن";
     $("#heroTag").textContent = a.tagline || "";
     $("#heroDesc").textContent = a.description || "";
     const meta = $("#heroMeta"); meta.innerHTML = "";
     const chip = (k, v) => { const s = document.createElement("span"); s.className = "chip-i"; s.innerHTML = "<span></span><b></b>"; s.firstChild.textContent = k; s.lastChild.textContent = v; meta.appendChild(s); };
     if (a.version) chip("الإصدار", AR(a.version));
     const saved = store.get("save:" + a.id, null); if (saved && saved.summary) chip("🏆", saved.summary);
-    const last = recent.find((x) => x.id === a.id); if (last) chip("آخر لعب", ago(last.t));
+    const last = recent.find((x) => x.id === a.id); if (last) chip(a.lastLabel || "آخر لعب", ago(last.t));
     const n = NEWS.filter((x) => x.app === a.id).length; if (n) chip("التحديثات", AR(n));
     const nn = GX("countFor", a.id); if (nn) chip("📝", AR(nn) + " ملاحظة مفتوحة");
     $("#favBtn").classList.toggle("on", favs.has(a.id));
@@ -459,7 +476,7 @@
   let detailApp = null;
   let isOwner = false; /* 🔐 يتحدد من auth.js بعد ما السيرفر يتأكد */
   function openDetail(a, tab) {
-    detailApp = a; const d = $("#detail");
+    detailApp = a; const d = $("#detail"); d.classList.toggle("calm", a.mood === "calm");
     root.style.setProperty("--acc", accOf(a));
     $("#dImg").src = coverOf(a) || ""; $("#dImg").hidden = !coverOf(a);
     $(".detail-banner").style.background = `linear-gradient(135deg, ${accOf(a)}, #111426)`;
@@ -477,10 +494,15 @@
     const p = document.createElement("p"); p.className = "hero-desc"; p.textContent = a.description || ""; over.appendChild(p);
     const g = document.createElement("div"); g.className = "over-grid"; over.appendChild(g);
     const stat = (k, v) => { const s = document.createElement("div"); s.className = "stat"; s.innerHTML = "<small></small><b></b>"; s.firstChild.textContent = k; s.lastChild.textContent = v; g.appendChild(s); };
-    stat("الإصدار", a.version ? AR(a.version) : "—"); stat("النوع", a.genre || catName(a) || "—");
-    const saved = store.get("save:" + a.id, null); stat("تقدّمك", saved && saved.summary ? saved.summary : "ما بدأت للحين");
-    const last = recent.find((x) => x.id === a.id); stat("آخر لعب", last ? ago(last.t) : "—");
-    const logs = NEWS.filter((n) => n.app === a.id); stat("عدد التحديثات", AR(logs.length));
+    const last = recent.find((x) => x.id === a.id), logs = NEWS.filter((n) => n.app === a.id);
+    $("#dPlay span").textContent = a.cta || "العب الآن";
+    if (a.stats) { a.stats.forEach(([k, v]) => stat(k, v)); stat(a.lastLabel || "آخر لعب", last ? ago(last.t) : "—"); }
+    else {
+      stat("الإصدار", a.version ? AR(a.version) : "—"); stat("النوع", a.genre || catName(a) || "—");
+      const saved = store.get("save:" + a.id, null); stat("تقدّمك", saved && saved.summary ? saved.summary : "ما بدأت للحين");
+      stat("آخر لعب", last ? ago(last.t) : "—");
+      stat("عدد التحديثات", AR(logs.length));
+    }
     // سجل التحديثات (ملاحظاتك)
     const log = $("#dLog"); log.innerHTML = logs.length ? "" : '<p class="muted">ما فيه تحديثات مسجّلة للحين.</p>';
     logs.forEach((n) => {
@@ -517,10 +539,19 @@
     if (ids.some((i) => !seenNews.has(i))) { markSeen(ids); renderNewsState(); }
     if (!quiet && APPS.includes(a)) GX("event", "launch", a);
     if (!quiet && APPS.includes(a)) { recent = [{ id: a.id, t: Date.now() }, ...recent.filter((x) => x.id !== a.id)].slice(0, 8); store.set("recent", recent); }
-    Sfx.launch(); $("#newsToast").hidden = true;
+    if (a.mood !== "calm") Sfx.launch(); $("#newsToast").hidden = true;
     clearTimeout(heroTrT); document.querySelectorAll("video.trailer").forEach((v) => v.pause());
     if (a.open === "tab") { window.open(a.url, "_blank", "noopener"); return; }
     /* «page»: تطبيق منفصل (مثل روقان): ينفتح بصفحته الخاصة مو داخل البوابة، عشان يقدر يثبت نفسه كتطبيق ويبقي الشاشة والصوت */
+    if (a.open === "page" && a.mood === "calm") {
+      /* 🌙 دخول روقان: ستارة هادية بلون روقان نفسه، والشعار يتنفّس، وبعدها ينفتح التطبيق (يكمّل من نفس اللون) */
+      const L0 = $("#launch"); L0.classList.add("calm"); $("#lImg").src = coverOf(a) || ""; $("#lImg").hidden = !coverOf(a); $("#lTitle").textContent = a.name; $("#lSub").textContent = a.launchLine || a.tagline || "";
+      $("#newsToast").hidden = true; document.body.classList.add("launching");
+      L0.style.background = "#05061a"; L0.classList.remove("out"); L0.hidden = false; Sfx.calmLaunch();
+      setTimeout(() => L0.classList.add("dim"), 1250);
+      setTimeout(() => { location.href = new URL(a.url, location.href).href; }, 1900);
+      setTimeout(() => { L0.hidden = true; L0.classList.remove("calm", "dim"); document.body.classList.remove("launching"); }, 5000); return;
+    }
     if (a.open === "page") { const L0 = $("#launch"); $("#lImg").src = coverOf(a) || ""; $("#lImg").hidden = !coverOf(a); $("#lTitle").textContent = a.name; $("#lSub").textContent = a.tagline || ""; L0.style.background = `radial-gradient(circle at 50% 40%, ${accOf(a)}, #000 70%)`; L0.classList.remove("out"); L0.hidden = false; setTimeout(() => { location.href = new URL(a.url, location.href).href; }, 900); setTimeout(() => { L0.hidden = true; }, 4000); return; }
     // شاشة التشغيل السينمائية
     const L = $("#launch"); $("#lImg").src = coverOf(a) || ""; $("#lImg").hidden = !coverOf(a); $("#lTitle").textContent = a.name; $("#lSub").textContent = a.tagline || "جاري التشغيل…";

@@ -6,6 +6,7 @@ import { SOUNDS, GROUPS, EVENTFUL, renderMix, cacheGet, cachePut, mixKey, clean,
 import { LIVE, openLive, isLiveOn, ambient } from './live.js';
 import { understand, recommend, listen, shieldPlan, cloud, MOMENTS } from './brain.js';
 import { ic, LOGO } from './icons.js';
+import { snd } from './ui-sound.js';
 
 const $ = (s) => document.querySelector(s);
 const AR = (n) => Number(n).toLocaleString('ar-EG');
@@ -51,13 +52,15 @@ const byHour = (h) => (h >= 5 && h < 11 ? 'coffee' : h < 16 ? 'forest' : h < 20 
 /* ---------- الحالة (تنحفظ بالجوال) ---------- */
 const KEY = 'rawqan_v1';
 const st = (() => {
-  const d = { mix: { r_piano: 60, window: 35 }, scene: 'بيانو ومطر', title: '', titleKey: '', timer: 60, ease: true, void: true, auto: true, vib: true, light: false, vol: 100, favs: [], log: [], usage: {}, tab: 'all', grp: 'music', amb: true, ambScene: '', cloud: true };
+  const d = { mix: { r_piano: 60, window: 35 }, scene: 'بيانو ومطر', title: '', titleKey: '', timer: 60, ease: true, void: true, auto: true, vib: true, light: false, vol: 100, favs: [], log: [], usage: {}, tab: 'all', grp: 'music', amb: true, ambScene: '', cloud: true, uis: true };
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) Object.assign(d, s); else { const o = JSON.parse(localStorage.getItem('sb_sleep') || 'null'); if (o) { d.timer = o.timer ?? d.timer; d.light = !!o.light; } } } catch (e) { /* */ }
   d.mix = clean(d.mix); if (!Object.keys(d.mix).length) d.mix = { r_piano: 60, window: 35 };
   if (!d.usage || typeof d.usage !== 'object') d.usage = {};
   return d;
 })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* */ } };
+snd.set(st.uis !== false);
+addEventListener('pointerdown', () => snd.unlock(), { once: true, passive: true });
 const vib = (p) => { if (st.vib && navigator.vibrate) try { navigator.vibrate(p); } catch (e) { /* */ } };
 
 /* ---------- رسائل (فوق ومعها ✕) ---------- */
@@ -157,7 +160,7 @@ function pause(msg) {
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
   status(msg || '⏸ موقوف'); updUI(); wake(false);
 }
-function toggle() { if (playing) pause(); else if (wantPlay) { wantPlay = false; status('⏸ لغيت التشغيل'); updUI(); } else play(); }
+function toggle() { if (playing) snd.pause(); else if (!wantPlay) snd.play(); if (playing) pause(); else if (wantPlay) { wantPlay = false; status('⏸ لغيت التشغيل'); updUI(); } else play(); }
 function tick() {
   if (!playing || !audio) return;
   if (endAt && Date.now() >= endAt) { pause('🌙 انتهى المؤقت. تصبح على خير'); closeNight(); return; }
@@ -233,7 +236,7 @@ function renderLog() {
 let view = '';
 function renderTabs() {
   const nav = $('#tabs');
-  for (const [v, icon, label] of VIEWS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.setAttribute('aria-label', label); b.innerHTML = ic(icon) + '<span>' + label + '</span>'; b.onclick = () => { vib(6); go(v); }; nav.appendChild(b); }
+  VIEWS.forEach(([v, icon, label], i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.setAttribute('aria-label', label); b.innerHTML = ic(icon) + '<span>' + label + '</span>'; b.onclick = () => { vib(6); if (v !== view) snd.tab(i); go(v); }; nav.appendChild(b); });
 }
 function go(v) { if (!VIEWS.some((x) => x[0] === v)) v = 'now'; if (location.hash.slice(1) !== v) location.hash = v; else show(v); }
 function show(v) {
@@ -270,6 +273,7 @@ function renderMoments() {
 function moment(m, el) {
   vib(10);
   if (m.id === 'noise') { openShield(); return; }
+  snd.chime();
   const p = { ...m.plan, src: 'moment' };
   showPlan(p); applyPlan(p);
   if (m.id === 'tv' || m.id === 'coffee') zoomLive(null, p.live, p.mix, el);
@@ -327,7 +331,7 @@ function applyPlan(p, autoplay = true) {
 }
 async function ask(text) {
   text = String(text || '').trim(); if (!text) { $('#askIn').focus(); return; }
-  const me = ++asking; vib(8); showPlan('think'); $('#askIn').blur();
+  const me = ++asking; vib(8); showPlan('think'); snd.think(); $('#askIn').blur();
   const t0 = performance.now(), hour = new Date().getHours();
   const local = understand(text, { hour });
   let plan = null, signed = false;
@@ -341,7 +345,7 @@ async function ask(text) {
   const dt = performance.now() - t0; if (dt < 700) await wait(700 - dt);
   if (me !== asking) return;
   if (!plan) { showPlan({ none: true, cloudHint: !signed }); return; }
-  showPlan(plan); applyPlan(plan);
+  showPlan(plan); snd.chime(); applyPlan(plan);
   if (plan.breath && /متوتر|قلق|توتر|ضايق|خايف/.test(text)) toast('😮‍💨 تبي تتنفّس معي دقيقتين؟ من «نوم» ← تنفّس');
 }
 $('#ask').addEventListener('submit', (e) => { e.preventDefault(); ask($('#askIn').value); });
@@ -372,7 +376,7 @@ function renderLives() {
     b.onclick = () => zoomLive(b, sc.id, null); box.appendChild(b);
   });
 }
-function chips(box, items, isOn, on) { box.innerHTML = ''; items.forEach(([v, l]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; if (isOn(v)) b.className = 'on'; b.onclick = () => { vib(5); on(v); }; box.appendChild(b); }); }
+function chips(box, items, isOn, on) { box.innerHTML = ''; items.forEach(([v, l]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; if (isOn(v)) b.className = 'on'; b.onclick = () => { vib(5); snd.tick(); on(v); }; box.appendChild(b); }); }
 function renderTimers() { chips($('#timers'), TIMERS, (v) => st.timer === v, (v) => { st.timer = v; save(); endAt = playing && v > 0 ? Date.now() + v * 60000 : 0; renderTimers(); tick(); updLeft(); if (st.light && v) toast('🛡️ للنوم الخفيف الأفضل «بدون» مؤقت: الصوت الثابت طول الليل يحميك من الأصوات المفاجئة'); }); }
 function renderSceneTabs() { chips($('#sceneTabs'), TABS, (v) => st.tab === v, (v) => { st.tab = v; save(); renderSceneTabs(); renderScenes(); }); }
 function renderScenes() {
@@ -414,7 +418,7 @@ function renderTiles() {
     t.innerHTML = '<span class="e"></span><b></b>' + (kind === 'r' ? '<span class="net" title="عزف حقيقي">🎻</span>' : '') + (st.light && EVENTFUL.has(id) ? '<span class="w">⚠️</span>' : '');
     t.querySelector('.e').textContent = e; t.querySelector('b').textContent = rest.join(' ');
     if (v) { const r = document.createElement('input'); r.type = 'range'; r.min = 5; r.max = 100; r.step = 5; r.value = v; r.setAttribute('aria-label', 'مستوى ' + l); r.onclick = (ev) => ev.stopPropagation(); r.oninput = () => { st.mix[id] = +r.value; updUI(); }; r.onchange = () => changed(); t.appendChild(r); }
-    const tg = () => { vib(6); if (st.mix[id]) delete st.mix[id]; else { if (Object.keys(st.mix).length >= 6) { toast('أقصى شي ٦ أصوات مع بعض، عشان يبقى هادي'); return; } st.mix[id] = kind === 's' ? 45 : 55; } st.scene = ''; changed(); renderTiles(); };
+    const tg = () => { vib(6); snd.tap(); if (st.mix[id]) delete st.mix[id]; else { if (Object.keys(st.mix).length >= 6) { toast('أقصى شي ٦ أصوات مع بعض، عشان يبقى هادي'); return; } st.mix[id] = kind === 's' ? 45 : 55; } st.scene = ''; changed(); renderTiles(); };
     t.onclick = tg; t.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tg(); } };
     box.appendChild(t);
   }
@@ -427,8 +431,8 @@ $('#openP').innerHTML = ic('play') + 'شغّل'; $('#openP').onclick = () => { i
 /* ---------- 🎛️ المشغّل ---------- */
 function openPlayer() { renderLvls(); renderTimers(); $('#player').classList.add('on'); $('#playerBg').classList.add('on'); $('#mini').classList.add('hide'); }
 function closePlayer() { $('#player').classList.remove('on'); $('#playerBg').classList.remove('on'); $('#mini').classList.remove('hide'); }
-$('#playerX').innerHTML = ic('close'); $('#playerX').onclick = closePlayer; $('#playerBg').onclick = closePlayer;
-$('#miniT').onclick = openPlayer; $('#miniArt').onclick = openPlayer; $('#miniPP').onclick = () => { vib(8); toggle(); };
+$('#playerX').innerHTML = ic('close'); $('#playerX').onclick = () => { snd.close(); closePlayer(); }; $('#playerBg').onclick = () => { snd.close(); closePlayer(); };
+$('#miniT').onclick = () => { snd.open(); openPlayer(); }; $('#miniArt').onclick = () => { snd.open(); openPlayer(); }; $('#miniPP').onclick = () => { vib(8); toggle(); };
 $('#orb').onclick = () => { vib(10); toggle(); };
 function renderLvls() {
   const box = $('#lvls'); box.innerHTML = '';
@@ -450,7 +454,7 @@ pBtn('#pEdit', 'sounds', 'عدّل', () => { closePlayer(); go('sounds'); });
 /* ---------- ورقة عامة (حفظ / بلس) ---------- */
 function sheet(html) { $('#sheetC').innerHTML = html; $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on'); }
 function closeSheet() { $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on'); }
-$('#sheetBg').onclick = closeSheet;
+$('#sheetBg').onclick = () => { snd.close(); closeSheet(); };
 function saveSheet() {
   sheet('<div class="shTop"><h3>💾 احفظ جوّك</h3><button class="ib" type="button" data-x aria-label="إغلاق">' + ic('close') + '</button></div><div class="layers">' + Object.entries(st.mix).map(([k, v]) => '<span>' + esc(NAME[k]) + ' ' + AR(v) + '٪</span>').join('') + '</div><div class="saveRow"><input id="saveName" maxlength="24" placeholder="سمّه (مثلاً: نوم الخميس)" enterkeyhint="done"><button class="btn pri" type="button" id="saveOk">احفظ</button></div>');
   $('#sheetC [data-x]').onclick = closeSheet;
@@ -465,7 +469,7 @@ function saveSheet() {
 const FEATS = [['hd', 'المشاهد الحيّة بدقة 8K Ultra', 'f'], ['palette', 'جوّك الخاص: الدفء والإضاءة وسرعة الحركة', 'f'], ['sparkle', 'ذكاء سحابي يفهم أي طلب بكلامك', 'f'], ['vr', 'المناظر بنظارات الواقع الافتراضي (VR)', 's'], ['sun', 'مشاهد حصرية جديدة كل شهر', 's']];
 function upsell() {
   if (isLiveOn()) { toast('✦ هذي من مزايا «روقان بلس». تقدر تفعّلها بكود من البوابة: حسابي ← 🔑', 6000); return; }
-  sheet('<div class="shTop"><h3>✦ روقان بلس</h3><button class="ib" type="button" data-x aria-label="إغلاق">' + ic('close') + '</button></div><p class="note" style="margin:0">هذي الميزة من «روقان بلس». الاشتراك ينفتح قريباً، وعندك كود؟ فعّله من البوابة: حسابي ← 🔑 عندك كود؟</p><ul class="feats">' + FEATS.map(([i, t, s]) => '<li>' + ic(i) + '<span>' + t + '</span>' + (s === 's' ? '<em class="soon">قريباً</em>' : '') + '</li>').join('') + '</ul><div class="acts"><a class="btn gold" href="/">افتح البوابة</a></div>');
+  sheet('<div class="shTop"><h3>✦ روقان بلس</h3><button class="ib" type="button" data-x aria-label="إغلاق">' + ic('close') + '</button></div><p class="note" style="margin:0">هذي الميزة من «روقان بلس». الاشتراك ينفتح قريباً، وعندك كود؟ فعّله من البوابة: حسابي ← 🔑 عندك كود؟</p><ul class="feats">' + FEATS.map(([i, t, s]) => '<li>' + ic(i) + '<span>' + t + '</span>' + (s === 's' ? '<em class="soon">قريباً</em>' : '') + '</li>').join('') + '</ul><div class="acts"><a class="btn gold" href="/">افتح مدار</a></div>');
   $('#sheetC [data-x]').onclick = closeSheet;
 }
 
@@ -491,6 +495,7 @@ const OPTS = [
   ['auto', 'timer', 'شاشة النوم لحالها', 'بعد ٣٠ ثانية من التشغيل بدون لمس'],
   ['vib', 'heart', 'اهتزاز خفيف', 'باللمس وبالتنفّس: تعرف المرحلة وعيونك مسكّرة'],
   ['amb', 'scenes', 'خلفية حيّة', 'المشهد يتحرك ورا التطبيق بهدوء (طفّها لو تبي توفّر بطارية)'],
+  ['uis', 'bell', 'أصوات الواجهة', 'نغمات ناعمة وهادية وأنت تتنقّل وتختار (ما تطلع بشاشة النوم)'],
   ['cloud', 'sparkle', 'الذكاء السحابي', 'لما تكون مسجّل: طلبك المكتوب يروح للذكاء السحابي عشان يفهم أي صياغة. لو طفيته، يفهم على جوالك بس'],
 ];
 function renderOpts() {
@@ -500,7 +505,7 @@ function renderOpts() {
     o.innerHTML = '<span class="ib">' + ic(i) + '</span><div class="tx"><b></b><small></small></div><button class="sw" type="button"></button>';
     o.querySelector('b').textContent = t; o.querySelector('small').textContent = d;
     const sw = o.querySelector('.sw'); sw.setAttribute('aria-label', t); sw.classList.toggle('on', !!st[k]); sw.setAttribute('aria-pressed', String(!!st[k]));
-    sw.onclick = () => { vib(6); st[k] = !st[k]; save(); flipped(k); renderOpts(); };
+    sw.onclick = () => { vib(6); snd.tick(); st[k] = !st[k]; save(); flipped(k); renderOpts(); };
     box.appendChild(o);
   }
   const v = document.createElement('div'); v.className = 'opt glass';
@@ -519,7 +524,7 @@ function flipped(k) {
     if (st.light) { st.void = true; st.timer = 0; endAt = 0; if (Object.keys(st.mix).some((x) => EVENTFUL.has(x))) { st.mix = { mask: 60, m_drone: 30 }; st.title = '🛡️ نوم خفيف محمي'; st.titleKey = mixKey(st.mix); changed(true); } toast('🛡️ صار: صوت ثابت طول الليل، بدون مؤقت، وظلام تام'); }
     save(); renderTimers(); renderTiles(); renderLight(); updUI();
   }
-  if (k === 'ease') tick(); if (k === 'auto') armAuto(); if (k === 'amb') ambSync();
+  if (k === 'ease') tick(); if (k === 'auto') armAuto(); if (k === 'amb') ambSync(); if (k === 'uis') { snd.set(st.uis); if (st.uis) snd.chime(); }
 }
 let instEv = null;
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -593,7 +598,7 @@ function shUI(h, p, btns) {
 }
 function shManual() { shUI('وش اللي يزعجك؟', 'اختر وأنا أجهّز الصوت اللي يغطيه', MANUAL.map(([t, q]) => [t, '', () => { const p = understand(q, { hour: new Date().getHours() }); closeShield(); showPlan({ ...p, src: 'local' }); applyPlan(p); go('now'); }])); }
 function openShield() {
-  shOn = true; shSpec = null; shP = 0; $('#shield').classList.add('on'); document.body.classList.add('calm'); ambSync(); closePlayer();
+  snd.open(); shOn = true; shSpec = null; shP = 0; $('#shield').classList.add('on'); document.body.classList.add('calm'); ambSync(); closePlayer();
   $('#shX').innerHTML = ic('close');
   shUI('🛡️ حولك إزعاج؟', 'بسمع الإزعاج حولك ٨ ثواني، وأحلل نوعه (كلام، سيارات، شخير، طنين…) وأختار الصوت اللي يغطيه بالضبط. حط الجوال مكان ما تنام. ما يتسجّل شي ولا يطلع من جوالك.',
     [['ابدأ الاستماع', 'pri', shListen, 'mic'], ['أختار بنفسي', '', shManual]]);
@@ -602,12 +607,12 @@ function openShield() {
 async function shListen() {
   if (shBusy) return; shBusy = true;
   const was = playing; if (playing) pause('⏸ وقّفت الصوت عشان أسمع الإزعاج');
-  shUI('أسمع…', 'خلّك هادي ثواني، وخلّ الإزعاج يوصل للمايك', []);
+  shUI('أسمع…', 'خلّك هادي ثواني، وخلّ الإزعاج يوصل للمايك', []); snd.scan();
   try {
     await wait(was ? 1000 : 150);
     const r = await listen({ ms: 8000, onFrame: (f) => { shSpec = f.spectrum; shP = f.p; } });
     shSpec = null; shP = 0; if (!shOn) return;
-    const p = shieldPlan(r);
+    const p = shieldPlan(r); snd.done();
     shUI(p.title, p.why[0] + '. ' + p.why[p.why.length - 1], [['شغّل الحاجب', 'pri', () => { closeShield(); showPlan(p); applyPlan(p); go('now'); }, 'shield'], ['أعد', '', shListen]]);
   } catch (e) {
     shSpec = null; shP = 0;
@@ -615,7 +620,7 @@ async function shListen() {
   } finally { shBusy = false; }
 }
 function closeShield() { shOn = false; cancelAnimationFrame(shRaf); $('#shield').classList.remove('on'); if (!nightOn && !brOn) document.body.classList.remove('calm'); ambSync(); }
-$('#shX').onclick = closeShield;
+$('#shX').onclick = () => { snd.close(); closeShield(); };
 
 /* ---------- 🎬 المشاهد الحيّة ---------- */
 const liveHooks = {
@@ -626,7 +631,7 @@ const liveHooks = {
 };
 /* تكبير سلس: الصورة تطلع من البطاقة وتكبر لين تملأ الشاشة، وبعدها يبدأ المشهد الحي */
 function zoomLive(card, id, mix, fromEl) {
-  if (nightOn) closeNight(); closePlayer();
+  if (nightOn) closeNight(); closePlayer(); snd.open();
   const go2 = () => { history.replaceState(null, '', '?live=' + id + location.hash); openLive(id, liveHooks, false, mix || undefined); ambSync(); };
   const src = card && card.querySelector('img');
   const r = (src || fromEl || document.body).getBoundingClientRect();
@@ -659,7 +664,7 @@ function updUI() {
   $('#orb').innerHTML = busy ? '<span class="think" style="justify-content:center"><i></i><i></i><i></i></span>' : ic(icon); $('#orb').setAttribute('aria-label', playing ? 'إيقاف' : 'تشغيل');
   $('#miniPP').innerHTML = busy ? '<span class="think"><i></i><i></i><i></i></span>' : ic(icon); $('#miniPP').setAttribute('aria-label', playing ? 'إيقاف' : 'تشغيل');
   $('#nPP').innerHTML = ic(icon) + (playing ? 'إيقاف' : 'تشغيل');
-  document.body.classList.toggle('playing', playing);
+  document.body.classList.toggle('playing', playing); snd.duck(playing);
   const n = mixName(); $('#pName').textContent = n; $('#miniName').textContent = n;
   const sc = SCENES.find((s) => mixKey(s.mix) === mixKey(st.mix)); const amS = LIVE.find((s) => s.id === st.ambScene);
   $('#miniArt').style.setProperty('--g', sc ? sc.g : 'linear-gradient(135deg,#4c1d95,#0e7490)');
@@ -676,8 +681,17 @@ if (!st.ambScene) st.ambScene = byHour(new Date().getHours());
 renderTabs(); greet(); renderSugs(); renderMoments(); renderRecs(); renderFeat(); renderLives(); renderSceneTabs(); renderScenes(); renderGroups(); renderTiles();
 renderTimers(); renderBreaths(); renderLog(); renderLight(); renderPlus(); renderOpts(); updUI(); setMedia();
 amb.set(st.ambScene); ambSync();
-show(location.hash.slice(1) || 'now');
-$('#mini').classList.remove('hide');
+/* ✦ شاشة الدخول: الشعار يتنفّس ويطلع الاسم، وبعدها تنكشف الواجهة بهدوء */
+{
+  const sp = $('#splash'), direct = new URLSearchParams(location.search).get('live') != null;
+  const reveal = () => { show(location.hash.slice(1) || 'now'); $('#mini').classList.remove('hide'); };
+  if (!sp || REDUCED || direct) { if (sp) sp.remove(); reveal(); }
+  else {
+    sp.querySelector('.sl').innerHTML = LOGO;
+    let gone = false; const end = () => { if (gone) return; gone = true; sp.classList.add('out'); reveal(); setTimeout(() => sp.remove(), 900); };
+    setTimeout(end, 1500); sp.addEventListener('pointerdown', end);
+  }
+}
 setInterval(greet, 60000);
 /* رابط مباشر للتلفزيون: ?live=fire يفتح المشهد على طول، وضغطة وحدة تشغّل الصوت (المتصفح يمنع الصوت بدون ضغطة) */
 { const q = new URLSearchParams(location.search).get('live'); if (q != null) { openLive(q, liveHooks, true); ambSync(); } }

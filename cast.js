@@ -50,7 +50,7 @@
   /* ---------- what the phone should show for the current screen ---------- */
   function currentLayout() {
     const w = gameWin();
-    if (!w) return { title: 'برامج وتطبيقات عبدالله', menuOnly: true, buttons: [] };
+    if (!w) return { title: 'مدار: ألعاب وتطبيقات', menuOnly: true, buttons: [] };
     let native = null; try { native = w.__castLayout || null; } catch (e) {}
     if (native) return { ...native, native: true, title: native.title || (curApp && curApp.name) };
     const cfg = (curApp && curApp.cast) || DEFAULT;

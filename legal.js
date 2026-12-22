@@ -1,7 +1,7 @@
 /* 📜 يعبّي بيانات النشاط من config.js (PORTAL.legal) + الشريط فوق + الفهرس + التذييل
    أي حقل فاضي يطلع «يُضاف قريباً» — عشان الصفحات تشتغل قبل ما تكتمل البيانات */
 (function () {
-  const P = window.PORTAL || {}, L = P.legal || {}, brand = (P.brand && P.brand.name) || "بوابة عبدالله";
+  const P = window.PORTAL || {}, L = P.legal || {}, brand = (P.brand && P.brand.name) || "مدار";
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const AR = (s) => String(s).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
   const soon = '<span class="ph">(يُضاف قريباً)</span>';

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0b16">
-<title>يد التحكم — برامج وتطبيقات عبدالله</title>
+<title>يد التحكم — مدار</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#2a1e4b,#07070f 70%);color:#fff;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -186,7 +186,7 @@ function render() {
   const menuOnly = !!layout.menuOnly, M = menu || menuOnly;
   $('#title').textContent = layout.title || '';
   $('#menuB').hidden = menuOnly || DIRECT; $('#menuB').classList.toggle('on', menu); $('#menuB').textContent = menu ? '🎮 رجوع للعب' : '🧭 قوائم';
-  $('#pauseB').hidden = !layout.pause || M; $('#homeB').hidden = DIRECT || !layout.title || menuOnly && !layout.native && layout.title === 'برامج وتطبيقات عبدالله';
+  $('#pauseB').hidden = !layout.pause || M; $('#homeB').hidden = DIRECT || !layout.title || menuOnly && !layout.native && layout.title === 'مدار: ألعاب وتطبيقات';
   $('#look').style.pointerEvents = layout.look && !M ? 'auto' : 'none';
   $('#hint').textContent = M ? '← العصا تتنقّل بين الأزرار على الشاشة' : layout.look ? '← العصا هنا • اسحب بالنص للكاميرا' : '← العصا هنا';
   const K = PREF.size, row = $('#row'); row.innerHTML = '';
