@@ -61,6 +61,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "sleep-13",
+      date: "2026-12-22",
+      title: "📴 إصلاح: الصوت ما عاد يوقف بعد ٨ دقايق",
+      items: [
+        "🔧 والشاشة طافية كان الصوت يوقف لحاله عند نهاية الملف (٨ دقايق للموسيقى)، الحين يكمّل طول الليل",
+        "🔁 وبدون أي قطع وقت التكرار",
+        "🚗 نفس الإصلاح بوضع النوم في «رحّال»",
+      ],
+      app: "sleep",
+    },
+    {
       id: "sleep-12",
       date: "2026-12-22",
       title: "❄️ «روقان»: ٤ مشاهد حيّة جديدة",
@@ -1827,7 +1838,7 @@ window.PORTAL = {
       category: "relax",
       url: "apps/sleep/",
       open: "inside",
-      version: "1.2",
+      version: "1.3",
       cover: "assets/covers/sleep.webp", accent: "#a78bfa", genre: "نوم • روقان", featured: true,
       tagline: "نوم عميق… بأصوات حقيقية",
     },
@@ -1871,7 +1882,7 @@ window.PORTAL = {
       name: "رحّال",
       description: "قيادة 3D، وطيران في عالم السماء، ووضع روقان ونوم 🚗✈️🌙",
       icon: "✈️",
-      version: "3.5",
+      version: "3.6",
       color: "#fde68a",
       category: "games",
       url: "apps/saeq-albatal/",

@@ -4,7 +4,9 @@
    - قفزة بالمكان (أكثر من ٠٫٢ ثانية عن الوقت الحقيقي) = جزء انقطع/انقفز
    - هبوط المستوى تحت ٥٠٪ = سكتة
    - الطريقة القديمة (نرجع للبداية قبل النهاية): لازم الفحص يمسك فيها قطع، عشان نتأكد إنه يشوف المشكلة.
-   - SeamlessAudio (الجديدة): لازم صفر قطع. */
+   - SeamlessAudio (الجديدة): لازم صفر قطع.
+   - «الشاشة طافية»: بعد ما يبدأ الصوت، الجوال ما يسمح يبدأ أي مشغّل جديد (يأجّله لين تفتح الشاشة).
+     هذا اللي كان يوقف الصوت بعد ٨ دقايق (نهاية ملف الموسيقى). نحاكيه: play() بعد البداية ما يرجع أبد. لازم صفر قطع بعد. */
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:8080';
 (async () => {
@@ -29,6 +31,8 @@ const BASE = process.env.BASE || 'http://localhost:8080';
     } else { player = new window.SeamlessAudio(url, LOOP, REPS); els = player.el; }
     const an = els.map((a) => { const src = ctx.createMediaElementSource(a); const x = ctx.createAnalyser(); x.fftSize = 2048; src.connect(x); x.connect(ctx.destination); return x; });
     player.volume = 1; await player.play();
+    const realPlay = HTMLMediaElement.prototype.play;
+    if (mode === 'off') HTMLMediaElement.prototype.play = function () { return new Promise(() => {}); };
     const data = new Float32Array(2048), fq = new Float32Array(1024), lv = [], pos = [];
     await new Promise((r) => setTimeout(r, 1500));
     const t0 = performance.now();
@@ -37,18 +41,20 @@ const BASE = process.env.BASE || 'http://localhost:8080';
       lv.push(Math.sqrt(pw));
       if (best >= 0) { an[best].getFloatFrequencyData(fq); let k = 0; for (let j = 1; j < fq.length; j++) if (fq[j] > fq[k]) k = j; const f = k * ctx.sampleRate / 2048; pos.push([performance.now(), (f - F0) / (F1 - F0) * LOOP]); } if (performance.now() - t0 > 20000) { clearInterval(iv); res(); }
     }, 10); });
-    player.pause();
+    player.pause(); HTMLMediaElement.prototype.play = realPlay;
     const med = [...lv].sort((a, b) => a - b)[lv.length >> 1];
     let drops = 0, prevLow = false; for (const l of lv) { const low = l < med * .5; if (low && !prevLow) drops++; prevLow = low; }
     /* المكان بالحلقة لازم يمشي مع الوقت (باقي القسمة على طول الحلقة) */
     let skips = 0; for (let i = 5; i < pos.length; i++) { const dt = (pos[i][0] - pos[i - 5][0]) / 1000; let d = pos[i][1] - pos[i - 5][1] - dt; d = ((d % LOOP) + LOOP * 1.5) % LOOP - LOOP / 2; if (Math.abs(d) > .2) { skips++; i += 20; } }
     return { skips, samples: lv.length, median: +med.toFixed(4), min: +Math.min(...lv).toFixed(4), drops, stats: player.stats };
   }, mode);
-  const old = await run('old'); const neu = await run('new');
-  console.log('old', JSON.stringify(old)); console.log('new', JSON.stringify(neu));
+  const old = await run('old'); const neu = await run('new'); const off = await run('off');
+  console.log('old', JSON.stringify(old)); console.log('new', JSON.stringify(neu)); console.log('off', JSON.stringify(off));
   const ok1 = old.skips + old.drops > 0, ok2 = neu.skips === 0 && neu.drops === 0 && neu.stats.handovers >= 4 && neu.stats.endedFallback === 0;
+  const ok3 = off.skips === 0 && off.drops === 0 && off.stats.handovers >= 4;
   console.log(ok1 ? '✅ الفحص يمسك القطع بالطريقة القديمة (' + (old.skips + old.drops) + ' قطع بـ٢٠ ثانية)' : '❌ الفحص ما مسك القطع القديم: ما نقدر نثق فيه');
   console.log(ok2 ? '✅ بدون أي قطع: ' + neu.stats.handovers + ' تبادل بـ٢٠ ثانية، وأقل مستوى ' + Math.round(100 * neu.min / neu.median) + '٪ من العادي' : '❌ فيه قطع بالمشغّل الجديد');
+  console.log(ok3 ? '✅ والشاشة طافية (ما يقدر يبدأ مشغّل جديد): بدون قطع، ' + off.stats.handovers + ' تبادل' : '❌ والشاشة طافية الصوت ينقطع (هذا قطع الـ٨ دقايق)');
   console.log(errs.length ? '❌ أخطاء: ' + errs.join(' | ') : '✅ بدون أخطاء بالصفحة');
-  await b.close(); process.exit(ok1 && ok2 && !errs.length ? 0 : 1);
+  await b.close(); process.exit(ok1 && ok2 && ok3 && !errs.length ? 0 : 1);
 })();
