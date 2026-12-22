@@ -1,5 +1,18 @@
 // أيقونات أزرار اللعب — مرسومة خطوط (SVG) بدل الإيموجي، لون كل زر من currentColor
 const P = {
+  /* 17.0: أيقونات الواجهة الأمامية */
+  play: '<path d="M22 14v36l30-18z" fill="currentColor" stroke-width="3"/>',
+  dojo: '<circle cx="32" cy="32" r="20"/><circle cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="3" fill="currentColor"/><path d="M46 18l8-8M50 10h4v4"/>',
+  book: '<path d="M32 18c-6-4-14-5-22-4v34c8-1 16 0 22 4 6-4 14-5 22-4V14c-8-1-16 0-22 4z"/><path d="M32 18v34"/><path d="M17 24c3 0 6 .6 9 1.6M17 32c3 0 6 .6 9 1.6M38 25.6c3-1 6-1.6 9-1.6" opacity=".55"/>',
+  person: '<circle cx="32" cy="20" r="9"/><path d="M14 54c2-11 9-17 18-17s16 6 18 17"/><path d="M24 19h16" opacity=".55"/>',
+  tv: '<rect x="8" y="14" width="48" height="31" rx="5"/><path d="M22 54h20M32 45v9"/><path d="M26 25l10 5-10 5z" fill="currentColor" stroke-width="2"/>',
+  install: '<path d="M32 10v28M20 27l12 12 12-12"/><path d="M12 42v6a6 6 0 0 0 6 6h28a6 6 0 0 0 6-6v-6"/>',
+  keys: '<rect x="6" y="18" width="52" height="30" rx="5"/><path d="M15 27h3M24 27h3M33 27h3M42 27h3M20 37h24" />',
+  gem: '<path d="M20 12h24l10 14-22 26L10 26z"/><path d="M10 26h44M24 12l-4 14 12 26 12-26-4-14" opacity=".6"/>',
+  coin: '<circle cx="32" cy="32" r="20"/><circle cx="32" cy="32" r="13" opacity=".55"/><path d="M32 24v16M27 28h10" opacity=".85"/>',
+  star: '<path d="M32 9l6.8 14.2 15.6 2-11.4 10.8 2.9 15.4L32 44l-13.9 7.4 2.9-15.4L9.6 25.2l15.6-2z"/>',
+  globe: '<circle cx="32" cy="32" r="21"/><ellipse cx="32" cy="32" rx="9" ry="21"/><path d="M11 32h42M15 21h34M15 43h34" opacity=".6"/>',
+  pad: '<path d="M18 22h28c7 0 11 6 12 14l2 10c1 6-6 9-10 4l-5-6H19l-5 6c-4 5-11 2-10-4l2-10c1-8 5-14 12-14z"/><path d="M20 30v8M16 34h8"/><circle cx="43" cy="31" r="1.8" fill="currentColor"/><circle cx="48" cy="36" r="1.8" fill="currentColor"/>',
   jump: '<path d="M32 50V18"/><path d="M20 28l12-12 12 12"/><path d="M18 56h28" opacity=".5"/><path d="M14 40l-4 4M50 40l4 4" opacity=".6"/>',
   sword: '<path d="M44 12l8 0 0 8-22 22-8-8z"/><path d="M18 38l8 8"/><path d="M22 42l-8 8"/><path d="M12 48l4 4"/><path d="M40 16l6 6" opacity=".6"/>',
   fist: '<path d="M20 30v-6a4 4 0 0 1 8 0v4"/><path d="M28 26v-4a4 4 0 0 1 8 0v6"/><path d="M36 26a4 4 0 0 1 8 0v4"/><path d="M44 30a4 4 0 0 1 6 2v8c0 8-6 14-14 14h-4c-7 0-12-5-12-12v-12"/><path d="M20 38h8a4 4 0 0 0 0-8h-8"/><path d="M8 26l5 2M8 36h5M9 46l5-2" opacity=".55"/>',
@@ -40,4 +53,6 @@ const P = {
   dash: '<path d="M8 32h20M14 24h14M14 40h14" opacity=".55"/><path d="M34 18l16 14-16 14"/>',
   none: '<circle cx="32" cy="32" r="3" fill="currentColor" opacity=".4"/>',
 };
+/* شعار «عالم العوالم»: بوابة ذهبية وعوالم تدور حولها */
+export const NW_LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="nwg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#f97316"/></linearGradient><linearGradient id="nwc" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><ellipse cx="32" cy="34" rx="28" ry="9.5" fill="none" stroke="url(#nwc)" stroke-width="2.4" transform="rotate(-18 32 34)" opacity=".9"/><circle cx="32" cy="32" r="15" fill="none" stroke="url(#nwg)" stroke-width="5"/><circle cx="32" cy="32" r="8.5" fill="url(#nwc)" opacity=".85"/><circle cx="55" cy="24" r="3.6" fill="#a78bfa"/><circle cx="9.5" cy="43" r="2.6" fill="#22d3ee"/><path d="M32 3.5l1.6 4 4 1.6-4 1.6L32 14.7l-1.6-4-4-1.6 4-1.6z" fill="#fff3c4"/></svg>';
 export function icon(name) { return '<svg class="ic" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || P.none) + '</svg>'; }
