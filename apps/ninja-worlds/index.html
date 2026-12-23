@@ -227,6 +227,85 @@ body.tvmode #touch{display:none!important}
 @media (min-width:1300px) and (min-height:700px){#title .tPanel{zoom:1.45}#title{padding-right:5vw}}
 @media (min-width:2200px) and (min-height:1200px){#title .tPanel{zoom:2}}
 @media (prefers-reduced-motion:reduce){#title .tPanel>*,.tLogo,#title h1 span:last-child,#startBtn::after{animation:none}}
+/* ⏸ ١٧.١: قائمة الاستراحة: الأفعال الأساسية بجنب، والباقي بتبويبات ومربعات بأيقوناتنا */
+#pause{background:radial-gradient(120% 90% at 100% 0%,rgba(76,29,149,.35),transparent 55%),rgba(3,4,14,.72);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+#pause.on .card.pz{animation:pzIn .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pzIn{from{opacity:0;transform:translateY(18px) scale(.98);filter:blur(6px)}}
+#pause .card.pz{width:min(980px,100%);display:grid;grid-template-columns:minmax(230px,300px) 1fr;gap:18px;padding:18px;overflow:hidden;border-radius:26px;background:linear-gradient(160deg,rgba(30,27,75,.72),rgba(10,12,30,.86));border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 80px rgba(0,0,0,.55);text-align:start}
+.pzSide{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pzHead{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+.pzI{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(160deg,#fde68a,#f59e0b);color:#1a1200;flex:none}.pzI svg{width:22px;height:22px}
+.pzHead small{display:block;font-size:12px;color:#a5f3fc;font-weight:800;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pause .pzHead h2{margin:0;font-size:24px;line-height:1.2}
+.pzStats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}.pzStats:empty{display:none}
+.pzStats>span{display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 8px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);font-size:12.5px;font-weight:800;color:#e2e8f0}
+.pzStats .pi{width:15px;height:15px}.pzStats .g{color:#67e8f9}.pzStats .c{color:#fcd34d}.pzStats .s{color:#fde68a}
+#pause button[hidden]{display:none!important}
+#pause .pzSide button{display:flex;align-items:center;gap:10px;margin:0;padding:12px 14px;border-radius:16px;text-align:start;font-size:15px;transition:transform .2s cubic-bezier(.2,.8,.2,1),background .2s,border-color .2s}
+#pause .pzSide button.main{padding:15px 16px;font-size:17px;box-shadow:0 12px 30px rgba(245,158,11,.35)}
+#pause .pzSide button:hover{transform:translateX(-3px)}#pause .pzSide button:active{transform:scale(.97)}
+#pause .pi{display:inline-grid;place-items:center;width:22px;height:22px;flex:none}#pause .pi svg{width:100%;height:100%;display:block}
+#pause .pt{display:flex;flex-direction:column;min-width:0;line-height:1.3}#pause .pt b{font-weight:800}#pause .pt small{font-size:11.5px;font-weight:700;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pause .pt small:empty{display:none}
+#pause .pzSide button.main .pt small{color:#5b3a00}
+.pzMain{display:flex;flex-direction:column;gap:12px;min-width:0;max-height:calc(100dvh - 80px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px}
+.pzTabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);padding:4px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);flex:none}
+#pause .pzTabs button{position:relative;z-index:1;margin:0;padding:9px 6px;border:0;background:none;border-radius:12px;font-size:14px;font-weight:800;color:#94a3b8;transition:color .25s}
+#pause .pzTabs button.on{color:#fff}
+.pzInd{position:absolute;top:4px;bottom:4px;right:4px;width:calc((100% - 8px)/3);border-radius:12px;background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.07));box-shadow:0 4px 14px rgba(0,0,0,.25);transition:transform .38s cubic-bezier(.3,1.3,.5,1)}
+.pzGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-content:start}
+.pzGrid[hidden]{display:none}
+.pzGrid.in>*{animation:pzTile .4s cubic-bezier(.2,.8,.2,1) both}
+.pzGrid.in>:nth-child(2){animation-delay:.03s}.pzGrid.in>:nth-child(3){animation-delay:.06s}.pzGrid.in>:nth-child(4){animation-delay:.09s}.pzGrid.in>:nth-child(5){animation-delay:.12s}.pzGrid.in>:nth-child(n+6){animation-delay:.15s}
+@keyframes pzTile{from{opacity:0;transform:translateY(10px)}}
+#pause .pzGrid>button{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:0;padding:12px;min-height:96px;border-radius:18px;text-align:start;font-size:14px;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.1);transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s,background .22s}
+#pause .pzGrid>button[hidden]{display:none}
+#pause .pzGrid>button:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.26)}#pause .pzGrid>button:active{transform:scale(.96)}
+#pause .pzGrid>button .pi{width:36px;height:36px;padding:8px;border-radius:12px;background:rgba(255,255,255,.08);color:var(--tc,#e2e8f0)}
+#pause .pzGrid>button.ddOpen{border-color:rgba(255,209,102,.6);background:rgba(255,209,102,.1)}
+.pzGrid>#upgList,.pzGrid>#help,.pzGrid>.dd{grid-column:1/-1}
+#pUpg,#pProg{--tc:#fcd34d}#pChar,#pOutfit,#pSkin,#pSkinOff{--tc:#f0abfc}#pCoop{--tc:#86efac}#pCode{--tc:#fca5a5}
+#pWx,#pTod{--tc:#7dd3fc}#pSecret,#pData{--tc:#c4b5fd}#pTV,#pTVmode,#pMirror{--tc:#67e8f9}
+#pSound,#pVol{--tc:#a5f3fc}#pHQ,#pCtl{--tc:#fde68a}#pGuides,#pHelp{--tc:#bbf7d0}
+@media (orientation:portrait),(max-width:640px){#pause .card.pz{grid-template-columns:1fr;max-height:calc(100dvh - 30px);overflow-y:auto}.pzMain{max-height:none;overflow:visible}.pzGrid{grid-template-columns:repeat(2,1fr)}#pause{padding:12px}}
+@media (orientation:landscape) and (max-height:540px){#pause{padding:10px}#pause .card.pz{padding:12px;gap:12px;max-height:calc(100dvh - 20px);grid-template-columns:minmax(200px,250px) 1fr}.pzMain{max-height:calc(100dvh - 46px)}.pzHead{margin-bottom:0}.pzI{width:38px;height:38px;border-radius:12px}#pause .pzHead h2{font-size:20px}#pause .pzSide button{padding:9px 12px;font-size:14px}#pause .pzSide button.main{padding:11px 14px;font-size:15px}#pause .pzGrid>button{min-height:78px;padding:9px;gap:5px}#pause .pzGrid>button .pi{width:30px;height:30px;padding:6px}.pzGrid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
+@media (min-width:1300px) and (min-height:700px){#pause .card.pz,#done .card{zoom:1.45}}
+
+/* 🏷️ أعلى الشاشة: كبسولات زجاجية بأيقوناتنا */
+#topbar .pill{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(160deg,rgba(15,18,40,.62),rgba(15,18,40,.42));border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);padding:6px 13px 6px 11px;font-size:14px;letter-spacing:.02em;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#topbar .pill .pi{display:inline-grid;width:17px;height:17px}#topbar .pill .pi svg{width:100%;height:100%;display:block}
+#shards .pi{color:#67e8f9}#coins .pi{color:#fcd34d}
+#hearts{gap:3px;padding:5px 9px;border-radius:999px;background:rgba(15,18,40,.45);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:20px;filter:none}
+#hearts .h.on{animation:hBeat 2.6s ease-in-out infinite}#hearts .h.on:nth-child(2){animation-delay:.15s}#hearts .h.on:nth-child(3){animation-delay:.3s}
+@keyframes hBeat{0%,70%,100%{transform:scale(1)}78%{transform:scale(1.18)}86%{transform:scale(1)}}
+#pauseBtn{display:grid;place-items:center;background:linear-gradient(160deg,rgba(15,18,40,.62),rgba(15,18,40,.42));border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:0;transition:transform .2s}
+#pauseBtn svg{width:18px;height:18px}#pauseBtn:active{transform:scale(.92)}
+
+/* 🎬 اسم العالم لما تدخله: خطوط ذهبية وتدرّج وظهور من ضباب */
+#banner.on{animation:bn2 3.6s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes bn2{0%{opacity:0;transform:translateY(14px) scale(.97);filter:blur(10px)}14%,72%{opacity:1;transform:none;filter:none}100%{opacity:0;transform:translateY(-10px);filter:blur(6px)}}
+#bSub{display:inline-flex;align-items:center;gap:12px;font-size:13px;letter-spacing:.3em}
+#bSub::before,#bSub::after{content:"";width:46px;height:1px;background:linear-gradient(90deg,transparent,rgba(165,243,252,.9))}#bSub::after{transform:scaleX(-1)}
+#bSub:empty{display:none}
+#bName{position:relative;color:#fff8e6;text-shadow:0 0 26px rgba(251,191,36,.75),0 0 2px rgba(251,191,36,.9),0 3px 14px rgba(0,0,0,.75)}
+#banner::before{content:"";position:absolute;left:50%;top:50%;width:min(720px,92vw);height:170%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(4,6,20,.55),transparent);pointer-events:none}
+#bSub{position:relative;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+
+/* 🏆 خلّصت العالم */
+#done{background:radial-gradient(80% 70% at 50% 30%,rgba(245,158,11,.22),transparent 60%),rgba(3,4,14,.74);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#done .card{position:relative;overflow:hidden;width:min(500px,100%);text-align:center;border-radius:26px;background:linear-gradient(170deg,rgba(66,45,10,.75),rgba(12,13,32,.9) 45%);border:1px solid rgba(253,224,138,.3);box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 60px rgba(245,158,11,.15)}
+#done.on .card{animation:pzIn .5s cubic-bezier(.2,.8,.2,1) both}
+#done .card::before{content:"";position:absolute;left:50%;top:-140px;width:380px;height:380px;margin-left:-190px;background:conic-gradient(from 0deg,transparent,rgba(253,224,138,.22),transparent 25%,rgba(253,224,138,.18),transparent 50%,rgba(253,224,138,.2),transparent 75%);border-radius:50%;animation:dRays 14s linear infinite;pointer-events:none}
+@keyframes dRays{to{transform:rotate(360deg)}}
+#done .dTro{position:relative;display:grid;place-items:center;width:64px;height:64px;margin:0 auto 6px;border-radius:20px;background:linear-gradient(160deg,#fde68a,#f59e0b);color:#1a1200;box-shadow:0 10px 30px rgba(245,158,11,.45)}#done .dTro svg{width:34px;height:34px}
+#done h2{position:relative;font-size:22px;background:linear-gradient(180deg,#fff,#fde68a);-webkit-background-clip:text;background-clip:text;color:transparent}
+#doneStars,#doneStats,#doneMsg,#doneBtn{position:relative}
+#done.on #doneStars div.on{animation:dStar .55s cubic-bezier(.3,1.5,.5,1) both}#done.on #doneStars div.on:nth-child(2){animation-delay:.18s}#done.on #doneStars div.on:nth-child(3){animation-delay:.36s}
+@keyframes dStar{from{opacity:0;transform:scale(.4) rotate(-20deg)}}
+#doneStats div{border:1px solid rgba(255,255,255,.08)}
+#doneMsg{color:#e2e8f0;line-height:1.7}
+#done #doneBtn{border-radius:16px;padding:14px;font-size:17px;box-shadow:0 12px 30px rgba(245,158,11,.35)}
+@media (orientation:landscape) and (max-height:540px){#done{padding:10px}#done .card{padding:12px 16px}#done .dTro{width:42px;height:42px;border-radius:14px;margin-bottom:2px}#done .dTro svg{width:24px;height:24px}#done h2{font-size:18px;margin-bottom:6px}#doneStars{margin:4px 0 2px}#doneStars div{padding:4px}#doneStats{margin:6px 0}#doneStats div{padding:6px 4px}#doneStats b{font-size:16px}#doneMsg{font-size:13px}#done #doneBtn{padding:10px;font-size:15px;margin-top:6px}}
+@media (prefers-reduced-motion:reduce){#pause.on .card.pz,.pzGrid.in>*,#hearts .h.on,#done .card::before,#done.on #doneStars div.on{animation:none}}
 button.navfocus{outline:3px solid #ffd166!important;outline-offset:2px;box-shadow:0 0 22px rgba(255,209,102,.75)!important;transform:scale(1.03)}
 #coins{color:#ffd23f}#coins.pop{animation:cp .35s}@keyframes cp{50%{transform:scale(1.25)}}
 .shopHead{font-weight:900;color:#ffd23f;margin:4px 0 8px}#upgList .u{display:flex;flex-direction:column;gap:3px}#upgList .buy{margin:6px 0 0;padding:9px;border-radius:12px;background:linear-gradient(180deg,#ffe08a,#f59e0b);color:#1a1200;border:0;font-weight:900}#upgList .buy[data-poor]{background:rgba(255,255,255,.08);color:#94a3b8}#upgList em{font-style:normal;color:#86efac;font-weight:800;font-size:13px}
@@ -427,34 +506,44 @@ body.th-sakura .btns button small{background:rgba(80,7,36,.85);border-color:#f9a
   <button id="gOk" type="button">فهمت ▶ <span id="gCount"></span></button>
   <button id="gOff" type="button">ما أبي شروحات (ترجعها من قائمة الاستراحة)</button>
 </div></div>
-<div class="sheet" id="pause"><div class="card">
-  <h2>⏸ استراحة</h2>
-  <button class="main" id="pResume">كمّل ▶</button>
-  <button id="pCheck">🔄 ارجع لآخر نقطة حفظ</button>
-  <button id="pHub">🏛️ الرجوع لساحة البوابات</button>
-  <button id="pSound">🔊 الصوت: شغّال ▾</button>
-  <button id="pUpg">🛒 المتجر (الترقيات)</button>
-  <div id="upgList"></div>
-  <button id="pTV">📺 الشاشة الكبيرة (الجوال يد تحكم)</button>
-  <button id="pSkin">🧍 شخصيتي ثلاثية الأبعاد (ملف GLB)</button>
-  <button id="pSkinOff" hidden>↩️ رجوع للنينجا الأصلي</button>
-  <input type="file" id="skinFile" accept=".glb,model/gltf-binary" hidden>
-  <button id="pMirror">🪞 وضع المرآة (لما تبث شاشة الجوال للتلفزيون): طافي</button>
-  <button id="pTVmode">📺 وضع التلفزيون</button>
-  <button id="pChar">🧑‍🤝‍🧑 الشخصية ▾</button>
-  <button id="pOutfit">👕 الخزانة ▾</button>
-  <button id="pSecret">🕳️ وريني الطريق للعالم المخفي</button>
-  <button id="pData">📄 جرّب عالم مكتوب كملف: جزيرة الفوانيس</button>
-  <button id="pWx">🌦️ الطقس ▾</button>
-  <button id="pTod">🕒 الوقت ▾</button>
-  <button id="pCode">🔑 كلمة سر</button>
-  <button id="pCtl">🎮 التحكم والشاشة (رتّب الأزرار، العصا، الثيم)</button>
-  <button id="pHQ">🎮 الجودة: تلقائي</button>
-  <button id="pVol">🎚️ ضبط الأصوات</button>
-  <button id="pCoop">👥 العب مع صديق</button>
-  <button id="pProg">📊 تقدّمك</button>
-  <button id="pGuides">📖 شروحات اللعبة: تظهر (وتوقّف اللعبة)</button>
-  <button id="pHelp">🎮 طريقة اللعب</button>
+<div class="sheet" id="pause"><div class="card pz">
+ <div class="pzSide">
+  <div class="pzHead"><span class="pzI" data-i="pause"></span><div><small id="pzWorld"></small><h2>استراحة</h2></div></div>
+  <div class="pzStats" id="pzStats"></div>
+  <button class="main" id="pResume">كمّل اللعب</button>
+  <button id="pCheck">ارجع لآخر نقطة حفظ</button>
+  <button id="pHub">ساحة البوابات</button>
+ </div>
+ <div class="pzMain">
+  <div class="pzTabs" role="tablist"><button type="button" data-pt="play" class="on">اللعب</button><button type="button" data-pt="world">العالم</button><button type="button" data-pt="set">الإعدادات</button><i class="pzInd"></i></div>
+  <div class="pzGrid" data-pg="play">
+   <button id="pUpg">🛒 المتجر (الترقيات)</button>
+   <div id="upgList"></div>
+   <button id="pProg">📊 تقدّمك</button>
+   <button id="pChar">🧑‍🤝‍🧑 الشخصية ▾</button>
+   <button id="pOutfit">👕 الخزانة ▾</button>
+   <button id="pCoop">👥 العب مع صديق</button>
+   <button id="pSkin">🧍 شخصيتي ثلاثية الأبعاد (ملف GLB)</button>
+   <button id="pSkinOff" hidden>↩️ رجوع للنينجا الأصلي</button>
+   <input type="file" id="skinFile" accept=".glb,model/gltf-binary" hidden>
+   <button id="pCode">🔑 كلمة سر</button>
+  </div>
+  <div class="pzGrid" data-pg="world" hidden>
+   <button id="pWx">🌦️ الطقس ▾</button>
+   <button id="pTod">🕒 الوقت ▾</button>
+   <button id="pSecret">🕳️ وريني الطريق للعالم المخفي</button>
+   <button id="pData">📄 جرّب عالم مكتوب كملف: جزيرة الفوانيس</button>
+   <button id="pTV">📺 الشاشة الكبيرة (الجوال يد تحكم)</button>
+   <button id="pTVmode">📺 وضع التلفزيون</button>
+   <button id="pMirror">🪞 وضع المرآة (لما تبث شاشة الجوال للتلفزيون): طافي</button>
+  </div>
+  <div class="pzGrid" data-pg="set" hidden>
+   <button id="pSound">🔊 الصوت: شغّال ▾</button>
+   <button id="pVol">🎚️ ضبط الأصوات</button>
+   <button id="pHQ">🎮 الجودة: تلقائي</button>
+   <button id="pCtl">🎮 التحكم والشاشة (رتّب الأزرار، العصا، الثيم)</button>
+   <button id="pGuides">📖 شروحات اللعبة: تظهر (وتوقّف اللعبة)</button>
+   <button id="pHelp">🎮 طريقة اللعب</button>
   <div id="help">
     🏃 <b>اركض بمحاذاة جدار مضيء واقفز</b> = تركض على الجدار. وأنت عليه اضغط قفز = تنط للجهة الثانية.<br>
     ⬆️ <b>واجه جدار مضيء واقفز</b> = تطلع عليه. اضغط قفز وأنت عليه = شقلبة لورا.<br>
@@ -466,6 +555,9 @@ body.th-sakura .btns button small{background:rgba(80,7,36,.85);border-color:#f9a
     🌊 بالماء: قفز = تطلع لفوق، تدحرج = تغطس. راقب شريط الهوا 🫧<br>
     🌙 بالقلعة: ابعد عن ضوء الكشافات، اختبئ بالعشب، واضرب الحارس من وراه = ضربة صامتة 🤫
   </div>
+
+  </div>
+ </div>
 </div></div>
 
 <div class="sheet" id="modePick"><div class="card">
@@ -474,7 +566,7 @@ body.th-sakura .btns button small{background:rgba(80,7,36,.85);border-color:#f9a
   <button id="mpX">↩️ رجوع</button>
 </div></div>
 <div class="sheet" id="done"><div class="card">
-  <h2 id="doneTitle"></h2>
+  <div class="dTro" id="dTro"></div><h2 id="doneTitle"></h2>
   <div id="doneStars"></div><div id="doneStats"></div>
   <div id="doneMsg"></div>
   <button class="main" id="doneBtn">رجوع للساحة 🏛️</button>

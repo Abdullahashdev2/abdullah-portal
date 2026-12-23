@@ -1,6 +1,27 @@
 // أيقونات أزرار اللعب — مرسومة خطوط (SVG) بدل الإيموجي، لون كل زر من currentColor
 const P = {
   /* 17.0: أيقونات الواجهة الأمامية */
+  /* 17.1: أيقونات قائمة الاستراحة */
+  pause: '<rect x="18" y="14" width="9" height="36" rx="2.5" fill="currentColor" stroke-width="2"/><rect x="37" y="14" width="9" height="36" rx="2.5" fill="currentColor" stroke-width="2"/>',
+  flag: '<path d="M16 56V10"/><path d="M16 12h28l-6 9 6 9H16"/>',
+  home: '<path d="M10 30 32 12l22 18"/><path d="M16 26v26h32V26"/><path d="M27 52V38h10v14"/>',
+  cart: '<path d="M8 12h7l6 28h26l5-20H18"/><circle cx="25" cy="50" r="3.5"/><circle cx="43" cy="50" r="3.5"/>',
+  chart: '<path d="M10 54h44"/><path d="M16 46V32M28 46V20M40 46V28M52 46V14" stroke-width="6"/>',
+  shirt: '<path d="M22 10 10 18l5 10 6-3v29h22V25l6 3 5-10-12-8c-1 5-5 8-10 8s-9-3-10-8z"/>',
+  users: '<circle cx="24" cy="22" r="8"/><path d="M8 52c1-10 7-16 16-16s15 6 16 16"/><circle cx="44" cy="24" r="6.5" opacity=".7"/><path d="M42 37c8 0 13 5 14 13" opacity=".7"/>',
+  cube: '<path d="M32 8 54 20v24L32 56 10 44V20z"/><path d="M10 20l22 12 22-12M32 32v24" opacity=".7"/>',
+  undo: '<path d="M22 18 10 30l12 12"/><path d="M10 30h28a14 14 0 0 1 0 28h-8"/>',
+  key: '<circle cx="20" cy="32" r="10"/><path d="M30 32h26M48 32v9M41 32v6"/>',
+  cloud: '<path d="M18 46h28a10 10 0 0 0 0-20 14 14 0 0 0-27-3A11 11 0 0 0 18 46z"/><path d="M24 52l-2 5M33 52l-2 5M42 52l-2 5" opacity=".6"/>',
+  clock: '<circle cx="32" cy="32" r="21"/><path d="M32 20v13l9 6"/>',
+  eye: '<path d="M6 32s10-16 26-16 26 16 26 16-10 16-26 16S6 32 6 32z"/><circle cx="32" cy="32" r="7"/>',
+  map: '<path d="M8 16l15-6 18 6 15-6v38l-15 6-18-6-15 6z"/><path d="M23 10v38M41 16v38" opacity=".6"/>',
+  mirror: '<ellipse cx="32" cy="26" rx="15" ry="18"/><path d="M32 44v12M24 56h16"/><path d="M26 18l8-4M24 26l12-6" opacity=".55"/>',
+  sound: '<path d="M10 26v12h10l12 10V16L20 26z"/><path d="M42 24a11 11 0 0 1 0 16M48 18a19 19 0 0 1 0 28"/>',
+  sliders: '<path d="M14 10v44M32 10v44M50 10v44" opacity=".4"/><circle cx="14" cy="40" r="5" fill="currentColor"/><circle cx="32" cy="22" r="5" fill="currentColor"/><circle cx="50" cy="34" r="5" fill="currentColor"/>',
+  hq: '<rect x="8" y="14" width="48" height="36" rx="6"/><path d="M18 26v12M18 32h8M26 26v12M36 26h4a6 6 0 0 1 0 12h-4zM46 40l4 4" />',
+  help: '<circle cx="32" cy="32" r="21"/><path d="M25 26a7 7 0 1 1 10 6c-2 1-3 3-3 5v2"/><circle cx="32" cy="46" r="1.6" fill="currentColor"/>',
+  trophy: '<path d="M20 10h24v14a12 12 0 0 1-24 0z"/><path d="M20 16h-8c0 8 4 12 9 12M44 16h8c0 8-4 12-9 12"/><path d="M32 36v10M22 54h20M26 46h12v8H26z"/>',
   play: '<path d="M22 14v36l30-18z" fill="currentColor" stroke-width="3"/>',
   dojo: '<circle cx="32" cy="32" r="20"/><circle cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="3" fill="currentColor"/><path d="M46 18l8-8M50 10h4v4"/>',
   book: '<path d="M32 18c-6-4-14-5-22-4v34c8-1 16 0 22 4 6-4 14-5 22-4V14c-8-1-16 0-22 4z"/><path d="M32 18v34"/><path d="M17 24c3 0 6 .6 9 1.6M17 32c3 0 6 .6 9 1.6M38 25.6c3-1 6-1.6 9-1.6" opacity=".55"/>',

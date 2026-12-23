@@ -487,7 +487,7 @@ function streamDraw() {
     // top bar (right side in RTL)
     g.font = F(30); g.textAlign = 'right'; let x = W - 24 * s;
     for (let i = 0; i < player.maxHp; i++) { g.fillStyle = i < player.hp ? '#ff4d6d' : 'rgba(255,255,255,.25)'; g.fillText('❤', x, 40 * s); x -= 34 * s; }
-    x -= 10 * s; const pills = [[$('#shards').textContent, '#fff'], [$('#coins').textContent, '#ffd23f'], [$('#wname').textContent, '#e2e8f0']];
+    x -= 10 * s; const pills = [[$('#shards').dataset.raw || $('#shards').textContent, '#fff'], [$('#coins').dataset.raw || $('#coins').textContent, '#ffd23f'], [$('#wname').textContent, '#e2e8f0']];
     for (const [t, c] of pills) { g.font = F(17); const w = g.measureText(t).width + 34 * s; pill(x - w, 22 * s, w, 36 * s, t, c); x -= w + 10 * s; }
     if (document.body.classList.contains('shipmode')) { const rc = $('#radar'); g.drawImage(rc, 20 * s, 70 * s, 132 * s, 132 * s); g.font = F(18, 900); g.textAlign = 'left'; g.fillStyle = '#fff'; g.direction = 'ltr'; g.fillText($('#ammo').textContent, 22 * s, 222 * s); g.direction = 'rtl'; }
     const ph = $('#phase'); if (ph.classList.contains('on')) { g.font = F(28, 900); g.textAlign = 'center'; g.fillStyle = ph.style.color || '#ff3b3b'; g.fillText(ph.textContent, W / 2, 92 * s); }
@@ -602,7 +602,7 @@ function openProgress() {
 }
 function showDone() {
   const n = SAVE.shards.filter((s) => s.startsWith(cfg.id + '-')).length, sec = Math.round((performance.now() - startTime) / 1000);
-  $('#doneTitle').textContent = `🏆 خلّصت «${cfg.name}»`;
+  $('#doneTitle').textContent = `خلّصت «${cfg.name}»`;
   $('#doneStats').innerHTML = `<div><b>💎 ${n}/${cfg.shardTotal}</b><span>شظايا</span></div><div><b>⏱️ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</b><span>الوقت</span></div><div><b>🪂 ${worldFalls}</b><span>سقطات</span></div>`;
   $('#doneMsg').textContent = cfg.id === 'w6' ? '🏆 خلّصت العوالم الستة كلها — أنت بطل بوابات العوالم! ارجع جمّع اللي فاتك 💎' : n < cfg.shardTotal ? 'باقي شظايا مخبّية — تقدر ترجع لهالعالم وتدوّرها 👀' : 'جمعت كل الشظايا! أسطورة 🌟';
   if (BONUS[cfg.id] && !SAVE.shards.includes(BONUS[cfg.id].id)) $('#doneMsg').textContent = BONUS[cfg.id].hint + ' — ارجع وجرّب 💪';
@@ -704,7 +704,7 @@ function fadeTo(fn) { const f = $('#fade'); f.classList.add('on'); setTimeout(()
 // ⏸️ الإيقاف يوقف كل الأصوات (المطر، الموسيقى، الأجواء، كلام الحراس) — مو بس الحركة
 function holdAudio(on) { try { if (sfx.ctx) on ? sfx.ctx.suspend() : sfx.ctx.resume(); if (on) speechSynthesis.cancel(); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (document.hidden) holdAudio(true); else if (!paused) holdAudio(false); });
-function togglePause(v) { if (G.storyPause) { G.storyPause(v); return; } if ($('#modePick').classList.contains('on')) { mpClose(true); return; } if (!started || $('#done').classList.contains('on')) return; paused = v ?? !paused; $('#pause').classList.toggle('on', paused); holdAudio(paused); document.querySelectorAll('.dd').forEach((d) => d.remove()); document.querySelectorAll('.ddOpen').forEach((b) => b.classList.remove('ddOpen')); $('#pHub').hidden = worldId === 'hub'; navIdx = 0; if (paused) setTimeout(() => menuNav(0), 30); }
+function togglePause(v) { if (G.storyPause) { G.storyPause(v); return; } if ($('#modePick').classList.contains('on')) { mpClose(true); return; } if (!started || $('#done').classList.contains('on')) return; paused = v ?? !paused; $('#pause').classList.toggle('on', paused); holdAudio(paused); document.querySelectorAll('.dd').forEach((d) => d.remove()); document.querySelectorAll('.ddOpen').forEach((b) => b.classList.remove('ddOpen')); $('#pHub').hidden = worldId === 'hub'; navIdx = 0; if (paused) { pauseInfo(); setTimeout(() => menuNav(0), 30); } }
 /* ---------- console-style menu navigation (phone controller / gamepad): stick moves, jump selects, roll goes back ---------- */
 let navIdx = 0, navCool = 0;
 function activeMenu() {
@@ -898,6 +898,41 @@ $('#pTod').onclick = () => dropdown($('#pTod'), TIMES, weather.tod, (v) => { wea
 wxLabel();
 $('#pHQ').onclick = () => dropdown($('#pHQ'), [['ultra', '⚡ فائق: أعلى دقة بدون تعليق (مُوصى)'], ['auto', 'تلقائي (حسب جوالك)'], ...QL.map((q, i) => [i, q.name])], qMode, (v) => { qMode = v; dynS = 1; if (v === 'ultra') { try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} } try { localStorage.setItem('nw_q', String(qMode)); } catch (e) {} applyQuality(qMode === 'auto' || qMode === 'ultra' ? (LOW ? 2 : 1) : qMode); });
 $('#pUpg').onclick = () => { renderShop(); $('#upgList').classList.toggle('on'); };
+/* ⏸ ١٧.١: قائمة الاستراحة بتبويبات ومربعات بأيقوناتنا. الأزرار نفسها (ونصوصها تتغير من الكود)، ونزيّنها:
+   الإيموجي يصير أيقونة، و«الاسم: القيمة» يصير عنوان وتحته القيمة */
+const PZ_IC = { pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help' };
+const EMO = /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\s]+/u;
+function pzDeco(b) {
+  if (!b || !PZ_IC[b.id] || b.querySelector(':scope > .pi')) return;
+  const t = b.textContent.replace(/[▾▶]/g, '').trim().replace(EMO, ''); let lab = t, val = '';
+  const c = t.indexOf(':'); if (c > 0) { lab = t.slice(0, c); val = t.slice(c + 1); }
+  const m = lab.match(/^(.*?)\s*\((.*)\)\s*$/); if (m) { lab = m[1]; if (!val) val = m[2]; }
+  b.innerHTML = '<span class="pi">' + icon(PZ_IC[b.id]) + '</span><span class="pt"><b></b><small></small></span>';
+  b.querySelector('b').textContent = lab.trim(); b.querySelector('small').textContent = val.replace(/✅/g, '').trim();
+}
+function pillDeco(el, ic) { if (!el || el.querySelector('.pi')) return; const raw = el.textContent; el.dataset.raw = raw; el.innerHTML = '<span class="pi">' + icon(ic) + '</span><span></span>'; el.lastChild.textContent = raw.replace(EMO, ''); }
+try {
+  Object.keys(PZ_IC).forEach((id) => pzDeco($('#' + id)));
+  new MutationObserver((ms) => { for (const mu of ms) { const b = mu.target.nodeType === 1 ? mu.target.closest('button') : mu.target.parentElement && mu.target.parentElement.closest('button'); if (b) pzDeco(b); } }).observe($('#pause'), { childList: true, subtree: true, characterData: true });
+  const pills = () => { pillDeco($('#shards'), 'gem'); pillDeco($('#coins'), 'star'); };
+  pills(); new MutationObserver(pills).observe($('#topbar'), { childList: true, subtree: true, characterData: true });
+  $('#pauseBtn').innerHTML = icon('pause'); $('#dTro').innerHTML = icon('trophy');
+  document.querySelectorAll('.pzI[data-i]').forEach((e) => { e.innerHTML = icon(e.dataset.i); });
+  const tabs = [...document.querySelectorAll('.pzTabs button')];
+  tabs.forEach((tb, i) => tb.onclick = (ev) => {
+    ev.stopPropagation(); if (tb.classList.contains('on')) return;
+    tabs.forEach((x) => x.classList.toggle('on', x === tb)); document.querySelector('.pzInd').style.transform = 'translateX(' + (-100 * i) + '%)';
+    document.querySelectorAll('.dd').forEach((d) => d.remove()); document.querySelectorAll('.ddOpen').forEach((x) => x.classList.remove('ddOpen'));
+    document.querySelectorAll('.pzGrid').forEach((g) => { const on = g.dataset.pg === tb.dataset.pt; g.hidden = !on; g.classList.toggle('in', on); });
+    try { sfx.ui && sfx.ui(); } catch (e) {}
+  });
+} catch (e) {}
+function pauseInfo() {
+  try {
+    $('#pzWorld').textContent = cfg.name || ''; const n = cfg.shardTotal ? SAVE.shards.filter((s) => s.startsWith(cfg.id + '-')).length : SAVE.shards.filter((s) => /^w[1-6]-/.test(s)).length;
+    const el = $('#pzStats'); el.innerHTML = '<span class="g"><span class="pi">' + icon('gem') + '</span>' + n + '/' + (cfg.shardTotal || 60) + '</span><span class="s"><span class="pi">' + icon('star') + '</span>' + starTotal(SAVE) + '</span><span class="c"><span class="pi">' + icon('coin') + '</span>' + (SAVE.coins || 0) + '</span>';
+  } catch (e) {}
+}
 try { $('#tLogo').innerHTML = NW_LOGO; document.querySelectorAll('#title .ti[data-i]').forEach((e) => { e.innerHTML = icon(e.dataset.i); }); } catch (e) {}
 if ($('#storyBtn')) $('#storyBtn').onclick = (ev) => { ev.stopPropagation(); location.href = '?story'; };
 import('./dojo.js').then((m) => { const b = $('#dojoBtn'); if (b && !m.dojoDone()) b.classList.add('new'); });
@@ -1696,7 +1731,7 @@ requestAnimationFrame(frame);
 
 /* ---------------- debug / test hooks ---------------- */
 let clockReal = 0;
-window.__G = { get post() { return post; }, skyC, renderFrame: () => renderFrame(), get clock() { return { game: tNow, real: clockReal, paused, started }; }, scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
+window.__G = { get post() { return post; }, showDone: () => showDone(), skyC, renderFrame: () => renderFrame(), get clock() { return { game: tNow, real: clockReal, paused, started }; }, scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
   get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg, q: qLevel, dyn: dynS, mode: qMode }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id, from = null) => loadWorld(id, from), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },

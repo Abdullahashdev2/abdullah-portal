@@ -61,6 +61,18 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "nw-171",
+      date: "2026-12-23",
+      title: "⏸ عالم العوالم ١٧٫١: داخل اللعبة بشكل جديد",
+      items: [
+        "⏸ قائمة الاستراحة: تبويبات ومربعات بأيقونات بدل الأزرار الطويلة",
+        "💎 تقدّمك على القائمة، وكبسولات زجاجية أعلى الشاشة",
+        "🎬 اسم العالم يطلع بتوهّج ذهبي لما تدخله",
+        "🏆 شاشة «خلّصت العالم» بكأس وأشعة ونجوم تنط",
+      ],
+      app: "ninja-worlds",
+    },
+    {
       id: "nw-17",
       date: "2026-12-22",
       title: "🌌 عالم العوالم ١٧: واجهة أمامية جديدة",
@@ -1919,7 +1931,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "17.0",
+      version: "17.1",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
