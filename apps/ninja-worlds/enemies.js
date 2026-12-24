@@ -50,11 +50,12 @@ export class Enemies {
   clear() { for (const e of this.list) e.m.g.removeFromParent(); for (const p of this.pickups) p.s.removeFromParent(); for (const b of this.shots) b.m.removeFromParent(); this.list = []; this.pickups = []; this.shots = []; }
   spawn(def, rise = false) {
     const boss = def.type === 'boss', big = def.type === 'brute' || boss, archer = def.type === 'archer', guard = def.type === 'guard';
-    const m = guard && this.g.level.cfg && this.g.level.cfg.ship ? buildHumanGuard(this.list.length) : buildShade(big, archer, guard, boss);
+    const m = def.build ? def.build(this.g) : guard && this.g.level.cfg && this.g.level.cfg.ship ? buildHumanGuard(this.list.length) : buildShade(big, archer, guard, boss); /* 🐉 def.build: شكل خاص (وايفرن w18) بنفس نظام الضرب */
     m.g.position.set(def.x, def.y, def.z); this.g.scene.add(m.g);
     const zone = def.zone || { x0: def.x - 5, x1: def.x + 5, z0: def.z - 5, z1: def.z + 5 };
     const e = { def, m, big, pos: m.g.position, yaw: Math.PI, hp: big ? 9 : 3, maxHp: big ? 9 : 3, st: rise ? 'rise' : 'idle', t: 0, kb: new V(), flash: 0, zone, group: def.group || null, reach: big ? 2.7 : 1.9, speed: big ? 3.0 : 3.9, alive: true, cd: Math.random() + (archer ? 1 : 0), archer };
     if (archer) { e.hp = e.maxHp = 2; e.speed = 2.6; }
+    if (def.hp) e.hp = e.maxHp = def.hp; if (def.speed) e.speed = def.speed;
     if (guard) { Object.assign(e, { guard: true, alert: !!def.alert, sus: def.alert ? 1 : 0, pi: 0, wait: 0, speed: 3.6 }); e.yaw = def.yaw || 0; }
     if (def.yeti && m.bodyM) { m.bodyM.color.setHex(0xe2e8f0); m.bodyM.emissive.setHex(0x60a5fa); m.bodyM.emissiveIntensity = 0.35; }
     if (def.captain) { Object.assign(e, { captain: true, capHp: 6, capMax: 6, ammo: 3, reloadT: 0, cd: 1.5, alert: true, sus: 1 }); m.g.scale.setScalar(1.14); if (m.bodyM) m.bodyM.color.setHex(0x1e293b); }
@@ -148,6 +149,7 @@ export class Enemies {
       if (shipAnim) anim = shipAnim;
       else if (e.guard && !e.alert && e.alive && (e.st === 'idle' || e.st === 'chase')) { anim = this.patrol(e, dt, pl, d, dy, dx, dz); }
       else if (e.boss && e.alive && (e.st === 'idle' || e.st === 'chase') && seen) { anim = this.bossThink(e, dt, pl, d, dx, dz, toYaw); }
+      else if (e.def.think && e.alive && e.st === 'idle' && !seen) { anim = e.def.think(e, dt) || 'idle'; } /* 🐉 دورية خاصة لما ما يشوفك */
       else switch (e.st) {
         case 'rise': m.inner.position.y = Math.min(0, -2.2 + e.t * 2.6); if (e.t > 0.9) { e.st = 'idle'; m.inner.position.y = 0; } break;
         case 'idle': case 'chase':
@@ -167,7 +169,7 @@ export class Enemies {
             else if (e.cd <= 0 && attackers < 2 && Math.abs(dy) < 1.6) { e.st = 'windup'; e.t = 0; this.g.sfx.enemyAtk(); }
           } else { e.yaw += Math.sin(e.t * 0.5) * dt * 0.3; }
           break;
-        case 'windup': e.yaw += angDiff(e.yaw, toYaw) * Math.min(1, dt * 3); if (e.t > (e.boss ? (e.hp < 14 ? 0.7 : 0.95) : e.big ? 0.75 : 0.55)) { e.st = 'strike'; e.t = 0; e.hit = false; } anim = 'windup'; break;
+        case 'windup': e.yaw += angDiff(e.yaw, toYaw) * Math.min(1, dt * 3); if (e.t > (e.def.windup || (e.boss ? (e.hp < 14 ? 0.7 : 0.95) : e.big ? 0.75 : 0.55))) { e.st = 'strike'; e.t = 0; e.hit = false; } anim = 'windup'; break;
         case 'strike': {
           anim = 'strike';
           if (!e.big && !e.archer) { e.pos.x += Math.sin(e.yaw) * 6 * dt * (e.t < 0.12 ? 1 : 0); e.pos.z += Math.cos(e.yaw) * 6 * dt * (e.t < 0.12 ? 1 : 0); }
@@ -216,6 +218,7 @@ export class Enemies {
       if (m.cone) { m.cone.visible = e.alive && !e.alert && !lying && e.st !== 'drowsy'; m.cone.material.color.setRGB(1, 0.88 - e.sus * 0.7, 0.54 - e.sus * 0.5); m.cone.material.opacity = 0.045 + e.sus * 0.1; }
       if (m.human) { m.inner.rotation.x = 0; m.inner.position.y = 0; this.humanPose(e, anim, dt); if (m.rig && m.g.visible && !e._far) poseGuard(e, anim, dt, this.g.level); }
       e.flash = Math.max(0, e.flash - dt); if (m.human) { m.bodyM.emissive.setHex(e.flash > 0 ? 0x777777 : 0x000000); m.bodyM.emissiveIntensity = 1; } else m.bodyM.emissive.setHex(e.flash > 0 ? 0xffffff : e.big ? 0x6b0f0f : 0x3b0d66); m.bodyM.emissiveIntensity = e.flash > 0 ? 1.2 : e.st === 'windup' ? 1.0 : 0.55;
+      if (e.def.anim) e.def.anim(e, dt, anim); /* 🐉 حركة خاصة (أجنحة/ذيل) بعد الحركة العامة */
     }
     this.list = this.list.filter((e) => !e.gone);
     const pl = plMain;
