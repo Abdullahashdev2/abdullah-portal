@@ -721,22 +721,33 @@ function menuNav(dir) {
   bs[navIdx].classList.add('navfocus'); try { bs[navIdx].scrollIntoView({ block: 'nearest' }); } catch (e) {}
   if (dir) ui.move(navIdx);
 }
+/* 🧭 ١٨: تنقّل بالاتجاهات الأربعة مثل أجهزة الألعاب: يروح لأقرب زر فعلاً بالجهة اللي ضغطتها (مو بس اللي بعده بالقائمة) */
+function menuDir(dx, dy) {
+  const m = activeMenu(); if (!m) return; const bs = menuButtons(m); if (!bs.length) return;
+  const cur = bs[Math.min(navIdx, bs.length - 1)]; if (!cur || !cur.classList.contains('navfocus')) { menuNav(0); return; }
+  const r0 = cur.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2; let best = -1, bs2 = 1e9;
+  bs.forEach((b, i) => { if (b === cur) return; const r = b.getBoundingClientRect(); if (!r.width) return; const x = r.left + r.width / 2 - cx, y = r.top + r.height / 2 - cy;
+    const along = x * dx + y * dy, side = Math.abs(x * dy) + Math.abs(y * dx); if (along < 4) return; const sc = along + side * 2.2; if (sc < bs2) { bs2 = sc; best = i; } });
+  if (best < 0) { if (dy) menuNav(dy); return; }
+  navIdx = best; menuNav(0); ui.move(best);
+}
 function menuSelect() { const m = activeMenu(); if (!m) return; const bs = menuButtons(m); const b = bs[Math.min(navIdx, bs.length - 1)]; if (b) { b.click(); setTimeout(() => { if (activeMenu()) menuNav(0); }, 60); } }
 function menuBack() { if ($('#looks').classList.contains('on')) { $('#looks').classList.remove('on'); return; } if ($('#modePick').classList.contains('on')) mpClose(true); else if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
 let gpPrev = {};
 function menuPoll(dt) {
   navCool = Math.max(0, navCool - dt);
   const m = activeMenu(); if (!m) { document.querySelectorAll('.navfocus').forEach((b) => b.classList.remove('navfocus')); return; }
-  let y = remote.on ? remote.my : 0;
+  let y = remote.on ? remote.my : 0, x = remote.on ? remote.mx : 0;
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g) : null;
   if (gp && !gpAwake) { gpAwake = true; window.KeepAwake && window.KeepAwake.on(); }
   if (gp) {
     const B = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed), ed = (k, v) => { const p = gpPrev[k]; gpPrev[k] = v; return v && !p; };
-    if (Math.abs(gp.axes[1]) > 0.5) y = -gp.axes[1]; if (B(12)) y = 1; if (B(13)) y = -1;
+    if (Math.abs(gp.axes[1]) > 0.5) y = -gp.axes[1]; if (B(12)) y = 1; if (B(13)) y = -1; if (Math.abs(gp.axes[0]) > 0.5) x = gp.axes[0]; if (B(14)) x = -1; if (B(15)) x = 1;
     if (ed('a', B(0))) menuSelect(); if (ed('b', B(1))) menuBack();
   }
-  if (Math.abs(y) > 0.55 && navCool <= 0) { menuNav(y > 0 ? -1 : 1); navCool = 0.26; }
-  if (Math.abs(y) < 0.3) navCool = 0;
+  if (Math.abs(y) > 0.55 && Math.abs(y) >= Math.abs(x) && navCool <= 0) { menuDir(0, y > 0 ? -1 : 1); navCool = 0.26; }
+  else if (Math.abs(x) > 0.55 && navCool <= 0) { menuDir(x > 0 ? 1 : -1, 0); navCool = 0.26; }
+  if (Math.abs(y) < 0.3 && Math.abs(x) < 0.3) navCool = 0;
   if (!m.querySelector('.navfocus') && (remote.on || gp)) menuNav(0);
 }
 $('#pauseBtn').onclick = () => togglePause(true);
@@ -1177,8 +1188,8 @@ addEventListener('keydown', (e) => {
   const m = activeMenu();
   if (m) {
     const k = e.code || e.key;
-    if (k === 'ArrowUp' || k === 'ArrowLeft') { menuNav(-1); e.preventDefault(); return; }
-    if (k === 'ArrowDown' || k === 'ArrowRight') { menuNav(1); e.preventDefault(); return; }
+    if (k === 'ArrowUp') { menuDir(0, -1); e.preventDefault(); return; } if (k === 'ArrowDown') { menuDir(0, 1); e.preventDefault(); return; }
+    if (k === 'ArrowLeft') { menuDir(-1, 0); e.preventDefault(); return; } if (k === 'ArrowRight') { menuDir(1, 0); e.preventDefault(); return; }
     if (k === 'Enter' || k === 'NumpadEnter' || kc === 13) { menuSelect(); e.preventDefault(); return; }
     if (isBack) { menuBack(); e.preventDefault(); return; }
   } else if (isBack && started) { togglePause(true); e.preventDefault(); return; }
