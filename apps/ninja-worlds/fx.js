@@ -236,6 +236,8 @@ export class Sound {
   metal(v = 0.7, at) { this.S('metal_m', v, { at, verb: 0.2 }); }
   door(open = true, at) { this.S(open ? 'sf_door_open_' : 'sf_door_close_', 0.8, { at, rv: 0.03 }) || this.gate(); this.S('metal_h', 0.35, { at, rate: 0.6 }); }
   locker(at) { this.S('creak', 0.7, { at }); this.S('metal_latch', 0.6, { at, delay: 0.08 }); }
+  /* 🔔 ١٨: بدل البوري: جرسين ناعمين مثل جرس السيكل */
+  chime(at) { [0, 0.12].forEach((d, i) => { this.tone(i ? 1175 : 988, 0, 0.5, 'sine', 0.07, d); this.tone((i ? 1175 : 988) * 2.76, 0, 0.18, 'sine', 0.015, d); }); }
   click() { this.S('metal_click', 0.7) || this.tone(1400, 1200, 0.03, 'square', 0.05); }
   panel() { this.S('sf_computer_noise_', 0.6) ; this.S('dg_zap_two_tone', 0.4, { delay: 0.1 }); }
   keycard() { this.S('metal_click', 0.6); this.S('dg_power_up_3', 0.45, { delay: 0.05, verb: 0.2 }); }
@@ -307,9 +309,11 @@ export class Sound {
   get t() { return this.ctx ? this.ctx.currentTime : 0; }
   tone(f0, f1, dur, type = 'sine', vol = 0.2, when = 0, bus) {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime + when, o = c.createOscillator(), g = c.createGain();
+    /* 🎼 ١٨: ما فيه طنين: المربع والمنشار يصيرون مثلث ناعم من وراه فلتر، وأهدى شوي */
+    let dst = bus || this.sfxBus; if (type === 'square' || type === 'sawtooth') { type = 'triangle'; vol *= 0.75; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(2600, Math.max(f0, f1 || 0) * 2.5); lp.connect(dst); dst = lp; }
     o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(bus || this.sfxBus); o.start(t); o.stop(t + dur + 0.05); return g;
+    o.connect(g); g.connect(dst); o.start(t); o.stop(t + dur + 0.05); return g;
   }
   noise(dur, freq = 1200, q = 1, vol = 0.2, type = 'bandpass', when = 0, f1) {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime + when, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();

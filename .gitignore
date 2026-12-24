@@ -4,3 +4,12 @@ private-worlds/
 node_modules/
 .dev.vars
 .wrangler/
+# 🛡️ ١٨: أسرار ما تنرفع للريبو العام أبداً
+key.json
+*service-account*.json
+*serviceAccount*.json
+*.pem
+*.key
+.env
+.env.*
+.claude/worktrees/

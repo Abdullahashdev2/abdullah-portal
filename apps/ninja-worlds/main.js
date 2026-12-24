@@ -21,6 +21,7 @@ import { Officers } from './battle/officers.js';
 import { Net } from './net.js';
 import { Weather, WEATHERS, TIMES } from './weather.js';
 import { icon, NW_LOGO } from './icons.js';
+import { ui, PACKS } from './uisnd.js';
 import { remote, openTV, closeTV, sendTV, sendLayout, attachPortal } from './tv.js';
 import { joyDown, joyMove, joyUp, openEditor, initControlSheet, editing, G as VIS } from './controls.js';
 import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadRealHero, attachWorld, aimBone } from './skin.js';
@@ -708,19 +709,20 @@ function togglePause(v) { if (G.storyPause) { G.storyPause(v); return; } if ($('
 /* ---------- console-style menu navigation (phone controller / gamepad): stick moves, jump selects, roll goes back ---------- */
 let navIdx = 0, navCool = 0;
 function activeMenu() {
-  for (const s of ['#modePick', '#keypad', '#volSheet', '#codeSheet', '#ctlSheet', '#prog', '#radio', '#tv', '#done', '#pause']) { const e = $(s); if (e && e.classList.contains('on')) return e; }
+  for (const s of ['#modePick', '#looks', '#keypad', '#volSheet', '#codeSheet', '#ctlSheet', '#prog', '#radio', '#tv', '#done', '#pause']) { const e = $(s); if (e && e.classList.contains('on')) return e; }
   const t = document.getElementById('title'); if (t && !t.classList.contains('off')) return t;
   return null;
 }
-const menuButtons = (m) => [...m.querySelectorAll('button')].filter((b) => b.offsetParent !== null && !b.hidden && b.style.display !== 'none');
+const menuButtons = (m) => [...m.querySelectorAll('button')].filter((b) => b.offsetParent !== null && !b.hidden && b.style.display !== 'none' && !b.classList.contains('pv'));
 function menuNav(dir) {
   const m = activeMenu(); if (!m) return; const bs = menuButtons(m); if (!bs.length) return;
   navIdx = ((navIdx + dir) % bs.length + bs.length) % bs.length;
   document.querySelectorAll('.navfocus').forEach((b) => b.classList.remove('navfocus'));
   bs[navIdx].classList.add('navfocus'); try { bs[navIdx].scrollIntoView({ block: 'nearest' }); } catch (e) {}
+  if (dir) ui.move(navIdx);
 }
 function menuSelect() { const m = activeMenu(); if (!m) return; const bs = menuButtons(m); const b = bs[Math.min(navIdx, bs.length - 1)]; if (b) { b.click(); setTimeout(() => { if (activeMenu()) menuNav(0); }, 60); } }
-function menuBack() { if ($('#modePick').classList.contains('on')) mpClose(true); else if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
+function menuBack() { if ($('#looks').classList.contains('on')) { $('#looks').classList.remove('on'); return; } if ($('#modePick').classList.contains('on')) mpClose(true); else if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
 let gpPrev = {};
 function menuPoll(dt) {
   navCool = Math.max(0, navCool - dt);
@@ -876,11 +878,11 @@ function dropdown(btn, opts, cur, pick) {
   document.querySelectorAll('.dd').forEach((d) => d.remove()); document.querySelectorAll('.ddOpen').forEach((b) => b.classList.remove('ddOpen'));
   if (open) return;
   const d = document.createElement('div'); d.className = 'dd'; btn.classList.add('ddOpen');
-  opts.forEach(([v, label]) => { const o = document.createElement('button'); o.textContent = (v === cur ? '✓ ' : '') + label; if (v === cur) o.className = 'cur'; o.onclick = (ev) => { ev.stopPropagation(); d.remove(); btn.classList.remove('ddOpen'); pick(v); sfx.click && sfx.click(); }; d.appendChild(o); });
+  opts.forEach(([v, label]) => { const o = document.createElement('button'); o.textContent = (v === cur ? '✓ ' : '') + label; if (v === cur) o.className = 'cur'; o.onclick = (ev) => { ev.stopPropagation(); d.remove(); btn.classList.remove('ddOpen'); pick(v); }; d.appendChild(o); });
   btn.after(d); const m = activeMenu(); if (m) { const bs = menuButtons(m); navIdx = Math.max(0, bs.indexOf(d.querySelector('.cur') || d.firstChild)); menuNav(0); }
 }
-const THEMES = [['glass', '✨ زجاج فاخر'], ['gold', '👑 أسود وذهبي'], ['sakura', '🌸 ساكورا'], ['auto', 'تلقائي (حسب العالم)'], ['royal', 'ذهبي ملكي'], ['crimson', 'ساموراي أحمر'], ['neon', 'نيون'], ['ice', 'جليدي'], ['mono', 'أبيض وأسود'], ['custom', '🎨 لوني الخاص…']];
-let BTHEME = 'glass', BMINE = '#ffd166'; try { BTHEME = localStorage.getItem('nw_btheme') || 'glass'; BMINE = localStorage.getItem('nw_bmine') || BMINE; } catch (e) {}
+const THEMES = [['pro', '🕹️ احترافي (جديد)'], ['glass', '✨ زجاج لامع'], ['gold', '👑 أسود وذهبي'], ['sakura', '🌸 ساكورا'], ['auto', 'تلقائي (حسب العالم)'], ['royal', 'ذهبي ملكي'], ['crimson', 'ساموراي أحمر'], ['neon', 'نيون'], ['ice', 'جليدي'], ['mono', 'أبيض وأسود'], ['custom', '🎨 لوني الخاص…']];
+let BTHEME = 'pro', BMINE = '#ffd166'; try { BTHEME = localStorage.getItem('nw_btheme') || 'pro'; BMINE = localStorage.getItem('nw_bmine') || BMINE; } catch (e) {}
 function applyBTheme() { const c = document.body.classList; THEMES.forEach(([k]) => c.toggle('th-' + k, k === BTHEME && k !== 'auto')); const h = BMINE.replace('#', ''); document.body.style.setProperty('--mine', [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16)).join(',')); const b = $('#pBtnTheme'); if (b) b.textContent = '🎨 ثيم الأزرار: ' + (THEMES.find((t) => t[0] === BTHEME) || THEMES[0])[1].replace('…', '') + ' ▾'; }
 applyBTheme();
 $('#pBtnTheme').onclick = () => dropdown($('#pBtnTheme'), THEMES, BTHEME, (v) => {
@@ -900,7 +902,7 @@ $('#pHQ').onclick = () => dropdown($('#pHQ'), [['ultra', '⚡ فائق: أعلى
 $('#pUpg').onclick = () => { renderShop(); $('#upgList').classList.toggle('on'); };
 /* ⏸ ١٧.١: قائمة الاستراحة بتبويبات ومربعات بأيقوناتنا. الأزرار نفسها (ونصوصها تتغير من الكود)، ونزيّنها:
    الإيموجي يصير أيقونة، و«الاسم: القيمة» يصير عنوان وتحته القيمة */
-const PZ_IC = { pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help' };
+const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help' };
 const EMO = /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\s]+/u;
 function pzDeco(b) {
   if (!b || !PZ_IC[b.id] || b.querySelector(':scope > .pi')) return;
@@ -926,6 +928,47 @@ try {
     document.querySelectorAll('.pzGrid').forEach((g) => { const on = g.dataset.pg === tb.dataset.pt; g.hidden = !on; g.classList.toggle('in', on); });
     try { sfx.ui && sfx.ui(); } catch (e) {}
   });
+} catch (e) {}
+/* 🎨 ١٨: لون النظام + صفحة التخصيص + أصوات القوائم + خروج الصفحات بنعومة */
+const SYSC = [['gold', 'ذهبي', '#fde68a', '#f59e0b'], ['sky', 'سماوي', '#a5f3fc', '#06b6d4'], ['ocean', 'أزرق ليلي', '#bfdbfe', '#3b82f6'], ['violet', 'بنفسجي', '#ddd6fe', '#8b5cf6'], ['rose', 'وردي', '#fbcfe8', '#ec4899'], ['crimson', 'قرمزي', '#fecaca', '#ef4444'], ['emerald', 'زمردي', '#a7f3d0', '#10b981'], ['silver', 'فضي', '#f8fafc', '#94a3b8']];
+const MONTH = ['silver', 'gold', 'emerald', 'rose', 'sky', 'violet', 'crimson', 'gold', 'ocean', 'crimson', 'emerald', 'sky'];
+let SYSK = 'gold', SYSMINE = '#38bdf8'; try { SYSK = localStorage.getItem('nw_sys') || 'gold'; SYSMINE = localStorage.getItem('nw_sysmine') || SYSMINE; } catch (e) {}
+function applySys() {
+  const c = document.body.classList, k = SYSK === 'month' ? MONTH[new Date().getMonth()] : SYSK;
+  SYSC.forEach(([n]) => c.toggle('sys-' + n, n === k && n !== 'gold')); c.toggle('sys-custom', k === 'custom');
+  if (k === 'custom') { const h = SYSMINE.replace('#', ''), rgb = [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16)); const lt = rgb.map((v) => Math.round(v + (255 - v) * 0.6)); const st = document.body.style; st.setProperty('--cA2', SYSMINE); st.setProperty('--cA1', 'rgb(' + lt.join(',') + ')'); st.setProperty('--cAr', rgb.join(',')); }
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = '#05060f';
+}
+applySys();
+const BT_PICK = [['pro', 'احترافي', 'زجاج داكن نظيف (جديد)'], ['glass', 'زجاج لامع', 'الشكل القديم'], ['gold', 'أسود وذهبي', 'فخم'], ['neon', 'نيون', 'مضيء'], ['mono', 'أبيض وأسود', 'بسيط'], ['sakura', 'ساكورا', 'وردي ناعم']];
+function looksRender() {
+  const sw = $('#lkSys'); sw.innerHTML = '';
+  [...SYSC, ['month', 'لون الشهر'], ['custom', 'لونك الخاص']].forEach(([k, n, a1, a2]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = k; b.setAttribute('aria-label', n); if (a1) { b.style.setProperty('--s1', a1); b.style.setProperty('--s2', a2); } if (k === 'month') b.textContent = String(new Date().getMonth() + 1); b.classList.toggle('on', SYSK === k);
+    b.onclick = () => { if (k === 'custom') { const inp = document.createElement('input'); inp.type = 'color'; inp.value = SYSMINE; inp.style.cssText = 'position:fixed;opacity:0;pointer-events:none'; document.body.appendChild(inp); inp.oninput = inp.onchange = () => { SYSMINE = inp.value; try { localStorage.setItem('nw_sysmine', SYSMINE); } catch (e) {} applySys(); }; inp.click(); setTimeout(() => inp.remove(), 60000); }
+      SYSK = k; try { localStorage.setItem('nw_sys', k); } catch (e) {} applySys(); looksRender(); };
+    sw.appendChild(b); });
+  const cur = SYSC.find((x) => x[0] === (SYSK === 'month' ? MONTH[new Date().getMonth()] : SYSK)); $('#lkSysN').textContent = SYSK === 'month' ? 'لون الشهر: يتغيّر كل شهر لحاله (' + (cur ? cur[1] : '') + ')' : SYSK === 'custom' ? 'لونك الخاص' : cur ? cur[1] : '';
+  const pv = $('#lkBtnPrev'); pv.innerHTML = [['jump', 'var(--ar)', 'big'], ['sword', '251,113,133', ''], ['roll', '167,139,250', ''], ['hand', '251,191,36', '']].map(([ic, c, cl]) => '<button type="button" disabled class="pv ' + cl + '" style="--c:' + c + '">' + icon(ic) + '</button>').join('');
+  const row = $('#lkBtn'); row.innerHTML = ''; BT_PICK.forEach(([k, n, d]) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<b></b><small></small>'; b.firstChild.textContent = n; b.lastChild.textContent = d; b.classList.toggle('on', BTHEME === k); b.onclick = () => { BTHEME = k; try { localStorage.setItem('nw_btheme', k); } catch (e) {} applyBTheme(); looksRender(); }; row.appendChild(b); });
+  const sn = $('#lkSnd'); sn.innerHTML = ''; PACKS.forEach(([k, n, d]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.snd = k; b.innerHTML = '<b></b><small></small>'; b.firstChild.textContent = n; b.lastChild.textContent = d; b.classList.toggle('on', ui.pack === k); b.onclick = () => { ui.setPack(k); looksRender(); }; sn.appendChild(b); });
+  if (activeMenu() === $('#looks')) setTimeout(() => menuNav(0), 0);
+}
+function openLooks() { looksRender(); ui.setSystem('looks'); $('#looks').classList.add('on'); navIdx = 0; setTimeout(() => menuNav(0), 30); }
+try {
+  $('#lkIco').innerHTML = icon('palette'); $('#tPal').innerHTML = icon('palette');
+  $('#tPal').onclick = (e) => { e.stopPropagation(); openLooks(); };
+  $('#pLooks').onclick = () => openLooks();
+  $('#lkOk').onclick = () => { $('#looks').classList.remove('on'); ui.setSystem(paused ? 'pause' : 'title'); setTimeout(() => { if (activeMenu()) menuNav(0); }, 60); };
+  ui.setVolume(() => (sfx.on ? Math.min(1.4, (sfx.vol.master ?? 0.85) * (sfx.vol.sfx ?? 0.9) / 0.76) : 0));
+  /* كل ضغطة زر بقائمة لها صوت ناعم (أزرار اللمس داخل اللعب لها أصواتها) */
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (!b || b.closest('#touch') || b.disabled) return;
+    if (b.closest('.pzTabs')) ui.tab(); else if (b.id === 'startBtn') ui.start(); else if (b.id === 'pResume' || b.id === 'lkOk' || /^(x|close)/i.test(b.id)) ui.back(); else if (b.dataset.snd) return; else ui.select(); }, true);
+  /* الصفحات: صوت فتح/إغلاق، وتختفي بنعومة */
+  const shT = new WeakMap();
+  new MutationObserver((ms) => { for (const mu of ms) { const el = mu.target, was = (mu.oldValue || '').split(' ').includes('on'), now = el.classList.contains('on'); if (was === now) continue;
+    if (now) { el.classList.remove('closing'); clearTimeout(shT.get(el)); if (el.id === 'pause') ui.setSystem('pause'); else if (el.id === 'done') ui.setSystem('done'); else if (el.id === 'prog' || el.id === 'shop') ui.setSystem('shop'); ui.open(); }
+    else { if (el.id === 'done' || !started && el.id !== 'looks') { continue; } el.classList.add('closing'); shT.set(el, setTimeout(() => el.classList.remove('closing'), 230)); ui.close(); if (el.id === 'pause') ui.setSystem('game'); } } })
+    .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 } catch (e) {}
 function pauseInfo() {
   try {
@@ -1630,7 +1673,7 @@ function simulate(dt) {
   acc += dt; let n = 0;
   while (acc >= STEP && n < 14) {
     level.update(STEP, player);
-    if (player.driving) { const c = player.driving; if (inp.atkP) { sfx.tone(392, 392, 0.3, 'square', 0.07); sfx.tone(494, 494, 0.3, 'square', 0.06); enemies.noise && enemies.noise(c.pos, 14); } player.pos.copy(c.pos); player.vel.set(Math.sin(c.yaw) * c.speed, 0, Math.cos(c.yaw) * c.speed); player.yaw = c.speed < -0.5 ? player.yaw : c.yaw; player.state = 'drive'; player.onGround = true; }
+    if (player.driving) { const c = player.driving; if (inp.atkP) { sfx.chime(); enemies.noise && enemies.noise(c.pos, 14); } player.pos.copy(c.pos); player.vel.set(Math.sin(c.yaw) * c.speed, 0, Math.cos(c.yaw) * c.speed); player.yaw = c.speed < -0.5 ? player.yaw : c.yaw; player.state = 'drive'; player.onGround = true; }
     else player.update(STEP, inp);
     if (cars.list.length) cars.update(STEP, player, inp);
     enemies.update(STEP, player);

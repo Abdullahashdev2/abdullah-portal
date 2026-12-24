@@ -124,6 +124,20 @@ body.psp.joying .nubRest{opacity:.15}
 <div id="rot">📱↔️<br>دوّر الجوال بالعرض</div>
 <script src="lib/peerjs.min.js"></script>
 <script>
+/* 🛡️ ١٨: أيقونة الزر تجي من الشاشة الثانية: نقبل رسم SVG بسيط بس (بدون سكربت ولا روابط ولا أحداث) */
+function safeSvg(str) {
+  try {
+    if (typeof str !== 'string' || str.length > 6000) return '';
+    const doc = new DOMParser().parseFromString(str, 'image/svg+xml'), root = doc.documentElement;
+    if (!root || root.nodeName !== 'svg' || doc.querySelector('parsererror')) return '';
+    const TAGS = new Set(['svg', 'g', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse']);
+    const ATTR = new Set(['viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'points', 'transform', 'opacity', 'class', 'aria-hidden', 'xmlns', 'fill-opacity', 'stroke-opacity']);
+    const walk = (el) => { [...el.children].forEach((c) => { if (!TAGS.has(c.nodeName)) c.remove(); else walk(c); }); [...el.attributes].forEach((a) => { if (!ATTR.has(a.name) || /url\(|javascript:/i.test(a.value)) el.removeAttribute(a.name); }); };
+    walk(root); return new XMLSerializer().serializeToString(root);
+  } catch (e) { return ''; }
+}
+</script>
+<script>
 const $ = (s) => document.querySelector(s);
 let peer = null, conn = null, layout = { buttons: [] }, menu = false;
 const st = { x: 0, y: 0, c: {}, h: {}, dx: 0, dy: 0 };
@@ -227,7 +241,7 @@ function makeBtn(b, i, g, parent) {
     if (g.s && g.s !== 1) el.style.scale = String(g.s);
     if (g.br) el.style.borderRadius = g.br;
     if (PREF.theme === 'game' && b.svg) { // نفس شكل أزرار اللعبة: أيقونة مرسومة + حلقة ملونة + وصف تحت
-      el.classList.add('gm'); el.style.setProperty('--gc', b.c || '226,232,240'); if (b.br) el.style.borderRadius = b.br; el.style.borderColor = ''; el.innerHTML = b.svg + '<small></small>'; el.lastChild.textContent = name; }
+      el.classList.add('gm'); el.style.setProperty('--gc', b.c || '226,232,240'); if (b.br) el.style.borderRadius = b.br; el.style.borderColor = ''; el.innerHTML = safeSvg(b.svg) + '<small></small>'; el.lastChild.textContent = name; }
   }
   if (b.off) el.classList.add('off');
   const id = b.id;

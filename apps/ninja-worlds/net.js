@@ -6,6 +6,17 @@ import { textSprite } from './fx.js';
 const V = THREE.Vector3, KEYS = Object.keys(BASE);
 const loadScript = (src) => new Promise((res, rej) => { if (window.Peer) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 const r2 = (v) => Math.round(v * 100) / 100;
+/* 🛡️ ١٨: الطرف الثاني مجهول. نفحص كل رسالة: أرقام حقيقية، نصوص قصيرة، مصفوفات محدودة، وعمق محدود */
+function sane(v, dep = 0) {
+  if (dep > 5) return false; if (v === null || typeof v === 'boolean') return true;
+  if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) < 1e6; if (typeof v === 'string') return v.length <= 64;
+  if (Array.isArray(v)) return v.length <= 400 && v.every((x) => sane(x, dep + 1));
+  if (typeof v === 'object') { const k = Object.keys(v); return k.length <= 60 && k.every((x) => x.length <= 24 && sane(v[x], dep + 1)); }
+  return false;
+}
+/* الاسم نص عادي بس (بدون رموز HTML)، ٤٠ ثانية من الطلبات المتكررة ما تمر */
+const cleanName = (n) => String(n || 'لاعب').replace(/[<>&"'`\u0000-\u001f\u200e\u200f\u202a-\u202e]/g, '').trim().slice(0, 16) || 'لاعب';
+const HOST_ONLY = new Set(['welcome', 'deny', 'kick', 'world', 'dmg', 's']);
 
 export class Net {
   constructor(c) {
@@ -52,16 +63,20 @@ export class Net {
   }
   /* ---------- الرسائل ---------- */
   onData(d, cn) {
+    if (!d || typeof d !== 'object' || typeof d.t !== 'string' || !sane(d)) return;
+    /* ما نسمع إلا من الاتصال المقبول (إلا «أبي أدخل» عند المضيف)، وكل رسالة لازم تجي من الدور الصح */
+    if (d.t === 'hello') { if (this.role !== 'host') return; } else if (cn !== this.conn) return;
+    if (HOST_ONLY.has(d.t) && this.role !== 'guest') return; if (d.t === 'ev' && this.role !== 'host') return;
     const c = this.c, E = c.enemies;
     switch (d.t) {
       case 'hello': // المضيف: أحد يبي يدخل
         if (this.conn && this.conn.open) { cn.send({ t: 'deny', why: 'full' }); return; }
-        this.pending = { cn, name: String(d.name || 'لاعب').slice(0, 16) }; this.ui('request', this.pending.name); c.sfx.tone && c.sfx.tone(660, 880, 0.15, 'sine', 0.12); break;
-      case 'welcome': this.otherName = d.name; this.spawnOther(d.name); this.ui('connected'); c.loadNet(d.world); c.say('👥 دخلت عالم ' + d.name + '! هو صاحب العالم — العب معه'); break;
+        const now = performance.now(); if (now - (this.lastHello || 0) < 1500) return; this.lastHello = now; this.pending = { cn, name: cleanName(d.name) }; this.ui('request', this.pending.name); c.sfx.tone && c.sfx.tone(660, 880, 0.15, 'sine', 0.12); break;
+      case 'welcome': d.name = cleanName(d.name); if (typeof d.world !== 'string' || !/^[a-z0-9_-]{1,24}$/i.test(d.world)) d.world = 'hub'; this.otherName = d.name; this.spawnOther(d.name); this.ui('connected'); c.loadNet(d.world); c.say('👥 دخلت عالم ' + d.name + '! هو صاحب العالم — العب معه'); break;
       case 'deny': this.ui('denied', d.why); this.leave(true); break;
       case 'kick': this.drop('kicked'); break;
-      case 'world': c.loadNet(d.id); break;
-      case 'dmg': if (c.player.hp > 0) c.player.damage(d.n, new V(d.f[0], d.f[1], d.f[2])); break;
+      case 'world': if (typeof d.id === 'string' && /^[a-z0-9_-]{1,24}$/i.test(d.id)) c.loadNet(d.id); break;
+      case 'dmg': if (c.player.hp > 0 && Array.isArray(d.f) && d.f.length === 3) c.player.damage(Math.max(0, Math.min(3, +d.n || 1)), new V(+d.f[0] || 0, +d.f[1] || 0, +d.f[2] || 0)); break;
       case 'p': this.setOther(d); if (this.role === 'host') this.guestState(d); break;
       case 's': this.setOther(d); this.applySnap(d); break;
       case 'ev': if (this.role === 'host') this.applyEv(d); break;

@@ -18,3 +18,12 @@ package.json
 package-lock.json
 .dev.vars
 .wrangler
+# 🛡️ ١٨: ملفات حساسة ما تنشر أبداً على الموقع، حتى لو انحطّت هنا بالغلط
+.claude
+key.json
+*service-account*.json
+*serviceAccount*.json
+*.pem
+*.key
+.env
+.env.*

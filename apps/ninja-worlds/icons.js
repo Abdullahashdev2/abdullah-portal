@@ -1,6 +1,8 @@
 // أيقونات أزرار اللعب — مرسومة خطوط (SVG) بدل الإيموجي، لون كل زر من currentColor
 const P = {
   /* 17.0: أيقونات الواجهة الأمامية */
+  /* 18: التخصيص */
+  palette: '<path d="M32 8C18 8 8 18 8 31c0 12 10 21 21 21 4 0 5-3 3-6-2-3 0-7 4-7h6c7 0 14-5 14-13C56 16 45 8 32 8z"/><circle cx="20" cy="30" r="3.2" fill="currentColor" stroke="none"/><circle cx="27" cy="19" r="3.2" fill="currentColor" stroke="none"/><circle cx="39" cy="18" r="3.2" fill="currentColor" stroke="none"/><circle cx="46" cy="28" r="3.2" fill="currentColor" stroke="none"/>',
   /* 17.1: أيقونات قائمة الاستراحة */
   pause: '<rect x="18" y="14" width="9" height="36" rx="2.5" fill="currentColor" stroke-width="2"/><rect x="37" y="14" width="9" height="36" rx="2.5" fill="currentColor" stroke-width="2"/>',
   flag: '<path d="M16 56V10"/><path d="M16 12h28l-6 9 6 9H16"/>',

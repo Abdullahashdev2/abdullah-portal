@@ -3,7 +3,7 @@ const loadScript = (src) => new Promise((res, rej) => { if (document.querySelect
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const PAD_KEYS = ['jump', 'atk', 'roll', 'act', 'sp', 'pause', 'aim', 'throw', 'prone', 'fly', 'rope', 'run', 'zin', 'zout', '__ok'];
 export const remote = { on: false, mx: 0, my: 0, jumpH: false, rollH: false };
-let peer = null, conn = null, last = {}, hooks = null, code = '';
+let peer = null, conn = null, last = {}, hooks = null, code = '', tvSeen = 0, tvTries = 0;
 const $ = (s) => document.querySelector(s);
 const status = (t) => { $('#tvStatus').textContent = t; };
 
@@ -21,15 +21,17 @@ function create() {
   peer = new window.Peer('abdnw-' + code, { debug: 0 });
   peer.on('open', () => render());
   peer.on('error', (e) => {
-    if (e.type === 'unavailable-id') { peer.destroy(); create(); return; }
+    if (e.type === 'unavailable-id') { peer.destroy(); if ((tvTries = (tvTries || 0) + 1) < 8) create(); else status('⚠️ ما قدرنا نجهّز كود — سكّر وجرّب بعد شوي'); return; }
     if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') status('⚠️ انقطع الاتصال بخادم الربط — سكّر النافذة وجرّب مرة ثانية');
   });
   peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
   peer.on('connection', (c) => {
+    /* 🛡️ ١٨: جوال ثاني ما يطرد اللي متصل (إلا لو الأول ساكت أكثر من ٨ ثواني) */
+    if (conn && conn.open && performance.now() - (tvSeen || 0) < 8000) { c.on('open', () => { try { c.send({ deny: 'busy' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 300); }); return; }
     if (conn) try { conn.close(); } catch (e) {}
-    conn = c; last = {};
+    conn = c; tvSeen = performance.now(); last = {};
     c.on('open', () => { remote.on = true; lastLayout = ''; status('✅ الجوال متصل! استمتع 🎮'); hooks.onConnect(); setTimeout(closeTV, 1400); });
-    c.on('data', onData);
+    c.on('data', (d) => { if (conn !== c) return; tvSeen = performance.now(); onData(d); });
     c.on('close', () => { if (conn !== c) return; remote.on = false; remote.mx = remote.my = 0; remote.jumpH = remote.rollH = false; conn = null; hooks.onDisconnect(); });
   });
 }

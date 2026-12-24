@@ -381,7 +381,7 @@ export function w16(K, L, S) {
       const stopX = H.cross.x - dir * 5.2, toStop = (stopX - front) * dir;
       if (light.st !== 'cars' && toStop > -0.5 && toStop < 14) want = Math.min(want, Math.max(0, toStop - 0.3) * 1.2);
       /* توقف لو فيه أحد قدّامها بالشارع (أنت!) */
-      if (p && Math.abs(p.z - lane) < 2.4 && p.y < 2) { const ahead = (p.x - front) * dir; if (ahead > -1 && ahead < 9) { want = Math.min(want, Math.max(0, ahead - 1.5) * 1.1); if (ahead < 5 && C.honk <= 0) { C.honk = 3; L.tone && L.tone(392, 0.25, 0, 0.12); L.tone && L.tone(392, 0.25, 0.3, 0.12); } } }
+      if (p && Math.abs(p.z - lane) < 2.4 && p.y < 2) { const ahead = (p.x - front) * dir; if (ahead > -1 && ahead < 9) { want = Math.min(want, Math.max(0, ahead - 1.5) * 1.1); if (ahead < 5 && C.honk <= 0) { C.honk = 3; L.tone && L.tone(988, 0.45, 0, 0.06); L.tone && L.tone(1175, 0.45, 0.12, 0.06); /* 🔔 جرس ناعم بدل البوري */ } } }
       /* مسافة من السيارة اللي قدّامها */
       for (const O of CARS) { if (O === C || O.dir !== dir) continue; let gap = (O.x - C.x) * dir; if (gap < 0) gap += 170; if (gap < 14) want = Math.min(want, Math.max(0, gap - 7) * 1.2); }
       C.honk -= dt; C.v += (want - C.v) * (1 - Math.pow(0.02, dt));

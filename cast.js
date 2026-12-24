@@ -11,7 +11,7 @@
   const DEFAULT = { stick: 'arrows', buttons: [{ id: 'a', label: 'A', key: ' ' }, { id: 'b', label: 'B', key: 'Enter' }] };
   const loadScript = (src) => new Promise((res, rej) => { if (document.querySelector(`script[data-src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.dataset.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 
-  let lastPacket = null, gotFirst = false, peer = null, conn = null, code = '', last = {}, held = {}, dirs = {}, layoutStr = '', menuMode = false, focusEl = null, navCool = 0, curApp = null;
+  let seen = 0, tries = 0, lastPacket = null, gotFirst = false, peer = null, conn = null, code = '', last = {}, held = {}, dirs = {}, layoutStr = '', menuMode = false, focusEl = null, navCool = 0, curApp = null;
   const frame = () => $('#frame'), appOpen = () => !$('#viewer').hidden && frame().contentWindow;
   const gameWin = () => { try { return appOpen() ? frame().contentWindow : null; } catch (e) { return null; } };
   const status = (t) => { $('#castStatus').textContent = t; };
@@ -33,15 +33,18 @@
       try { const qr = window.qrcode(0, 'M'); qr.addData(url); qr.make(); $('#castQr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) {}
       status('📱 امسح الرمز بكاميرا الجوال، أو افتح الرابط واكتب الكود');
     });
-    peer.on('error', (e) => { if (e.type === 'unavailable-id') { peer.destroy(); create(); } else if (/network|server|socket/.test(e.type)) status('⚠️ انقطع الاتصال بخادم الربط — سكّر وجرّب مرة ثانية'); });
+    peer.on('error', (e) => { if (e.type === 'unavailable-id') { peer.destroy(); if ((tries = (tries || 0) + 1) < 8) create(); else status('⚠️ ما قدرنا نجهّز كود — سكّر وجرّب بعد شوي'); } else if (/network|server|socket/.test(e.type)) status('⚠️ انقطع الاتصال بخادم الربط — سكّر وجرّب مرة ثانية'); });
     peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
     // 📡 the phone renders the game and streams it here as live video (smooth even on weak TVs)
-    peer.on('call', (call) => { call.answer(); call.on('stream', (st) => showVideo(st, call)); call.on('close', hideVideo); call.on('error', hideVideo); });
+    /* 🛡️ ١٨: نعرض الفيديو بس من الجوال المربوط فعلاً (أي أحد ثاني نرفضه) */
+    peer.on('call', (call) => { if (!conn || !conn.open || call.peer !== conn.peer) { try { call.close(); } catch (e) {} return; } call.answer(); call.on('stream', (st) => showVideo(st, call)); call.on('close', hideVideo); call.on('error', hideVideo); });
     peer.on('connection', (c) => {
+      /* 🛡️ ١٨: جوال ثاني ما يطرد الجوال المربوط (إلا لو الأول ساكت أكثر من ٨ ثواني: يعني انقطع) */
+      if (conn && conn.open && performance.now() - (seen || 0) < 8000) { c.on('open', () => { try { c.send({ deny: 'busy' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 300); }); return; }
       if (conn) try { conn.close(); } catch (e) {}
-      conn = c; last = {}; gotFirst = false; held = {}; dirs = {}; layoutStr = '';
+      conn = c; seen = performance.now(); last = {}; gotFirst = false; held = {}; dirs = {}; layoutStr = '';
       c.on('open', () => { try { c.send({ hello: { v: 3, stream: true } }); } catch (e) {} window.KeepAwake && window.KeepAwake.on(); status('✅ الجوال متصل! 🎮'); $('#castBtn').classList.add('on'); $('#castViewerBtn').classList.add('on'); setTimeout(() => ($('#castSheet').hidden = true), 1200); pushLayout(true); });
-      c.on('data', onData);
+      c.on('data', (d) => { if (conn !== c) return; seen = performance.now(); onData(d); });
       c.on('close', () => { if (conn !== c) return; conn = null; window.KeepAwake && window.KeepAwake.off(); releaseAll(); $('#castBtn').classList.remove('on'); $('#castViewerBtn').classList.remove('on'); clearFocus(); try { const w = gameWin(); w && w.__castLeave && w.__castLeave(); } catch (e) {} });
     });
   }

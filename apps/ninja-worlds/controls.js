@@ -14,8 +14,10 @@ export const ITEMS = [
   ['#bossbar', 'شريط الزعيم'], ['#breath', 'شريط النَّفَس'], ['#sanity', 'شريط الثبات'],
 ];
 
-export const JDEF = { mode: 'float', size: 1, sens: 1, dead: 0.08, look: 'sky', alpha: 1, run: false, vib: true, area: 0.45, hx: 0.15, hy: 0.7 };
+export const JDEF = { mode: 'float', size: 1, sens: 1, dead: 0.08, look: 'pro', alpha: 1, run: false, vib: true, area: 0.45, hx: 0.15, hy: 0.7 };
 export const J = Object.assign({}, JDEF, LS('nw_joy') || {});
+/* ١٨: العصا الجديدة «احترافي» صارت الأصل (اللي ما غيّرها يشوفها مرة وحدة) */
+if (!J.v18) { if (J.look === 'sky') J.look = 'pro'; J.v18 = 1; }
 let L = LS('nw_layout') || {}; // { '#id': {x, y, s, o, h} }
 export const G = Object.assign({ bsz: 1, bop: 1, cam: 1, head: 1, body: 1, spd: 0.7 }, LS('nw_btns') || {});
 // ↺ مرة وحدة: نرجّع الكاميرا والحجم للأصل (نسخ قديمة حفظت «قريبة» بدون ما يختارها اللاعب، فصارت الحركة تبان سريعة)
@@ -37,7 +39,7 @@ export function applyLayout(lay = L) {
 }
 export function applyJoy() {
   const j = $('#joy'); if (!j) return; const c = document.body.classList;
-  ['sky', 'gold', 'fire', 'glass', 'neon', 'min'].forEach((k) => c.toggle('joy-' + k, J.look === k));
+  ['pro', 'sky', 'gold', 'fire', 'glass', 'neon', 'min'].forEach((k) => c.toggle('joy-' + k, J.look === k));
   j.style.setProperty('--js', J.size); j.style.setProperty('--ja', J.alpha);
   c.toggle('joy-fixed', J.mode !== 'float');
   if (J.mode !== 'float' && !joyBusy) placeHome();
@@ -141,7 +143,7 @@ export function initControlSheet({ dropdown, say }) {
     ctlJsens: ['⚡ الحساسية', () => J.sens, (v) => (J.sens = v), [[0.7, 'سريعة (حركة قصيرة = ركض)'], [1, 'عادية'], [1.3, 'هادية (تحكم دقيق)']]],
     ctlJdead: ['🎯 المنطقة الميتة بالنص', () => J.dead, (v) => (J.dead = v), [[0, 'بدون'], [0.08, 'خفيفة'], [0.16, 'وسط'], [0.25, 'كبيرة']]],
     ctlJrun: ['🏃 ركض بدفعة للآخر', () => J.run, (v) => (J.run = v), [[false, 'طافي: السرعة حسب المسافة'], [true, 'شغّال: النص مشي، والطرف ركض كامل']]],
-    ctlJlook: ['🎨 شكل العصا', () => J.look, (v) => (J.look = v), [['sky', 'سماوي'], ['glass', 'زجاج فاخر'], ['gold', 'ذهبي'], ['fire', 'ناري'], ['neon', 'نيون'], ['min', 'بسيط']]],
+    ctlJlook: ['🎨 شكل العصا', () => J.look, (v) => (J.look = v), [['pro', 'احترافي (جديد)'], ['sky', 'سماوي'], ['glass', 'زجاج فاخر'], ['gold', 'ذهبي'], ['fire', 'ناري'], ['neon', 'نيون'], ['min', 'بسيط']]],
     ctlJalpha: ['👁️ وضوح العصا', () => J.alpha, (v) => (J.alpha = v), [[1, '١٠٠٪'], [0.75, '٧٥٪'], [0.5, '٥٠٪'], [0.3, '٣٠٪']]],
     ctlJarea: ['↔️ منطقة لمس العصا', () => J.area, (v) => (J.area = v), [[0.35, 'ثلث الشاشة'], [0.45, 'قريب النص'], [0.55, 'أكثر من النص']]],
     ctlJvib: ['📳 اهتزاز', () => J.vib, (v) => (J.vib = v), [[true, 'شغّال'], [false, 'طافي']]],

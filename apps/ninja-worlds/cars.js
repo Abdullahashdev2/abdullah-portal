@@ -168,7 +168,7 @@ export class Cars {
     let want = 9; const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
     const ahead = (q, r) => { const dx = q.x - c.pos.x, dz = q.z - c.pos.z, a = dx * fx + dz * fz, s = Math.abs(dx * fz - dz * fx); return a > 0 && a < r && s < 2.2; };
     for (const o of this.list) if (o !== c && ahead(o.pos, 9)) want = 0;
-    if (player && !player.driving && ahead(player.pos, 7)) { want = 0; if ((c.honk = (c.honk || 0) - dt) <= 0) { c.honk = 2.5; this.g.sfx.tone(390, 390, 0.25, 'square', 0.05); this.g.sfx.tone(470, 470, 0.25, 'square', 0.04); } }
+    if (player && !player.driving && ahead(player.pos, 7)) { want = 0; if ((c.honk = (c.honk || 0) - dt) <= 0) { c.honk = 2.5; this.g.sfx.chime ? this.g.sfx.chime() : 0; } }
     if (c.bumped > 0) { c.bumped -= dt; want = 0; }
     c.speed += (want - c.speed) * Math.min(1, dt * (want < c.speed ? 4 : 1.2));
   }
