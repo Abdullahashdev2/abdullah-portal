@@ -785,7 +785,7 @@ $('#pCtl').onclick = () => $('#ctlSheet').classList.add('on');
   const msg = (t, c) => { const m = $('#codeMsg'); m.textContent = t; m.style.color = c; };
   const off = () => { dropCheatCar(); CHEAT.on = false; CHEAT.speed = 1; CHEAT.fly = false; CHEAT.used = []; document.body.classList.remove('cheat'); };
   const tryCode = () => { const v = $('#codeIn').value.trim().toLowerCase().replace(/[\u064B-\u0652]/g, ''); const c = CODES[v];
-    if (!c) { msg('❌ كلمة سر غلط', '#fca5a5'); return; }
+    if (!c) { const raw = $('#codeIn').value; import('./lounge.js').then((m) => { if (!m.tryKey(raw)) return msg('❌ كلمة سر غلط', '#fca5a5'); $('#codeIn').value = ''; msg('', ''); $('#codeSheet').classList.remove('on'); }).catch(() => msg('❌ كلمة سر غلط', '#fca5a5')); return; }
     c[1](); CHEAT.on = true; if (!CHEAT.used.includes(v)) CHEAT.used.push(v); document.body.classList.add('cheat'); msg(c[0] + ' — والعالم صار أصعب 😈', '#fde68a'); $('#codeIn').value = ''; say(c[0] + ' 😈 صعوبة فائقة: الأعداء أسرع ويشوفون أبعد وضربتهم ضعف'); };
   $('#pCode').onclick = () => { msg(CHEAT.on ? '😈 مفعّل الحين: ' + CHEAT.used.join('، ') : '', '#fde68a'); $('#codeSheet').classList.add('on'); };
   $('#codeOk').onclick = tryCode; $('#codeClose').onclick = () => $('#codeSheet').classList.remove('on');
@@ -1683,6 +1683,7 @@ if (/^[a-z0-9-]{1,40}$/.test(WFILE)) loadDataWorld(WFILE);
 setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { const L = $('#loader'); L.classList.add('out'); setTimeout(() => L.classList.remove('on', 'out', 'boot'), 460); })), 200);
 function frame(now) {
   requestAnimationFrame(frame);
+  if (window.__loungeOn) { last = now; return; } /* مساحة خاصة مفتوحة فوق اللعبة: نوقف اللعبة تحتها */
   // ⏱️ الوقت الحقيقي بين فريمين (بالثواني). لازم «last = now» تنفّذ كل فريم وإلا صار كل فريم = ٠٫١ث واللعبة تسرع (فريمات÷١٠)
   // ما نسمح بوقت سالب (كان يطيّر الكاميرا بعيد)، وأقصى خطوة ٠٫١ث (لو التبويب تأخر ما تقفز الدنيا)
   let dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
@@ -1728,6 +1729,7 @@ function frame(now) {
   if (STREAM && now - streamLast >= 1000 / streamFps - 4) { streamLast = now; streamDraw(); }
 }
 requestAnimationFrame(frame);
+if (/[?&]lounge(=|&|$)/.test(location.search)) import('./lounge.js').then((m) => m.openLounge()).catch(() => {});
 
 /* ---------------- debug / test hooks ---------------- */
 let clockReal = 0;
