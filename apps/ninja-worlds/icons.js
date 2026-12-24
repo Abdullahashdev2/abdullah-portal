@@ -72,6 +72,8 @@ const P = {
   car: '<path d="M8 40v-8l6-12h36l6 12v8z"/><path d="M16 32h32" opacity=".6"/><circle cx="18" cy="42" r="5"/><circle cx="46" cy="42" r="5"/>',
   run: '<circle cx="40" cy="12" r="5"/><path d="M36 20l-8 16"/><path d="M34 23l9 5 5-6"/><path d="M34 23l-9 2-6 7"/><path d="M28 36l10 8-2 12"/><path d="M28 36l-9 8-9-2"/><path d="M6 22h10M4 30h8" opacity=".55"/>',
   dash: '<path d="M8 32h20M14 24h14M14 40h14" opacity=".55"/><path d="M34 18l16 14-16 14"/>',
+  /* 🥽 نظارة واقع افتراضي: إطار بعدستين وجسر الأنف وحزام */
+  vr: '<path d="M12 22h40a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H42l-5-7a6 6 0 0 0-10 0l-5 7H12a6 6 0 0 1-6-6V28a6 6 0 0 1 6-6z"/><circle cx="20" cy="34" r="5" opacity=".6"/><circle cx="44" cy="34" r="5" opacity=".6"/><path d="M18 22l4-6h20l4 6" opacity=".55"/>',
   none: '<circle cx="32" cy="32" r="3" fill="currentColor" opacity=".4"/>',
 };
 /* شعار «عالم العوالم»: بوابة ذهبية وعوالم تدور حولها */
