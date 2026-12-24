@@ -52,6 +52,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 1.3 : 1.6));
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
+/* 🥽 الواقع الافتراضي (vr.js): وقت الجلسة حلقة النظارة تشغّل نفس frame() والـ rAF العادي يوقف (rafId) */
+const VR = { on: false, pre: null, post: null }; let rafId = 0;
 /* لو الجوال طيّح الرسم (WebGL context lost) — كانت تطلع شاشة سوداء والصوت شغال: نعيد التحميل بجودة أخف ونرجّعه لنفس العالم */
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
@@ -221,14 +223,14 @@ function skyPrep() {
     const v = skyVals(), now = performance.now(); let d = skyC.key ? 0 : 9; if (skyC.key) for (let i = 0; i < v.length; i++) d = Math.max(d, Math.abs(v[i] - skyC.key[i]) / (i < 3 ? 1 : Math.max(0.05, Math.abs(skyC.key[i]))));
     if (d > 0.08) { skyC.key = v; skyC.cam.update(renderer, skyC.sc); skyC.face = 6; skyC.t = now; } /* تغيّر كبير (عالم جديد/طقس): كل الأوجه مرة وحدة */
     else if (d > 0.0005 && skyC.face >= 6 && now - skyC.t > 500) { skyC.key = v; skyC.face = 0; skyC.t = now; }
-    if (skyC.face < 6) { const rt0 = renderer.getRenderTarget(); renderer.setRenderTarget(skyC.rt, skyC.face); renderer.render(skyC.sc, skyC.cam.children[skyC.face]); renderer.setRenderTarget(rt0); skyC.face++; }
+    if (skyC.face < 6) { const rt0 = renderer.getRenderTarget(), xe = renderer.xr.enabled; renderer.xr.enabled = false; renderer.setRenderTarget(skyC.rt, skyC.face); renderer.render(skyC.sc, skyC.cam.children[skyC.face]); renderer.xr.enabled = xe; renderer.setRenderTarget(rt0); skyC.face++; }
     sky.visible = false; scene.background = skyC.rt.texture; return true;
   } catch (e) { return false; }
 }
 function skyDone(on) { if (on) { sky.visible = true; scene.background = null; } }
 function renderFrame() { const sk = skyPrep(); try { renderFrame0(); } finally { skyDone(sk); } }
 function renderFrame0() {
-  if (!post) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+  if (!post || VR.on) { if (!VR.on) renderer.setRenderTarget(null); renderer.render(scene, camera); return; } /* 🥽 بالنظارة: بدون توهّج (أسرع)، ونرسم على إطار النظارة نفسه */
   /* ☀️ أشعة النور (العوالم اللي فيها cfg.rays): وين الشمس على الشاشة، وتخف لما تطلع برا الصورة */
   if (post.comp.uniforms.rays) { let r = 0; const want = cfg && cfg.rays && !(effCfg && effCfg.night) ? cfg.rays : 0;
     if (want) { _sunP.copy(sky.material.uniforms.sunPosition.value).normalize(); const up = _sunP.y; _sunP.multiplyScalar(1000).add(camera.position).project(camera);
@@ -915,7 +917,7 @@ $('#pHQ').onclick = () => dropdown($('#pHQ'), [['ultra', '⚡ فائق: أعلى
 $('#pUpg').onclick = () => { renderShop(); $('#upgList').classList.toggle('on'); };
 /* ⏸ ١٧.١: قائمة الاستراحة بتبويبات ومربعات بأيقوناتنا. الأزرار نفسها (ونصوصها تتغير من الكود)، ونزيّنها:
    الإيموجي يصير أيقونة، و«الاسم: القيمة» يصير عنوان وتحته القيمة */
-const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help' };
+const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help', pVR: 'vr' };
 const EMO = /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\s]+/u;
 function pzDeco(b) {
   if (!b || !PZ_IC[b.id] || b.querySelector(':scope > .pi')) return;
@@ -1737,14 +1739,15 @@ async function loadDataWorld(name) {
 let DATA_WORLD = null, pwBusy = false;
 if (/^[a-z0-9-]{1,40}$/.test(WFILE)) loadDataWorld(WFILE);
 setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { const L = $('#loader'); L.classList.add('out'); setTimeout(() => L.classList.remove('on', 'out', 'boot'), 460); })), 200);
-function frame(now) {
-  requestAnimationFrame(frame);
+function frame(now, xrf) {
+  if (!xrf) rafId = requestAnimationFrame(frame); /* 🥽 xrf = إطار النظارة (حلقتها تنادينا بدل rAF) */
   if (window.__loungeOn) { last = now; return; } /* مساحة خاصة مفتوحة فوق اللعبة: نوقف اللعبة تحتها */
   // ⏱️ الوقت الحقيقي بين فريمين (بالثواني). لازم «last = now» تنفّذ كل فريم وإلا صار كل فريم = ٠٫١ث واللعبة تسرع (فريمات÷١٠)
   // ما نسمح بوقت سالب (كان يطيّر الكاميرا بعيد)، وأقصى خطوة ٠٫١ث (لو التبويب تأخر ما تقفز الدنيا)
   let dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
-  last = now; clockReal += dt; ikDt = dt; qTick(dt);
+  last = now; clockReal += dt; ikDt = dt; if (!VR.on) qTick(dt);
   guidePoll();
+  if (VR.on) VR.pre(dt, xrf);
   if (!paused && !guideOn && started && !manual) simulate(dt); // 📖 بطاقة الشرح توقّف كل شي
   if (G.storyTick && !paused && started) G.storyTick(dt); /* 📖 مخرج القصة */
   else if (!started) {
@@ -1772,9 +1775,10 @@ function frame(now) {
   { /* 🏃 وأنت مسرّع الكاميرا توسع شوي (إحساس بالسرعة) */ const want = sprint.on && Math.hypot(player.vel.x, player.vel.z) > 5.5 ? 5 : 0, nx = sprintFov + (want - sprintFov) * (1 - Math.pow(0.03, dt)); if (!stealth.aiming && Math.abs(nx - sprintFov) > 0.01) { camera.fov += nx - sprintFov; camera.updateProjectionMatrix(); sprintFov = nx; } }
   if (remote.on && (tvSendT -= dt) <= 0) { tvSendT = 0.35; sendTV({ hp: player.hp, max: player.maxHp, sh: $('#shards').textContent, sp: !!G.upg.spin }); sendLayout(padLayout()); }
   { if (player.onGround) blobY = player.pos.y; const hgt = Math.max(0, player.pos.y - blobY), k = Math.max(0, 1 - hgt / 4); blob.visible = k > 0.05 && !player.driving && player.state !== 'swim' && !player.inLocker && !cam.noHero; blob.position.set(player.pos.x, blobY + 0.03, player.pos.z); blob.scale.setScalar((player.prone ? 1.6 : 1) * (0.7 + 0.3 * k)); blob.material.opacity = k; }
+  if (VR.on) VR.post(dt);
   sun.position.copy(player.pos).addScaledVector(lightDir, 60); sun.target.position.copy(player.pos);
   sky.position.copy(camera.position);
-  if (LITE && lock30) { skipFrame = !skipFrame; if (skipFrame) return; }
+  if (LITE && lock30 && !xrf) { skipFrame = !skipFrame; if (skipFrame) return; }
   // underwater look
   const cw = G.waterAt(camera.position), uw = !!(cw && camera.position.y < cw.y1);
   scene.fog = uw ? waterFog : normalFog; $('#uw').classList.toggle('on', uw); if (sfx.ctx && uw !== sfx._uw) { sfx._uw = uw; sfx.amb(uw ? 'dive' : ambFor()); }
@@ -1785,7 +1789,7 @@ function frame(now) {
   renderFrame();
   if (STREAM && now - streamLast >= 1000 / streamFps - 4) { streamLast = now; streamDraw(); }
 }
-requestAnimationFrame(frame);
+rafId = requestAnimationFrame(frame);
 if (/[?&]lounge(=|&|$)/.test(location.search)) import('./lounge.js').then((m) => m.openLounge()).catch(() => {});
 
 /* ---------------- debug / test hooks ---------------- */
@@ -1798,3 +1802,5 @@ window.__G = { get post() { return post; }, showDone: () => showDone(), skyC, re
   // run the simulation deterministically for `sec` seconds (or until fn() is true); returns true if fn fired
   sim: (sec, fn) => { for (let t = 0; t < sec; t += 1 / 60) { simulate(1 / 60); player.animate(1 / 60); if (skin && skin.active) skin.update(1 / 60, player); handIK(); if (fn && fn()) return true; } return !fn; }, press: (k) => { vin[k]++; }, start: () => $('#startBtn').click(), setCamYaw: (y) => { cam.yaw = y; cam.lastManual = tNow + 999; },
 };
+/* 🥽 الواقع الافتراضي: الزر بالإعدادات يطلع لو الجهاز يدعم (أو ?vr=1 للتجربة) */
+import('./vr.js').then((m) => { VR.ctx = { THREE, renderer, scene, camera, cam, sun, vin, get scarf() { return scarf; }, LOW, say: (t) => say(t), togglePause: (v) => togglePause(v), closeGuide: () => closeGuide(), resize: () => resize(), setVirt: (v) => { __virt = v; }, frame: (t, f) => frame(t, f), stopRaf: () => cancelAnimationFrame(rafId), startRaf: () => { cancelAnimationFrame(rafId); last = performance.now(); rafId = requestAnimationFrame(frame); }, get paused() { return paused; }, get started() { return started; }, get guideOn() { return guideOn; }, get player() { return player; }, get hero() { return hero; }, get skin() { return skin; }, get level() { return level; }, menu: { active: () => activeMenu(), buttons: (m) => menuButtons(m), nav: (d) => menuNav(d), select: () => menuSelect(), back: () => menuBack() } }; m.initVR(VR, VR.ctx); window.__G.vr = VR; }).catch((e) => console.warn('vr', e));

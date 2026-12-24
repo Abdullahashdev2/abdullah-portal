@@ -94,6 +94,8 @@ const P = {
   move: '<path d="M32 10v44M10 32h44"/><path d="M25 17l7-7 7 7M25 47l7 7 7-7M17 25l-7 7 7 7M47 25l7 7-7 7"/>',
   rew: '<path d="M30 18 12 32l18 14zM52 18 34 32l18 14z" fill="currentColor" stroke-width="2"/>',
   ffw: '<path d="M34 18l18 14-18 14zM12 18l18 14-18 14z" fill="currentColor" stroke-width="2"/>',
+  /* 🥽 نظارة واقع افتراضي: إطار بعدستين وجسر الأنف وحزام */
+  vr: '<path d="M12 22h40a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H42l-5-7a6 6 0 0 0-10 0l-5 7H12a6 6 0 0 1-6-6V28a6 6 0 0 1 6-6z"/><circle cx="20" cy="34" r="5" opacity=".6"/><circle cx="44" cy="34" r="5" opacity=".6"/><path d="M18 22l4-6h20l4 6" opacity=".55"/>',
   none: '<circle cx="32" cy="32" r="3" fill="currentColor" opacity=".4"/>',
 };
 /* شعار «عالم العوالم»: بوابة ذهبية وعوالم تدور حولها */
