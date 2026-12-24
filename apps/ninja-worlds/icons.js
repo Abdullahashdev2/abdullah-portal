@@ -13,6 +13,7 @@ const P = {
   users: '<circle cx="24" cy="22" r="8"/><path d="M8 52c1-10 7-16 16-16s15 6 16 16"/><circle cx="44" cy="24" r="6.5" opacity=".7"/><path d="M42 37c8 0 13 5 14 13" opacity=".7"/>',
   cube: '<path d="M32 8 54 20v24L32 56 10 44V20z"/><path d="M10 20l22 12 22-12M32 32v24" opacity=".7"/>',
   undo: '<path d="M22 18 10 30l12 12"/><path d="M10 30h28a14 14 0 0 1 0 28h-8"/>',
+  shield: '<path d="M32 8 52 15v15c0 13-8 22-20 26-12-4-20-13-20-26V15z"/><path d="M23 32l7 7 12-13"/>',
   key: '<circle cx="20" cy="32" r="10"/><path d="M30 32h26M48 32v9M41 32v6"/>',
   cloud: '<path d="M18 46h28a10 10 0 0 0 0-20 14 14 0 0 0-27-3A11 11 0 0 0 18 46z"/><path d="M24 52l-2 5M33 52l-2 5M42 52l-2 5" opacity=".6"/>',
   clock: '<circle cx="32" cy="32" r="21"/><path d="M32 20v13l9 6"/>',
