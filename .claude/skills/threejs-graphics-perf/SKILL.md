@@ -1,0 +1,70 @@
+---
+name: threejs-graphics-perf
+description: Required checklist for any change to 3D content, materials, lights, shadows, post-processing, particles, new worlds or models in apps/ninja-worlds (and other three.js games here). Use before adding meshes/worlds/effects, before touching makePost/applyQuality/applyLite/liteify in main.js or mat() in fx.js, and before every release with new graphics. Covers the draw-call budget, instancing/merging, material reuse, shadows, bloom budget, mobile GPUs, measuring renderer.info and the lite (TV) path.
+---
+
+# Three.js graphics performance: beautiful, but under budget everywhere
+
+Graphics may only get prettier if a mid phone still holds 30+ fps and a smart TV still runs. Measure; never guess. Generic three.js API detail lives in the vendored `threejs-performance`, `threejs-geometry`, `threejs-lighting`, `threejs-shaders`, `threejs-postprocessing` skills (written for r188 — this repo is **r160**, see their project note).
+
+## Budgets (per frame, the busiest view of a world)
+
+| Thing | Phone (mid) | TV / `LITE` | Desktop |
+| --- | --- | --- | --- |
+| Draw calls (`renderer.info.render.calls`, main pass) | < 400 (aim 250) | < 150 | < 600 |
+| Triangles | < 400 k | < 150 k | < 1.5 M |
+| Shadow casters in the sun frustum | < 120 | 0 (shadows off) | < 250 |
+| Texture size | ≤ 1024 (hero/close-ups 2048) | ≤ 512 | ≤ 2048 |
+| Real-time lights casting shadows | 1 (the `sun`) | 0 | 1 |
+| Point lights | ≤ 4 visible (`QL[].lights`) | 0 (`liteify` hides them) | ≤ 8 |
+| Frame time | ≤ 33 ms (30 fps floor), target 16 ms | 30 fps lock (`lock30`) | 16 ms |
+
+## How this codebase already saves frames (reuse, don't reinvent)
+
+- `main.js` renderer: `LOW` (small phone) caps pixel ratio 1.3 and shadow map 1024; `QL` quality table (dpr, bloom, msaa, shadow size, soft, lights); `applyQuality(i, live)`; `qTick` auto-quality + dynamic resolution (`dynS`, floor 0.6) and `titleBench` on the title screen; `nw_qstart` remembers the level. Heavy changes (shadows) wait for the next world unless fps stays < 35 for 6 s.
+- `NW_ROUGH` shader-chunk patch (quality ≥ 2): rough non-metal surfaces skip specular (~12% faster). Don't fight it with roughness 0.6x tweaks; use `nw_fullpbr` to compare.
+- `LITE` / TV path: `applyLite()` + `liteify(root)` swap `MeshStandardMaterial` → cached `MeshLambertMaterial` (`liteMat`), turn shadows/sky/env off, hide `userData.far` objects and point lights, render small (`LITE_W`) and upscale. **Every new world must call through this path** (i.e. be built with normal materials so `liteify` can swap them) and mark distant decoration `userData.far = true`.
+- `makePost()` (main.js) is a hand-written bloom/grade chain, only when `QL[].bloom`; `renderFrame0()` renders straight to screen when `post` is null. Keep it so: post effects are an optional layer, never required for the look.
+- `mat(kind, opt)` in `fx.js` caches materials by `kind + JSON.stringify(opt)` — always get surfaces from it, never `new MeshStandardMaterial` per object. Same for sprites (`spriteCache`), `glowSprite`, `textSprite`.
+- `webglcontextlost` handler reloads with a lighter quality and resumes the world. Don't remove it.
+
+## Hard rules
+
+1. **One material and one geometry per look, shared.** Create at module scope or through a cache; never inside a per-object loop. A colour variation is an instance colour (`InstancedMesh.setColorAt`) or vertex colour, not a new material.
+2. **Repeats → `InstancedMesh`** (trees, rocks, crates, lamps, coins, crowd props). Static, unique-but-same-material scenery → `mergeGeometries` from `../saeq-albatal/lib/utils/BufferGeometryUtils.js` (see `animals.js`), merged **per area/cluster** so frustum culling still works. Set `mesh.matrixAutoUpdate = false; mesh.updateMatrix()` for anything static.
+3. **Shadows are the most expensive thing on phones.** Only near, meaningful objects `castShadow` (characters, big props); ground/terrain `receiveShadow` only. Keep the sun shadow camera tight (±24 m today) and following the player. Small/far things never cast. Particles, glows, water, sky never cast or receive.
+4. **Transparency is costly.** Prefer `alphaTest` cutouts over blending for foliage; additive glow sprites with `depthWrite: false`; avoid `DoubleSide` + `transparent` (two draws). Large full-screen transparent layers (fog cards, rain sheets) are fill-rate killers on TVs: disable in `LITE`.
+5. **Post-processing budget:** at most bloom + grade (+ the existing god-rays uniform) on `QL[0..1]`; nothing on `LITE`/`LOW`. Each extra full-screen pass costs ~1–3 ms on a mid phone at 1.3 dpr — must be justified by a screenshot comparison and gated by quality level.
+6. **Shaders:** no loops over lights or big `for` in fragment shaders on phones; precompute in vertex shader; `mediump` is fine for colour. GLSL `smoothstep(a,b,x)` needs a < b — write `1.-smoothstep(b,a,x)`. Patching `THREE.ShaderChunk` affects every material: guard with `includes()` checks like `NW_ROUGH` does.
+7. **No per-frame allocation** in `simulate`/`update`: reuse `Vector3`s (`const _v = new V()` at module scope), no `new` / array spread / closures in hot loops (GC hitches look like lag).
+8. **Dispose on world change.** When a world unloads, `geometry.dispose()`/`texture.dispose()` what it created (not shared cached ones). Watch `renderer.info.memory.geometries/textures` across `goWorld` round trips: they must return to the baseline.
+9. **Load light.** GLB models through `GLTFLoader` + meshopt (`real-trees.js` pattern), bump `MODEL_V` when a model changes (the service worker caches `models/` forever). Textures generated in code (`fx.js surface()`) are cheaper to ship than images.
+10. **Beauty upgrades go by tier.** New sky/water/fog/foliage detail ships with a cheaper fallback for `qLevel ≥ 3` and `LITE`. A world must look intentional at every level, not broken.
+
+## Measure (do this before and after every graphics change)
+
+`window.__G` exposes `renderer`, `scene`, `renderFrame()`, `post`, `clock`, `setLite`, `level`. With the bloom chain one frame has several `render()` calls, so count with `autoReset` off:
+
+```js
+const r = await page.evaluate(() => { const R = __G.renderer; R.info.autoReset = false; R.info.reset(); __G.renderFrame();
+  const i = R.info; const out = { calls: i.render.calls, tris: i.render.triangles, geos: i.memory.geometries, tex: i.memory.textures, progs: i.programs.length };
+  R.info.autoReset = true; return out; });
+```
+
+- Measure from the worst spot (hub centre, biggest crowd, storm) and from the title screen. Run once normal and once with `__G.setLite(true)` (or `nw_tv=1`).
+- Also count shadow-pass cost: compare `calls` with `__G.renderer.shadowMap.enabled` on vs off.
+- FPS in the swiftshader emulator is meaningless (CPU rendering); use draw calls/triangles/programs as the hard numbers there, and say that real-device fps was not measured unless it was. For a real device: Chrome remote debugging → Performance panel, or the in-game quality label (`qLabel`).
+- Programs (`info.programs.length`) rising every world change means materials with unique `onBeforeCompile`/defines are being created repeatedly — cache them.
+
+## Mobile GPU notes
+
+- Fill rate, not vertices, is usually the limit: pixel ratio (already capped), overdraw from transparent layers, and full-screen passes. Lower dpr before removing content.
+- Mali/Adreno low-end: `PCFSoftShadowMap` is costly → `QL[].soft:false` switches to PCF. Avoid many `discard` shaders over large areas.
+- Smart-TV browsers: often WebGL1-class GPUs with 1080p output — that is why LITE renders 560–960 px wide and upscales. Never add a feature that only works in WebGL2 without a fallback.
+- Thermal throttling: a phone that holds 60 for one minute may drop to 35 after five. The dynamic resolution handles it; don't disable it for "sharpness".
+
+## Before push
+
+- [ ] Numbers before/after in the commit message or ROADMAP note (calls, tris, programs) for normal and LITE.
+- [ ] Screenshots at the same camera spot before/after (phone 412×915 and TV 1920×1080), opened and judged.
+- [ ] `node tools/ninja-swallow-check.js apps/ninja-worlds` ✅; world fuzz / `tools/world-check.mjs` if a world changed.
