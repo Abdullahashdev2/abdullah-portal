@@ -1,5 +1,6 @@
 // Procedural textures, particles and synthesized audio — everything is generated in code (no downloads)
 import * as THREE from 'three';
+import { gfxVary } from './gfx-plus.js';
 
 /* ---------------- tileable noise ---------------- */
 const imul = Math.imul;
@@ -17,7 +18,7 @@ const SURF = {
   dark: { c: [108, 114, 134], mortar: [52, 54, 66], bricks: [4, 2], moss: [72, 104, 86], mossAmt: 0.18 },
   rock: { c: [124, 108, 96], rock: true, moss: [88, 116, 62], mossAmt: 0.4 },
   cave: { c: [84, 80, 96], rock: true, moss: [40, 150, 160], mossAmt: 0.32 },
-  marble: { c: [220, 220, 234], tiles: 2, vein: [150, 138, 196] },
+  marble: { c: [222, 220, 230], tiles: 2, vein: [146, 140, 172] },
   gold: { c: [186, 146, 76], tiles: 4, vein: [246, 210, 120] },
   wood: { c: [120, 78, 44], wood: true },
   metal: { c: [92, 100, 108], tiles: 2, vein: [70, 76, 84] },
@@ -40,8 +41,11 @@ export function surface(kind) {
       else { h = Math.min(1, e / 7) * 0.55 + n * 0.45; f *= 1 + tint; }
     } else if (k.tiles) {
       const t = S / k.tiles, tx = x % t, ty = y % t, e = Math.min(tx, t - tx, ty, t - ty);
-      const vein = Math.pow(1 - Math.abs(Math.sin(x * 0.03 + y * 0.018 + n * 9)), 12);
-      r += (k.vein[0] - r) * vein * 0.7; g += (k.vein[1] - g) * vein * 0.7; b += (k.vein[2] - b) * vein * 0.7; f = 0.9 + 0.2 * n;
+      let vein = Math.pow(1 - Math.abs(Math.sin(x * 0.03 + y * 0.018 + n * 9)), 12);
+      if (kind === 'marble') { /* ✨ ١٧٫٢: عروق رخام طبيعية (متعرّجة وناعمة) بدل خطوط موجية مكرّرة */
+        const w = fbm(x, y, S, seed + 11, 4, 2), rv = 1 - Math.abs(fbm(x + w * 70, y + w * 45, S, seed + 21, 5, 2) * 2 - 1);
+        vein = Math.min(1, Math.pow(rv, 16) * 0.62 + Math.pow(rv, 5) * 0.1); }
+      r += (k.vein[0] - r) * vein * 0.7; g += (k.vein[1] - g) * vein * 0.7; b += (k.vein[2] - b) * vein * 0.7; f = kind === 'marble' ? 0.86 + 0.18 * n + 0.08 * n2 : 0.9 + 0.2 * n;
       h = e < 1.5 ? 0.1 : Math.min(1, e / 4) * 0.6 + n * 0.2; if (e < 1.5) f *= 0.6;
     } else if (k.rock) {
       const rid = 1 - Math.abs(fbm(x, y, S, seed + 9, 4, 2) * 2 - 1); h = n * 0.6 + rid * 0.4; f = 0.6 + 0.7 * h;
@@ -68,10 +72,10 @@ export function mat(kind, opt = {}) {
   const key = kind + JSON.stringify(opt);
   if (matCache[key]) return matCache[key];
   const s = surface(kind);
-  return (matCache[key] = new THREE.MeshStandardMaterial({
+  return (matCache[key] = gfxVary(new THREE.MeshStandardMaterial({
     map: s.map, normalMap: s.normalMap, normalScale: new THREE.Vector2(1.3, 1.3),
     roughness: kind === 'marble' ? 0.35 : kind === 'gold' ? 0.4 : 0.9, metalness: kind === 'gold' ? 0.5 : 0, ...opt,
-  }));
+  }), kind)); /* ✨ ١٧٫٢: البلاط ما يتكرر بنفس اللون */
 }
 
 /* ---------------- sprite textures ---------------- */
