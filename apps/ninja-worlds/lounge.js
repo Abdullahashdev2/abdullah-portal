@@ -1,0 +1,1021 @@
+// «مساحتنا» — نسخة تجريبية مخفية (ما لها زر ولا خبر ولا ذكر في الواجهة).
+// غرفة خاصة لشخصين في فراغ أسود: يحطون فيها نور وكنبة وشاشة كبيرة ونباتات وقهوة، يتكلمون بصوت عالي الجودة
+// (WebRTC / Opus)، ويشوفون فيديو مع بعض (رابط مباشر أو يوتيوب بمزامنة، أو مشاركة شاشة/تبويب).
+// الدخول: ?lounge في الرابط، أو كلمة السر في «كلمة سر» (مخزّنة كبصمة، مو نص).
+// الربط بنفس طريقة اللعب مع صديق (PeerJS) لكن برقم غرفة طويل عشوائي (~١٢٨ بت) ما ينخمّن، وصاحب المساحة يسمح أو يرفض.
+import * as THREE from 'three';
+import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
+import { buildHero, blendPose, BASE } from './hero.js';
+import { textSprite, glowSprite } from './fx.js';
+import { icon } from './icons.js';
+
+const V3 = THREE.Vector3;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const num = (v, a, b, d = 0) => { v = Number(v); return Number.isFinite(v) ? clamp(v, a, b) : d; };
+const r2 = (v) => Math.round(v * 100) / 100;
+const ease = (k, dt) => 1 - Math.exp(-k * dt);
+const wrapA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+const loadScript = (src, ready) => new Promise((res, rej) => { if (ready && ready()) return res(); const s = document.createElement('script'); s.src = src; s.onload = () => res(); s.onerror = rej; document.head.appendChild(s); });
+const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+const cleanCol = (c, d = '#7dd3fc') => (/^#[0-9a-f]{6}$/i.test(String(c)) ? String(c) : d);
+
+/* ---------- كلمة السر: نقارن بصمة، مو نص ---------- */
+const norm = (s) => String(s || '').normalize('NFKC').trim().toLowerCase().replace(/[\u064B-\u0652\u0640\s]/g, '').replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6f0);
+const fnv = (s) => { let x = 0x811c9dc5; for (const c of norm(s)) { x ^= c.codePointAt(0); x = Math.imul(x, 0x01000193) >>> 0; } return x.toString(36); };
+const KEYH = ['1jrvxu6', '1qfti3b'];
+export function tryKey(v) { if (!KEYH.includes(fnv(v))) return false; openLounge(); return true; }
+
+/* ---------- الغرفة ---------- */
+const ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
+const newRoom = () => { const a = new Uint8Array(26); crypto.getRandomValues(a); return Array.from(a, (b) => ABC[b % 31]).join(''); };
+const roomFrom = (s) => { s = String(s || '').trim(); const m = s.match(/[?&]lounge=([a-z2-9]{16,32})/i); const id = (m ? m[1] : s).toLowerCase(); return /^[a-z2-9]{16,32}$/.test(id) ? id : ''; };
+const PRE = 'nwl-';
+/* للاختبار المحلي فقط: خادم ربط على هذا الجهاز (localhost) — ما نقبل أي خادم خارجي من الرابط */
+function peerOpts() {
+  const m = (new URLSearchParams(location.search).get('ps') || '').match(/^(localhost|127\.0\.0\.1):(\d{2,5})$/);
+  if (m) return { debug: 0, host: m[1], port: +m[2], path: '/', secure: false, config: { iceServers: [] } };
+  return { debug: 0 };
+}
+const SKEY = 'nw_lounge';
+const loadS = () => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } };
+const COLS = ['#fbbf24', '#7dd3fc', '#f472b6', '#a78bfa', '#34d399', '#fb7185'];
+
+/* ---------- صوت Opus بجودة عالية: نعدّل الـSDP (معدل ٩٦ كيلوبت، تصحيح أخطاء، بدون قطع للصمت) ---------- */
+export function opusHQ(sdp) {
+  const m = sdp.match(/a=rtpmap:(\d+) opus\/48000/i); if (!m) return sdp;
+  const pt = m[1], want = { maxaveragebitrate: '96000', useinbandfec: '1', usedtx: '0', stereo: '0', 'sprop-stereo': '0', maxplaybackrate: '48000', minptime: '10' };
+  const re = new RegExp('a=fmtp:' + pt + ' ([^\\r\\n]*)');
+  const mk = (cur) => { const o = {}; String(cur || '').split(';').forEach((kv) => { const [k, v] = kv.split('='); if (k && k.trim()) o[k.trim()] = (v || '').trim(); }); Object.assign(o, want); return Object.entries(o).map(([k, v]) => k + '=' + v).join(';'); };
+  if (re.test(sdp)) return sdp.replace(re, (l, p) => 'a=fmtp:' + pt + ' ' + mk(p));
+  return sdp.replace(new RegExp('(a=rtpmap:' + pt + ' opus/48000[^\\r\\n]*)(\\r?\\n)'), (l, a, nl) => a + nl + 'a=fmtp:' + pt + ' ' + mk('') + nl);
+}
+function tuneSenders(pc) {
+  if (!pc || !pc.getSenders) return;
+  for (const s of pc.getSenders()) {
+    if (!s.track || !s.getParameters) continue;
+    try {
+      const p = s.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+      const e = p.encodings[0];
+      if (s.track.kind === 'audio') { e.maxBitrate = 96000; e.priority = 'high'; e.networkPriority = 'high'; }
+      else { e.maxBitrate = 4000000; e.maxFramerate = 30; p.degradationPreference = 'maintain-framerate'; }
+      s.setParameters(p).catch(() => {});
+    } catch (e) {}
+  }
+}
+
+/* ---------- تحويل منظوري: نلصق عنصر صفحة (يوتيوب/فيديو) على شاشة التلفزيون ثلاثية الأبعاد ---------- */
+function solve8(A, b) {
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+    if (Math.abs(A[p][i]) < 1e-10) return null;
+    [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]];
+    for (let r = i + 1; r < n; r++) { const f = A[r][i] / A[i][i]; for (let c = i; c < n; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; }
+  }
+  const x = new Array(n);
+  for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let c = i + 1; c < n; c++) s -= A[i][c] * x[c]; x[i] = s / A[i][i]; }
+  return x;
+}
+export function quadCSS(w, h, q) {
+  const src = [[0, 0], [w, 0], [w, h], [0, h]], A = [], b = [];
+  for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = q[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); }
+  const s = solve8(A, b); if (!s) return null;
+  const [a, bb, c, d, e, f, g, hh] = s;
+  return `matrix3d(${a},${d},0,${g},${bb},${e},0,${hh},0,0,1,0,${c},${f},0,1)`;
+}
+
+/* ---------- القطع: أشكال بسيطة مدموجة (رسمة واحدة لكل قطعة) ---------- */
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
+function P(geo, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  _m4.compose(new V3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), new V3(sx, sy, sz)); g.applyMatrix4(_m4);
+  _c.set(col); const n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = _c.r; a[i * 3 + 1] = _c.g; a[i * 3 + 2] = _c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (g.attributes.uv) g.deleteAttribute('uv');
+  return g;
+}
+const merged = (parts) => { const g = mergeGeometries(parts); g.computeVertexNormals(); g.computeBoundingSphere(); return g; };
+const Box = (w, h, d) => new THREE.BoxGeometry(w, h, d), Cyl = (a, b, h, s = 16, open) => new THREE.CylinderGeometry(a, b, h, s, 1, !!open);
+const TV_W = 4.7, TV_H = 2.64, TV_Y = 1.75;
+const SEAT_Y = 0.46;
+const BUILD = {
+  lamp: () => merged([P(Cyl(0.2, 0.25, 0.05, 20), '#1b1b21', 0, 0.025), P(Cyl(0.018, 0.018, 1.5, 8), '#2b2b33', 0, 0.8), P(Cyl(0.17, 0.3, 0.34, 20, true), '#efe3cc', 0, 1.62), P(Cyl(0.03, 0.03, 0.06, 8), '#2b2b33', 0, 1.5)]),
+  orb: () => merged([P(Cyl(0.36, 0.4, 0.04, 28), '#121218', 0, 0.02), P(new THREE.TorusGeometry(0.3, 0.018, 6, 40), '#cfd8ff', 0, 0.045, 0, Math.PI / 2)]),
+  sofa: () => {
+    const base = '#5a6476', cush = '#d3c4a6', leg = '#17171b', p = [];
+    for (const [x, z] of [[-0.9, -0.34], [0.9, -0.34], [-0.9, 0.34], [0.9, 0.34]]) p.push(P(Cyl(0.03, 0.025, 0.08, 8), leg, x, 0.04, z));
+    p.push(P(Box(2.0, 0.3, 0.86), base, 0, 0.23, 0));
+    for (const x of [-0.48, 0.48]) { p.push(P(Box(0.94, 0.14, 0.66), cush, x, 0.45, 0.07)); p.push(P(Box(0.9, 0.46, 0.16), cush, x, 0.76, -0.24, -0.16)); }
+    p.push(P(Box(2.0, 0.62, 0.2), base, 0, 0.66, -0.34));
+    for (const x of [-1.0, 1.0]) p.push(P(Box(0.2, 0.56, 0.86), base, x, 0.4, 0));
+    for (const x of [-1.0, 1.0]) p.push(P(Box(0.22, 0.06, 0.88), '#4a5263', x, 0.7, 0));
+    return merged(p);
+  },
+  tv: () => merged([P(Box(TV_W + 0.16, TV_H + 0.16, 0.08), '#0d0e12', 0, TV_Y, 0), P(Box(0.08, 0.5, 0.06), '#1c1d23', -1.6, 0.25, -0.02), P(Box(0.08, 0.5, 0.06), '#1c1d23', 1.6, 0.25, -0.02), P(Box(3.6, 0.04, 0.42), '#1c1d23', 0, 0.02, 0), P(Box(TV_W * 0.4, 0.05, 0.1), '#22232b', 0, TV_Y - TV_H / 2 - 0.09, 0.02)]),
+  plant: (v) => {
+    const pot = v === 1 ? '#e7e2d8' : '#a75d43', g1 = '#2f6b3f', g2 = '#3f8a4f', g3 = '#245a33', p = [P(Cyl(0.26, 0.19, 0.42, 14), pot, 0, 0.21), P(Cyl(0.24, 0.24, 0.02, 14), '#2a1d14', 0, 0.41)];
+    if (v === 0) { const L = [[0, 0.75, 0, 0.34, g2], [0.18, 0.62, 0.08, 0.26, g1], [-0.16, 0.66, -0.06, 0.27, g3], [0.04, 0.98, -0.05, 0.24, g1], [-0.08, 0.6, 0.18, 0.2, g2]]; for (const [x, y, z, r, c] of L) p.push(P(new THREE.IcosahedronGeometry(r, 0), c, x, y, z, x * 3, z * 4, 0)); }
+    else if (v === 1) { for (let i = 0; i < 7; i++) { const a = i * 2.4, rr = 0.05 + (i % 3) * 0.04, h = 0.7 + ((i * 37) % 5) * 0.12; p.push(P(Box(0.07, h, 0.015), i % 2 ? g1 : g2, Math.cos(a) * rr, 0.42 + h / 2, Math.sin(a) * rr, Math.sin(a) * 0.14, a, Math.cos(a) * 0.14)); } }
+    else { p.push(P(Cyl(0.035, 0.05, 1.0, 6), '#5b3a26', 0, 0.9)); p.push(P(new THREE.DodecahedronGeometry(0.46, 0), g2, 0, 1.55, 0)); p.push(P(new THREE.DodecahedronGeometry(0.32, 0), g1, 0.24, 1.32, 0.12)); p.push(P(new THREE.DodecahedronGeometry(0.3, 0), g3, -0.22, 1.4, -0.1)); }
+    return merged(p);
+  },
+  table: () => {
+    const wood = '#7a5236', cup = '#f3efe8', p = [P(Cyl(0.56, 0.56, 0.05, 28), wood, 0, 0.42), P(Cyl(0.06, 0.08, 0.38, 10), '#3b2a1e', 0, 0.2), P(Cyl(0.3, 0.32, 0.03, 20), '#3b2a1e', 0, 0.015)];
+    for (const [x, z] of [[-0.17, 0.08], [0.19, -0.06]]) {
+      p.push(P(Cyl(0.075, 0.07, 0.012, 16), cup, x, 0.451, z)); p.push(P(Cyl(0.048, 0.04, 0.09, 14), cup, x, 0.5, z));
+      p.push(P(Cyl(0.042, 0.042, 0.004, 14), '#3a2214', x, 0.54, z)); p.push(P(new THREE.TorusGeometry(0.026, 0.008, 5, 10), cup, x + 0.055, 0.5, z, 0, 0, Math.PI / 2));
+    }
+    return merged(p);
+  },
+  rug: () => merged([P(Cyl(1.6, 1.6, 0.012, 48), '#262a38', 0, 0.006), P(Cyl(1.46, 1.46, 0.016, 48), '#8a7a62', 0, 0.008), P(Cyl(1.4, 1.4, 0.02, 48), '#2c3142', 0, 0.01), P(Cyl(0.5, 0.5, 0.022, 32), '#3a3550', 0, 0.011)]),
+};
+const KINDS = {
+  orb: { n: 'كرة نور', ic: 'orb', max: 4, light: 1 },
+  lamp: { n: 'مصباح', ic: 'lamp', max: 4, light: 1 },
+  sofa: { n: 'كنبة', ic: 'sofa', max: 4 },
+  tv: { n: 'شاشة', ic: 'tv', max: 1 },
+  table: { n: 'قهوة', ic: 'cups', max: 4 },
+  plant: { n: 'نبتة', ic: 'plant', max: 16 },
+  rug: { n: 'سجادة', ic: 'rug', max: 4 },
+};
+const MAX_LIGHTS = 4, MAX_OBJS = 60, ROOM_R = 30;
+const GEO = {};
+const geoOf = (k, v) => GEO[k + (v | 0)] || (GEO[k + (v | 0)] = BUILD[k](v | 0));
+const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.04, side: THREE.DoubleSide });
+const GHOST = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.32, depthWrite: false });
+
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const floorTex = () => { const t = canvasTex(128, 128, (g, w) => { g.fillStyle = '#0b0b10'; g.fillRect(0, 0, w, w); g.fillStyle = 'rgba(160,170,210,.22)'; g.beginPath(); g.arc(w / 2, w / 2, 2.2, 0, 7); g.fill(); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60); t.anisotropy = 4; return t; };
+const idleTex = () => canvasTex(1024, 576, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#0b1026'); gr.addColorStop(1, '#1c1036'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(251,191,36,.9)'; g.lineWidth = 10; g.beginPath(); g.arc(w / 2, h * 0.38, 58, 0, 7); g.stroke();
+  g.fillStyle = 'rgba(125,211,252,.85)'; g.beginPath(); g.arc(w / 2, h * 0.38, 30, 0, 7); g.fill();
+  g.direction = 'rtl'; g.textAlign = 'center'; g.fillStyle = '#f8fafc'; g.font = '900 64px system-ui, Tahoma, sans-serif'; g.fillText('شاشتنا', w / 2, h * 0.66);
+  g.fillStyle = 'rgba(203,213,225,.8)'; g.font = '700 30px system-ui, Tahoma, sans-serif'; g.fillText('افتح «الشاشة» وحط رابط فيديو أو شارك شاشتك', w / 2, h * 0.8);
+});
+const ringTex = () => canvasTex(128, 128, (g, w) => { g.strokeStyle = '#fff'; for (const [r, a] of [[30, 1], [44, 0.55], [58, 0.25]]) { g.globalAlpha = a; g.lineWidth = 7; g.beginPath(); g.arc(w / 2, w / 2, r, 0, 7); g.stroke(); } });
+const muteTex = () => canvasTex(128, 128, (g, w) => { g.fillStyle = 'rgba(15,17,30,.85)'; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.strokeStyle = '#fca5a5'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.roundRect(50, 26, 28, 50, 14); g.stroke(); g.beginPath(); g.arc(64, 64, 26, 0.2, Math.PI - 0.2); g.stroke(); g.beginPath(); g.moveTo(64, 90); g.lineTo(64, 102); g.stroke(); g.beginPath(); g.moveTo(30, 30); g.lineTo(98, 98); g.stroke(); });
+const steamTex = () => canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 30); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+
+/* ---------- الشخصيات ---------- */
+class Avatar {
+  constructor(L, name, col) {
+    const h = this.h = buildHero('ninja'); this.root = h.root; this.L = L;
+    if (h.sword) h.sword.visible = false; if (h.sheath) h.sheath.visible = false;
+    this.pos = new V3(); this.yaw = Math.PI; this.spd = 0; this.phase = 0; this.t = Math.random() * 9; this.sit = null; this.level = 0; this.muted = false;
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.012; L.scene.add(this.ring);
+    this.spk = new THREE.Sprite(new THREE.SpriteMaterial({ map: L.tex.ring, color: col, transparent: true, depthWrite: false, opacity: 0 })); this.spk.position.y = 2.55; this.spk.scale.setScalar(0.3); this.root.add(this.spk);
+    this.mute = new THREE.Sprite(new THREE.SpriteMaterial({ map: L.tex.mute, transparent: true, depthWrite: false })); this.mute.position.y = 2.55; this.mute.scale.setScalar(0.26); this.mute.visible = false; this.root.add(this.mute);
+    this.setLook(name, col); L.scene.add(this.root);
+  }
+  setLook(name, col) {
+    this.name = name; this.col = col; const m = this.h.mats;
+    if (m && m.trim) { m.trim.color.set(col); m.trim.emissive.set(col); m.trim.emissiveIntensity = 0.45; }
+    this.ring.material.color.set(col); this.spk.material.color.set(col);
+    if (this.tag) { this.tag.material.map.dispose(); this.tag.removeFromParent(); }
+    this.tag = textSprite(name || '…', { size: 54, color: '#ffffff', glow: col, scale: 0.34 }); this.tag.position.y = 2.22; this.root.add(this.tag);
+  }
+  animate(dt) {
+    const p = { ...BASE }; this.t += dt;
+    if (this.sit) {
+      const br = Math.sin(this.t * 1.6) * 0.015;
+      Object.assign(p, { hipY: -0.33, thLx: 1.32, thRx: 1.32, knL: 1.27, knR: 1.27, thLz: 0.07, thRz: 0.07, spineX: -0.16 + br, chestX: 0.05, headX: 0.1, headY: Math.sin(this.t * 0.3) * 0.08, shLx: 0.18, shRx: 0.18, elL: 0.9, elR: 0.9, shLz: 0.2, shRz: 0.2 });
+      blendPose(this.h, p, dt, 8);
+    } else if (this.spd > 0.06) {
+      const A = clamp(this.spd / 4.2, 0.24, 0.8), ph = (this.phase += dt * this.spd * 6.283 / (1.3 + this.spd * 0.3));
+      p.thLx = Math.sin(ph) * A; p.thRx = -Math.sin(ph) * A;
+      p.knL = 0.12 + A * 1.2 * Math.max(0, Math.cos(ph)); p.knR = 0.12 + A * 1.2 * Math.max(0, -Math.cos(ph));
+      p.shLx = -Math.sin(ph) * 0.7 * A; p.shRx = Math.sin(ph) * 0.7 * A; p.elL = p.elR = 0.25 + 0.5 * A; p.shLz = p.shRz = 0.1;
+      p.spineX = 0.04 + 0.15 * A; p.hipY = -0.03 * A + Math.abs(Math.cos(ph)) * 0.04 * A; p.spineY = Math.sin(ph) * 0.1 * A; p.hipYaw = -Math.sin(ph) * 0.08 * A;
+      blendPose(this.h, p, dt, 12);
+    } else {
+      Object.assign(p, { chestX: Math.sin(this.t * 1.8) * 0.025, hipY: Math.sin(this.t * 1.8) * 0.008 - 0.02, knL: 0.08, knR: 0.08, thLx: 0.03, thRx: 0.03, shLx: 0.05, shRx: 0.05, shLz: 0.1, shRz: 0.1, elL: 0.22, elR: 0.22, headY: Math.sin(this.t * 0.4) * 0.22, headX: 0.04 });
+      blendPose(this.h, p, dt, 7);
+    }
+    this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
+    this.ring.position.set(this.pos.x, 0.012, this.pos.z); this.ring.visible = !this.sit;
+    const lv = this.muted ? 0 : this.level; this.spk.material.opacity += ((lv > 0.04 ? 0.95 : 0) - this.spk.material.opacity) * ease(12, dt);
+    this.spk.scale.setScalar(0.26 + Math.min(0.3, lv * 1.6)); this.mute.visible = this.muted;
+  }
+  dispose() { this.root.removeFromParent(); this.ring.removeFromParent(); }
+}
+
+/* ---------- مصادر الفيديو ---------- */
+class FileMedia {
+  constructor(L, url) {
+    this.L = L; this.url = url; const v = this.v = document.createElement('video');
+    v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; v.src = url;
+    v.addEventListener('loadedmetadata', () => { if (!this.over) L.showVideo(v); else L.fitScreen(v.videoWidth, v.videoHeight); });
+    v.addEventListener('error', () => {
+      if (!this.over) { this.over = true; v.removeAttribute('crossorigin'); v.src = url; L.overlay(v); if (this.want) this.play(); return; }
+      L.toast('ما قدرنا نشغّل الرابط — لازم يكون رابط ملف فيديو مباشر (mp4 أو webm)');
+    });
+  }
+  play() { this.want = true; this.v.play().catch((e) => { if (e && e.name === 'NotAllowedError') this.L.toast('اضغط تشغيل عشان يبدأ الفيديو عندك'); }); }
+  pause() { this.want = false; this.v.pause(); }
+  seek(t) { try { this.v.currentTime = Math.max(0, t); } catch (e) {} }
+  get time() { return this.v.currentTime || 0; }
+  get paused() { return this.v.paused; }
+  get dur() { return Number.isFinite(this.v.duration) ? this.v.duration : 0; }
+  destroy() { try { this.v.pause(); this.v.removeAttribute('src'); this.v.load(); } catch (e) {} }
+}
+class YTMedia {
+  constructor(L, id, start) {
+    this.L = L; this.ready = false; this.q = []; const d = document.createElement('div'); L.overlay(d); L.fitScreen(16, 9);
+    const ok = () => window.YT && window.YT.Player;
+    const to = setTimeout(() => { if (!this.ready) L.toast('يوتيوب ما فتح هنا — جرّب رابط فيديو مباشر أو شارك الشاشة'); }, 12000);
+    loadScript('https://www.youtube.com/iframe_api', ok).then(() => new Promise((res) => { const w = () => (ok() ? res() : setTimeout(w, 120)); w(); })).then(() => {
+      if (this.dead) return;
+      this.p = new window.YT.Player(d, { videoId: id, width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, start: start | 0, origin: location.origin },
+        events: { onReady: () => { clearTimeout(to); this.ready = true; for (const [f, a] of this.q) this[f](a); this.q = []; },
+          onStateChange: (e) => L.mediaEvent(e.data === 1 ? 'play' : e.data === 2 ? 'pause' : null) } });
+    }).catch(() => { clearTimeout(to); L.toast('يوتيوب ما فتح هنا — جرّب رابط فيديو مباشر أو شارك الشاشة'); });
+  }
+  play() { if (!this.ready) return this.q.push(['play']); this.p.playVideo(); }
+  pause() { if (!this.ready) return this.q.push(['pause']); this.p.pauseVideo(); }
+  seek(t) { if (!this.ready) return this.q.push(['seek', t]); this.p.seekTo(Math.max(0, t), true); }
+  get time() { try { return this.ready ? this.p.getCurrentTime() || 0 : 0; } catch (e) { return 0; } }
+  get paused() { try { return !this.ready || this.p.getPlayerState() !== 1; } catch (e) { return true; } }
+  get dur() { try { return this.ready ? this.p.getDuration() || 0 : 0; } catch (e) { return 0; } }
+  destroy() { this.dead = true; try { this.p && this.p.destroy(); } catch (e) {} }
+}
+export function parseMedia(s) {
+  s = String(s || '').trim(); if (!s || s.length > 2048) return null;
+  let u; try { u = new URL(s); } catch (e) { return null; }
+  if (!/^https?:$/.test(u.protocol)) return null;
+  const host = u.hostname.replace(/^www\.|^m\./, ''), idOk = (x) => /^[A-Za-z0-9_-]{11}$/.test(x || '');
+  let id = null;
+  if (host === 'youtu.be') id = u.pathname.slice(1, 12);
+  else if (host === 'youtube.com' || host === 'music.youtube.com' || host === 'youtube-nocookie.com') { id = u.searchParams.get('v') || ''; const m = u.pathname.match(/^\/(shorts|embed|live)\/([A-Za-z0-9_-]{11})/); if (m) id = m[2]; }
+  if (id !== null) { if (!idOk(id)) return null; const t = u.searchParams.get('t') || u.searchParams.get('start') || '0'; return { k: 'yt', id, st: parseInt(t, 10) || 0 }; }
+  return { k: 'file', u: u.href };
+}
+
+/* ---------- الواجهة ---------- */
+const CSS = `
+#lg{position:fixed;inset:0;z-index:9000;background:#020204;color:#f1f5f9;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;direction:rtl}
+#lg canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}
+#lg .ic{width:24px;height:24px;flex:none}
+#lg button{font-family:inherit;-webkit-tap-highlight-color:transparent}
+.lgGl{background:rgba(14,16,28,.58);border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.lgTop{position:absolute;z-index:3;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none}
+.lgTop>*{pointer-events:auto}
+.lgB{width:48px;height:48px;flex:none;display:grid;place-items:center;border-radius:16px;color:#e2e8f0;cursor:pointer;padding:0;transition:background .2s,color .2s}
+.lgB.on{color:#1a1205;background:linear-gradient(135deg,#fef3c7,#fbbf24);border-color:transparent}
+.lgB.off{color:#fca5a5}.lgB[hidden]{display:none}
+.lgChip{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border-radius:16px;font-weight:800;font-size:15.5px}
+.lgChip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lgChip i{width:10px;height:10px;border-radius:50%;background:#64748b;flex:none}
+.lgChip.ok i{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.2)}.lgChip.wait i{background:#fbbf24;animation:lgP 1.4s ease-in-out infinite}.lgChip.err i{background:#f87171}
+@keyframes lgP{50%{box-shadow:0 0 0 7px rgba(251,191,36,0)}0%{box-shadow:0 0 0 0 rgba(251,191,36,.45)}}
+.lgDock{position:absolute;z-index:3;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:24px}
+.lgDock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:78px;height:62px;border:0;border-radius:18px;background:transparent;color:#e2e8f0;font-weight:800;font-size:14px;cursor:pointer;transition:background .2s,color .2s}
+.lgDock button.on{background:rgba(255,255,255,.12);color:#fde68a}
+.lgTray{position:absolute;z-index:3;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 82px);left:50%;transform:translateX(-50%);display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;border-radius:22px;width:min(400px,calc(100vw - 24px));box-sizing:border-box}
+.lgTray[hidden],.lgBar[hidden],.lgSel[hidden]{display:none}
+.lgTray button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:72px;border:1px solid transparent;border-radius:16px;background:rgba(255,255,255,.05);color:#f1f5f9;font-weight:800;font-size:14px;cursor:pointer}
+#lg .lgTray button .ic{width:32px;height:32px;color:#fde68a}#lg .lgDock .ic{width:27px;height:27px}
+.lgTray button:disabled{opacity:.35}
+.lgSel{position:absolute;z-index:3;display:flex;gap:4px;padding:5px;border-radius:18px;transform:translate(-50%,-100%)}
+.lgSel button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:58px;height:56px;justify-content:center;border:0;border-radius:14px;background:transparent;color:#e2e8f0;font-weight:800;font-size:13px;cursor:pointer}
+.lgSel button.dng{color:#fca5a5}
+.lgBar{position:absolute;z-index:3;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 82px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:20px;width:min(600px,calc(100vw - 24px));box-sizing:border-box;direction:ltr}
+.lgBar button{width:42px;height:42px;flex:none;display:grid;place-items:center;border:0;border-radius:12px;background:transparent;color:#f1f5f9;cursor:pointer;padding:0}
+.lgBar input{flex:1;min-width:40px;accent-color:#fbbf24;touch-action:pan-x}
+.lgBar span{font-weight:800;font-size:14px;color:#cbd5e1;min-width:86px;text-align:center;font-variant-numeric:tabular-nums}
+.lgToast{position:absolute;z-index:4;top:calc(max(10px,env(safe-area-inset-top)) + 60px);left:50%;transform:translate(-50%,-8px);max-width:min(520px,calc(100vw - 28px));padding:11px 18px;border-radius:16px;font-weight:800;font-size:15.5px;line-height:1.5;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+.lgToast.on{opacity:1;transform:translate(-50%,0)}
+.lgSheet{position:absolute;z-index:5;inset:0;display:none;place-items:center;background:rgba(2,3,8,.5);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);padding:16px}
+.lgSheet.on{display:grid}
+.lgCard{width:min(430px,100%);max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;background:linear-gradient(180deg,rgba(26,30,52,.94),rgba(12,14,26,.96));border:1px solid rgba(255,255,255,.14);border-radius:28px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:center;touch-action:pan-y;user-select:text;-webkit-user-select:text}
+.lgCard h2{margin:4px 0 6px;font-size:25px;font-weight:900}
+.lgCard p{color:#a3b0c6;font-size:15.5px;line-height:1.7;margin:6px 0}
+.lgCard .lgNote{font-size:13.5px;color:#8190aa;line-height:1.65}
+.lgLogo{width:64px;height:64px;margin:0 auto;display:grid;place-items:center;border-radius:22px;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.18),rgba(255,255,255,.02));color:#fef3c7;box-shadow:0 0 40px rgba(254,243,199,.25)}
+.lgLogo .ic{width:38px;height:38px}
+.lgCard input{width:100%;box-sizing:border-box;height:52px;border-radius:15px;border:1px solid rgba(255,255,255,.16);background:rgba(2,6,23,.6);color:#fff;font:inherit;font-size:17px;padding:0 14px;text-align:center;margin:6px 0;outline:none}
+.lgCard input:focus{border-color:#fbbf24}
+.lgBtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;margin:8px 0;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#f8fafc;font-size:17px;font-weight:800;cursor:pointer}
+.lgBtn.pri{background:linear-gradient(135deg,#fef3c7,#fbbf24 55%,#f59e0b);color:#1a1205;border:0}
+.lgBtn.gh{background:none;border:0;color:#94a3b8;font-size:15px;min-height:44px}
+.lgBtn[hidden]{display:none}
+.lgRow{display:flex;gap:8px}.lgRow>.lgBtn{flex:1}
+.lgOr{color:#64748b;font-size:14px;font-weight:700;margin:12px 0 2px}
+.lgCols{display:flex;gap:12px;justify-content:center;margin:10px 0 6px}
+.lgCols button{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0}
+.lgCols button.on{border-color:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.18)}
+.lgQR{display:grid;place-items:center;margin:10px 0}.lgQR svg{width:184px;height:184px;background:#fff;border-radius:16px;padding:6px}
+.lgLink{direction:ltr;font-size:13px;color:#cbd5e1;word-break:break-all;background:rgba(2,6,23,.6);border-radius:12px;padding:10px;margin:6px 0}
+.lgOv{position:absolute;z-index:1;left:0;top:0;width:960px;height:540px;transform-origin:0 0;display:none;background:#000;overflow:hidden}
+.lgOv>*,.lgOv iframe,.lgOv video{width:100%!important;height:100%!important;border:0;display:block;object-fit:contain}
+#lg button:focus-visible,#lg input:focus-visible{outline:3px solid #fbbf24;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){#lg *{transition:opacity .12s!important;animation:none!important}}
+@media (min-width:1600px) and (min-height:900px){.lgChip,.lgToast{font-size:22px}.lgDock button,.lgTray button,.lgSel button{font-size:20px;min-height:76px}.lgCard{width:min(620px,100%)}.lgCard p{font-size:22px}.lgCard .lgNote{font-size:19px}.lgCard h2{font-size:36px}.lgBtn{font-size:22px;min-height:72px}.lgCard input{font-size:22px;height:64px}#lg .ic{width:30px;height:30px}.lgB{width:60px;height:60px}.lgChip{height:60px}.lgBar span{font-size:20px}}
+@media (max-height:460px){.lgDock button{height:54px;min-width:70px}.lgTray,.lgBar{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 72px)}.lgTray button{height:60px}.lgCard{padding:16px}}
+`;
+const HTML = () => `
+<canvas></canvas>
+<div class="lgOv" id="lgOv"></div>
+<div class="lgTop">
+  <button class="lgB lgGl" id="lgExit" aria-label="رجوع للعبة">${icon('back')}</button>
+  <div class="lgChip lgGl" id="lgStat"><i></i><span>مساحتنا</span></div>
+  <button class="lgB lgGl" id="lgInv" aria-label="ادعُ شريكك" hidden>${icon('link')}</button>
+  <button class="lgB lgGl" id="lgMic" aria-label="المايك">${icon('mic')}</button>
+  <button class="lgB lgGl" id="lgSp" aria-label="صوت مجسّم">${icon('headset')}</button>
+</div>
+<div class="lgBar lgGl" id="lgBar" hidden>
+  <button id="lgRew" aria-label="رجوع ١٠ ثواني">${icon('rew')}</button>
+  <button id="lgPP" aria-label="تشغيل">${icon('play')}</button>
+  <button id="lgFfw" aria-label="تقديم ١٠ ثواني">${icon('ffw')}</button>
+  <input type="range" id="lgSeek" min="0" max="1000" value="0">
+  <span id="lgTime">0:00</span>
+  <button id="lgStop" aria-label="أطفي الشاشة">${icon('close')}</button>
+</div>
+<div class="lgTray lgGl" id="lgTray" hidden></div>
+<div class="lgSel lgGl" id="lgSel" hidden></div>
+<div class="lgDock lgGl">
+  <button id="lgAdd">${icon('plus')}<span>أضف</span></button>
+  <button id="lgScr">${icon('tv')}<span>الشاشة</span></button>
+  <button id="lgCin">${icon('cinema')}<span>سينما</span></button>
+</div>
+<div class="lgToast lgGl" id="lgToast"></div>
+<div class="lgSheet" id="lgSheet"><div class="lgCard" id="lgCard"></div></div>`;
+const fmt = (t) => { t = Math.max(0, t | 0); const h = (t / 3600) | 0, m = ((t % 3600) / 60) | 0, s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+const ERR = { 'peer-unavailable': 'ما لقينا المساحة — يمكن صاحبها مو فاتحها الحين', network: 'فيه مشكلة بالنت — نحاول مرة ثانية', 'server-error': 'خادم الربط ما رد — جرّب بعد شوي', 'socket-error': 'خادم الربط ما رد — جرّب بعد شوي', 'socket-closed': 'انقطع خادم الربط', 'browser-incompatible': 'المتصفح هذا ما يدعم الاتصال المباشر', 'unavailable-id': 'المساحة مفتوحة من جهاز ثاني' };
+
+let INST = null;
+export function openLounge() { if (INST) return INST; INST = new Lounge(); window.__LG = INST; return INST; }
+
+class Lounge {
+  constructor() {
+    this.alive = true; window.__loungeOn = true;
+    try { const c = window.__G && window.__G.sfx && window.__G.sfx.ctx; if (c && c.state === 'running') { c.suspend(); this._gameAc = c; } } catch (e) {}
+    this.S = loadS(); let nm = ''; try { nm = localStorage.getItem('nw_name') || ''; } catch (e) {}
+    this.name = cleanName(this.S.name || nm) || 'أنا'; this.col = cleanCol(this.S.col, COLS[0]);
+    this.objs = new Map(); this.role = null; this.peer = null; this.conn = null; this.pending = null; this.accepted = false;
+    this.muted = false; this.spatial = false; this.cinT = 0; this.cin = 0; this.place = null; this.sel = null; this.keys = {};
+    this.media = null; this.src = null; this.shareOut = null; this.shareIn = null; this.rtt = 0.12; this.syncT = 0; this.pingT = 0; this.sendT = 0; this.suppress = 0; this.seekHold = 0; this.t = 0;
+    this.orbit = { yaw: 0, pitch: 0.42, dist: 7.5 }; this.tgt = new V3(0, 1.1, 3);
+    this.dom(); this.three(); this.bind();
+    this.loadLayout(this.S.objs || []);
+    this.startSheet(roomFrom(new URLSearchParams(location.search).get('lounge') || ''));
+    this.last = performance.now(); this.raf = requestAnimationFrame(this.loop);
+  }
+  get on() { return !!(this.conn && this.conn.open && this.accepted); }
+  send(d) { try { if (this.conn && this.conn.open && this.accepted) this.conn.send(d); } catch (e) {} }
+
+  /* ================= DOM ================= */
+  dom() {
+    if (!document.getElementById('lgCSS')) { const st = document.createElement('style'); st.id = 'lgCSS'; st.textContent = CSS; document.head.appendChild(st); }
+    const r = this.root = document.createElement('div'); r.id = 'lg'; r.innerHTML = HTML(); document.body.appendChild(r);
+    this.$ = (s) => r.querySelector(s); this.cv = r.querySelector('canvas'); this.ov = this.$('#lgOv');
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'click', 'dblclick', 'wheel', 'contextmenu', 'mousedown', 'mouseup']) r.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'contextmenu') e.preventDefault(); }, { passive: ev !== 'contextmenu' && ev !== 'wheel' });
+    const tray = this.$('#lgTray');
+    tray.innerHTML = Object.entries(KINDS).map(([k, d]) => `<button data-k="${k}">${icon(d.ic)}<span>${d.n}</span></button>`).join('') + `<button data-k="x">${icon('close')}<span>إغلاق</span></button>`;
+    tray.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.tray(false); if (b.dataset.k !== 'x') this.startPlace(b.dataset.k); };
+    this.$('#lgAdd').onclick = () => { this.cancelPlace(); this.tray(this.$('#lgTray').hidden); };
+    this.$('#lgScr').onclick = () => this.screenSheet();
+    this.$('#lgCin').onclick = () => this.setCinema(!this.cinT);
+    this.$('#lgExit').onclick = () => this.close();
+    this.$('#lgInv').onclick = () => this.inviteSheet();
+    this.$('#lgMic').onclick = () => this.toggleMic();
+    this.$('#lgSp').onclick = () => this.setSpatial(!this.spatial);
+    this.$('#lgPP').onclick = () => this.mediaCtl('toggle');
+    this.$('#lgRew').onclick = () => this.media && this.mediaCtl('seek', this.media.time - 10);
+    this.$('#lgFfw').onclick = () => this.media && this.mediaCtl('seek', this.media.time + 10);
+    this.$('#lgStop').onclick = () => this.stopAll(true);
+    const sk = this.$('#lgSeek');
+    sk.oninput = () => { this.seeking = true; if (this.media) this.$('#lgTime').textContent = fmt((sk.value / 1000) * this.media.dur) + ' / ' + fmt(this.media.dur); };
+    sk.onchange = () => { this.seeking = false; if (this.media && this.media.dur) this.mediaCtl('seek', (sk.value / 1000) * this.media.dur); };
+  }
+  toast(t, ms = 3600) { const el = this.$('#lgToast'); el.textContent = t; el.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => el.classList.remove('on'), ms); }
+  stat(kind, text) { const el = this.$('#lgStat'); el.className = 'lgChip lgGl ' + kind; el.querySelector('span').textContent = text; }
+  sheet(html) { this.$('#lgCard').innerHTML = html; this.$('#lgSheet').classList.add('on'); this.tray(false); this.select(null); }
+  closeSheet() { this.$('#lgSheet').classList.remove('on'); }
+  get sheetOn() { return this.$('#lgSheet').classList.contains('on'); }
+  tray(on) { this.$('#lgTray').hidden = !on; this.$('#lgAdd').classList.toggle('on', !!on); if (on) this.refreshTray(); }
+  refreshTray() {
+    const nl = this.lightCount();
+    this.$('#lgTray').querySelectorAll('button[data-k]').forEach((b) => { const d = KINDS[b.dataset.k]; if (!d) return; b.disabled = b.dataset.k !== 'tv' && ((d.light && nl >= MAX_LIGHTS) || this.count(b.dataset.k) >= d.max || this.objs.size >= MAX_OBJS); });
+  }
+
+  /* ================= المشهد ================= */
+  three() {
+    const R = this.R = new THREE.WebGLRenderer({ canvas: this.cv, antialias: true, powerPreference: 'high-performance' });
+    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75)); R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.1;
+    const S = this.scene = new THREE.Scene(); S.background = new THREE.Color(0x030305); S.fog = new THREE.FogExp2(0x030305, 0.05);
+    this.cam = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+    this.hemi = new THREE.HemisphereLight(0x8a98c0, 0x060608, 0.85); S.add(this.hemi);
+    this.tex = { ring: ringTex(), mute: muteTex(), steam: steamTex(), idle: idleTex() };
+    const floor = this.floor = new THREE.Mesh(new THREE.CircleGeometry(60, 64), new THREE.MeshStandardMaterial({ color: 0x0c0c12, roughness: 0.48, metalness: 0.3, map: floorTex() }));
+    floor.rotation.x = -Math.PI / 2; S.add(floor);
+    this.lights = []; for (let i = 0; i < MAX_LIGHTS; i++) { const l = new THREE.PointLight(0xfff1dc, 0, 22, 2); l.userData.free = true; S.add(l); this.lights.push(l); }
+    this.scrLight = new THREE.PointLight(0x9fb4ff, 0, 16, 2); S.add(this.scrLight);
+    const n = 260, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = Math.random() * 7, r = 2 + Math.random() * 20; pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = 0.3 + Math.random() * 6; pos[i * 3 + 2] = Math.sin(a) * r; }
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.motes = new THREE.Points(pg, new THREE.PointsMaterial({ map: this.tex.steam, color: 0xc7d2fe, size: 0.09, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); S.add(this.motes);
+    this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new V3(0, 1, 0), 0);
+    this.me = new Avatar(this, this.name, this.col); this.me.pos.set(-0.8, 0, 3);
+    this.other = null;
+  }
+  resize() {
+    const w = this.root.clientWidth || innerWidth, h = this.root.clientHeight || innerHeight;
+    if (w === this._w && h === this._h) return; this._w = w; this._h = h;
+    this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+  }
+
+  /* ================= القطع ================= */
+  count(k) { let n = 0; for (const r of this.objs.values()) if (r.o.k === k) n++; return n; }
+  lightCount() { let n = 0; for (const r of this.objs.values()) if (KINDS[r.o.k].light) n++; return n; }
+  findK(k) { for (const r of this.objs.values()) if (r.o.k === k) return r; return null; }
+  cleanObj(o) {
+    if (!o || typeof o !== 'object' || !KINDS[o.k] || typeof o.id !== 'string' || !/^[a-z0-9]{1,16}$/i.test(o.id)) return null;
+    return { id: o.id, k: o.k, x: r2(num(o.x, -ROOM_R, ROOM_R)), z: r2(num(o.z, -ROOM_R, ROOM_R)), r: r2(num(o.r, -7, 7)), v: num(o.v, 0, 2) | 0 };
+  }
+  makeGroup(o, ghost) {
+    const g = new THREE.Group(), body = new THREE.Mesh(geoOf(o.k, o.v), ghost ? GHOST : MAT); g.add(body); const ex = {};
+    if (o.k === 'lamp') { ex.bulb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff4dd, toneMapped: false, fog: false })); ex.bulb.position.y = 1.55; g.add(ex.bulb); if (!ghost) { ex.halo = glowSprite(0xffe2b0, 1.5, 0.5); ex.halo.position.y = 1.58; g.add(ex.halo); } }
+    if (o.k === 'orb') { ex.orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 2), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false })); ex.orb.position.y = 1.9; g.add(ex.orb); if (!ghost) { ex.halo = glowSprite(0xe8eeff, 2.6, 0.55); ex.orb.add(ex.halo); } }
+    if (o.k === 'tv') {
+      ex.scr = new THREE.Mesh(new THREE.PlaneGeometry(TV_W, TV_H), ghost ? GHOST : new THREE.MeshBasicMaterial({ map: this.tex.idle, toneMapped: false, fog: false }));
+      ex.scr.position.set(0, TV_Y, 0.045); g.add(ex.scr);
+      if (!ghost) { ex.bias = glowSprite(0x6d7cff, 1, 0.28); ex.bias.scale.set(TV_W * 1.7, TV_H * 1.9, 1); ex.bias.position.set(0, TV_Y, -0.12); ex.bias.material.fog = false; g.add(ex.bias); }
+    }
+    if (o.k === 'table' && !ghost) { ex.steam = []; for (const [x, z] of [[-0.17, 0.08], [0.19, -0.06]]) for (let i = 0; i < 2; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.steam, transparent: true, depthWrite: false, opacity: 0 })); s.userData = { x, z, ph: i * 0.5 + Math.random() * 0.2 }; s.scale.setScalar(0.12); g.add(s); ex.steam.push(s); } }
+    if (ghost) g.traverse((m) => { if (m.material && m.material !== GHOST && !m.isSprite) m.material = GHOST; });
+    g.userData.ex = ex; return g;
+  }
+  addObj(raw, fromNet) {
+    const o = this.cleanObj(raw); if (!o) return false;
+    const have = this.objs.get(o.id);
+    if (have) { have.o = o; have.g.position.set(o.x, 0, o.z); have.g.rotation.y = o.r; if (!fromNet) this.send({ t: 'obj', o }); this.saveSoon(); return true; }
+    const d = KINDS[o.k];
+    if (this.objs.size >= MAX_OBJS || this.count(o.k) >= d.max || (d.light && this.lightCount() >= MAX_LIGHTS)) { if (!fromNet) this.toast(d.light ? 'وصلت لأقصى عدد أنوار (' + MAX_LIGHTS + ')' : 'وصلت للحد من هذي القطعة'); return false; }
+    const g = this.makeGroup(o); g.position.set(o.x, 0, o.z); g.rotation.y = o.r; g.userData.lid = o.id; this.scene.add(g);
+    const rec = { o, g, ex: g.userData.ex, light: null, seed: Math.random() * 9 };
+    if (d.light) { const l = this.lights.find((x) => x.userData.free); if (l) { l.userData.free = false; rec.light = l; l.color.set(o.k === 'orb' ? 0xf2f5ff : 0xffe6c4); } }
+    this.objs.set(o.id, rec);
+    if (o.k === 'tv' && this.vEl) this.attachTex();
+    if (!fromNet) this.send({ t: 'obj', o }); this.saveSoon(); return true;
+  }
+  delObj(id, fromNet) {
+    const r = this.objs.get(id); if (!r) return;
+    if (r.light) { r.light.intensity = 0; r.light.userData.free = true; }
+    r.g.removeFromParent(); r.g.traverse((m) => { if (m.isSprite && m.material) m.material.dispose(); }); this.objs.delete(id);
+    if (this.sel === id) this.select(null);
+    if (this.me.sit && this.me.sit[0] === id) this.stand();
+    if (!fromNet) this.send({ t: 'del', id }); this.saveSoon();
+  }
+  newId() { const a = new Uint8Array(5); crypto.getRandomValues(a); return (this.role === 'guest' ? 'g' : 'h') + Array.from(a, (b) => ABC[b % 31]).join(''); }
+  loadLayout(list) { for (const id of [...this.objs.keys()]) this.delObj(id, true); for (const o of (Array.isArray(list) ? list : []).slice(0, MAX_OBJS)) this.addObj(o, true); }
+  saveSoon() {
+    if (this.role === 'guest') return; clearTimeout(this._svT);
+    this._svT = setTimeout(() => { this.S.objs = [...this.objs.values()].map((r) => r.o); this.persist(); }, 500);
+  }
+  persist() { try { localStorage.setItem(SKEY, JSON.stringify(this.S)); } catch (e) {} }
+
+  /* ================= وضع القطع ================= */
+  startPlace(k, moveId) {
+    this.cancelPlace(); this.select(null); this.tray(false);
+    const d = KINDS[k]; if (!d) return;
+    if (!moveId && k === 'tv' && this.findK('tv')) moveId = this.findK('tv').o.id;
+    if (!moveId && (this.count(k) >= d.max || (d.light && this.lightCount() >= MAX_LIGHTS))) { this.toast(d.light ? 'وصلت لأقصى عدد أنوار (' + MAX_LIGHTS + ')' : 'وصلت للحد من هذي القطعة'); return; }
+    const rec = moveId && this.objs.get(moveId), v = rec ? rec.o.v : (k === 'plant' ? (Math.random() * 3) | 0 : 0);
+    const ghost = this.makeGroup({ k, v }, true); this.scene.add(ghost);
+    const f = this.camFwd(), p = this.me.pos.clone().addScaledVector(f, k === 'tv' ? 6 : 2.4);
+    this.place = { k, v, id: moveId || null, g: ghost, p, r: rec ? rec.o.r : 0 }; this.aimGhost(p);
+    if (rec) rec.g.visible = false;
+    this.toast((rec ? 'اضغط المكان الجديد على الأرض' : 'اضغط على الأرض عشان تحط ال' + d.n.replace(/^ال/, '')) + ' — أو «أضف» للإلغاء', 5000);
+  }
+  aimGhost(p) {
+    const P = this.place; if (!P) return; P.p.copy(p); P.p.x = clamp(P.p.x, -ROOM_R, ROOM_R); P.p.z = clamp(P.p.z, -ROOM_R, ROOM_R);
+    if (!P.id) { const dx = this.me.pos.x - P.p.x, dz = this.me.pos.z - P.p.z; if (dx * dx + dz * dz > 0.5) P.r = Math.round(Math.atan2(dx, dz) / (Math.PI / 4)) * (Math.PI / 4); }
+    P.g.position.set(P.p.x, 0, P.p.z); P.g.rotation.y = P.r;
+  }
+  commitPlace(p) {
+    const P = this.place; if (!P) return; this.aimGhost(p);
+    const o = P.id ? { ...this.objs.get(P.id).o, x: P.p.x, z: P.p.z } : { id: this.newId(), k: P.k, x: P.p.x, z: P.p.z, r: P.r, v: P.v };
+    this.cancelPlace(); this.addObj(o);
+    if (o.k === 'orb' || o.k === 'lamp') { if (!this._lit) { this._lit = true; this.toast('نوّرت المكان ✨'); } }
+  }
+  cancelPlace() { const P = this.place; if (!P) return; P.g.removeFromParent(); if (P.id && this.objs.get(P.id)) this.objs.get(P.id).g.visible = true; this.place = null; }
+  select(id) {
+    this.sel = id; const el = this.$('#lgSel'); if (!el) return;
+    if (!id || !this.objs.get(id)) { el.hidden = true; this.sel = null; return; }
+    const k = this.objs.get(id).o.k;
+    el.innerHTML = (k === 'sofa' ? `<button data-a="sit">${icon('sofa')}<span>اجلس</span></button>` : '') + `<button data-a="rot">${icon('rotate')}<span>دوّر</span></button><button data-a="mov">${icon('move')}<span>انقل</span></button><button data-a="del" class="dng">${icon('trash')}<span>شيل</span></button>`;
+    el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const r = this.objs.get(id); if (!r) return this.select(null);
+      if (b.dataset.a === 'rot') this.addObj({ ...r.o, r: wrapA(r.o.r + Math.PI / 4) });
+      if (b.dataset.a === 'mov') this.startPlace(r.o.k, id);
+      if (b.dataset.a === 'del') this.delObj(id);
+      if (b.dataset.a === 'sit') { this.goSit(id); this.select(null); } };
+    el.hidden = false;
+  }
+
+  /* ================= الحركة والجلوس ================= */
+  camFwd() { return new V3(-Math.sin(this.orbit.yaw), 0, -Math.cos(this.orbit.yaw)); }
+  seatOf(id, i) { const r = this.objs.get(id); if (!r) return null; const o = r.o, sx = i ? 0.48 : -0.48, sz = 0.06, c = Math.cos(o.r), s = Math.sin(o.r); return { x: o.x + sx * c + sz * s, z: o.z - sx * s + sz * c, yaw: o.r, fx: o.x + sx * c + 0.95 * s, fz: o.z - sx * s + 0.95 * c }; }
+  goSit(id, idx) {
+    const oth = this.other && this.other.sit;
+    if (idx == null) { const a = this.seatOf(id, 0), b = this.seatOf(id, 1); idx = oth && oth[0] === id ? 1 - oth[1] : (Math.hypot(a.x - this.me.pos.x, a.z - this.me.pos.z) <= Math.hypot(b.x - this.me.pos.x, b.z - this.me.pos.z) ? 0 : 1); }
+    if (oth && oth[0] === id && oth[1] === idx) idx = 1 - idx;
+    const s = this.seatOf(id, idx); if (!s) return;
+    this.stand(); this.walk = { x: s.fx, z: s.fz, sit: [id, idx] };
+  }
+  stand() { const m = this.me; if (!m.sit) return; const s = this.seatOf(m.sit[0], m.sit[1]); m.sit = null; if (s) { m.pos.set(s.fx, 0, s.fz); } }
+  sitNow(id, idx) { const s = this.seatOf(id, idx); if (!s) return; this.me.sit = [id, idx]; this.me.pos.set(s.x, 0, s.z); this.me.yaw = s.yaw; this.me.spd = 0; this.walk = null; }
+  moveMe(dt) {
+    const m = this.me, K = this.keys; let dx = 0, dz = 0;
+    const kx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), kz = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
+    let want = 0;
+    if ((kx || kz) && !this.cinT) {
+      if (m.sit) this.stand(); this.walk = null;
+      const y = this.orbit.yaw; dx = -Math.sin(y) * kz + Math.cos(y) * kx; dz = -Math.cos(y) * kz - Math.sin(y) * kx;
+      const l = Math.hypot(dx, dz); dx /= l; dz /= l; want = K.ShiftLeft || K.ShiftRight ? 3.4 : 1.5;
+    } else if (this.walk && !m.sit) {
+      const ex = this.walk.x - m.pos.x, ez = this.walk.z - m.pos.z, d = Math.hypot(ex, ez);
+      if (d < 0.06) { const w = this.walk; this.walk = null; if (w.sit) this.sitNow(w.sit[0], w.sit[1]); }
+      else { dx = ex / d; dz = ez / d; want = Math.min(d > 5 ? 3.2 : 1.5, d * 3 + 0.2); }
+    }
+    m.spd += (want - m.spd) * ease(want > m.spd ? 6 : 10, dt);
+    if (m.spd > 0.02 && (dx || dz)) { m.pos.x = clamp(m.pos.x + dx * m.spd * dt, -ROOM_R, ROOM_R); m.pos.z = clamp(m.pos.z + dz * m.spd * dt, -ROOM_R, ROOM_R); m.yaw += wrapA(Math.atan2(dx, dz) - m.yaw) * ease(10, dt); }
+    else if (!want) m.spd = m.spd < 0.03 ? 0 : m.spd;
+  }
+
+  /* ================= الإدخال ================= */
+  bind() {
+    const cv = this.cv, pts = new Map(); let down = null, pinch = 0;
+    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; else { down && (down.moved = true); const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } this.unlockAudio(); });
+    cv.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId);
+      if (!p) { if (this.place && e.pointerType === 'mouse') { const h = this.floorAt(e.clientX, e.clientY); if (h) this.aimGhost(h); } return; }
+      const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+      if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) this.orbit.dist = clamp(this.orbit.dist * (pinch / d), 2.5, 16); pinch = d; return; }
+      if (down && !down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9) down.moved = true;
+      if (down && down.moved && !this.cinT) { this.orbit.yaw -= dx * 0.006; this.orbit.pitch = clamp(this.orbit.pitch + dy * 0.004, 0.08, 1.25); }
+      if (this.place && e.pointerType === 'mouse') { const h = this.floorAt(e.clientX, e.clientY); if (h) this.aimGhost(h); }
+    });
+    const up = (e) => { const was = pts.has(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (!was || pts.size) return; if (down && !down.moved && performance.now() - down.t < 600) this.tap(e.clientX, e.clientY); down = null; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); down = null; });
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); this.orbit.dist = clamp(this.orbit.dist * (1 + Math.sign(e.deltaY) * 0.1), 2.5, 16); }, { passive: false });
+    this.onKey = (e) => {
+      if (!this.alive) return; e.stopImmediatePropagation();
+      const typing = e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
+      if (e.type === 'keyup') { this.keys[e.code] = false; return; }
+      if (typing) { if (e.key === 'Enter') { const b = this.$('#lgCard .lgBtn.pri'); if (b && this.sheetOn) b.click(); } return; }
+      this.keys[e.code] = true;
+      if (e.key === 'Escape') { if (this.sheetOn && this._sheetEsc) this._sheetEsc(); else if (this.place) this.cancelPlace(); else if (!this.$('#lgTray').hidden) this.tray(false); else if (this.sel) this.select(null); else if (this.cinT) this.setCinema(false); }
+      if (e.code === 'KeyQ') this.orbit.yaw += 0.3; if (e.code === 'KeyE') this.orbit.yaw -= 0.3;
+      if (e.code === 'KeyM') this.toggleMic();
+    };
+    addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.onKey, true);
+    this.onBlur = () => { this.keys = {}; }; addEventListener('blur', this.onBlur);
+  }
+  floorAt(x, y) { const r = this.cv.getBoundingClientRect(); this.ray.setFromCamera({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }, this.cam); const p = new V3(); return this.ray.ray.intersectPlane(this.plane, p) ? p : null; }
+  pickObj(x, y) {
+    const r = this.cv.getBoundingClientRect(); this.ray.setFromCamera({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }, this.cam);
+    const hits = this.ray.intersectObjects([...this.objs.values()].map((o) => o.g), true);
+    for (const h of hits) { let o = h.object; while (o && !o.userData.lid) o = o.parent; if (o && !h.object.isSprite) return o.userData.lid; }
+    return null;
+  }
+  tap(x, y) {
+    this.tray(false);
+    const p = this.floorAt(x, y);
+    if (this.place) { if (p) this.commitPlace(p); return; }
+    if (this.cinT) return;
+    const id = this.pickObj(x, y);
+    if (id) { this.select(this.sel === id ? null : id); return; }
+    this.select(null);
+    if (p) { if (this.me.sit) this.stand(); this.walk = { x: clamp(p.x, -ROOM_R, ROOM_R), z: clamp(p.z, -ROOM_R, ROOM_R) }; this.tapFx(p); }
+  }
+  tapFx(p) {
+    if (!this.mark) { this.mark = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 32), new THREE.MeshBasicMaterial({ color: 0xfef3c7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.mark.rotation.x = -Math.PI / 2; this.scene.add(this.mark); }
+    this.mark.position.set(p.x, 0.02, p.z); this.mark.userData.t = 0; this.mark.visible = true;
+  }
+
+  /* ================= البداية ================= */
+  startSheet(rid) {
+    this._sheetEsc = () => this.close();
+    this.sheet(`<div class="lgLogo">${icon('orb')}</div><h2>مساحتنا</h2>
+      <p>مكان خاص لك وللي تحب: تتكلمون بصوت واضح، تزيّنون المكان على ذوقكم، وتشوفون فيلم مع بعض — مهما كانت المسافة بينكم.</p>
+      <input id="lgName" maxlength="16" placeholder="اسمك" autocomplete="off">
+      <div class="lgCols" id="lgCols">${COLS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="لون"></button>`).join('')}</div>
+      ${rid ? `<button class="lgBtn pri" id="lgGo">${icon('users')} ادخل المساحة</button>` : `<button class="lgBtn pri" id="lgHost">${icon('home')} افتح مساحتي</button>
+      <div class="lgOr">أو عندك دعوة من أحد؟</div><input id="lgJoinIn" placeholder="الصق رابط الدعوة هنا" dir="ltr" autocomplete="off"><button class="lgBtn" id="lgJoin">${icon('link')} ادخل عنده</button>`}
+      <p class="lgNote">بنطلب المايك عشان تسمعون بعض (تقدر تسكّته متى ما بغيت). الصوت والصورة يروحون مباشرة بين جهازينكم ومشفّرين، وخادم الربط بس يعرّف الجهازين على بعض. رابط المساحة طويل وسرّي، وصاحب المساحة يسمح أو يرفض.</p>
+      <button class="lgBtn gh" id="lgBack">رجوع للعبة</button>`);
+    const $ = (s) => this.$(s), nm = $('#lgName'); nm.value = this.name === 'أنا' ? '' : this.name;
+    const paint = () => $('#lgCols').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === this.col)); paint();
+    $('#lgCols').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.col = cleanCol(b.dataset.c); paint(); this.me.setLook(this.name, this.col); };
+    const keep = () => { this.name = cleanName(nm.value) || 'أنا'; this.S.name = this.name; this.S.col = this.col; this.persist(); this.me.setLook(this.name, this.col); };
+    $('#lgBack').onclick = () => this.close();
+    if (rid) $('#lgGo').onclick = async () => { keep(); this.closeSheet(); await this.prep(); this.join(rid); };
+    else {
+      $('#lgHost').onclick = async () => { keep(); this.closeSheet(); await this.prep(); this.host(); };
+      $('#lgJoin').onclick = async () => { const r = roomFrom($('#lgJoinIn').value); if (!r) { $('#lgJoinIn').style.borderColor = '#f87171'; return; } keep(); this.closeSheet(); await this.prep(); this.join(r); };
+    }
+  }
+  async prep() {
+    this._sheetEsc = null;
+    try { this.ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); this.ac.resume(); } catch (e) { this.ac = null; }
+    if (this.ac) { this.spG = this.ac.createGain(); this.spG.gain.value = 0; this.spG.connect(this.ac.destination); }
+    await this.getMic();
+    try { await loadScript('lib/peerjs.min.js', () => window.Peer); } catch (e) { this.stat('err', 'ما قدرنا نحمّل الاتصال — تأكد من النت'); }
+  }
+  async getMic() {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false });
+      this.mic = s; const t = s.getAudioTracks()[0]; if (t) { t.enabled = !this.muted; try { t.contentHint = 'speech'; } catch (e) {} }
+      if (this.ac) { this.lAn = this.ac.createAnalyser(); this.lAn.fftSize = 512; this.ac.createMediaStreamSource(s).connect(this.lAn); }
+      this.micUI(); return true;
+    } catch (e) { this.mic = null; this.micUI(); this.toast('ما سمحت بالمايك — تسمع شريكك بس هو ما يسمعك. اضغط زر المايك عشان تسمح', 5200); return false; }
+  }
+  micUI() { const b = this.$('#lgMic'); const off = !this.mic || this.muted; b.innerHTML = icon(off ? 'micoff' : 'mic'); b.classList.toggle('off', off); this.me.muted = off; }
+  micStream() {
+    if (this.mic) return this.mic;
+    if (!this._silent) { if (this.ac) this._silent = this.ac.createMediaStreamDestination().stream; else { const c = document.createElement('canvas'); this._silent = c.captureStream(1); } }
+    return this._silent;
+  }
+  async toggleMic() {
+    if (!this.mic) {
+      if (!this.ac) return;
+      if (await this.getMic()) { const t = this.mic.getAudioTracks()[0], pc = this.vcall && this.vcall.peerConnection; if (pc && t) { const s = pc.getSenders().find((x) => !x.track || x.track.kind === 'audio'); if (s) s.replaceTrack(t).catch(() => {}); } this.toast('المايك شغّال — شريكك يسمعك الحين'); }
+      this.send({ t: 'mu', on: this.mic ? (this.muted ? 1 : 0) : 1 }); return;
+    }
+    this.muted = !this.muted; this.mic.getAudioTracks().forEach((t) => (t.enabled = !this.muted)); this.micUI();
+    this.send({ t: 'mu', on: this.muted ? 1 : 0 }); this.toast(this.muted ? 'سكّتت المايك' : 'المايك شغّال', 1600);
+  }
+  setSpatial(on) {
+    this.spatial = on; this.$('#lgSp').classList.toggle('on', on);
+    if (this.rAud) this.rAud.muted = on; if (this.spG) this.spG.gain.value = on ? 1 : 0;
+    this.toast(on ? 'صوت مجسّم: تسمع شريكك من مكانه وعلى قد قربه — أحلى بالسماعة' : 'صوت عادي: تسمعه واضح من أي مكان', 3000);
+  }
+  unlockAudio() { if (this.ac && this.ac.state !== 'running') this.ac.resume().catch(() => {}); if (this.rAud && this.rAud.paused && this.rAud.srcObject) this.rAud.play().catch(() => {}); }
+
+  /* ================= الاتصال ================= */
+  link() { return location.origin + location.pathname + '?lounge=' + this.room; }
+  host(fresh) {
+    if (!window.Peer) return;
+    this.role = 'host'; this.$('#lgInv').hidden = false;
+    if (!this.S.room || fresh) { this.S.room = newRoom(); this.persist(); }
+    this.room = this.S.room; this.stat('wait', 'نجهّز مساحتك…'); this.openHost(0);
+  }
+  openHost(tries) {
+    if (!this.alive) return;
+    const p = this.peer = new window.Peer(PRE + this.room, peerOpts());
+    p.on('open', () => { if (p !== this.peer) return; this.stat('wait', 'بانتظار شريكك — أرسل له الرابط'); if (!this._invShown) { this._invShown = true; this.inviteSheet(); } });
+    p.on('error', (e) => {
+      if (p !== this.peer) return;
+      if (e.type === 'unavailable-id' && tries < 8) { try { p.destroy(); } catch (x) {} this.stat('wait', 'نرجّع مساحتك… لحظة'); setTimeout(() => this.openHost(tries + 1), 2500); return; }
+      if (e.type === 'peer-unavailable') return;
+      this.stat('err', ERR[e.type] || 'صار خطأ بالاتصال');
+      if (/network|server-error|socket/.test(e.type)) setTimeout(() => { if (this.peer === p && this.alive && !this.on) { try { p.destroy(); } catch (x) {} this.openHost(0); } }, 5000);
+    });
+    p.on('disconnected', () => { if (p === this.peer && !p.destroyed) setTimeout(() => { try { if (!p.destroyed) p.reconnect(); } catch (x) {} }, 1500); });
+    p.on('connection', (cn) => {
+      cn.on('data', (d) => this.onData(d, cn));
+      cn.on('close', () => { if (cn === this.conn) this.lost(); else if (this.pending && this.pending.cn === cn) { this.pending = null; this.closeSheet(); } });
+    });
+    p.on('call', (c) => this.onCall(c));
+  }
+  join(rid) {
+    if (!window.Peer) return;
+    this.role = 'guest'; this.room = rid; this.$('#lgInv').hidden = true; this.loadLayout([]);
+    this.stat('wait', 'ندق الباب…');
+    const p = this.peer = new window.Peer(peerOpts()); this.tries = 0;
+    p.on('open', () => this.knock());
+    p.on('error', (e) => {
+      if (p !== this.peer) return;
+      if (e.type === 'peer-unavailable') { this.stat('wait', ERR['peer-unavailable']); this.retry(5000); return; }
+      this.stat('err', ERR[e.type] || 'صار خطأ بالاتصال');
+    });
+    p.on('disconnected', () => { if (p === this.peer && !p.destroyed) setTimeout(() => { try { if (!p.destroyed) p.reconnect(); } catch (x) {} }, 1500); });
+    p.on('call', (c) => this.onCall(c));
+  }
+  retry(ms) { clearTimeout(this._rt); if (!this.alive || this.role !== 'guest' || this.tries++ > 40) return; this._rt = setTimeout(() => { if (this.alive && !this.on && this.peer && !this.peer.destroyed) this.knock(); }, ms); }
+  knock() {
+    if (!this.peer || this.peer.disconnected) return this.retry(3000);
+    const cn = this.peer.connect(PRE + this.room, { reliable: true }); this._knock = cn;
+    cn.on('open', () => { cn.send({ t: 'hi', name: this.name, col: this.col }); this.stat('wait', 'ننتظر صاحب المساحة يسمح لك…'); });
+    cn.on('data', (d) => this.onData(d, cn));
+    cn.on('close', () => { if (cn === this.conn) this.lost(); });
+  }
+  accept() {
+    const p = this.pending; if (!p) return; this.pending = null; this.conn = p.cn; this.accepted = true; this.closeSheet();
+    this.spawnOther(p.name, p.col);
+    p.cn.send({ t: 'ok', name: this.name, col: this.col, objs: [...this.objs.values()].map((r) => r.o), src: this.src, vs: this.vState(), cin: this.cinT, mu: this.me.muted ? 1 : 0, share: this.shareOut ? 1 : 0 });
+    this.stat('ok', 'معك: ' + p.name); this.toast(p.name + ' دخل مساحتك');
+    if (this.shareOut) setTimeout(() => this.callShare(), 600);
+  }
+  deny() { const p = this.pending; if (!p) return; this.pending = null; try { p.cn.send({ t: 'no' }); } catch (e) {} setTimeout(() => { try { p.cn.close(); } catch (e) {} }, 400); this.closeSheet(); }
+  spawnOther(name, col) { if (this.other) this.other.dispose(); this.other = new Avatar(this, name, col); this.other.pos.set(0.8, 0, 3); this.other.net = null; }
+  lost() {
+    const was = this.accepted; this.conn = null; this.accepted = false; this.endRemote();
+    if (this.vcall) { try { this.vcall.close(); } catch (e) {} this.vcall = null; }
+    if (this.shareCall) { try { this.shareCall.close(); } catch (e) {} this.shareCall = null; }
+    if (this.other) { this.other.dispose(); this.other = null; }
+    if (this.role === 'host') { this.stat('wait', was ? 'شريكك طلع — الرابط لسا شغّال' : 'بانتظار شريكك — أرسل له الرابط'); }
+    else if (this.role === 'guest') { this.stat('wait', this._bye ? 'صاحب المساحة طلع — ننتظره يرجع…' : 'انقطع الاتصال — نحاول نرجع…'); this.tries = 0; this.retry(this._bye ? 6000 : 2500); this._bye = false; }
+  }
+  onCall(call) {
+    if (!this.on || call.peer !== this.conn.peer) { try { call.close(); } catch (e) {} return; }
+    const k = call.metadata && call.metadata.k;
+    if (k === 'screen') {
+      if (this.shareCall) { try { this.shareCall.close(); } catch (e) {} }
+      this.shareCall = call; call.answer(undefined, { sdpTransform: opusHQ });
+      call.on('stream', (s) => { if (this.shareCall === call) this.showShare(s, false); });
+      call.on('close', () => { if (this.shareCall === call) { this.shareCall = null; if (this.shareIn) this.endRemote(); } });
+      return;
+    }
+    if (this.vcall) { try { this.vcall.close(); } catch (e) {} }
+    this.vcall = call; call.answer(this.micStream(), { sdpTransform: opusHQ }); this.voiceUp(call);
+  }
+  callVoice() {
+    if (!this.on) return; if (this.vcall) { try { this.vcall.close(); } catch (e) {} }
+    const call = this.peer.call(this.conn.peer, this.micStream(), { metadata: { k: 'voice' }, sdpTransform: opusHQ }); if (!call) return;
+    this.vcall = call; this.voiceUp(call);
+  }
+  voiceUp(call) {
+    call.on('stream', (s) => { if (this.vcall !== call) return; this.remoteAudio(s); tuneSenders(call.peerConnection); });
+    call.on('close', () => { if (this.vcall === call) this.vcall = null; });
+  }
+  remoteAudio(s) {
+    if (!this.rAud) { const a = this.rAud = document.createElement('audio'); a.autoplay = true; a.playsInline = true; a.style.display = 'none'; this.root.appendChild(a); }
+    this.rAud.srcObject = s; this.rAud.muted = this.spatial; this.rAud.play().catch(() => this.toast('اضغط على الشاشة عشان تسمع صوت شريكك'));
+    if (!this.ac) return;
+    try {
+      if (this.rSrc) this.rSrc.disconnect();
+      this.rSrc = this.ac.createMediaStreamSource(s); this.rAn = this.ac.createAnalyser(); this.rAn.fftSize = 512; this.rSrc.connect(this.rAn);
+      if (!this.pan) { const p = this.pan = this.ac.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 2; p.rolloffFactor = 0.8; p.maxDistance = 40; p.connect(this.spG); }
+      this.rSrc.connect(this.pan);
+    } catch (e) {}
+  }
+
+  /* ================= الرسائل ================= */
+  onData(d, cn) {
+    if (!d || typeof d !== 'object' || typeof d.t !== 'string') return;
+    /* حد للرسائل: أكثر من ٦٠ بالثانية نتجاهلها، وأكثر من ٢٠٠ نقطع الاتصال */
+    const nowS = performance.now() / 1000 | 0, rl = cn._lgRate || (cn._lgRate = { s: nowS, n: 0 }); if (rl.s !== nowS) { rl.s = nowS; rl.n = 0; }
+    if (++rl.n > 200) { try { cn.close(); } catch (e) {} return; } if (rl.n > 60) return;
+    const fromPeer = cn === this.conn && this.accepted;
+    switch (d.t) {
+      case 'hi': {
+        if (this.role !== 'host') return;
+        if (this.on || (this.pending && this.pending.cn !== cn)) { try { cn.send({ t: 'busy' }); } catch (e) {} setTimeout(() => { try { cn.close(); } catch (e) {} }, 400); return; }
+        const name = cleanName(d.name) || 'ضيف'; this.pending = { cn, name, col: cleanCol(d.col) };
+        this._sheetEsc = () => this.deny();
+        this.sheet(`<div class="lgLogo">${icon('users')}</div><h2 id="lgReqN"></h2><p>يبي يدخل مساحتك الحين. إذا تعرفه اسمح له.</p><div class="lgRow"><button class="lgBtn pri" id="lgYes">اسمح</button><button class="lgBtn" id="lgNo">لا</button></div>`);
+        this.$('#lgReqN').textContent = '«' + name + '» يدق الباب'; this.$('#lgYes').onclick = () => this.accept(); this.$('#lgNo').onclick = () => this.deny();
+        return;
+      }
+      case 'ok': {
+        if (this.role !== 'guest' || cn !== this._knock) return;
+        this.conn = cn; this.accepted = true; this.tries = 0; clearTimeout(this._rt);
+        this.spawnOther(cleanName(d.name) || 'صاحب المساحة', cleanCol(d.col)); this.other.muted = !!d.mu;
+        this.loadLayout(d.objs); this.stat('ok', 'أنت في مساحة ' + this.other.name); this.toast('دخلت مساحة ' + this.other.name);
+        this.stopAll(false); if (d.src) this.setSource(d.src, true); if (d.vs) this.onVS(d.vs);
+        this.setCinema(!!d.cin, true); this.callVoice(); this.send({ t: 'mu', on: this.me.muted ? 1 : 0 });
+        return;
+      }
+      case 'no': if (cn === this._knock) { this.stat('err', 'صاحب المساحة ما سمح'); try { this.peer.destroy(); } catch (e) {} } return;
+      case 'busy': if (cn === this._knock) { this.stat('err', 'المساحة فيها شخصين الحين'); this.retry(15000); } return;
+      case 'pi': if (fromPeer) this.send({ t: 'po', a: d.a }); return;
+    }
+    if (!fromPeer) return;
+    switch (d.t) {
+      case 'po': { const r = (performance.now() - num(d.a, 0, 1e12)) / 1000; if (r > 0 && r < 5) this.rtt = this.rtt * 0.7 + r * 0.3; break; }
+      case 'p': if (this.other) this.other.net = { x: num(d.x, -ROOM_R, ROOM_R), z: num(d.z, -ROOM_R, ROOM_R), y: num(d.y, -7, 7), v: num(d.v, 0, 5), s: Array.isArray(d.s) && this.objs.get(String(d.s[0])) ? [String(d.s[0]), d.s[1] ? 1 : 0] : null }; break;
+      case 'obj': this.addObj(d.o, true); break;
+      case 'del': if (typeof d.id === 'string') this.delObj(d.id, true); break;
+      case 'mu': if (this.other) this.other.muted = !!d.on; break;
+      case 'src': this.stopAll(false); if (d.s) this.setSource(d.s, true); break;
+      case 'stop': this.stopAll(false); break;
+      case 'vs': if (this.role === 'guest') this.onVS(d); break;
+      case 'vc': if (this.role === 'host') { this.onVS(d); this.syncT = 0; } break;
+      case 'share': if (!d.on && this.shareIn) this.endRemote(); else if (d.on) { this.stopMedia(); this.ensureTV(); } break;
+      case 'cin': this.setCinema(!!d.on, true); break;
+      case 'bye': this._bye = true; this.toast(this.role === 'host' ? (this.other ? this.other.name : 'شريكك') + ' طلع' : 'صاحب المساحة طلع'); break;
+    }
+  }
+
+  /* ================= الشاشة: فيديو / يوتيوب / مشاركة ================= */
+  screenSheet() {
+    this._sheetEsc = () => this.closeSheet();
+    const canShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+    this.sheet(`<div class="lgLogo">${icon('tv')}</div><h2>الشاشة</h2>
+      <p>حط رابط فيديو مباشر (mp4 أو webm) أو رابط يوتيوب، ويشتغل عندكم الاثنين بنفس اللحظة.</p>
+      <input id="lgUrl" dir="ltr" placeholder="https://…" autocomplete="off"><button class="lgBtn pri" id="lgPlay">${icon('play')} اعرض على الشاشة</button>
+      <div class="lgOr">أو</div>
+      <button class="lgBtn" id="lgShr" ${canShare ? '' : 'disabled'}>${icon('screen')} ${this.shareOut ? 'وقّف مشاركة شاشتي' : 'شارك شاشتي أو تبويب'}</button>
+      <p class="lgNote">${canShare ? 'افتح أي موقع أنت مشترك فيه بحسابك وشارك التبويب، وشريكك يشوفه على الشاشة الكبيرة (فعّل «مشاركة صوت التبويب» عشان يسمع).' : 'مشاركة الشاشة تشتغل من متصفح الكمبيوتر (كروم أو إيدج).'} تنبيه صريح: مواقع الأفلام والاشتراكات المحمية غالباً تطلع شاشة سودا في المشاركة — هذي حماية منهم مو خلل عندنا. وحقوق المحتوى مسؤوليتكم.</p>
+      <button class="lgBtn gh" id="lgOff" ${this.media || this.shareIn || this.shareOut ? '' : 'hidden'}>أطفي الشاشة</button><button class="lgBtn gh" id="lgCl">إغلاق</button>`);
+    this.$('#lgPlay').onclick = () => { const s = parseMedia(this.$('#lgUrl').value); if (!s) { this.$('#lgUrl').style.borderColor = '#f87171'; return; } this.closeSheet(); this.stopAll(true); this.setSource(s); };
+    this.$('#lgShr').onclick = () => { this.closeSheet(); if (this.shareOut) this.stopShare(); else this.startShare(); };
+    this.$('#lgOff').onclick = () => { this.closeSheet(); this.stopAll(true); };
+    this.$('#lgCl').onclick = () => this.closeSheet();
+  }
+  ensureTV() {
+    let tv = this.findK('tv'); if (tv) return tv;
+    const f = this.camFwd(), x = this.me.pos.x + f.x * 6.5, z = this.me.pos.z + f.z * 6.5, r = Math.atan2(this.me.pos.x - x, this.me.pos.z - z);
+    this.addObj({ id: this.newId(), k: 'tv', x, z, r }); return this.findK('tv');
+  }
+  setSource(raw, fromNet) {
+    let s = null;
+    if (raw && raw.k === 'yt' && /^[A-Za-z0-9_-]{11}$/.test(raw.id || '')) s = { k: 'yt', id: raw.id, st: num(raw.st, 0, 864000) | 0 };
+    else if (raw && raw.k === 'file') { const p = parseMedia(raw.u); if (p && p.k === 'file') s = p; }
+    if (!s) return;
+    this.ensureTV(); this.src = s;
+    this.media = s.k === 'yt' ? new YTMedia(this, s.id, s.st) : new FileMedia(this, s.u);
+    this.$('#lgBar').hidden = false; this.setPP();
+    if (!fromNet) { this.send({ t: 'src', s }); this.media.play(); this.suppress = performance.now() + 1200; this.syncT = 0.5; }
+  }
+  stopMedia() { if (this.media) { this.media.destroy(); this.media = null; } this.src = null; this.clearScreen(); this.$('#lgBar').hidden = true; }
+  stopAll(tell) { const had = this.media || this.shareOut || this.shareIn; this.stopMedia(); if (this.shareOut) this.stopShare(true); if (this.shareIn) this.endRemote(); if (tell && had) this.send({ t: 'stop' }); }
+  showVideo(v) { this.vEl = v; this.attachTex(); this.fitScreen(v.videoWidth, v.videoHeight); }
+  attachTex() {
+    const tv = this.findK('tv'); if (!tv || !this.vEl) return;
+    if (!this.vTex || this.vTex.image !== this.vEl) { if (this.vTex) this.vTex.dispose(); this.vTex = new THREE.VideoTexture(this.vEl); this.vTex.colorSpace = THREE.SRGBColorSpace; }
+    const m = tv.ex.scr.material; m.map = this.vTex; m.color.set(0xffffff); m.needsUpdate = true;
+  }
+  fitScreen(w, h) { const tv = this.findK('tv'); if (!tv) return; const a = w && h ? w / h : 16 / 9, A = TV_W / TV_H; tv.ex.scr.scale.set(a >= A ? 1 : a / A, a >= A ? A / a : 1, 1); }
+  overlay(el) { this.ov.innerHTML = ''; this.ov.appendChild(el); this.ovOn = true; const tv = this.findK('tv'); if (tv) { const m = tv.ex.scr.material; m.map = null; m.color.set(0x000000); m.needsUpdate = true; tv.ex.scr.scale.set(1, 1, 1); } }
+  clearScreen() {
+    this.ov.innerHTML = ''; this.ov.style.display = 'none'; this.ovOn = false; this.vEl = null; if (this.vTex) { this.vTex.dispose(); this.vTex = null; }
+    const tv = this.findK('tv'); if (tv) { const m = tv.ex.scr.material; m.map = this.tex.idle; m.color.set(0xffffff); m.needsUpdate = true; tv.ex.scr.scale.set(1, 1, 1); }
+  }
+  setPP() { const m = this.media; this.$('#lgPP').innerHTML = icon(m && !m.paused ? 'pause' : 'play'); }
+  vState() { const m = this.media; return m ? { p: m.paused ? 0 : 1, tm: r2(m.time) } : null; }
+  mediaCtl(act, val) {
+    const m = this.media; if (!m) return;
+    if (act === 'toggle') act = m.paused ? 'play' : 'pause';
+    if (act === 'play') m.play(); else if (act === 'pause') m.pause(); else if (act === 'seek') { val = clamp(val, 0, m.dur || 1e6); m.seek(val); this.seekHold = 1.2; }
+    this.suppress = performance.now() + 900;
+    const st = { p: act === 'play' ? 1 : act === 'pause' ? 0 : m.paused ? 0 : 1, tm: r2(act === 'seek' ? val : m.time) };
+    this.send({ t: this.role === 'guest' ? 'vc' : 'vs', ...st }); setTimeout(() => this.setPP(), 120);
+  }
+  mediaEvent(kind) { if (!kind || performance.now() < this.suppress) return; this.mediaCtl(kind === 'play' ? 'play' : 'pause'); }
+  onVS(d) {
+    const m = this.media; if (!m) return;
+    const p = !!d.p, tm = num(d.tm, 0, 864000), exp = tm + (p ? this.rtt / 2 : 0);
+    this.suppress = performance.now() + 900;
+    if (p && m.paused) m.play(); if (!p && !m.paused) m.pause();
+    if (this.seekHold <= 0 && Math.abs(m.time - exp) > (this.role === 'host' ? 0.35 : 0.6)) { m.seek(exp); this.seekHold = 1.5; }
+    setTimeout(() => this.setPP(), 120);
+  }
+  async startShare() {
+    if (!this.on) { this.toast('أول خل شريكك يدخل مساحتك، بعدين شارك'); return; }
+    let st; try { st = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 30 }, width: { max: 1920 }, height: { max: 1080 } }, audio: true }); } catch (e) { this.toast('ما تمت المشاركة'); return; }
+    const vt = st.getVideoTracks()[0]; if (vt) { try { vt.contentHint = 'motion'; } catch (e) {} vt.addEventListener('ended', () => { if (this.shareOut && this.shareOut.st === st) this.stopShare(); }); }
+    this.stopMedia(); if (this.shareIn) this.endRemote();
+    this.shareOut = { st }; this.send({ t: 'share', on: 1 }); this.ensureTV(); this.showShare(st, true); this.callShare();
+    this.toast(st.getAudioTracks().length ? 'شريكك يشوف شاشتك ويسمع صوتها' : 'شريكك يشوف شاشتك (بدون صوت التبويب)');
+  }
+  callShare() {
+    const so = this.shareOut; if (!so || !this.on) return;
+    if (so.call) { try { so.call.close(); } catch (e) {} }
+    so.call = this.peer.call(this.conn.peer, so.st, { metadata: { k: 'screen' }, sdpTransform: opusHQ });
+    setTimeout(() => so.call && tuneSenders(so.call.peerConnection), 1500);
+  }
+  stopShare(quiet) {
+    const so = this.shareOut; if (!so) return; this.shareOut = null;
+    so.st.getTracks().forEach((t) => t.stop()); if (so.call) { try { so.call.close(); } catch (e) {} }
+    if (!quiet) this.send({ t: 'share', on: 0 }); this.clearScreen();
+  }
+  showShare(s, local) {
+    const v = document.createElement('video'); v.playsInline = true; v.autoplay = true; v.muted = true; v.srcObject = s;
+    v.play().then(() => { if (!local) { v.muted = false; v.play().catch(() => { v.muted = true; v.play(); }); } }).catch(() => {});
+    v.addEventListener('loadedmetadata', () => this.fitScreen(v.videoWidth, v.videoHeight)); v.addEventListener('resize', () => this.fitScreen(v.videoWidth, v.videoHeight));
+    if (!local) this.shareIn = { v };
+    this.showVideo(v);
+  }
+  endRemote() { if (!this.shareIn) return; try { this.shareIn.v.srcObject = null; } catch (e) {} this.shareIn = null; this.clearScreen(); }
+
+  /* ================= السينما ================= */
+  setCinema(on, fromNet) {
+    this.cinT = on ? 1 : 0; this.$('#lgCin').classList.toggle('on', on); this.$('#lgCin').querySelector('span').textContent = on ? 'اطلع' : 'سينما';
+    this.select(null); this.cancelPlace(); this.tray(false);
+    if (on) {
+      const tv = this.ensureTV(); let best = null, bd = 1e9;
+      for (const r of this.objs.values()) if (r.o.k === 'sofa') { const d = Math.hypot(r.o.x - tv.o.x, r.o.z - tv.o.z); if (d < bd) { bd = d; best = r; } }
+      if (!best && !fromNet) { const c = Math.cos(tv.o.r), s = Math.sin(tv.o.r), x = tv.o.x + s * 6, z = tv.o.z + c * 6; this.addObj({ id: this.newId(), k: 'sofa', x, z, r: wrapA(tv.o.r + Math.PI) }); best = this.findK('sofa'); }
+      if (best) { const i = this.role === 'guest' ? 1 : 0; const oth = this.other && this.other.sit; this.stand(); this.sitNow(best.o.id, oth && oth[0] === best.o.id && oth[1] === i ? 1 - i : i); }
+    } else if (this.me.sit) this.stand();
+    if (!fromNet) this.send({ t: 'cin', on: on ? 1 : 0 });
+  }
+
+  /* ================= كل فريم ================= */
+  loop = (now) => {
+    if (!this.alive) return; this.raf = requestAnimationFrame(this.loop);
+    const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now; this.t += dt;
+    this.resize(); this.tick(dt); this.R.render(this.scene, this.cam); this.post();
+  };
+  tick(dt) {
+    this.moveMe(dt); this.me.animate(dt);
+    const o = this.other;
+    if (o && o.net) {
+      const n = o.net;
+      if (n.s) { const s = this.seatOf(n.s[0], n.s[1]); if (s) { o.sit = n.s; o.pos.set(s.x, 0, s.z); o.yaw = s.yaw; o.spd = 0; } }
+      else { o.sit = null; o.pos.x += (n.x - o.pos.x) * ease(10, dt); o.pos.z += (n.z - o.pos.z) * ease(10, dt); o.yaw += wrapA(n.y - o.yaw) * ease(10, dt); o.spd += (n.v - o.spd) * ease(8, dt); }
+    }
+    if (o) o.animate(dt);
+    { const tagOn = this.cin < 0.5; for (const av of [this.me, o]) if (av) { av.tag.visible = tagOn; if (!tagOn) av.spk.material.opacity = Math.min(av.spk.material.opacity, 0.35); } }
+    if (this.mark && this.mark.visible) { const t = (this.mark.userData.t += dt); this.mark.scale.setScalar(1 + t * 2.5); this.mark.material.opacity = Math.max(0, 1 - t * 1.6); if (t > 0.7 || !this.walk) this.mark.visible = false; }
+    /* السينما: نطفي الأنوار شوي شوي، والشاشة تكبر */
+    this.cin += (this.cinT - this.cin) * ease(2.6, dt); const ci = this.cin, dim = 1 - 0.88 * ci;
+    this.hemi.intensity = 0.85 * (1 - 0.7 * ci); this.scene.fog.density = 0.05 * (1 - 0.55 * ci);
+    const tv = this.findK('tv'), playing = !!(this.vEl || this.ovOn);
+    for (const r of this.objs.values()) {
+      const ex = r.ex;
+      if (r.o.k === 'orb') { const y = 1.9 + Math.sin(this.t * 1.1 + r.seed) * 0.12; ex.orb.position.y = y; if (r.light) { r.light.position.set(r.o.x, y, r.o.z); r.light.intensity = 60 * dim; } }
+      else if (r.o.k === 'lamp' && r.light) { r.light.position.set(r.o.x, 1.5, r.o.z); r.light.intensity = 38 * dim; ex.bulb.material.color.setScalar(0.35 + 0.65 * dim); }
+      else if (r.o.k === 'table' && ex.steam) for (const s of ex.steam) { const u = s.userData; u.ph = (u.ph + dt * 0.45) % 1; s.position.set(u.x + Math.sin(u.ph * 6 + u.x * 9) * 0.02, 0.56 + u.ph * 0.32, u.z); s.material.opacity = Math.sin(u.ph * Math.PI) * 0.28; s.scale.setScalar(0.08 + u.ph * 0.12); }
+      else if (r.o.k === 'tv') { const sc = 1 + 0.9 * ci; r.g.scale.setScalar(sc); if (ex.bias) ex.bias.material.opacity = (playing ? 0.34 : 0.2) * (0.6 + 0.4 * ci); }
+    }
+    if (tv) { const c = Math.cos(tv.o.r), s = Math.sin(tv.o.r), sc = 1 + 0.9 * ci; this.scrLight.position.set(tv.o.x + s * 2.2 * sc, TV_Y * sc, tv.o.z + c * 2.2 * sc); this.scrLight.intensity = (playing ? 14 : 5) * (0.5 + 0.5 * ci) * sc; } else this.scrLight.intensity = 0;
+    this.motes.rotation.y += dt * 0.012;
+    /* الكاميرا */
+    const cam = this.cam, m = this.me, tg = this.tgt; tg.x += (m.pos.x - tg.x) * ease(6, dt); tg.y += ((m.sit ? 0.95 : 1.15) - tg.y) * ease(6, dt); tg.z += (m.pos.z - tg.z) * ease(6, dt);
+    const O = this.orbit, cp = Math.cos(O.pitch), want = new V3(tg.x + Math.sin(O.yaw) * cp * O.dist, tg.y + Math.sin(O.pitch) * O.dist, tg.z + Math.cos(O.yaw) * cp * O.dist), look = tg.clone();
+    if (ci > 0.002 && tv) {
+      const sc = 1 + 0.9 * ci, C = new V3(tv.o.x, TV_Y * sc, tv.o.z), ux = Math.sin(tv.o.r), uz = Math.cos(tv.o.r);
+      const vf = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(vf) * cam.aspect);
+      let d = Math.max((TV_W * sc * 0.56) / Math.tan(hf), (TV_H * sc * 0.62) / Math.tan(vf));
+      if (m.sit) { const s = this.objs.get(m.sit[0]); if (s) d = Math.max(d, Math.hypot(s.o.x - tv.o.x, s.o.z - tv.o.z) + 2.4); }
+      d = Math.min(d, 40);
+      const cpos = new V3(C.x + ux * d, 2.3 + (C.y - 2.3) * 0.3, C.z + uz * d);
+      want.lerp(cpos, ci); look.lerp(C, ci);
+    }
+    if (!this._camInit) { this._camInit = true; cam.position.copy(want); } else cam.position.lerp(want, ease(8, dt));
+    cam.lookAt(look); cam.updateMatrixWorld();
+    /* الشبكة: مواعيد الإرسال بالوقت الحقيقي (ساعة الجهاز)، مو بوقت اللعبة المحدود بـ٠٫١ث للفريم */
+    const wall = performance.now() / 1000, wdt = Math.max(0, Math.min(1, wall - (this._wall || wall))); this._wall = wall;
+    if (this.on) {
+      if ((this.sendT -= wdt) <= 0) { this.sendT = 0.1; this.send({ t: 'p', x: r2(m.pos.x), z: r2(m.pos.z), y: r2(m.yaw), v: r2(m.spd), s: m.sit || 0 }); }
+      if ((this.pingT -= wdt) <= 0) { this.pingT = 3; this.send({ t: 'pi', a: performance.now() }); }
+      if (this.role === 'host' && this.media && (this.syncT -= wdt) <= 0) { this.syncT = 2; const st = this.vState(); if (st) this.send({ t: 'vs', ...st }); }
+    }
+    this.seekHold = Math.max(0, this.seekHold - wdt);
+    /* مستوى الصوت (مؤشر الكلام) */
+    if ((this._lvT = (this._lvT || 0) - dt) <= 0) { this._lvT = 0.05; m.level = this.levelOf(this.lAn); if (o) o.level = this.levelOf(this.rAn); }
+    if (this.ac && this.pan && this.spatial && o) this.place3D(o);
+    if (this.media && !this.seeking) { const md = this.media, du = md.dur; this.$('#lgSeek').value = du ? Math.round((md.time / du) * 1000) : 0; const tl = fmt(md.time) + ' / ' + fmt(du); if (tl !== this._tl) { this._tl = tl; this.$('#lgTime').textContent = tl; } if (md.paused !== this._pp) { this._pp = md.paused; this.setPP(); } }
+  }
+  levelOf(an) { if (!an) return 0; const b = this._buf || (this._buf = new Float32Array(512)); an.getFloatTimeDomainData(b); let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i]; return Math.sqrt(s / b.length); }
+  place3D(o) {
+    const L = this.ac.listener, h = this.me.pos, f = this.cam.getWorldDirection(new V3()), t = this.ac.currentTime;
+    const set = (prm, v, fb) => { if (prm) prm.setTargetAtTime(v, t, 0.05); else if (fb) fb(); };
+    set(L.positionX, h.x); set(L.positionY, 1.6); set(L.positionZ, h.z, () => L.setPosition(h.x, 1.6, h.z));
+    set(L.forwardX, f.x); set(L.forwardY, f.y); set(L.forwardZ, f.z); set(L.upX, 0); set(L.upY, 1); set(L.upZ, 0, () => L.setOrientation(f.x, f.y, f.z, 0, 1, 0));
+    const p = this.pan; set(p.positionX, o.pos.x); set(p.positionY, 1.6); set(p.positionZ, o.pos.z, () => p.setPosition(o.pos.x, 1.6, o.pos.z));
+  }
+  post() {
+    const w = this._w, h = this._h, cam = this.cam, v = new V3();
+    const proj = (p) => { v.copy(p).applyMatrix4(cam.matrixWorldInverse); if (v.z > -0.15) return null; v.copy(p).project(cam); return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]; };
+    const tv = this.findK('tv');
+    if (this.ovOn && tv) {
+      const s = tv.ex.scr; s.updateMatrixWorld(); const q = [];
+      for (const [x, y] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { const p = proj(new V3((x * TV_W) / 2, (y * TV_H) / 2, 0.01).applyMatrix4(s.matrixWorld)); if (!p) { q.length = 0; break; } q.push(p); }
+      const css = q.length === 4 ? quadCSS(960, 540, q) : null;
+      if (css) { this.ov.style.transform = css; this.ov.style.display = 'block'; } else this.ov.style.display = 'none';
+    } else if (this.ov.style.display !== 'none') this.ov.style.display = 'none';
+    const sel = this.$('#lgSel');
+    if (this.sel && !sel.hidden) { const r = this.objs.get(this.sel); const p = r && proj(new V3(r.o.x, r.o.k === 'tv' ? 3.3 : r.o.k === 'rug' ? 0.3 : 1.4, r.o.z)); if (p) { sel.style.left = clamp(p[0], 120, w - 120) + 'px'; sel.style.top = clamp(p[1] - 10, 140, h - 20) + 'px'; sel.style.visibility = 'visible'; } else sel.style.visibility = 'hidden'; }
+  }
+
+  /* ================= الدعوة ================= */
+  inviteSheet() {
+    if (this.role !== 'host' || !this.room) return;
+    this._sheetEsc = () => this.closeSheet();
+    const url = this.link();
+    this.sheet(`<h2>ادعُ شريكك</h2><p>أرسل له هذا الرابط، يفتحه من جواله أو كمبيوتره ويدخل عندك. صوّر الرمز إذا كان جنبك.</p>
+      <div class="lgQR" id="lgQR"></div><div class="lgLink" id="lgLinkT"></div>
+      <div class="lgRow"><button class="lgBtn pri" id="lgCopy">${icon('link')} انسخ الرابط</button>${navigator.share ? '<button class="lgBtn" id="lgShare">أرسل</button>' : ''}</div>
+      <p class="lgNote">الرابط سرّي — أي أحد معه يقدر يدق الباب، وأنت اللي تسمح أو ترفض. تبي تلغي الرابط القديم؟ سوّ رابط جديد.</p>
+      <button class="lgBtn gh" id="lgNew" ${this.on ? 'hidden' : ''}>رابط جديد</button><button class="lgBtn gh" id="lgDone">تم</button>`);
+    this.$('#lgLinkT').textContent = url;
+    loadScript('lib/qrcode.js', () => window.qrcode).then(() => { try { const qr = window.qrcode(0, 'M'); qr.addData(url); qr.make(); const el = this.$('#lgQR'); if (el) el.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (e) {} }).catch(() => {});
+    this.$('#lgCopy').onclick = async () => { try { await navigator.clipboard.writeText(url); this.toast('انسخ الرابط — أرسله لشريكك'); } catch (e) { const r = document.createRange(); r.selectNodeContents(this.$('#lgLinkT')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); this.toast('حدّدنا الرابط — انسخه'); } };
+    const sh = this.$('#lgShare'); if (sh) sh.onclick = () => navigator.share({ title: 'مساحتنا', url }).catch(() => {});
+    this.$('#lgNew').onclick = () => { try { this.peer && this.peer.destroy(); } catch (e) {} this.peer = null; this._invShown = false; this.closeSheet(); this.host(true); };
+    this.$('#lgDone').onclick = () => this.closeSheet();
+  }
+
+  /* ================= الخروج ================= */
+  close() {
+    if (!this.alive) return;
+    this.send({ t: 'bye' }); this.alive = false; cancelAnimationFrame(this.raf); clearTimeout(this._rt); clearTimeout(this._svT);
+    if (this.role === 'host') { this.S.objs = [...this.objs.values()].map((r) => r.o); this.persist(); }
+    const st = (s) => s && s.getTracks().forEach((t) => t.stop());
+    st(this.mic); if (this.shareOut) st(this.shareOut.st);
+    for (const c of [this.vcall, this.shareCall, this.shareOut && this.shareOut.call]) { try { c && c.close(); } catch (e) {} }
+    setTimeout(() => { try { this.conn && this.conn.close(); } catch (e) {} try { this.peer && this.peer.destroy(); } catch (e) {} }, 150);
+    if (this.media) this.media.destroy();
+    try { this.ac && this.ac.close(); } catch (e) {}
+    removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onKey, true); removeEventListener('blur', this.onBlur);
+    try { this.R.dispose(); this.R.forceContextLoss(); } catch (e) {}
+    this.root.remove(); window.__loungeOn = false; INST = null; if (window.__LG === this) window.__LG = null;
+    try { if (this._gameAc) this._gameAc.resume(); } catch (e) {}
+    if (/[?&]lounge/.test(location.search)) { const u = new URL(location.href); u.searchParams.delete('lounge'); u.searchParams.delete('ps'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); }
+  }
+}
