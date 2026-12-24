@@ -24,6 +24,7 @@ import { icon, NW_LOGO } from './icons.js';
 import { remote, openTV, closeTV, sendTV, sendLayout, attachPortal } from './tv.js';
 import { joyDown, joyMove, joyUp, openEditor, initControlSheet, editing, G as VIS } from './controls.js';
 import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadRealHero, attachWorld, aimBone } from './skin.js';
+import { gfxComp, gfxGrade, gfxAtmo, gfxTick } from './gfx-plus.js'; /* ✨ ١٧٫٢ نقلة الجرافيكس */
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
@@ -196,8 +197,8 @@ function makePost() {
     bright.toneMapped = false;
     const blur = mk('uniform sampler2D tex;uniform vec2 dir;varying vec2 vUv;void main(){vec3 c=texture2D(tex,vUv).rgb*.227;c+=texture2D(tex,vUv+dir*1.385).rgb*.316;c+=texture2D(tex,vUv-dir*1.385).rgb*.316;c+=texture2D(tex,vUv+dir*3.23).rgb*.07;c+=texture2D(tex,vUv-dir*3.23).rgb*.07;gl_FragColor=vec4(c,1.);}', { tex: { value: null }, dir: { value: new THREE.Vector2() } });
     blur.toneMapped = false;
-    const comp = mk('uniform sampler2D tex,b0,b1,b2,b3;uniform float k,sat,con,rays;uniform vec2 sunUV;uniform vec3 tint;varying vec2 vUv;void main(){vec3 c=texture2D(tex,vUv).rgb+k*(texture2D(b0,vUv).rgb*.5+texture2D(b1,vUv).rgb*.4+texture2D(b2,vUv).rgb*.35+texture2D(b3,vUv).rgb*.3);if(rays>0.){vec2 dl=(vUv-sunUV)*.04;vec2 u=vUv;float w=1.;vec3 r=vec3(0.);for(int i=0;i<24;i++){u-=dl;r+=texture2D(b1,u).rgb*w;w*=.93;}c+=r*rays*.09;}float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=(c-.18)*con+.18;c*=tint;gl_FragColor=vec4(max(c,0.),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
-      { tex: { value: rt.texture }, b0: { value: lv[0][0].texture }, b1: { value: lv[1][0].texture }, b2: { value: lv[2][0].texture }, b3: { value: lv[3][0].texture }, k: { value: 0.9 }, rays: { value: 0 }, sunUV: { value: new THREE.Vector2(0.5, 0.8) }, sat: { value: (GRADE || DEF_GRADE).sat }, con: { value: (GRADE || DEF_GRADE).con }, tint: { value: new THREE.Color(...(GRADE || DEF_GRADE).tint) } });
+    const comp = gfxComp(mk('uniform sampler2D tex,b0,b1,b2,b3;uniform float k,sat,con,rays;uniform vec2 sunUV;uniform vec3 tint;varying vec2 vUv;void main(){vec3 c=texture2D(tex,vUv).rgb+k*(texture2D(b0,vUv).rgb*.5+texture2D(b1,vUv).rgb*.4+texture2D(b2,vUv).rgb*.35+texture2D(b3,vUv).rgb*.3);if(rays>0.){vec2 dl=(vUv-sunUV)*.04;vec2 u=vUv;float w=1.;vec3 r=vec3(0.);for(int i=0;i<24;i++){u-=dl;r+=texture2D(b1,u).rgb*w;w*=.93;}c+=r*rays*.09;}float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=(c-.18)*con+.18;c*=tint;gl_FragColor=vec4(max(c,0.),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+      { tex: { value: rt.texture }, b0: { value: lv[0][0].texture }, b1: { value: lv[1][0].texture }, b2: { value: lv[2][0].texture }, b3: { value: lv[3][0].texture }, k: { value: 0.9 }, rays: { value: 0 }, sunUV: { value: new THREE.Vector2(0.5, 0.8) }, sat: { value: (GRADE || DEF_GRADE).sat }, con: { value: (GRADE || DEF_GRADE).con }, tint: { value: new THREE.Color(...(GRADE || DEF_GRADE).tint) } }));
     const qs = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; qs.add(quad);
     post = { rt, lv, bright, blur, comp, qs, quad, qc: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
   } catch (e) { post = null; }
@@ -376,6 +377,7 @@ skin = null; scarf = new Scarf(scene, 0xdc2626); trail = new Trail(scene, 0x9be7
 
 /* ---------------- worlds ---------------- */
 function applyAtmo(c) {
+  gfxAtmo(c, sky, skyC); /* ☁️ غيوم السما لكل عالم */
   const u = sky.material.uniforms; u.turbidity.value = c.sky.turb; u.rayleigh.value = c.sky.ray; u.mieCoefficient.value = c.sky.mie; u.mieDirectionalG.value = c.sky.mieG;
   sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - c.sky.elev), THREE.MathUtils.degToRad(c.sky.azim)); u.sunPosition.value.copy(sunDir);
   lightDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - Math.max(c.sky.elev, 38)), THREE.MathUtils.degToRad(c.sky.azim));
@@ -401,7 +403,7 @@ const GRADES = {
 };
 var GRADE = GRADES.hub; const OTHER_GRADE = { sat: 0.55, con: 1.18, tint: [1.12, 0.86, 0.92], mood: 'rgba(120,10,40,.22)', vig: .75 }; let otherCfg = null;
 function applyGrade(id) {
-  GRADE = GRADES[id] || GRADES.hub; const v = document.getElementById('grade');
+  GRADE = GRADES[id] || GRADES.hub; gfxGrade(id, post); const v = document.getElementById('grade');
   if (v) { v.style.setProperty('--mood', GRADE.mood); v.style.setProperty('--vig', GRADE.vig); }
   if (post && post.comp) { post.comp.uniforms.sat.value = GRADE.sat; post.comp.uniforms.con.value = GRADE.con; post.comp.uniforms.tint.value.setRGB(...GRADE.tint); }
 }
@@ -1724,6 +1726,7 @@ function frame(now) {
   if (G.crowd.on) G.crowd.render(tNow, camera);
   weather.update(dt, camera, cam.roof);
   updateDrawDist(dt);
+  gfxTick(dt, { lite: LITE, q: qLevel, post, hemi, sun, hero: hero && hero.root, renderer }); /* ✨ تدريج + حافة نور البطل */
   renderFrame();
   if (STREAM && now - streamLast >= 1000 / streamFps - 4) { streamLast = now; streamDraw(); }
 }

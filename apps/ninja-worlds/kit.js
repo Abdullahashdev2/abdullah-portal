@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mat, glowSprite, runeTex, cloudTex, textSprite } from './fx.js';
 import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
 import { finishKitNature } from './kit-nature.js';
+import { PORTAL_VS, PORTAL_FS, gfxMountainGeo, gfxMountainMat } from './gfx-plus.js';
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
 const V = THREE.Vector3;
 
@@ -259,9 +260,9 @@ export function makeKit(L) {
 
   /* -------- scenery -------- */
   K.mountains = ({ color = 0x8a7bb0, r0 = 260, n = 16, hmin = 60, hmax = 160, y = -40, k = 0.7, dz = 80 }) => {
-    const mm = own(new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }));
+    const mm = own(gfxMountainMat(new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }))); /* ✨ ١٧٫٢: صخر وثلج على القمم */
     /* ⚡ 60.8: كل الجبال قطعة وحدة (كانت ١٦ رسمة) — نفس الأشكال والأماكن */
-    const im = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7, 3), mm, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    const im = new THREE.InstancedMesh(gfxMountainGeo(), mm, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.2, r = r0 + Math.random() * 120, hh = hmin + Math.random() * (hmax - hmin);
       q.setFromEuler(e.set(0, Math.random() * 3, 0)); m4.compose(new V(Math.cos(a) * r, y + hh / 2, Math.sin(a) * r + dz), q, new V(hh * k, hh, hh * k)); im.setMatrixAt(i, m4);
@@ -357,8 +358,7 @@ export function makeKit(L) {
     const step = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2, 0.2, 16), mat('dark')); step.position.y = 0.1; step.receiveShadow = true; g.add(step);
     const um = own(new THREE.ShaderMaterial({
       uniforms: { t: { value: 0 }, c: { value: new THREE.Color(color) }, on: { value: active ? 1 : 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'varying vec2 vUv;uniform float t;uniform vec3 c;uniform float on;void main(){vec2 p=vUv-.5;float r=length(p)*2.;float a=atan(p.y,p.x);float s=sin(a*6.+t*3.-r*10.)*.5+.5;float core=1.-r;vec3 col=mix(c*.7,vec3(1.),pow(max(core,0.),3.));col*=.8+s*.6;float al=(1.-smoothstep(.9,1.,r))*(.35+.5*s*core+.25);vec3 off=vec3(.25,.27,.33)*(.6+.4*s);gl_FragColor=vec4(mix(off,col,on),al*mix(.55,1.,on));}',
+      vertexShader: PORTAL_VS, fragmentShader: PORTAL_FS, /* ✨ ١٧٫٢: دوّامة لها عمق ونور */
     }));
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.32, 48), um); disc.position.y = 1.7; disc.userData.keepVis = true; g.add(disc);
     const gl = glowSprite(color, 5, active ? 0.6 : 0.1); gl.position.y = 1.7; g.add(gl);
