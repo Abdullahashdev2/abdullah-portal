@@ -48,7 +48,14 @@ export class Level {
         }
       }
     }
-    for (const f of this.anim) f(dt, this.t);
+    /* ⚡ ١٨٫٣ الحركات (anim: حيوانات، متسابقين، ريح، يوم وليل…) مرة بكل فريم بدل كل خطوة فيزياء (١٢٠ بالثانية).
+       كانت تاخذ ٢–٦ms بكل خطوة بالساحة والوادي = ٢–١٢ مرة بالفريم، وكل ما بطّأ الجهاز زادت (تعليق يجيب تعليق).
+       نفس الوقت الكلي بالضبط (نجمع dt)، وبالفريم الطويل مرة كل ١/٣٠ث على الأقل عشان التصادمات والتوقيت يبقون دقيقين.
+       main.js يرفع aNew بآخر خطوة بالفريم (تشوف مكان البطل الأحدث قبل الرسم). الفيزياء والمنصات المتحركة فوق تبقى بكل خطوة مثل قبل */
+    this.aAcc = (this.aAcc || 0) + dt;
+    if (!this.aNew && this.aAcc < 1 / 30 - 1e-6) return;
+    this.aNew = false; const ad = this.aAcc; this.aAcc = 0;
+    for (const f of this.anim) f(ad, this.t);
     const pulse = 0.55 + 0.45 * Math.sin(this.t * 2.4);
     for (const m of this.runeMats) m.opacity = 0.35 + pulse * 0.6;
   }

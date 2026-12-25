@@ -163,7 +163,7 @@ function report() {
   return ['عالم العوالم — قياس السلاسة',
     'مدة القياس: ' + dur + 'ث · العالم: ' + (ctx && ctx.world ? ctx.world() : '?'),
     'الشاشة: ' + innerWidth + '×' + innerHeight + ' · dpr ' + (+devicePixelRatio.toFixed(2)) + ' · لمس: ' + (matchMedia('(pointer: coarse)').matches ? 'نعم' : 'لا'),
-    'الجودة: ' + (q.mode || '?') + ' · ' + (q.name || '') + ' · دقة الرسم ' + q.w + '×' + q.h + ' (' + (q.mp || 0).toFixed(2) + 'MP) · pr ' + (q.pr || 0).toFixed(2) + (q.dyn != null ? ' · dyn ' + Math.round(q.dyn * 100) + '%' : '') + (q.lite ? ' · TV' : ''),
+    'الجودة: ' + (q.mode || '?') + ' · ' + (q.name || '') + ' · دقة الرسم ' + q.w + '×' + q.h + ' (' + (q.mp || 0).toFixed(2) + 'MP) · pr ' + (q.pr || 0).toFixed(2) + (q.dyn != null ? ' · dyn ' + Math.round(q.dyn * 100) + '%' : '') + (q.lite ? ' · TV' : '') + (q.ctl != null ? ' · قرارات الجودة ' + q.ctl : '') + (q.pend ? ' · ثقيل مؤجّل' : ''),
     'آخر ١٠ث: ' + s10.fps.toFixed(1) + ' إطار · أقل ١٪: ' + s10.low1.toFixed(1) + ' · أسوأ فريم ' + Math.round(s10.worst) + 'ms · تعليقات ' + s10.hitch,
     'كل القياس: ' + sAll.n + ' فريم · ' + sAll.fps.toFixed(1) + ' إطار · أقل ١٪: ' + sAll.low1.toFixed(1) + ' · تعليقات (>' + HITCH + 'ms) ' + totalHitch + ' · مهام طويلة ' + longs.length,
     'تغييرات الدقة: ' + resChanges + (lastResAt ? ' (آخر وحدة قبل ' + Math.round((NOW() - lastResAt) / 1000) + 'ث)' : '') + ' · مرات الحفظ: ' + saves,
