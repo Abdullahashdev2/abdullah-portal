@@ -99,6 +99,7 @@ const P = {
   cups: '<path d="M10 24h22v12a10 10 0 0 1-10 10h-2a10 10 0 0 1-10-10z"/><path d="M32 27h4a5 5 0 0 1 0 10h-4"/><path d="M8 53h48"/><path d="M16 9c-2 3 2 5 0 8M24 9c-2 3 2 5 0 8" opacity=".6"/><path d="M42 32h12v6a6 6 0 0 1-12 0z" opacity=".7"/>',
   rug: '<ellipse cx="32" cy="34" rx="24" ry="13"/><ellipse cx="32" cy="34" rx="13" ry="6.5" opacity=".6"/>',
   mic: '<rect x="24" y="8" width="16" height="28" rx="8"/><path d="M16 30a16 16 0 0 0 32 0M32 46v10M24 56h16"/>',
+  vox: '<rect x="18" y="10" width="15" height="25" rx="7.5"/><path d="M11 29a14.5 14.5 0 0 0 29 0M25.5 43.5v9M18 52.5h15"/><path d="M49 10l2.4 5.6L57 18l-5.6 2.4L49 26l-2.4-5.6L41 18l5.6-2.4z"/><path d="M47 34c3 2 3 8 0 10"/>',
   micoff: '<rect x="24" y="8" width="16" height="28" rx="8" opacity=".55"/><path d="M16 30a16 16 0 0 0 32 0M32 46v10M24 56h16" opacity=".55"/><path d="M10 10l44 44"/>',
   headset: '<path d="M12 40v-6a20 20 0 0 1 40 0v6"/><rect x="8" y="38" width="10" height="16" rx="4"/><rect x="46" y="38" width="10" height="16" rx="4"/>',
   link: '<path d="M27 37l10-10"/><path d="M30 20l5-5a9 9 0 0 1 13 13l-5 5M34 44l-5 5a9 9 0 0 1-13-13l5-5"/>',
