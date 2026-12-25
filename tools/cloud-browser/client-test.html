@@ -3,11 +3,11 @@
 <script type="importmap">{"imports":{"three":"../../apps/saeq-albatal/lib/three.module.min.js"}}</script>
 <body><script type="module">
 import * as THREE from 'three';
-import { CloudScreen, uvToPage, webAddress, embedOk } from '../../apps/ninja-worlds/cloud-screen.js';
+import { CloudScreen, uvToPage, webAddress, embedOk, searchOrUrl, HOME } from '../../apps/ninja-worlds/cloud-screen.js';
 const log = [], ev = [], tabsUp = []; let opts0 = null;
 const sdk = { getRegionInfo: async () => ({ region: 'AS' }), default: async (box, url, opts) => { opts0 = opts; const cv = new OffscreenCanvas(1280, 720), g = cv.getContext('2d');
   let k = 0; const iv = setInterval(async () => { g.fillStyle = k++ % 2 ? '#f00' : '#00f'; g.fillRect(0, 0, 1280, 720); opts.frameCb(await createImageBitmap(cv)); }, 50);
-  return { sendEvent: (e) => ev.push(e), resize: async () => true, destroy: () => clearInterval(iv), set volume(v) { log.push('vol' + v); }, tabs: { update: async (u) => { tabsUp.push(u); return {}; }, goBack: async () => log.push('back'), goForward: async () => log.push('fwd'), reload: async () => log.push('reload'), query: async () => [{ url: 'https://a.com/' }] } }; } };
+  return { sendEvent: (e) => ev.push(e), resize: async () => true, destroy: () => clearInterval(iv), set volume(v) { log.push('vol' + v); }, tabs: { onUpdated: { addListener: (f) => { window.__tu = f; } }, onActivated: { addListener() {} }, update: async (u) => { tabsUp.push(u); return {}; }, goBack: async () => log.push('back'), goForward: async () => log.push('fwd'), reload: async () => log.push('reload'), query: async () => [{ url: 'https://a.com/' }] } }; } };
 const calls = []; const fetchM = async (u, i) => { const b = JSON.parse(i.body); calls.push(b); if (b.action === 'start') return new Response(JSON.stringify({ id: '85a208c0-8fc1-4b27-bcbc-941f6208480b', embed: 'https://abcdefghijklmnopqrstuvwxy.hyperbeam.com/x?token=t', admin: 'adm', profile: '85a208c0-8fc1-4b27-bcbc-941f6208480b' })); return new Response('{"ok":true}'); };
 const T = [], ok = (c, m) => T.push([!!c, m]);
 const cs = new CloudScreen({ sdk, fetch: fetchM, token: async () => 'tok', toast: () => {}, onState: (s) => log.push('st:' + s) });
@@ -25,7 +25,11 @@ cs.pointer('down', { x: 0.5, y: 0.6 }, 0, true); cs.pointer('move', { x: 0.5, y:
 const sc = ev.splice(0); ok(sc.filter((e) => e.type === 'wheel').length >= 1 && sc.every((e) => e.type !== 'wheel' || e.deltaY > 0) && !sc.some((e) => e.type === 'mousedown'), 'touch drag up → scroll down, no click');
 cs.typeText('hi'); ok(ev.splice(0).map((e) => e.type + e.key).join() === 'keydownh,keyuph,keydowni,keyupi', 'typing');
 cs.cursorMove(1, 0, 0.5); cs.cursorClick(); const cm = ev.splice(0); ok(cs.cur.x > 0.6 && cm.slice(-2).map((e) => e.type).join() === 'mousedown,mouseup', 'remote cursor moves by dt and clicks');
-ok(await cs.open('wikipedia.org') && !(await cs.open('javascript:alert(1)')) && tabsUp.length === 1, 'address bar opens only http(s)');
+ok(await cs.open('wikipedia.org') && tabsUp[0].url === 'https://wikipedia.org/', 'address bar opens a site');
+await cs.open('javascript:alert(1)'); ok(tabsUp[1].url.startsWith(HOME + 'search?q='), 'script links become a harmless search');
+ok(searchOrUrl('قطط لطيفة') === HOME + 'search?q=' + encodeURIComponent('قطط لطيفة') && searchOrUrl('example.com/a') === 'https://example.com/a' && searchOrUrl('ftp://x.com') === null && searchOrUrl('') === null, 'words → search, address → site');
+await new Promise((r) => setTimeout(r, 20)); window.__tu(1, { url: 'https://b.com/p' }, { url: 'https://b.com/p' }); const u1 = cs.url; window.__tu(1, { url: 'javascript:x' }, { url: 'javascript:x' });
+ok(u1 === 'https://b.com/p' && cs.url === 'https://b.com/p', 'current address tracked, non-web ignored');
 cs.back(); cs.forward(); cs.reload(); await new Promise((r) => setTimeout(r, 10)); ok(log.filter((x) => /back|fwd|reload/.test(x)).join() === 'back,fwd,reload', 'back/forward/reload');
 ok(JSON.stringify(uvToPage({ x: 0.5, y: 0.05 }, { x: 1, y: 0.8 })) === 'null' && uvToPage({ x: 0.1, y: 0.9 }, { x: 1, y: 1 }).y < 0.11, 'uv → page (letterbox aware, y flipped)');
 ok(webAddress('a b') === null && webAddress('ftp://x.com') === null && webAddress('https://u:p@x.com') === null, 'bad addresses refused');

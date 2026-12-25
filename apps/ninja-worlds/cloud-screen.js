@@ -27,6 +27,14 @@ export function webAddress(s) {
   if (!/^https?:$/.test(u.protocol) || u.username || u.password || !u.hostname.includes('.')) return null;
   return u.href;
 }
+/* اللي تكتبه بشريط العنوان: عنوان → يفتحه، كلمات → بحث (المتصفح السحابي متصفح كامل، فالبحث يشتغل فيه) */
+export const HOME = 'https://www.google.com/';
+export function searchOrUrl(s) {
+  s = String(s || '').trim().slice(0, 400); if (!s) return null;
+  if (!/\s/.test(s) && (/^[a-z][a-z0-9+.-]*:\/\//i.test(s) || /^[^\s/]+\.[a-z\u0600-\u06ff]{2,}(:\d+)?(\/|$)/i.test(s))) return webAddress(s);
+  return HOME + 'search?q=' + encodeURIComponent(s);
+}
+export function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
 /* نقطة على الشاشة (uv من الـraycast) → مكانها داخل الصفحة 0..1، مع حساب الأشرطة السودا (uFit) */
 export function uvToPage(uv, fit) {
   const fx = (uv.x - 0.5) / (fit ? fit.x : 1) + 0.5, fy = (uv.y - 0.5) / (fit ? fit.y : 1) + 0.5;
@@ -57,9 +65,13 @@ export class CloudScreen {
     this.w = 16; this.h = 9; this.frames = 0; this._prevBmp = null; this.vid = null;
     this.cur = { x: 0.5, y: 0.5, on: false, vx: 0, vy: 0 }; this.down = null; this.lastMove = 0;
     this.box = document.createElement('div'); this.box.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:720px;overflow:hidden;pointer-events:none;opacity:0';
-    this._bye = () => this.stop(true, true); addEventListener('pagehide', this._bye);
+    this.url = ''; this.peer = null;
+    /* طلعت من الصفحة فعلاً (مو مجرد تبديل تطبيق) → نطفي الجلسة المدفوعة */
+    this._bye = (e) => { if (!e || !e.persisted) this.stop(true, true); }; addEventListener('pagehide', this._bye);
   }
   get on() { return this.state === 'live' || this.state === 'connecting'; }
+  /* آخر فريم وصل (لقراءة لون الصورة) */
+  get latest() { return this.vid || this._prevBmp || this.tex.image || null; }
   get minutes() { return this.t0 ? Math.floor((performance.now() - this.t0) / 60000) : 0; }
   set(s, why) { this.state = s; if (this.o.onState) this.o.onState(s, why); }
   toast(m, ms) { if (this.o.toast) this.o.toast(m, ms); }
@@ -78,7 +90,9 @@ export class CloudScreen {
       if (!this.tok) throw Object.assign(new Error('سجّل دخولك بحسابك بالبوابة أول، بعدها افتح المتصفح السحابي'), { code: 'login' });
       let region = 'EU'; try { const g = await this.region(); if (g) region = g; } catch (e) {}
       let profile = ''; try { profile = localStorage.getItem(PROFILE_KEY) || ''; } catch (e) {}
-      const d = await this.api({ idToken: this.tok, action: 'start', region, url: url ? webAddress(url) : undefined, profile });
+      const d = await this.api({ idToken: this.tok, action: 'start', region, url: url ? searchOrUrl(url) : undefined, profile });
+      /* طفّيته وهو يجهّز؟ نقفل الجلسة اللي انفتحت للتو عشان ما تنحسب */
+      if (this.state !== 'connecting') { if (d && d.id) this.api({ idToken: this.tok, action: 'stop', id: d.id }).catch(() => {}); return null; }
       if (!embedOk(d.embed)) throw new Error('رد غريب من السيرفر');
       this.id = d.id; this.admin = d.admin || null; try { if (d.profile) localStorage.setItem(PROFILE_KEY, d.profile); } catch (e) {}
       await this.join(d.embed, this.admin, true); return d.embed;
@@ -97,11 +111,19 @@ export class CloudScreen {
       const opts = { delegateKeyboard: false, timeout: 25000, frameCb: (f) => this.frame(f), audioTrackCb: (t) => this.audio(t),
         onCloseWarning: (e) => this.toast(e && e.type === 'absolute' ? 'المتصفح السحابي بيطفى بعد دقيقة (وصل أقصى وقت للجلسة)' : 'المتصفح السحابي بيطفى بعد دقيقة لأن ما أحد يستخدمه — المسه عشان يكمّل', 5000),
         onDisconnect: (e) => { const t = e && e.type; this.destroyClient(); this.set('off', t); this.toast(t === 'inactive' ? 'طفّينا المتصفح السحابي لأن ما أحد استخدمه' : t === 'absolute' ? 'خلص وقت جلسة المتصفح السحابي' : t === 'kicked' || t === 'request' ? 'انطفى المتصفح السحابي' : 'انقطع المتصفح السحابي', 3800); },
-        onConnectionStateChange: (e) => { if (e && e.state === 'reconnecting') this.toast('المتصفح السحابي يعيد الاتصال…', 2000); } };
+        onConnectionStateChange: (e) => { if (e && e.state === 'reconnecting') this.toast('المتصفح السحابي يعيد الاتصال…', 2000); },
+        /* مؤشر شريكك: نرسمه بلونه على الشاشة (أرقام بس، ونفحصها) */
+        onCursor: (e) => { if (e && Number.isFinite(e.x) && Number.isFinite(e.y)) this.peer = { x: clamp(e.x, 0, 1), y: clamp(e.y, 0, 1), t: performance.now() }; } };
       if (admin) opts.adminToken = admin;
       this.hb = await H(this.box, embed, opts);
       if (this.admin) try { await this.hb.resize(1280, 720); } catch (e) {}
-      this.t0 = performance.now(); this.set('live'); return true;
+      this.t0 = performance.now(); this.set('live');
+      /* العنوان الحالي (للشريط): من أحداث التبويبات، ونفحصه قبل ما نعرضه */
+      try { const up = (id, info, tab) => { const u = (tab && tab.url) || (info && info.url); if (typeof u === 'string' && /^https?:/i.test(u)) { this.url = u.slice(0, 2048); if (this.o.onUrl) this.o.onUrl(this.url); } }; this.hb.tabs.onUpdated.addListener(up); this.hb.tabs.onActivated.addListener(async () => { const u = await this.currentUrl(); if (u) up(0, { url: u }); }); } catch (e) {}
+      this.currentUrl().then((u) => { if (u && /^https?:/i.test(u)) { this.url = u; if (this.o.onUrl) this.o.onUrl(u); } });
+      /* تذكرة الدخول تنتهي كل ساعة: نجددها عشان «أطفيها» يوصل السيرفر حتى بعد ساعات */
+      clearInterval(this._tokIv); if (this.owner) this._tokIv = setInterval(async () => { try { this.tok = (await (this.o.token || ownerToken)()) || this.tok; } catch (e) {} }, 40 * 60e3);
+      return true;
     } catch (e) { this.destroyClient(); this.set('off', 'error'); this.toast('ما قدرنا نتصل بالمتصفح السحابي — جرّب مرة ثانية', 3600); return false; }
   }
   /* فريم جديد: فيديو → خامة فيديو مرة وحدة، أو صورة (ImageBitmap) → نرفعها ونقفل اللي قبلها عشان الذاكرة */
@@ -134,7 +156,7 @@ export class CloudScreen {
   /* لمس/فأرة على نقطة من الصفحة (0..1). السحب باللمس يصير تمرير مثل الجوال */
   pointer(type, p, button = 0, touch = false) {
     if (!p) return; const now = performance.now();
-    if (type === 'down') { this.down = { x: p.x, y: p.y, t: now, touch, scrolled: false, lx: p.x, ly: p.y }; if (!touch) this.send({ type: 'mousedown', x: p.x, y: p.y, button }); else this.send({ type: 'mousemove', x: p.x, y: p.y }); return; }
+    if (type === 'down') { this.wakeAudio(); this.down = { x: p.x, y: p.y, t: now, touch, scrolled: false, lx: p.x, ly: p.y }; if (!touch) this.send({ type: 'mousedown', x: p.x, y: p.y, button }); else this.send({ type: 'mousemove', x: p.x, y: p.y }); return; }
     if (type === 'move') {
       const d = this.down;
       if (d && d.touch) { const dy = (d.ly - p.y) * this.h * 1.6, dx = (d.lx - p.x) * this.w * 1.6; if (d.scrolled || Math.hypot(p.x - d.x, p.y - d.y) > 0.012) { d.scrolled = true; if (Math.abs(dy) + Math.abs(dx) > 1) this.send({ type: 'wheel', deltaX: dx, deltaY: dy }); } d.lx = p.x; d.ly = p.y; return; }
@@ -158,13 +180,17 @@ export class CloudScreen {
   }
   cursorClick() { const c = this.cur; c.on = true; this.send({ type: 'mousedown', x: c.x, y: c.y, button: 0 }); this.send({ type: 'mouseup', x: c.x, y: c.y, button: 0 }); }
   /* ---------- التنقّل ---------- */
-  async open(s) { const u = webAddress(s); if (!u || !this.hb) return false; try { await this.hb.tabs.update({ url: u }); return true; } catch (e) { return false; } }
+  async open(s) { const u = searchOrUrl(s); if (!u || !this.hb) return false; try { await this.hb.tabs.update({ url: u }); return true; } catch (e) { return false; } }
   back() { if (this.hb) this.hb.tabs.goBack().catch(() => {}); }
   forward() { if (this.hb) this.hb.tabs.goForward().catch(() => {}); }
   reload() { if (this.hb) this.hb.tabs.reload().catch(() => {}); }
   async currentUrl() { try { const t = await this.hb.tabs.query({ active: true }); return (t && t[0] && t[0].url) || ''; } catch (e) { return ''; } }
 
+  home() { return this.open(HOME); }
+  /* صوت المتصفح ينحجب أحياناً لين تلمس الصفحة (حماية المتصفحات من الصوت التلقائي) */
+  wakeAudio() { if (this.au && this.au.paused && this.au.srcObject) this.au.play().catch(() => {}); }
   destroyClient() {
+    clearInterval(this._tokIv); this.peer = null; this.url = '';
     if (this.hb) try { this.hb.destroy(); } catch (e) {}
     this.hb = null; if (this.box.parentNode) this.box.remove(); if (this.au) { try { this.au.pause(); this.au.srcObject = null; } catch (e) {} }
     if (this._prevBmp && this._prevBmp.close) try { this._prevBmp.close(); } catch (e) {} this._prevBmp = null; this.vid = null; this.frames = 0; this.t0 = 0;
