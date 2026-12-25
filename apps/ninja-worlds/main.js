@@ -24,6 +24,8 @@ import { icon, NW_LOGO } from './icons.js';
 import { ui, PACKS } from './uisnd.js';
 import { lore } from './lore.js'; /* 📖 سطر القصة عند دخول العالم + كتاب القصة */
 import { heroic } from './heroic.js'; /* 👑 وضع الأبطال (اختياري) */
+import './menubg.js'; /* 🌌 U-08: خلفية حيّة للقوائم (تشتغل بس والقائمة مفتوحة) */
+import { hap } from './haptics.js'; /* 📳 U-10: اهتزاز خفيف بالجوال */
 import { vault } from './vault.js'; /* 🛡️ حماية بياناتك: نسخ تلقائية وفحص سلامة الحفظ (لازم ينحمّل قبل ما نقرا الحفظ) */
 import { remote, openTV, closeTV, sendTV, sendLayout, attachPortal } from './tv.js';
 import { joyDown, joyMove, joyUp, openEditor, initControlSheet, editing, G as VIS } from './controls.js';
@@ -278,7 +280,7 @@ const G = {
   get enemies() { return enemies; },
   get player() { return player; },
   fx: { emit: (p, o) => sparks.emit(p, o) },
-  shake: (a) => { shakeAmt = Math.max(shakeAmt, a); if (a > 0.25 && navigator.vibrate) try { navigator.vibrate(30); } catch (e) {} },
+  shake: (a) => { shakeAmt = Math.max(shakeAmt, a); if (a > 0.25) hap.hit(); },
   hitstop: (t) => { stopT = Math.max(stopT, t); },
   get sightMul() { return weather.sightMul * (G.mods.sight || 1) * (CHEAT.on ? 1.5 : 1) * ((level && level.sightK) || 1); },
   get cheat() { return CHEAT; },
@@ -926,7 +928,7 @@ $('#pHQ').onclick = () => dropdown($('#pHQ'), [['ultra', '⚡ فائق: أعلى
 $('#pUpg').onclick = () => { renderShop(); $('#upgList').classList.toggle('on'); };
 /* ⏸ ١٧.١: قائمة الاستراحة بتبويبات ومربعات بأيقوناتنا. الأزرار نفسها (ونصوصها تتغير من الكود)، ونزيّنها:
    الإيموجي يصير أيقونة، و«الاسم: القيمة» يصير عنوان وتحته القيمة */
-const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help', pVault: 'shield', pVR: 'vr', pStory: 'story', pHero: 'crown' };
+const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help', pVault: 'shield', pVR: 'vr', pStory: 'story', pHero: 'crown', pHap: 'vibrate' };
 const EMO = /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\s]+/u;
 function pzDeco(b) {
   if (!b || !PZ_IC[b.id] || b.querySelector(':scope > .pi')) return;
@@ -1505,7 +1507,7 @@ function worldLogic(dt) {
   }
   // shards
   for (const s of level.shards) if (!s.taken && Math.hypot(s.g.position.x - p.x, s.g.position.z - p.z) < (player.driving ? 2.6 : 1.1) && Math.abs(s.g.position.y - (p.y + 0.9)) < (player.driving ? 2.4 : 1.3)) {
-    s.taken = true; s.g.removeFromParent(); const before = SAVE.shards.length; if (!SAVE.shards.includes(s.id)) SAVE.shards.push(s.id); persist(); sfx.shard(); sendTV({ vib: [20, 30, 20] }); unlockCheck(before); checkShardStar();
+    s.taken = true; s.g.removeFromParent(); const before = SAVE.shards.length; if (!SAVE.shards.includes(s.id)) SAVE.shards.push(s.id); persist(); sfx.shard(); hap.pick(); sendTV({ vib: [20, 30, 20] }); unlockCheck(before); checkShardStar();
     sparks.emit(s.g.position, { color: 0xffd166, count: 36, speed: 5, life: 0.7, size: 0.3 }); hudUpdate();
     const n = SAVE.shards.filter((x) => x.startsWith(cfg.id + '-')).length; if (n === cfg.shardTotal) say('جمعت كل شظايا هالعالم! 💎🌟');
   }
