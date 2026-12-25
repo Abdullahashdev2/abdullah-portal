@@ -42,20 +42,31 @@ service cloud.firestore {
         && request.resource.data.phone is string && request.resource.data.phone.size() <= 16
         && request.resource.data.email is string && request.resource.data.email.size() <= 120
         && request.resource.data.name is string && request.resource.data.name.size() <= 60
-        && request.resource.data.draft is string && request.resource.data.draft.size() <= 40000;
+        && request.resource.data.draft is string && request.resource.data.draft.size() <= 40000
+        // S-011: باقي الحقول نوعها وحجمها محدود (لو موجودة)
+        && request.resource.data.get('v', 1) is int
+        && request.resource.data.get('age', '') is string && request.resource.data.get('age', '').size() <= 10
+        && request.resource.data.get('look', '') is string && request.resource.data.get('look', '').size() <= 24
+        && request.resource.data.get('level', '') is string && request.resource.data.get('level', '').size() <= 10
+        && request.resource.data.get('plan', '') is string && request.resource.data.get('plan', '').size() <= 10;
       allow update, delete: if false;
     }
     // المتصدرين: كل المسجّلين يشوفونها، وكل شخص يكتب نتيجته هو بس
+    // S-005: النتيجة رقم معقول، الوقت من السيرفر، كتابة وحدة كل ٣ ثواني، والصورة من Google بس (ما يقدر أحد يحط رابط يتتبّع اللي يفتحون القائمة)
+    function goodScore(d) {
+      return d.keys().hasOnly(['name', 'photo', 'score', 'updatedAt'])
+        && d.score is number && d.score >= 0 && d.score <= 100000000
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 20
+        && d.photo is string && d.photo.size() <= 500
+        && (d.photo == '' || d.photo.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/[^ ]*'))
+        && d.updatedAt == request.time;
+    }
     match /leaderboards/{gameId}/scores/{uid} {
       allow read: if request.auth != null;
       allow delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-                   && request.resource.data.keys().hasOnly(['name', 'photo', 'score', 'updatedAt'])
-                   && request.resource.data.score is number
-                   && request.resource.data.name is string
-                   && request.resource.data.name.size() <= 20
-                   && request.resource.data.photo is string
-                   && request.resource.data.photo.size() <= 500;
+      allow create: if request.auth != null && request.auth.uid == uid && goodScore(request.resource.data);
+      allow update: if request.auth != null && request.auth.uid == uid && goodScore(request.resource.data)
+                   && (!(resource.data.updatedAt is timestamp) || request.time > resource.data.updatedAt + duration.value(3, 's'));
     }
   }
 }

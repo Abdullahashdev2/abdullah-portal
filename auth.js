@@ -25,10 +25,11 @@ async function init() {
     "auth/invalid-email": "الإيميل غير صحيح",
     "auth/missing-password": "اكتب كلمة المرور",
     "auth/weak-password": "كلمة المرور لازم 6 أحرف أو أكثر",
-    "auth/email-already-in-use": "هذا الإيميل مسجّل من قبل — اختر «دخول»",
+    /* S-014: نفس الرسالة سواء الإيميل مسجّل أو لا — عشان محد يعرف مين عنده حساب */
+    "auth/email-already-in-use": "ما قدرنا ننشئ الحساب بهذا الإيميل — لو عندك حساب اختر «دخول» أو «نسيت كلمة المرور»",
     "auth/invalid-credential": "الإيميل أو كلمة المرور غلط",
-    "auth/wrong-password": "كلمة المرور غلط",
-    "auth/user-not-found": "ما فيه حساب بهذا الإيميل",
+    "auth/wrong-password": "الإيميل أو كلمة المرور غلط",
+    "auth/user-not-found": "الإيميل أو كلمة المرور غلط",
     "auth/too-many-requests": "محاولات كثيرة — انتظر شوي وجرّب",
     "auth/network-request-failed": "تأكد من الإنترنت",
     "auth/popup-closed-by-user": "",
@@ -47,7 +48,10 @@ async function init() {
       const u = auth.currentUser, r = F.doc(db, "leaderboards", id, "scores", u.uid);
       const cur = await F.getDoc(r);
       if (cur.exists() && !isBetter(board, score, cur.data().score)) return;
-      await F.setDoc(r, { name: firstName(u), photo: u.photoURL || "", score, updatedAt: Date.now() });
+      /* S-005: الوقت من السيرفر، والصورة بس لو من Google (قواعد Firestore ترفض غيرها) */
+      const photo = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/\S*$/.test(u.photoURL || "") && u.photoURL.length <= 500 ? u.photoURL : "";
+      if (!(Number.isFinite(score) && score >= 0 && score <= 1e8)) return;
+      await F.setDoc(r, { name: firstName(u) || "لاعب", photo, score, updatedAt: F.serverTimestamp() });
     },
   };
 
@@ -188,8 +192,9 @@ async function init() {
   $("#forgot").onclick = async () => {
     const email = $("#email").value.trim();
     if (!email) return msg("اكتب إيميلك أول، بعدين اضغط «نسيت كلمة المرور»");
-    try { await A.sendPasswordResetEmail(auth, email); msg("أرسلنا لك رابط على الإيميل 📩", true); }
-    catch (e) { fail(e); }
+    const sent = () => msg("لو الإيميل مسجّل عندنا، بيوصلك رابط خلال دقايق 📩 (شيّك على الرسائل المزعجة)", true);
+    try { await A.sendPasswordResetEmail(auth, email); sent(); }
+    catch (e) { if (e.code === "auth/user-not-found") sent(); else fail(e); }
   };
 
   $("#logoutBtn").onclick = async () => {

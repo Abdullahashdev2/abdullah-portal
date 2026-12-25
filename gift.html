@@ -193,13 +193,13 @@
   $('#toastX').onclick = () => $('#toast').classList.remove('on');
   let K = ''; try { K = localStorage.getItem('gift_kid') || ''; } catch (e) {}
   $('#kid').value = K;
-  const withName = () => { const n = clean($('#kid').value); document.querySelectorAll('a[href^="request.html"]').forEach((a) => { const u = new URL(a.getAttribute('href'), location.href); if (n) u.searchParams.set('name', n); else u.searchParams.delete('name'); a.href = u.pathname.split('/').pop() + u.search; }); return n; };
+  const withName = () => { const n = clean($('#kid').value); document.querySelectorAll('a[href^="request.html"]').forEach((a) => { const u = new URL(a.getAttribute('href'), location.href); u.hash = n ? 'name=' + encodeURIComponent(n) : ''; u.searchParams.delete('name'); a.href = u.pathname.split('/').pop() + u.search + u.hash; }); return n; };
   $('#kid').addEventListener('input', () => { const n = withName(); try { localStorage.setItem('gift_kid', n); } catch (e) {} });
   withName();
   $('#tryF').addEventListener('submit', (e) => {
     e.preventDefault(); const n = clean($('#kid').value);
     if (!n) { toast('✍️ اكتب اسم طفلك أول (حروف بس)'); $('#kid').focus(); return; }
-    location.href = 'apps/ninja-worlds/?w=gift&name=' + encodeURIComponent(n);
+    location.href = 'apps/ninja-worlds/?w=gift#name=' + encodeURIComponent(n); /* S-015: الاسم بعد # ما يوصل للسيرفر */
   });
   $('#stTry').addEventListener('click', (e) => { e.preventDefault(); $('#kid').scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('#kid').focus(), 400); });
   /* 💬 واتساب: يطلع بس لو رقم الدعم موجود بالإعدادات (config.js ← legal.phone) */

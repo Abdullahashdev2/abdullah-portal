@@ -12,7 +12,7 @@ const orbit = (speed) => async (p) => { await p.evaluate((s) => { __G.cam.yaw +=
 
 module.exports = {
   id: 'gift', name: 'عالم طفلك 🎁', tag: 'لعبة فيها اسمه… وهو بطلها', ico: '🎁', acc: '#f59e0b',
-  bg: 'assets/covers/ninja-worlds.webp', url: 'apps/ninja-worlds/?w=gift&name=' + encodeURIComponent(NAME),
+  bg: 'assets/covers/ninja-worlds.webp', url: 'apps/ninja-worlds/?w=gift#name=' + encodeURIComponent(NAME),
   music: { style: 'epic' },
   initScript: () => { try { for (const k of ['nw_guides_off', 'nw_dojo', 'nw_vtrain']) localStorage.setItem(k, '1'); } catch (e) {} },
   hide: 'body > :not(#gl):not(#__trcap):not(#__trvig){display:none!important}',

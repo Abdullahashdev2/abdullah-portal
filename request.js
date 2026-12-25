@@ -47,10 +47,12 @@ function fill(o) {
 }
 let saved = {}; try { saved = JSON.parse(store.get(FORM_KEY) || '{}') || {}; } catch (e) {}
 fill(saved);
-/* 🎁 70.2 من صفحة الهدية: ?name=سارة&plan=world يعبّي الاسم والباقة (الاسم حروف ومسافات بس) */
-{ const q = new URLSearchParams(location.search), nm = (q.get('name') || '').replace(/[^\p{L}\p{M} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16), pl = q.get('plan');
+/* 🎁 70.2 من صفحة الهدية: ?plan=world#name=سارة يعبّي الاسم والباقة (الاسم حروف ومسافات بس)
+   S-015: الاسم بعد # (ما يوصل للسيرفر)، ونمسحه من شريط العنوان بعد ما نقراه. ?name= القديم يشتغل بعد */
+{ const q = new URLSearchParams(location.search), hs = new URLSearchParams(location.hash.replace(/^#/, '')), nm = (hs.get('name') || q.get('name') || '').replace(/[^\p{L}\p{M} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16), pl = q.get('plan');
   if (nm) $('#forName').value = nm;
-  if (pl && [...$('#plan').options].some((o) => o.value === pl)) $('#plan').value = pl; }
+  if (pl && [...$('#plan').options].some((o) => o.value === pl)) $('#plan').value = pl;
+  if (hs.has('name') || q.has('name')) { try { q.delete('name'); const s2 = q.toString(); history.replaceState(history.state, '', location.pathname + (s2 ? '?' + s2 : '')); } catch (e) { } } }
 
 /* ---------- 🎴 بطاقة اللعبة (تتحدّث مع كل تغيير) ---------- */
 const AGE = { '4-6': '٤–٦', '7-9': '٧–٩', '10-12': '١٠–١٢', '13+': '١٣+', adult: 'كبار', all: 'العائلة' };

@@ -1785,8 +1785,11 @@ async function loadDataWorld(name) {
         let raw = null; try { raw = localStorage.getItem('nw_world_' + name); } catch (e) {}
         if (!raw) throw new Error('ما لقيت ملف العالم «' + name + '»'); D = JSON.parse(raw); }
     }
-    /* 🎁 رابط تجربة هدية: ?w=gift&name=سارة — اسم الطفل يطلع بالعالم (حروف ومسافات بس، ١٦ حرف كحد أعلى، ويطلع كنص عادي) */
-    { const qn = (new URLSearchParams(location.search).get('name') || '').replace(/[^\p{L}\p{M} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); if (qn && !String(D.for || '').trim()) D.for = qn; }
+    /* 🎁 رابط تجربة هدية: ?w=gift#name=سارة — اسم الطفل يطلع بالعالم (حروف ومسافات بس، ١٦ حرف كحد أعلى، ويطلع كنص عادي)
+       S-015: الاسم بعد # (ما يوصل للسيرفر ولا سجلاته)، ونمسحه من شريط العنوان بعد ما نقراه. ?name= القديم يشتغل بعد */
+    { const hs = new URLSearchParams(location.hash.replace(/^#/, '')), sq = new URLSearchParams(location.search);
+      const qn = (hs.get('name') || sq.get('name') || '').replace(/[^\p{L}\p{M} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); if (qn && !String(D.for || '').trim()) D.for = qn;
+      if (hs.has('name') || sq.has('name')) { try { hs.delete('name'); sq.delete('name'); const s2 = sq.toString(), h2 = hs.toString(); history.replaceState(history.state, '', location.pathname + (s2 ? '?' + s2 : '') + (h2 ? '#' + h2 : '')); } catch (e) { } } }
     const id = 'f-' + name; WORLDS[id] = buildWorld(D, id);
     const th = THEME[typeof D.theme === 'string' ? D.theme : D.theme.preset];
     WORLD_NAMES[id] = String(D.name).replace(/\{name\}/g, D.for || 'البطل'); WMETA[id] = { sub: String(D.sub || 'عالم خاص').replace(/\{name\}/g, D.for || 'البطل'), tease: String(D.tease || '').replace(/\{name\}/g, D.for || 'البطل'), sky: th.art };
