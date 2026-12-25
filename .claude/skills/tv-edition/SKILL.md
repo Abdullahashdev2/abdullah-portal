@@ -1,0 +1,54 @@
+---
+name: tv-edition
+description: Required guide for anything that must run well on a TV (cheap Android TV / Google TV sets with 1.5–2 GB RAM and a weak GPU, TV browsers and WebViews) — the portal's TV mode (tvhome.js), روقان's live scenes and their TV video loops, the game's lite path, tvcheck.html, remote/D-pad navigation and 10-foot layout. Use before changing what a TV shows, adding animated backgrounds, WebGL scenes, videos, blur/shadow effects, or TV detection, and before every release that touches TV.
+---
+
+# TV edition: smooth and sharp on a weak TV
+
+A cheap smart TV is a weak phone with a big, sharp screen: little RAM, a slow GPU, an old browser — **and a strong hardware video decoder**. Design for that shape, not for a desktop.
+
+## The core idea: the video chip is strong, the GPU is weak
+
+- Most Android TV chips decode 4K video (H.264 4K30, HEVC 4K60, often VP9/AV1) in dedicated hardware at almost no cost. The same chip's GPU struggles to draw even a 1080p full-screen shader at 30 fps.
+- So on TV, **heavy moving visuals are pre-rendered video**, not live drawing: render our own scene offline at 4K on a strong machine, encode a seamless loop, and let the TV's decoder play it. Light UI (clock, buttons, text) stays HTML on top.
+- Live WebGL on TV only when `tvcheck.html` on that TV shows high precision ✅ and ≥ 28 fps at 1080p for that scene.
+
+## Shader precision (the «blocky water, striped moon» bug)
+
+- Many TV GPUs have no `highp` in fragment shaders, or treat `mediump` as real 16-bit floats (~3 significant digits). Hash noise like `fract(p*.1031)`, large time values (`T` in the hundreds or thousands) and large world coordinates then break into grids, stripes and stepped motion.
+- Rules for any shader that may run on a TV: keep `T` small (wrap it and pass phases such as `sin`/`cos` from the CPU), keep coordinates near 0, avoid hashing big numbers, and check `getShaderPrecisionFormat(FRAGMENT_SHADER, HIGH_FLOAT).precision` — 0 means no highp.
+- If a scene needs precision the TV lacks, use its video loop instead.
+
+## Video loops (روقان on TV)
+
+- Source: our own scene, rendered frame by frame at 3840×2160 (headless Chromium renders a روقان 4K frame in about 0.8 s on CPU), never footage we don't own.
+- Seamless: render `L + X` seconds and cross-fade the last `X` seconds (1–2 s) into the first, so the loop point has no jump.
+- Encode two files: H.264 High (`avc1`, level 5.1, 4K30) for every TV and HEVC Main (`-tag:v hvc1`) for smaller files; `yuv420p`, `-movflags +faststart`, closed GOP, no audio track (sound comes from روقان's own mixer).
+- Cloudflare static assets allow at most 25 MiB per file: keep each loop under that (tune CRF / length), or move long loops to R2.
+- Play with one `<video muted playsinline loop>` at a time; on close remove `src` and call `load()` to free the decoder. The service worker already skips `.mp4` and range requests — keep it that way.
+
+## Weight budget on TV
+
+- No `backdrop-filter`, no full-screen `filter: blur()`, no large or animated `box-shadow` on TV paths: each one makes the GPU redraw big areas every frame.
+- Animate only `transform` and `opacity`; at most one moving full-screen layer.
+- Images at the size they are shown (the TV's CSS viewport is often 960×540 at dpr 2); WebP; lazy-load what is off screen.
+- One WebGL context at a time; dispose renderers and textures when leaving; never keep a hidden iframe or video running.
+- Watch memory: a 1.5 GB TV kills the tab silently when it runs out (the page reloads or goes white).
+
+## 10-foot layout and the remote
+
+- Body text about 28–32 px at 1080p, never under 24 px; titles larger. Keep everything inside a 5% safe margin (overscan).
+- One clearly focused element at all times: thick, high-contrast ring or lift (not colour alone). Initial focus on every screen.
+- Arrows move to the nearest element in that direction; rows remember their last item; Back always goes back one level.
+- No hover, tooltips, tiny close buttons or text input where a choice, QR code or phone link works instead.
+- Avoid pure white full-screen backgrounds (glare in a dark room) and thin 1 px lines (shimmer).
+
+## Opening the TV edition
+
+- The owner decided: the TV home opens only when asked (its button or `?tv=1`) and is not remembered. A dedicated TV link the owner bookmarks on the TV follows that rule; never auto-switch a phone or computer into it.
+
+## Verify before push
+
+1. Open `tvcheck.html` on the real TV (photo of the full screen): precision, codecs, 4K clip playback (dropped frames), روقان live fps, game fps.
+2. In Playwright: 960×540 at dpr 2, 1920×1080 and 3840×2160; CPU throttled ×6 (`Emulation.setCPUThrottlingRate`); no horizontal overflow; remote-only navigation reaches every button.
+3. Say plainly what was not tested on a real TV.

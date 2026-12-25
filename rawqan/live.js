@@ -919,4 +919,4 @@ export function close() {
   if (hooks && hooks.closed) hooks.closed();
 }
 /* للفحوصات: ارسم لحظة معيّنة */
-export function __frame(id, t) { if (!el) build(); el.style.animation = 'none'; el.classList.add('on'); const sc = LIVE.find((s) => s.id === id); painter.quality(QUALITY[0]); painter.draw(sc, t); painter.gl.finish(); }
+export function __frame(id, t, q) { if (!el) build(); el.style.animation = 'none'; el.classList.add('on'); const sc = LIVE.find((s) => s.id === id); painter.quality(QUALITY.find((x) => x.id === q) || QUALITY[0]); painter.draw(sc, t); painter.gl.finish(); return painter.c; }

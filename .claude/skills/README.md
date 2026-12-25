@@ -14,6 +14,7 @@ Claude Code loads every `<name>/SKILL.md` here automatically; the `description` 
 | `game-audio-design` | add or change sounds, music, ambience, UI sounds, volume, ducking. |
 | `game-security` | touch saves, unlocks/paid content, PeerJS messages, calls, uploads, service worker, headers, server functions, secrets. |
 | `game-design-story` | design worlds, quests, monsters, bosses, dialogue, difficulty, rewards; keep `docs/ninja-worlds/STORY.md` consistent. |
+| `tv-edition` | make anything run on a TV (weak GPU, little RAM, strong video chip): روقان TV video loops, shader precision, TV weight budget, 10-foot layout, remote, `tvcheck.html`. Ideas taken (not copied) from public TV skills: callstackincubator/agent-skills (react-native-tv-best-practices) and a 10-foot UI checklist. |
 | `security-audit-and-action-plan` | are asked for a full security audit (40 checks + game checks G1–G8) and the living plan in `docs/security/` (Arabic). |
 
 ## Vendored skills (third-party, licence inside each folder)

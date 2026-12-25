@@ -7,87 +7,231 @@
 <title>فحص التلفزيون</title>
 <style>
 html,body{margin:0;background:#0b0b16;color:#fff;font-family:system-ui,Tahoma,sans-serif}
-body{padding:3vw 4vw}
-h1{margin:0 0 2vh;font-size:clamp(22px,3.2vw,48px)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:2vw}
-.box{background:#161a2e;border:1px solid #2b3150;border-radius:18px;padding:2vw}
-.box b{display:block;font-size:clamp(15px,1.5vw,24px);opacity:.75;margin-bottom:1vh}
-.box div{font-size:clamp(18px,2.4vw,38px);font-weight:800;word-break:break-word}
-.small{font-size:clamp(12px,1.1vw,18px)!important;font-weight:400!important;opacity:.8}
-button{font:inherit;font-size:clamp(18px,2vw,32px);padding:1.2vh 2.4vw;border-radius:999px;border:0;background:#ffd166;color:#111;font-weight:800;margin:2vh 0 0 1vw;cursor:pointer}
+body{padding:2.4vw 3.2vw}
+h1{margin:0 0 .6vh;font-size:clamp(20px,2.4vw,40px)}
+#step{margin:0 0 1vh;font-size:clamp(16px,1.7vw,28px);color:#ffd166;font-weight:800;min-height:1.4em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.2vw;margin-top:1.6vh}
+.box{background:#161a2e;border:1px solid #2b3150;border-radius:16px;padding:1.1vw 1.4vw}
+.box b{display:block;font-size:clamp(15px,1.4vw,24px);opacity:.75;margin-bottom:.8vh}
+.box div{font-size:clamp(17px,1.6vw,30px);font-weight:800;word-break:break-word;line-height:1.35}
+.small{font-size:clamp(13px,1.1vw,19px)!important;font-weight:500!important;opacity:.85;line-height:1.6!important}
+.row{display:flex;flex-wrap:wrap;gap:1vw;padding:6px 6px 0}
+button{font:inherit;font-size:clamp(17px,1.5vw,28px);padding:1vh 1.8vw;border-radius:999px;border:0;background:#ffd166;color:#111;font-weight:800;cursor:pointer}
+button.alt{background:#2b3150;color:#fff}
 button:focus{outline:5px solid #fff;outline-offset:4px}
-canvas{position:fixed;left:0;top:0;opacity:0;pointer-events:none}
+canvas#c{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
 .ok{color:#5be37d}.mid{color:#ffd166}.bad{color:#ff6b6b}
+#vbox{position:fixed;inset:0;z-index:50;background:#000;display:none}
+#vbox.on{display:block}
+#vbox video{width:100%;height:100%;object-fit:cover;display:block}
+#vbox p{position:absolute;margin:0;top:4vh;right:4vw;padding:.8vh 1.6vw;border-radius:999px;background:rgba(0,0,0,.55);font-size:clamp(16px,1.6vw,28px);font-weight:800}
 </style>
 </head>
 <body>
-<h1>📺 فحص قوة التلفزيون — صوّر هذي الشاشة وأرسلها</h1>
+<h1>📺 فحص التلفزيون — خلّه يخلص، بعدين صوّر الشاشة وأرسلها</h1>
+<p id="step">⏳ يبدأ…</p>
+<div class="row">
+  <button id="again">🔁 أعد الاختبار</button>
+  <button id="cmpV" class="alt">🌊 بحر القمر: فيديو 4K</button>
+  <button id="cmpL" class="alt">🌊 بحر القمر: الرسم المباشر</button>
+  <button id="beep" class="alt">🔊 جرّب الصوت</button>
+</div>
 <div class="grid">
-  <div class="box"><b>المتصفح</b><div id="br">…</div><div class="small" id="ua"></div></div>
-  <div class="box"><b>كرت الشاشة (GPU)</b><div id="gpu" style="font-size:clamp(14px,1.5vw,24px)">…</div></div>
-  <div class="box"><b>دقة الشاشة</b><div id="res">…</div></div>
+  <div class="box"><b>المتصفح</b><div id="br">…</div><div class="small" id="ua" style="max-height:3.4em;overflow:hidden"></div></div>
+  <div class="box"><b>كرت الشاشة (GPU)</b><div id="gpu" style="font-size:clamp(14px,1.2vw,22px)">…</div><div class="small" id="prec"></div></div>
+  <div class="box"><b>دقة الشاشة</b><div id="res">…</div><div class="small" id="mem"></div></div>
+  <div class="box"><b>الفيديو اللي يقدر يشغّله بسلاسة</b><div id="codecs" class="small">…</div></div>
+  <div class="box"><b>فيديو 4K حقيقي (H.264)</b><div id="v264">انتظر…</div></div>
+  <div class="box"><b>فيديو 4K حقيقي (HEVC)</b><div id="v265">انتظر…</div></div>
+  <div class="box"><b>روقان: الرسم المباشر 1080p</b><div id="lHD">انتظر…</div></div>
+  <div class="box"><b>روقان: الرسم المباشر 4K</b><div id="l4K">انتظر…</div></div>
   <div class="box"><b>النينجا بدقة ٧٢٠p</b><div id="f720">انتظر…</div></div>
   <div class="box"><b>النينجا بدقة ١٠٨٠p</b><div id="f1080">انتظر…</div></div>
   <div class="box"><b>الصوت</b><div id="snd">اضغط الزر</div></div>
-  <div class="box"><b>مزايا</b><div id="feat" class="small">…</div></div>
 </div>
-<button id="again">🔁 أعد الاختبار</button><button id="beep">🔊 جرّب الصوت</button>
+
+<div id="vbox"><video id="vid" muted playsinline preload="auto"></video><p id="vlab"></p></div>
 <canvas id="c"></canvas>
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); };
+  var CLIPS = { h264: 'rawqan/tvtest/moon-4k-h264.mp4', hevc: 'rawqan/tvtest/moon-4k-hevc.mp4' };
+  var busy = false, report = {};
+  function step(t) { $('step').textContent = t; }
+  function mark(el, txt, cls) { el.textContent = txt; el.className = cls || ''; }
+
+  /* ---------- معلومات ثابتة ---------- */
   var ua = navigator.userAgent; $('ua').textContent = ua;
   var m = ua.match(/(Chrome|Chromium)\/(\d+)/), br = m ? 'Chromium ' + m[2] : (ua.match(/Firefox\/(\d+)/) ? 'Firefox' : (ua.match(/Version\/(\d+).*Safari/) ? 'Safari' : 'غير معروف'));
   if (/wv\)/.test(ua)) br += ' (WebView)';
-  $('br').textContent = br;
-  $('br').className = m && +m[2] >= 100 ? 'ok' : m && +m[2] >= 80 ? 'mid' : 'bad';
-  $('res').textContent = screen.width + '×' + screen.height + ' · نافذة ' + innerWidth + '×' + innerHeight + ' · dpr ' + (window.devicePixelRatio || 1);
-  var cv = $('c'), gl = cv.getContext('webgl2') || cv.getContext('webgl');
-  var feat = [];
-  feat.push(gl ? (cv.getContext('webgl2') ? 'WebGL2 ✅' : 'WebGL1 فقط ⚠️') : 'بدون WebGL ❌');
-  try { feat.push(HTMLScriptElement.supports && HTMLScriptElement.supports('importmap') ? 'importmap ✅' : 'importmap ❌'); } catch (e) { feat.push('importmap ?'); }
-  feat.push(window.RTCPeerConnection ? 'WebRTC ✅' : 'WebRTC ❌');
-  feat.push(navigator.getGamepads ? 'Gamepad ✅' : 'Gamepad ❌');
-  feat.push('أنوية المعالج: ' + (navigator.hardwareConcurrency || '?'));
-  feat.push('الذاكرة: ' + (navigator.deviceMemory ? navigator.deviceMemory + 'GB' : '?'));
-  $('feat').innerHTML = feat.join('<br>');
-  if (!gl) { $('gpu').textContent = 'لا يوجد'; $('f720').textContent = $('f1080').textContent = '—'; return; }
-  var dbg = gl.getExtension('WEBGL_debug_renderer_info');
-  $('gpu').textContent = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  mark($('br'), br, m && +m[2] >= 100 ? 'ok' : m && +m[2] >= 80 ? 'mid' : 'bad');
+  var LTR = function (t) { return '\u2066' + t + '\u2069'; };
+  var dpr = window.devicePixelRatio || 1;
+  $('res').textContent = LTR(Math.round(screen.width * dpr) + '×' + Math.round(screen.height * dpr)) + ' بكسل · نافذة ' + LTR(innerWidth + '×' + innerHeight) + ' · ' + LTR('dpr ' + dpr);
+  $('mem').textContent = 'الذاكرة: ' + (navigator.deviceMemory ? navigator.deviceMemory + ' جيجا (تقريباً)' : 'ما يقول') + ' · أنوية المعالج: ' + (navigator.hardwareConcurrency || '?');
+  var cv = $('c'), gl2 = cv.getContext('webgl2'), gl = gl2 || cv.getContext('webgl');
+  if (gl) {
+    var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    $('gpu').textContent = (dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + (gl2 ? ' · WebGL2' : ' · WebGL1');
+    /* دقة الحساب بكرت الشاشة: لو «عالية» ما تنفع، الرسم المباشر يطلع مربّعات وخطوط */
+    var hi = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT), md = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.MEDIUM_FLOAT);
+    var hiOk = hi && hi.precision >= 20;
+    $('prec').innerHTML = '';
+    var p1 = document.createElement('span'); p1.className = hiOk ? 'ok' : 'bad'; p1.textContent = hiOk ? 'دقة الحساب العالية: موجودة ✅' : 'دقة الحساب العالية: مو موجودة ❌ (الرسم المباشر يتشوّه)';
+    var p2 = document.createElement('span'); p2.textContent = ' · المتوسطة: ' + (md ? md.precision : '?') + ' بت · أكبر صورة: ' + gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    $('prec').appendChild(p1); $('prec').appendChild(p2);
+    report.highp = hiOk; report.medBits = md && md.precision;
+  } else { $('gpu').textContent = 'لا يوجد WebGL'; }
 
-  // الاختبار الحقيقي: نشغّل لعبة النينجا نفسها داخل الصفحة ونعدّ الإطارات
+  /* ---------- أنواع الفيديو: يقدر يفكّها بالقطعة الخاصة بالفيديو (سلس وما يتعب) ---------- */
+  var KINDS = [
+    ['H.264 1080p 60', 'video/mp4; codecs="avc1.640032"', 1920, 1080, 60, 12e6],
+    ['H.264 4K 30', 'video/mp4; codecs="avc1.640033"', 3840, 2160, 30, 25e6],
+    ['HEVC 4K 30', 'video/mp4; codecs="hvc1.1.6.L153.B0"', 3840, 2160, 30, 16e6],
+    ['HEVC 4K 60', 'video/mp4; codecs="hvc1.1.6.L153.B0"', 3840, 2160, 60, 25e6],
+    ['VP9 4K 60', 'video/webm; codecs="vp09.00.51.08"', 3840, 2160, 60, 25e6],
+    ['AV1 4K 60', 'video/mp4; codecs="av01.0.13M.08"', 3840, 2160, 60, 20e6]
+  ];
+  function codecs() {
+    var box = $('codecs'); box.innerHTML = '';
+    return Promise.all(KINDS.map(function (k) {
+      var line = document.createElement('div'); line.className = 'small'; box.appendChild(line);
+      var v = document.createElement('video'), can = v.canPlayType(k[1]);
+      var show = function (sup, smooth, eff) {
+        line.textContent = LTR(k[0]) + ': ' + (!sup ? '❌ ما يشتغل' : smooth ? ('✅ سلس' + (eff ? ' وما يتعب الجهاز' : '')) : '⚠️ يشتغل بس يتقطّع');
+        line.style.color = !sup ? '#ff6b6b' : smooth ? '#5be37d' : '#ffd166'; report[k[0]] = sup ? (smooth ? (eff ? 'ok+' : 'ok') : 'slow') : 'no';
+      };
+      if (!navigator.mediaCapabilities || !navigator.mediaCapabilities.decodingInfo) { show(!!can, can === 'probably', false); return null; }
+      return navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: k[1], width: k[2], height: k[3], framerate: k[4], bitrate: k[5] } })
+        .then(function (r) { show(r.supported, r.smooth, r.powerEfficient); })
+        .catch(function () { show(!!can, can === 'probably', false); });
+    }));
+  }
+
+  /* ---------- فيديو 4K حقيقي: نحمّله كامل، بعدين نشغّله ٦ ثواني ونعدّ الصور اللي طاحت ---------- */
+  function playClip(src, label, el) {
+    return new Promise(function (done) {
+      var v = $('vid'), box = $('vbox'), fin = false;
+      var end = function (txt, cls) { if (fin) return; fin = true; try { v.pause(); } catch (e) {} box.classList.remove('on'); v.removeAttribute('src'); try { v.load(); } catch (e) {} mark(el, txt, cls); done(); };
+      if (!v.canPlayType(/hevc/.test(src) ? 'video/mp4; codecs="hvc1.1.6.L153.B0"' : 'video/mp4; codecs="avc1.640033"')) { end('❌ ما يشتغل هالنوع', 'bad'); return; }
+      mark(el, 'يحمّل…'); $('vlab').textContent = '🎬 ' + label; box.classList.add('on');
+      var t0 = performance.now(), waits = 0, shown = 0, rvfc = !!v.requestVideoFrameCallback;
+      var cnt = function () { shown++; if (!fin) v.requestVideoFrameCallback(cnt); };
+      v.onerror = function () { end('❌ ما اشتغل (خطأ ' + (v.error ? v.error.code : '?') + ')', 'bad'); };
+      var playing = false; v.onplaying = function () { setTimeout(function () { playing = true; }, 300); };
+      v.onwaiting = function () { if (playing) waits++; };
+      v.oncanplaythrough = function () {
+        v.oncanplaythrough = null; var loadS = ((performance.now() - t0) / 1000).toFixed(1);
+        v.currentTime = 0; var q0 = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+        var p = v.play(); if (p && p.catch) p.catch(function () { end('❌ ما رضى يشتغل', 'bad'); });
+        if (rvfc) v.requestVideoFrameCallback(cnt);
+        setTimeout(function () {
+          var q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null, tot = q ? q.totalVideoFrames - (q0 ? q0.totalVideoFrames : 0) : 0, drop = q ? q.droppedVideoFrames - (q0 ? q0.droppedVideoFrames : 0) : 0;
+          var fps = rvfc ? Math.round(shown / 6) : (tot ? Math.round(tot / 6) : 0), pct = tot ? Math.round(drop * 100 / tot) : 0;
+          var good = pct <= 2 && waits === 0 && (!rvfc || fps >= 27);
+          report[label] = { fps: fps, drop: pct, waits: waits, w: v.videoWidth };
+          end((good ? '✅ سلس' : pct <= 8 ? '⚠️ شوي تقطيع' : '❌ يتقطّع') + ' · ' + fps + ' صورة/ث · طاح ' + pct + '%' + (waits ? ' · وقف ' + waits : '') + ' · ' + LTR(v.videoWidth + '×' + v.videoHeight) + ' · تحميل ' + loadS + 'ث', good ? 'ok' : pct <= 8 ? 'mid' : 'bad');
+        }, 6000);
+      };
+      setTimeout(function () { if (!fin && v.readyState < 4) end('⚠️ التحميل بطيء (النت؟)', 'mid'); }, 45000);
+      v.src = src + '?v=1'; v.load();
+    });
+  }
+
+  /* ---------- روقان: نرسم «بحر القمر» مباشر على كرت الشاشة ونعدّ الصور ---------- */
+  function liveTest(q, el) {
+    return new Promise(function (done) {
+      mark(el, 'يقيس…');
+      var ok = function (L) {
+        var n = 0, t0 = performance.now(), t = 100;
+        (function f() {
+          try { L.__frame('moon', t, q); } catch (e) { mark(el, '❌ ' + e.message, 'bad'); hideLive(); return done(); }
+          n++; t += 1 / 30;
+          if (performance.now() - t0 < 4000) requestAnimationFrame(f);
+          else { var fps = Math.round(n * 1000 / (performance.now() - t0)); report['live-' + q] = fps; mark(el, fps + ' صورة/ثانية' + (fps >= 28 ? ' ✅' : fps >= 18 ? ' ⚠️' : ' ❌'), fps >= 28 ? 'ok' : fps >= 18 ? 'mid' : 'bad'); hideLive(); done(); }
+        })();
+      };
+      try { import('./rawqan/live.js').then(ok, function () { mark(el, '❌ ما اشتغل', 'bad'); done(); }); } catch (e) { mark(el, '❌ ما يدعم', 'bad'); done(); }
+    });
+  }
+  function hideLive() { var x = document.getElementById('live'); if (x) x.classList.remove('on', 'ui'); }
+  function showLive(on) {
+    import('./rawqan/live.js').then(function (L) {
+      if (!on) { hideLive(); return; }
+      var t = 100, run = true, stop = function () { run = false; removeEventListener('keydown', stop, true); hideLive(); $('cmpL').focus(); };
+      addEventListener('keydown', stop, true);
+      (function f() { if (!run) return; try { L.__frame('moon', t, 'auto'); } catch (e) { return; } t += 1 / 60; requestAnimationFrame(f); })();
+    });
+  }
+
+  /* ---------- النينجا: نشغّل اللعبة نفسها داخل الصفحة ونعدّ الإطارات ---------- */
   var fr = document.createElement('iframe');
   fr.style.cssText = 'position:fixed;left:0;bottom:0;border:0;opacity:.35;pointer-events:none';
-  function run(w, h, el, done) {
-    el.textContent = 'يحمّل اللعبة…'; el.className = '';
-    fr.style.width = w + 'px'; fr.style.height = h + 'px'; fr.style.transform = 'scale(' + Math.min(1, 0.3 * innerWidth / w) + ')'; fr.style.transformOrigin = '0 100%';
-    fr.onload = function () {
-      var win = fr.contentWindow, tries = 0;
-      (function wait() {
-        if (!(win.__G && win.__G.start)) { if (++tries < 80) return setTimeout(wait, 250); el.textContent = 'ما اشتغلت ❌'; el.className = 'bad'; return done && done(); }
-        try { win.__G.start(); } catch (e) {}
-        el.textContent = 'يقيس…';
-        setTimeout(function () {
-          var n = 0, t0 = win.performance.now();
-          (function f() { n++; if (win.performance.now() - t0 < 6000) win.requestAnimationFrame(f); else {
-            var fps = Math.round(n * 1000 / (win.performance.now() - t0));
-            el.textContent = fps + ' إطار/ثانية'; el.className = fps >= 45 ? 'ok' : fps >= 25 ? 'mid' : 'bad'; done && done(); } })();
-        }, 3000);
-      })();
-    };
-    fr.src = 'apps/ninja-worlds/?bench=' + Date.now();
-    if (!fr.parentNode) document.body.appendChild(fr);
+  function ninja(w, h, el) {
+    return new Promise(function (done) {
+      mark(el, 'يحمّل اللعبة…');
+      fr.style.width = w + 'px'; fr.style.height = h + 'px'; fr.style.transform = 'scale(' + Math.min(1, 0.3 * innerWidth / w) + ')'; fr.style.transformOrigin = '0 100%';
+      fr.onload = function () {
+        var win = fr.contentWindow, tries = 0;
+        (function wait() {
+          if (!(win.__G && win.__G.start)) { if (++tries < 80) return setTimeout(wait, 250); mark(el, 'ما اشتغلت ❌', 'bad'); return done(); }
+          try { win.__G.start(); } catch (e) {}
+          mark(el, 'يقيس…');
+          setTimeout(function () {
+            var n = 0, t0 = win.performance.now();
+            (function f() { n++; if (win.performance.now() - t0 < 6000) win.requestAnimationFrame(f); else {
+              var fps = Math.round(n * 1000 / (win.performance.now() - t0)); report['ninja-' + h] = fps;
+              mark(el, fps + ' إطار/ثانية', fps >= 45 ? 'ok' : fps >= 25 ? 'mid' : 'bad'); done(); } })();
+          }, 3000);
+        })();
+      };
+      fr.src = 'apps/ninja-worlds/?bench=' + Date.now();
+      if (!fr.parentNode) document.body.appendChild(fr);
+    });
   }
-  function all() { run(1280, 720, $('f720'), function () { run(1920, 1080, $('f1080'), function () { fr.src = 'about:blank'; }); }); }
-  setTimeout(all, 500);
+
+  function all() {
+    if (busy) return; busy = true;
+    var seq = [
+      ['١ من ٦: أنواع الفيديو', function () { return codecs(); }],
+      ['٢ من ٦: فيديو 4K (H.264)', function () { return playClip(CLIPS.h264, 'H.264 4K', $('v264')); }],
+      ['٣ من ٦: فيديو 4K (HEVC)', function () { return playClip(CLIPS.hevc, 'HEVC 4K', $('v265')); }],
+      ['٤ من ٦: روقان الرسم المباشر 1080p', function () { return liveTest('hd', $('lHD')); }],
+      ['٥ من ٦: روقان الرسم المباشر 4K', function () { return liveTest('4k', $('l4K')); }],
+      ['٦ من ٦: النينجا', function () { return gl ? ninja(1280, 720, $('f720')).then(function () { return ninja(1920, 1080, $('f1080')); }).then(function () { fr.src = 'about:blank'; }) : null; }]
+    ], i = 0;
+    (function next() {
+      if (i >= seq.length) { busy = false; step('✅ خلص الفحص — صوّر الشاشة كاملة وأرسلها'); try { console.log('TVCHECK ' + JSON.stringify(report)); } catch (e) {} $('again').focus(); return; }
+      var s = seq[i++]; step('⏳ ' + s[0]);
+      Promise.resolve(s[1]()).then(next, next);
+    })();
+  }
+  setTimeout(all, 600);
   $('again').onclick = all;
+  $('again').focus();
+  /* مقارنة بالعين على نفس التلفزيون: الفيديو مقابل الرسم المباشر (أي زر يرجعك) */
+  $('cmpV').onclick = function () {
+    if (busy) return; var v = $('vid'), box = $('vbox'); $('vlab').textContent = '🎬 فيديو 4K — أي زر يرجعك'; box.classList.add('on'); v.loop = true; v.src = CLIPS.hevc + '?v=1';
+    if (!v.canPlayType('video/mp4; codecs="hvc1.1.6.L153.B0"')) v.src = CLIPS.h264 + '?v=1';
+    var p = v.play(); if (p && p.catch) p.catch(function () {});
+    var back = function () { removeEventListener('keydown', back, true); v.loop = false; v.pause(); v.removeAttribute('src'); v.load(); box.classList.remove('on'); $('cmpV').focus(); };
+    setTimeout(function () { addEventListener('keydown', back, true); }, 300);
+  };
+  $('cmpL').onclick = function () { if (!busy) setTimeout(function () { showLive(true); }, 300); };
   $('beep').onclick = function () {
     try {
       var A = window.AudioContext || window.webkitAudioContext, a = new A(), o = a.createOscillator(), g = a.createGain();
       o.frequency.value = 660; g.gain.value = 0.25; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.5);
-      a.resume && a.resume(); setTimeout(function () { $('snd').textContent = 'حالة الصوت: ' + a.state + ' — سمعت صفّارة؟'; }, 300);
+      if (a.resume) a.resume(); setTimeout(function () { $('snd').textContent = 'حالة الصوت: ' + a.state + ' — سمعت صفّارة؟'; }, 300);
     } catch (e) { $('snd').textContent = 'خطأ: ' + e.message; }
   };
+  /* أسهم الريموت تتنقّل بين الأزرار */
+  addEventListener('keydown', function (e) {
+    if ($('vbox').classList.contains('on')) return;
+    var bs = [].slice.call(document.querySelectorAll('.row button')), i = bs.indexOf(document.activeElement);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { bs[(i + 1 + bs.length) % bs.length].focus(); e.preventDefault(); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { bs[(i - 1 + bs.length) % bs.length].focus(); e.preventDefault(); }
+  });
 })();
 </script>
 </body>
