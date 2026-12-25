@@ -26,6 +26,6 @@ So every important development task is mirrored on his live screen. It is his pe
 
 ## Rules
 - Simple Gulf Arabic, short lines. Times in Saudi time with Arabic digits. Take every `ts`/`updated`/`t` from `bash tools/live-screen/now.sh` (prints ms, ISO, label); never guess a time — a future time shows as a negative «قبل» on the page.
-- Privacy: the page is private to the owner. Still: no secrets, keys, emails or personal data, and unannounced work is labelled only «مشروع خاص» (never its real name) in names, steps and feed lines.
+- Privacy: check `get_artifact` first — if it reports `outside_guests` (people outside the org were invited), private/unannounced work gets NO screenshots and NO details, only «مشروع خاص — شغّال». Never assume the page is owner-only from `read` alone. Also: no secrets, keys, emails or personal data, and unannounced work is labelled only «مشروع خاص» (never its real name) in names, steps and feed lines.
 - Images: webp ~720 px wide via `gather.py`; don't upload debug frames that look broken.
 - Don't let the screen go stale while work is running: if no event arrived for a long time, still post a short progress line.
