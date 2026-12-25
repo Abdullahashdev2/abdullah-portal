@@ -76,6 +76,8 @@ export class CloudLink {
     k.addEventListener('compositionstart', () => { this._comp = true; }); k.addEventListener('compositionend', () => { this._comp = false; });
     k.addEventListener('blur', () => { k.value = ''; this._kv = ''; this.focusUI(); });
     this.cur = this.mkCursor('#ffffff'); this.peerCur = this.mkCursor('#fbbf24');
+    /* التلفزيون يتشاف من بعيد: المؤشر أكبر */
+    if (this.tvMode) { this.cur.scale.setScalar(1.6); this.peerCur.scale.setScalar(1.4); }
     this.focusUI();
   }
   get live() { return this.cs.state === 'live'; }
@@ -94,6 +96,8 @@ export class CloudLink {
     if (!e) return;
     L.send({ t: 'cb', e });
     this.setFocus(true);
+    /* بالتلفزيون: الشاشة تكبر على طول (وضع السينما) عشان الصفحة تنقرا من الكنبة */
+    if (this.tvMode && !L.cinT) L.setCinema(true);
     L.toast(this.tvMode ? 'الأسهم تحرك المؤشر وOK يضغط — «رجوع» يرجعك للغرفة' : 'المس الشاشة أو حرّك الماوس عليها وتصفّح — اسحب لتحت وفوق عشان تمرّر', 4600);
   }
   /* من الشريك: رابط انضمام (نفحصه) أو إطفاء */
@@ -103,7 +107,7 @@ export class CloudLink {
     if (typeof d.e !== 'string' || !embedOk(d.e) || this.cs.embed === d.e) return;
     L.stopAll(false); L.ensureTV();
     this.bar.hidden = false; this.bar.classList.add('wait'); L.root.classList.add('bar');
-    this.cs.join(d.e, null, false).then((ok) => { if (ok) L.toast((L.other ? L.other.name : 'شريكك') + ' فتح المتصفح السحابي — المس الشاشة وتصفّحوا مع بعض', 4200); });
+    this.cs.join(d.e, null, false).then((ok) => { if (ok && this.tvMode && !L.cinT) L.setCinema(true, true); if (ok) L.toast((L.other ? L.other.name : 'شريكك') + ' فتح المتصفح السحابي — المس الشاشة وتصفّحوا مع بعض', 4200); });
   }
   /* لشريك يدخل متأخر: نرسل له الرابط مع رسالة الترحيب */
   hello() { return this.cs.owner && this.cs.embed && this.live ? this.cs.embed : 0; }
