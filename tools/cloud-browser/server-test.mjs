@@ -1,0 +1,28 @@
+import fn, { cleanUrl, startBody, embedOk } from '../../server/functions/cloud-browser.mjs';
+const ok = (c, m) => { console.log((c ? '✅' : '❌') + ' ' + m); if (!c) process.exitCode = 1; };
+const SID = '85a208c0-8fc1-4b27-bcbc-941f6208480b', EMB = 'https://96xljbfypmn3ibra366yqapci.hyperbeam.com/haIIwI?token=QAW';
+const mk = (o = {}) => { const calls = []; const f = async (url, init = {}) => { calls.push({ url, init }); if (url.includes('identitytoolkit')) { const t = JSON.parse(init.body).idToken; if (t === 'owner') return new Response(JSON.stringify({ users: [{ localId: 'u1', email: 'Boss@x.com', emailVerified: true }] })); if (t === 'unver') return new Response(JSON.stringify({ users: [{ localId: 'u2', email: 'boss@x.com', emailVerified: false }] })); if (t === 'other') return new Response(JSON.stringify({ users: [{ localId: 'u3', email: 'z@x.com', emailVerified: true }] })); return new Response('{}', { status: 400 }); }
+  if (url.startsWith('https://engine.hyperbeam.com/v0/vm')) { if (init.method === 'DELETE') return new Response('', { status: o.del || 200 }); const b = JSON.parse(init.body); if (o.badProfile && typeof b.profile === 'string') return new Response('{}', { status: 400 }); if (o.st) return new Response('{}', { status: o.st }); return new Response(JSON.stringify({ session_id: SID, embed_url: o.emb || EMB, admin_token: 'adm' })); } return new Response('', { status: 599 }); }; f.calls = calls; return f; };
+const env = { HYPERBEAM_API_KEY: 'k', OWNER_EMAIL: 'boss@x.com' };
+const R = (b) => new Request('https://x/api/cloud-browser', { method: 'POST', body: JSON.stringify(b) });
+const J = async (r) => [r.status, await r.json()];
+let f = mk(), [s, d] = await J(await fn(R({ idToken: 'owner', action: 'start', region: 'AS', url: 'example.com' }), env, f));
+ok(s === 200 && d.id === SID && d.embed === EMB && d.profile === SID, 'owner start → 200 + embed + profile=session');
+const body = JSON.parse(f.calls.find((c) => c.url.startsWith('https://engine')).init.body);
+ok(body.region === 'AS' && body.start_url === 'https://example.com/' && body.profile === true && body.kiosk === true && body.timeout.inactive === 1200, 'start body: region, start_url, profile:true, kiosk, timeouts');
+ok(f.calls.find((c) => c.url.startsWith('https://engine')).init.headers.authorization === 'Bearer k', 'key sent only to the engine');
+[s, d] = await J(await fn(R({ idToken: 'other', action: 'start' }), env, mk())); ok(s === 403, 'other account → 403');
+[s, d] = await J(await fn(R({ idToken: 'unver', action: 'start' }), env, mk())); ok(s === 403, 'unverified email → 403');
+[s, d] = await J(await fn(R({ idToken: 'bad', action: 'start' }), env, mk())); ok(s === 403, 'bad token → 403');
+[s, d] = await J(await fn(R({ idToken: 'owner', action: 'start' }), { OWNER_EMAIL: 'boss@x.com' }, mk())); ok(s === 503 && d.code === 'no-key', 'no key → 503 no-key');
+[s, d] = await J(await fn(R({ idToken: 'owner', action: 'start' }), { HYPERBEAM_API_KEY: 'k' }, mk())); ok(s === 403, 'no OWNER_EMAIL → closed');
+f = mk({ badProfile: true }); [s, d] = await J(await fn(R({ idToken: 'owner', action: 'start', profile: SID }), env, f)); ok(s === 200 && f.calls.filter((c) => c.url.startsWith('https://engine')).length === 2, 'stale profile → retried with a fresh one');
+[s, d] = await J(await fn(R({ idToken: 'owner', action: 'start' }), env, mk({ st: 401 }))); ok(s === 502 && d.code === 'bad-key', 'rejected key → bad-key');
+[s, d] = await J(await fn(R({ idToken: 'owner', action: 'start' }), env, mk({ st: 402 }))); ok(s === 502 && d.code === 'quota', 'no credit → quota');
+[s, d] = await J(await fn(R({ idToken: 'owner', action: 'start' }), env, mk({ emb: 'https://evil.com/x' }))); ok(s === 502, 'foreign embed url refused');
+f = mk(); [s, d] = await J(await fn(R({ idToken: 'owner', action: 'stop', id: SID }), env, f)); ok(s === 200 && f.calls.some((c) => c.init.method === 'DELETE' && c.url.endsWith(SID)), 'stop → DELETE');
+[s, d] = await J(await fn(R({ idToken: 'owner', action: 'stop', id: '../x' }), env, mk())); ok(s === 400, 'bad id refused');
+[s, d] = await J(await fn(new Request('https://x', { method: 'GET' }), env, mk())); ok(s === 405, 'GET → 405');
+ok(cleanUrl('javascript:alert(1)') === null && cleanUrl('https://a:b@x.com') === null && cleanUrl('data:text/html,x') === null && cleanUrl('file:///etc') === null, 'cleanUrl blocks bad schemes/credentials');
+ok(startBody({ region: 'XX' }).region === 'EU' && startBody({ profile: 'x' }).profile === true, 'region/profile sanitised');
+ok(embedOk(EMB) && !embedOk('http://a.hyperbeam.com') && !embedOk('https://hyperbeam.com.evil.io'), 'embedOk');
