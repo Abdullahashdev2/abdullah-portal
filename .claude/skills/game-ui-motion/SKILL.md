@@ -42,6 +42,13 @@ For overall visual direction (palette, type, avoiding generic AI looks) also rea
 - [ ] No horizontal overflow, nothing under the notch, no page errors.
 - [ ] `node tools/ninja-swallow-check.js apps/ninja-worlds` prints ✅; `node tools/ninja-pad-check.js` ✅ if touch buttons changed (see `game-body-qa`).
 
+## Lessons from 19.1 (portrait)
+
+- The top bar is one flex row: in portrait with 5 hearts and 2-digit counters it pushed `#pauseBtn` off-screen (x = −20). Test the HUD with the fullest realistic state (max hearts, big numbers), not a fresh save. Buttons in a crowded row get `flex-shrink:0`; the rest may shrink or wrap.
+- `position:fixed` without `left/top` in an RTL page sits at the top right: always give fixed widgets (like `#joy`) a default spot.
+- The 🔄 button (`orient.js`) rotates with fullscreen + `screen.orientation.lock` from the top page (the portal iframe is same-origin, so it asks `window.top`). iOS Safari can't lock: it shows a clear «لف الجوال» message. Toasts and other top-left widgets must leave room for it (`body.hasRot`).
+- Don't reference a `const` defined later in main.js from earlier top-level code (TDZ error, and a `try` around it silently skips the rest of the block).
+
 ## Screenshot test (phone portrait, phone landscape, TV)
 
 Serve the worktree (`python3 -m http.server <port>`), then a short Node script with `require('playwright')`, Chromium args `['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']`:

@@ -68,7 +68,7 @@ Every message from a peer is untrusted input, even from a "friend".
 - **No `eval`, `new Function`, `setTimeout("string")`, or `innerHTML`/`insertAdjacentHTML` with any peer/user/file/URL data.** `innerHTML` with our own constant strings and `icon()` SVGs is fine (many exist in main.js); the moment a variable from outside appears, switch to `textContent` or build nodes.
 - `postMessage`: always check `event.origin` against an allowlist and validate `event.data` shape; send with an explicit target origin, never `'*'` for anything sensitive.
 - URL params (`w`, `name`, `story`, `stream`, `install`): treat as untrusted; whitelist values.
-- **CSP:** `_headers` has `X-Frame-Options`, `nosniff`, `Referrer-Policy` but **no Content-Security-Policy** yet. Target (test in Report-Only first): `default-src 'self'; script-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://0.peerjs.com https://0.peerjs.com; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; worker-src 'self'; frame-ancestors 'self'` — adjust after reading the console's violation reports; inline `<script type="importmap">` needs a hash.
+- **CSP:** `_headers` now sends HSTS, `Permissions-Policy` (geolocation stays `(self)`: the car game uses GPS) and a safe CSP step 1 (`frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'`). Step 2 (a script allowlist) is still open: test in Report-Only first. The game needs `www.gstatic.com` (Firebase), `0.peerjs.com`, video embeds and `*.hyperbeam.com` + the vendor relay; inline `<script type="importmap">` needs a hash. Check every page with the `_headers` block applied (a Playwright route that adds the headers) before shipping a header change, and grep the apps for the feature you block first (blocking geolocation would have broken «صاعق البطل»).
 - Third-party scripts: vendored in `lib/` with licences (`lib/LICENSES.txt`), never hot-linked from CDNs at runtime.
 - **Service worker (`sw.js`):** same-origin GET only (keep), `models/` and `sfx/` cache-first — bump `MODEL_V` / cache name on change; never cache `/api/*`, auth pages or anything user-specific; a broken SW must be recoverable (network-first for HTML, `skipWaiting` + `clients.claim` already there).
 
@@ -80,6 +80,15 @@ Every message from a peer is untrusted input, even from a "friend".
 4. **Restore:** redeploy the last good commit (`git revert`, never force-push over evidence); restore Firestore from export; players restore saves from cloud/backup/export.
 5. **Tell** affected players/owner plainly; note it in `docs/security/SECURITY_ACTION_PLAN.md`.
 6. **Lesson:** add a check (tool, grep, rule) so it can't happen again.
+
+## Server limits and cleanup (19.1)
+
+- AI endpoints (`ali-ai`, `rawqan-ai`) call `aiQuota(user, kind)` from `server/lib/quota.mjs` after sign-in and before the paid call: a daily count per account plus a cap for everyone, in Firestore `quota/{uid}` (no client rule = locked). Limits come from env vars `AI_DAY_*`. A new paid endpoint must do the same.
+- Error replies are generic for everyone; details (key shape, the provider's message) only for a verified `OWNER_EMAIL`, and in `console.error` without the key.
+- Writes that read-modify-write a document (entitlements, counters) use `ifUpdateTime`/`ifMissing` and retry; `tools/access-test.mjs` has the race tests.
+- Sensitive actions (account deletion) need a recent sign-in: the server checks `auth_time` (10 min), the client re-authenticates first (Google popup or password) before deleting anything.
+- Daily cleanup runs from a Cloudflare Cron (`wrangler.jsonc` → `triggers`, `scheduled()` in `worker.js`, `server/functions/cleanup.mjs`): unfinished requests after a year, old quota docs. Keep the privacy page promises and this job in sync.
+- `firestore.rules` changes are tested on the emulator (`tools/rules-test`, firebase-tools@13 with Java 21) and only take effect after the owner publishes them in the Firebase console: say so every time.
 
 ## Before push
 
