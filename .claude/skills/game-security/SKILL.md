@@ -47,6 +47,16 @@ Every message from a peer is untrusted input, even from a "friend".
 - The host is the authority; the guest only sends intents (`ev`). Keep it that way.
 - Room ids are `abdnw-room-<4 digits>` on the public PeerJS server: guessable, so the host's **accept/deny** prompt is the real gate — never auto-accept. For voice/video or "partner" rooms, use longer random ids (≥ 128-bit, `crypto.getRandomValues`), explicit consent for mic/camera, a visible "live" indicator, and one-tap leave/block. Never record without consent. Treat links shared into a shared screen/cinema room as untrusted (open in a sandboxed `<iframe sandbox>` or a new tab, never inject HTML).
 
+## Paid outside services (the cloud browser, `/api/cloud-browser`)
+
+- The service key (`HYPERBEAM_API_KEY`) lives only in the Cloudflare secrets, and only the server sends it, only to `engine.hyperbeam.com`. Never in the page, the repo or a log.
+- Opening a session costs money, so it is **owner only**: a valid Firebase ID token, `emailVerified === true` and an email in `OWNER_EMAIL`. Fail closed when either secret is missing. Rate-limit per user.
+- Every session gets hard timeouts (inactive / offline / absolute) so a forgotten tab cannot run up a bill. The client also ends the session on off and on a real page exit (`pagehide` with `persisted === false`, via `sendBeacon`), and refreshes its token so "off" still works hours later.
+- Check the service's reply before passing it to the page: a UUID session id, and an `https://*.hyperbeam.com` embed link only.
+- The join link a partner sends over P2P is checked again on the other side (`embedOk`: https, that host family, no user/password). It grants control of the browser, so it travels only over the encrypted data channel, never in a URL or a room id.
+- Start URLs and typed addresses: http/https only, with no credentials in the URL; anything else becomes a plain search.
+- The vendored client (`vendor/hb-web.js`) is unchanged from npm (hash in the commit message), and its MIT credit is in `terms.html`. If a CSP is added later, it needs `connect-src`/`media-src` for `https://*.hyperbeam.com` plus the vendor's fallback relay.
+
 ## Files players upload or load
 
 - GLB characters (`applySkin` → `skin.load(buf)`): check size (e.g. ≤ 25 MB), magic bytes `glTF`, parse in `try`, cap vertices/bones/textures, dispose on failure; never execute anything from the file.

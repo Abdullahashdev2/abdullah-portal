@@ -71,6 +71,12 @@ const r = await page.evaluate(() => { const R = __G.renderer; R.info.autoReset =
 - Measure from 8 yaw angles around spawn (worst angle matters, not the average). Read the real draw list (frustum + layers + material.visible) grouped by top-level group to find the culprit, instead of guessing.
 - Open worlds (valley w13, 380 m): measure a grid of points across the map (every 75 m × 4 yaws), not only spawn. In 18.2 the worst spot was 700 while spawn was 597.
 - Pickups that hide piece by piece (berries: 5 per bite): group the pieces into one mesh per bite (3 bunches), not one mesh per berry. Same behaviour, a fraction of the draws.
+- Live frames from a stream (the cloud browser's `frameCb`):
+  - Graphics cards ignore `flipY` for an `ImageBitmap`. Set `flipY=false` and flip with `repeat(1,-1)` + `offset(0,1)`; the shader's `vMapUv` already includes the texture transform.
+  - Upload the first frames normally. After that, write each frame over the same texture with `renderer.copyTextureToTexture` (texSubImage2D) instead of `needsUpdate` (a new allocation every frame).
+  - When the frame size changes, `dispose()` the texture first, because its storage has a fixed size.
+  - `close()` the previous bitmap one frame later, so memory is freed straight away.
+  - Test it with a real render and `readPixels`: top red / bottom blue (`tools/cloud-browser/check.js`).
 - Check edits with `node --input-type=module --check < file.js`: plain `node --check` on a `.js` file can miss a syntax error in an ES module.
 
 ## Before push
