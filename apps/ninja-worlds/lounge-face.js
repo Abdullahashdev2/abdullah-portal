@@ -107,10 +107,11 @@ export class FaceHolo {
     if (can) {
       const head = av.h.head, p = head.getWorldPosition(this.mesh.position), q = new THREE.Quaternion(); head.getWorldQuaternion(q);
       const hf = new THREE.Vector3(0, 0, 1).applyQuaternion(q); hf.y = 0; hf.normalize();
-      p.addScaledVector(hf, 0.07); p.y += 0.035;
-      const dx = cam.position.x - p.x, dz = cam.position.z - p.z, toCam = Math.atan2(dx, dz), hy = Math.atan2(hf.x, hf.z);
-      const facing = hf.x * dx + hf.z * dz; vis = facing > -0.15 * Math.hypot(dx, dz) ? 1 : 0;
-      this.mesh.rotation.set(0, hy + wrapA(toCam - hy) * 0.72, 0);
+      const dx = cam.position.x - p.x, dz = cam.position.z - p.z, dl = Math.hypot(dx, dz) || 1, toCam = Math.atan2(dx, dz), hy = Math.atan2(hf.x, hf.z);
+      const facing = hf.x * dx + hf.z * dz; vis = facing > -0.15 * dl ? 1 : 0;
+      /* الصورة قدّام الوجه (بين الراس والكاميرا) عشان تغطيه من أي زاوية أمامية، وتلف شوي مع الراس */
+      const yw = hy + wrapA(toCam - hy) * 0.85; p.x += Math.sin(yw) * 0.21; p.z += Math.cos(yw) * 0.21; p.y += 0.03;
+      this.mesh.rotation.set(0, yw, 0);
       const v = this.vid, a = v.videoWidth / Math.max(1, v.videoHeight), A = 0.3 / 0.36, c = this.u.uCrop.value;
       if (a > A) { const w = A / a; c.set((1 - w) / 2, 0, w, 1); } else { const hh = a / A; c.set(0, (1 - hh) / 2, 1, hh); }
     }
