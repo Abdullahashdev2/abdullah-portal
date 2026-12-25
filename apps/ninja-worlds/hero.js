@@ -91,7 +91,8 @@ export function buildHero(variant = 'ninja') {
   }
   const scarfAnchor = G(); scarfAnchor.position.set(0, 0.07, -0.13); chest.add(scarfAnchor);
   const collar = calm ? null : add(chest, new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.045, 8, 20), red), 0, 0.07, 0); if (collar) collar.rotation.x = Math.PI / 2;
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+  /* ⚡ ١٨٫١: القطع الصغيرة جداً (أزرار، خياطة، أصابع) ظلّها ما يبان بخريطة الظل، فما ترسم ظل (رسمات أقل) */
+  root.traverse((o) => { if (o.isMesh) { o.receiveShadow = false; const gg = o.geometry; if (!gg.boundingSphere) gg.computeBoundingSphere(); const sc = Math.max(o.scale.x, o.scale.y, o.scale.z); o.castShadow = gg.boundingSphere.radius * sc >= 0.12; } });
   const h = { root, body, hips, spine, chest, neck, head, shL: L.sh, elL: L.el, shR: Rr.sh, elR: Rr.el, handR: Rr.hand, handL: L.hand, sword, thL: LL.th, knL: LL.kn, ftL: LL.ft, thR: RL.th, knR: RL.kn, ftR: RL.ft, scarfAnchor, cur: { ...BASE } };
   h.mats = { suit, suit2, trim, red }; h.look = { skin, hair }; h.sheath = calm ? null : sheath; h.collar = collar; h.beltM = beltM;
   return h;

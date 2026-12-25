@@ -1,6 +1,7 @@
 // Shadow creatures: telegraphed attacks (eyes flare + raised claws), stagger, knockback, dissolve on death
 import * as THREE from 'three';
 import { glowSprite, textSprite } from './fx.js';
+import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
 import { buildSoldier, blendPose, BASE } from './hero.js';
 import { loadLook, dressGuard, poseGuard } from './guards3d.js';
 const V = THREE.Vector3;
@@ -14,6 +15,15 @@ function buildHumanGuard(seed) {
   const d = () => new THREE.Object3D();
   return { g, inner: h.root, body: h.root, head: h.head, arms: [d(), d()], eyes: [], bodyM: h.suitMat, aura: d(), cone, human: true, h, ph: 0 };
 }
+/* ⚡ ١٨٫١: القطع الثابتة داخل نفس الأب وبنفس المادة تصير قطعة وحدة (الجسم+الراس+القرون، العيون، المخالب) — نفس الشكل برسمات أقل */
+function fuse(parent, list, shadow) {
+  if (list.length < 2) return list[0];
+  const geos = list.map((m) => { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k); g.applyMatrix4(m.matrix); return g; });
+  const big = mergeGeometries(geos, false); geos.forEach((g) => g.dispose()); if (!big) return list[0];
+  const me = new THREE.Mesh(big, list[0].material); me.castShadow = shadow; parent.add(me);
+  for (const m of list) { m.removeFromParent(); m.geometry.dispose(); }
+  return me;
+}
 function buildShade(big, archer, guard, boss) {
   const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
   const bodyM = new THREE.MeshStandardMaterial({ color: big ? 0x2a1012 : 0x1c1433, roughness: 0.35, metalness: 0.25, emissive: big ? 0x6b0f0f : 0x3b0d66, emissiveIntensity: 0.55, flatShading: true });
@@ -21,14 +31,17 @@ function buildShade(big, archer, guard, boss) {
   const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; inner.add(me); return me; };
   const body = add(new THREE.IcosahedronGeometry(0.5, 1), bodyM, 0, 1.0, 0); body.scale.set(1, 1.15, 0.85);
   const head = add(new THREE.IcosahedronGeometry(0.3, 1), bodyM, 0, 1.62, 0.14);
-  [-1, 1].forEach((s) => { const h = add(new THREE.ConeGeometry(0.07, 0.42, 6), bodyM, s * 0.17, 1.9, 0.05); h.rotation.z = -s * 0.5; h.rotation.x = -0.3; });
-  const eyes = [];
-  [-1, 1].forEach((s) => { const e = add(new THREE.SphereGeometry(0.055, 8, 6), eyeM, s * 0.11, 1.66, 0.4); const gl = glowSprite(eyeC, 0.6, 0.9); gl.position.copy(e.position); inner.add(gl); eyes.push(gl); });
+  const horns = [-1, 1].map((s) => { const h = add(new THREE.ConeGeometry(0.07, 0.42, 6), bodyM, s * 0.17, 1.9, 0.05); h.rotation.z = -s * 0.5; h.rotation.x = -0.3; return h; });
+  fuse(inner, [body, head, ...horns], true);
+  const eyes = [], eyeBalls = [];
+  [-1, 1].forEach((s) => { const e = add(new THREE.SphereGeometry(0.055, 8, 6), eyeM, s * 0.11, 1.66, 0.4); eyeBalls.push(e); const gl = glowSprite(eyeC, 0.6, 0.9); gl.position.copy(e.position); inner.add(gl); eyes.push(gl); });
+  fuse(inner, eyeBalls, false);
   const skirt = add(new THREE.ConeGeometry(0.5, 0.9, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0x0b0614, roughness: 0.6, transparent: true, opacity: 0.85, side: THREE.DoubleSide, emissive: bodyM.emissive, emissiveIntensity: 0.25 }), 0, 0.45, 0); skirt.rotation.x = Math.PI;
   const arms = [-1, 1].map((s) => {
     const a = new THREE.Group(); a.position.set(s * 0.52, 1.28, 0.05); inner.add(a);
     const up = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.45, 3, 8), bodyM); up.position.y = -0.3; up.castShadow = true; a.add(up);
-    for (let k = -1; k <= 1; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.24, 5), eyeM); c.position.set(k * 0.06, -0.66, 0.05); c.rotation.x = Math.PI; a.add(c); }
+    const cl = []; for (let k = -1; k <= 1; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.24, 5), eyeM); c.position.set(k * 0.06, -0.66, 0.05); c.rotation.x = Math.PI; a.add(c); cl.push(c); }
+    fuse(a, cl, false);
     return a;
   });
   const aura = glowSprite(big ? 0xff3b1f : 0x8b5cf6, big ? 3.4 : 2.6, 0.35); aura.position.y = 1.1; inner.add(aura);

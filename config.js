@@ -61,6 +61,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "nw-181",
+      date: "2026-12-25",
+      title: "⚡ عالم العوالم ١٨٫١: أخف وأنعم على الجوال",
+      items: [
+        "⚡ ساحة البوابات والعالم الأول صاروا أخف بكثير (من أكثر من ٥٠٠ رسمة إلى أقل من ٤٠٠)",
+        "👾 الوحوش والبوابات والأعمدة بنفس الشكل بالضبط، بس ترسم أسرع",
+        "🎮 العالم الثالث والخامس بعد صاروا أخف",
+      ],
+      app: "ninja-worlds",
+    },
+    {
       id: "nw-18",
       date: "2026-12-24",
       title: "🐉 عالم العوالم ١٨: عرش التنانين والواقع الافتراضي",
@@ -1945,7 +1956,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "18.0",
+      version: "18.1",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

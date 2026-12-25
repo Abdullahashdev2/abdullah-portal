@@ -61,7 +61,7 @@ export function hub(K, L, S) {
   const PARENT = { dojo: 'w1', vtrain: 'w13', vexplore: 'w13', w9: 'w8', w10: 'w8', w11: 'w8' };
   const back = RING.find((w) => w.id === (PARENT[from] || from));
   const cfg = {
-    id: 'hub', name: 'ساحة البوابات', sub: 'مركز العوالم', music: 'hub', killY: -320, motes: 0xfff3c4, fly: true, batch: true, batchCell: 64,
+    id: 'hub', name: 'ساحة البوابات', sub: 'مركز العوالم', music: 'hub', killY: -320, motes: 0xfff3c4, fly: true, batch: true, batchCell: 96,
     sky: { elev: 26, azim: 160, turb: 5, ray: 1.4, mie: 0.004, mieG: 0.8 }, exposure: 0.5, env: 0.3, fog: [0xb4cbe6, 0.0021], sun: [0xfff1d6, 2.8], hemi: [0xcfe8ff, 0x6b5a4a, 0.9],
     spawn: from === 'w14' ? { pos: new V(2.6, 0, -16.2), yaw: -Math.PI / 2 } : back ? { pos: new V(Math.sin(back.a) * (R - 6), 0, Math.cos(back.a) * (R - 6)), yaw: back.a + Math.PI } : { pos: new V(0, 0, 7.2), yaw: 0 },
   };

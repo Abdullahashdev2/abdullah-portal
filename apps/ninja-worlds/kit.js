@@ -187,7 +187,7 @@ export function makeKit(L) {
     }
   };
   K.column = ({ x, y, z, h = 4, r = 0.42, m = 'sand', broken = false, solid = true, rot = 0 }) => {
-    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; L.add(g);
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; L.add(g); g.userData.batchable = true; /* ⚡ ١٨٫١: ثابت = يندمج مع أمثاله (رسمات أقل) */
     const hh = broken ? h * (0.45 + Math.random() * 0.3) : h;
     const add = (geo, yy) => { const me = new THREE.Mesh(geo, mat(m)); me.position.y = yy; me.castShadow = me.receiveShadow = true; g.add(me); return me; };
     add(new THREE.BoxGeometry(r * 2.6, 0.3, r * 2.6), 0.15);
@@ -198,7 +198,7 @@ export function makeKit(L) {
     return g;
   };
   K.crystal = ({ x, y, z, color = 0x67e8f9, s = 1, light = false, n = 5 }) => {
-    const g = new THREE.Group(); g.position.set(x, y, z); L.add(g);
+    const g = new THREE.Group(); g.position.set(x, y, z); L.add(g); g.userData.batchable = true; /* ⚡ الكريستالات ثابتة (التوهّج sprite ما يندمج ويبقى يتحرك) */
     const mm = own(new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.3, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.92, flatShading: true }));
     for (let i = 0; i < n; i++) {
       const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.3 * s, 0), mm), a = (i / n) * Math.PI * 2;
@@ -212,7 +212,7 @@ export function makeKit(L) {
     return g;
   };
   K.brazier = ({ x, y, z, color = 0xffa24a, light = false }) => {
-    const g = new THREE.Group(); g.position.set(x, y, z); L.add(g);
+    const g = new THREE.Group(); g.position.set(x, y, z); L.add(g); g.userData.batchable = true; /* ⚡ العمود والصحن ثابتين، والنار sprite تبقى تتحرك */
     const st = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.1, 8), mat('dark')); st.position.y = 0.55; st.castShadow = true; g.add(st);
     const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.22, 0.3, 12, 1, true), mat('gold')); bowl.position.y = 1.2; bowl.material.side = THREE.DoubleSide; g.add(bowl);
     const f1 = glowSprite(color, 1.3, 0.9), f2 = glowSprite(0xfff1c1, 0.6, 0.9); f1.userData.dyn = true; f1.position.y = f2.position.y = 1.55; g.add(f1, f2);
@@ -231,7 +231,7 @@ export function makeKit(L) {
   };
   L.finishKit = (lite) => finishKitNature(L, kitTrees, lite);
   K.arch = ({ x, y, z, w = 6, h = 5, rot = 0, m = 'sand' }) => {
-    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; L.add(g);
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; L.add(g); g.userData.batchable = true;
     [-1, 1].forEach((s) => { const c = new THREE.Mesh(tiledBox(0.9, h, 0.9), mat(m)); c.position.set(s * w / 2, h / 2, 0); c.castShadow = c.receiveShadow = true; g.add(c); });
     const top = new THREE.Mesh(new THREE.TorusGeometry(w / 2, 0.42, 8, 24, Math.PI), mat(m)); top.position.y = h; top.castShadow = true; g.add(top);
     const ks = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.95), mat('gold')); ks.position.y = h + w / 2; g.add(ks);
@@ -239,10 +239,10 @@ export function makeKit(L) {
     return g;
   };
   K.banner = ({ x, y, z, color = 0xb91c1c, rot = 0, h = 3 }) => {
-    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; L.add(g);
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; L.add(g); g.userData.batchable = true; /* ⚡ العصا تندمج، القماش يرفرف (nobatch) */
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6), mat('gold')); pole.rotation.z = Math.PI / 2; g.add(pole);
     const geo = new THREE.PlaneGeometry(1.3, h, 1, 10); const cm = own(new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.8 }));
-    const cloth = new THREE.Mesh(geo, cm); cloth.position.y = -h / 2; cloth.castShadow = true; g.add(cloth);
+    const cloth = new THREE.Mesh(geo, cm); cloth.position.y = -h / 2; cloth.castShadow = true; cloth.userData.nobatch = true; g.add(cloth);
     const em = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.32, 6), own(new THREE.MeshBasicMaterial({ color: 0xfcd34d, side: THREE.DoubleSide }))); em.position.set(0, -h * 0.35, 0.01); g.add(em);
     const p = geo.attributes.position, base = Float32Array.from(p.array), ph = Math.random() * 6;
     L.anim.push((dt, t) => { for (let i = 0; i < p.count; i++) { const yy = base[i * 3 + 1], k = (h / 2 - yy) / h; p.array[i * 3 + 2] = Math.sin(t * 2.2 + yy * 2 + ph) * 0.12 * k; } p.needsUpdate = true; });
@@ -352,7 +352,7 @@ export function makeKit(L) {
     return gate;
   };
   K.portal = ({ x, y, z, rot = 0, to, label, color = 0xffc94d, active = true, locked, modes }) => {
-    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; L.add(g);
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; L.add(g); g.userData.batchable = true; /* ⚡ الحلقة والأعمدة والدرجة ثابتة = تندمج؛ الدوّامة shader والتوهّج والاسم sprites تبقى */
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.16, 12, 48), mat('gold')); ring.position.y = 1.7; ring.castShadow = true; ring.userData.keepVis = true; g.add(ring); /* 🕊️ الحلقة والقرص يبانون من بعيد (تشوفها وأنت طاير) */
     [-1, 1].forEach((s) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.6), mat('dark')); p.position.set(s * 1.45, 0.3, 0); g.add(p); });
     const step = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2, 0.2, 16), mat('dark')); step.position.y = 0.1; step.receiveShadow = true; g.add(step);
@@ -374,7 +374,7 @@ export function makeKit(L) {
   /* -------- swing bars, traps, timed gates -------- */
   K.bar = ({ x, y, z, len = 4, axis = 'x' }) => {
     L.bars = L.bars || [];
-    const g = new THREE.Group(); g.position.set(x, y, z); if (axis === 'z') g.rotation.y = Math.PI / 2; L.add(g);
+    const g = new THREE.Group(); g.position.set(x, y, z); if (axis === 'z') g.rotation.y = Math.PI / 2; L.add(g); g.userData.batchable = true; /* ⚡ العارضة ثابتة (البطل هو اللي يلف) = ٢٣ قطعة تندمج */
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, len, 12), mat('gold')); pole.rotation.z = Math.PI / 2; pole.castShadow = true; g.add(pole);
     [-1, 1].forEach((s) => {
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), mat('gold')); cap.position.x = s * len / 2; g.add(cap);

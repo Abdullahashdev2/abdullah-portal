@@ -63,6 +63,14 @@ const r = await page.evaluate(() => { const R = __G.renderer; R.info.autoReset =
 - Smart-TV browsers: often WebGL1-class GPUs with 1080p output — that is why LITE renders 560–960 px wide and upscales. Never add a feature that only works in WebGL2 without a fallback.
 - Thermal throttling: a phone that holds 60 for one minute may drop to 35 after five. The dynamic resolution handles it; don't disable it for "sharpness".
 
+## Lessons from 18.1 (hub 504 → 375, w1 513 → 325)
+
+- `Level.batch()` only walks into groups with `userData.batchable = true`. Any new prop builder in kit.js whose group never moves must set it. Keep moving parts out: shader discs and sprites are skipped automatically; vertex-animated meshes (banner cloth) need `userData.nobatch = true`; moving sub-groups need `userData.dyn = true`.
+- Enemies and props built from many rigid pieces under one animated parent: merge same-material pieces into one mesh at build time (see `fuse()` in enemies.js). Keep the animated parents (`inner`, arms) as they are.
+- Tiny meshes (radius < 0.12 m) don't need `castShadow`: their shadow is invisible at the current shadow-map resolution.
+- Measure from 8 yaw angles around spawn (worst angle matters, not the average). Read the real draw list (frustum + layers + material.visible) grouped by top-level group to find the culprit, instead of guessing.
+- Check edits with `node --input-type=module --check < file.js`: plain `node --check` on a `.js` file can miss a syntax error in an ES module.
+
 ## Before push
 
 - [ ] Numbers before/after in the commit message or ROADMAP note (calls, tris, programs) for normal and LITE.
