@@ -548,6 +548,7 @@ function guardian(K, L, S, AR, NEST, exit, X) {
   const LINES = ['«ما كنت أبي أهزمك… كنت أبي أعرف إذا تستاهل.»', '«حميت هالنور من يوم انكسر المدار… الحين صار أمانة عندك، يا حامل الوصل.»'];
   const CS = { on: false, t: 0, shot: 0, cut: true, cp: new V(), cl: new V(), walk: false, reachW: 0, bow: 0, padj: 0, flow: -1, closeE: 0, skip: false, ui: null, yaw: Math.PI, ang: 0, gave: false, rel: false,
     S: new V(), F: new V(), Rt: new V(), t2: 0, t3: 0, touchT: -1, sub1: false, heart: 0, side: 1 };
+  const HEADLOW = [new V(0, -0.62, 0.2), new V(0, -0.6, 1.2), new V(0, -0.6, 2.2), new V(0, -0.56, 2.78)], _hq = new V();
   const _cw = new V(), _cl2 = new V(), _bw = new V(), _tw = new V(), _to = new V(), _ch = new V(), _n2 = new V(), _hd = new V(), _hh = new V();
   const cineUI = (on) => {
     if (on) {
@@ -555,14 +556,16 @@ function guardian(K, L, S, AR, NEST, exit, X) {
         st.textContent = '#dgCine{position:fixed;inset:0;pointer-events:none;z-index:12}#dgCine .dgBar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .5s ease}#dgCine .dgT{top:0}' +
           '#dgCine .dgB{bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding-bottom:env(safe-area-inset-bottom)}#dgCine.on .dgBar{height:max(58px,13vh)}' +
           '#dgCine .dgSub{color:#ffe4b8;font-size:clamp(15px,2.5vw,26px);text-align:center;padding:0 6vw;opacity:0;transition:opacity .6s;text-shadow:0 0 14px rgba(255,140,40,.6);line-height:1.45}#dgCine .dgSub.on{opacity:1}' +
-          '#dgCine .dgSkip{color:rgba(255,255,255,.42);font-size:12px;letter-spacing:0}';
+          '#dgCine .dgSkip{color:rgba(255,255,255,.45);font-size:clamp(12px,1.1vw,18px);letter-spacing:0}';
         document.head.appendChild(st); }
       const d = document.createElement('div'); d.id = 'dgCine'; d.dir = 'rtl'; d.innerHTML = '<div class="dgBar dgT"></div><div class="dgBar dgB"><div class="dgSub"></div><div class="dgSkip"></div></div>';
       d.querySelector('.dgSkip').textContent = 'اضغط أي زر للتخطّي'; document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('on')); CS.ui = d;
     } else if (CS.ui) { const d = CS.ui; CS.ui = null; d.classList.remove('on'); setTimeout(() => d.remove(), 520); }
   };
   const sub = (txt) => { if (!CS.ui) return; const e = CS.ui.querySelector('.dgSub'); e.classList.remove('on'); void e.offsetWidth; e.textContent = txt; e.classList.add('on'); };
-  const onSkip = (e) => { if (e && e.key === 'Escape') return; if (CS.on && CS.t > 0.8) CS.skip = true; };
+  const onSkip = (e) => { if (e && e.key === 'Escape') return; const G = window.__G; if (e && G && G.clock && G.clock.paused) return; if (CS.on && CS.t > 0.8) CS.skip = true; };
+  /* لو طلع من العالم وسط المشهد: نشيل الشريط والمستمعين */
+  (L.onDispose || (L.onDispose = [])).push(() => { CS.on = false; removeEventListener('pointerdown', onSkip, true); removeEventListener('keydown', onSkip, true); if (CS.ui) { CS.ui.remove(); CS.ui = null; } });
   const giveShards = () => {
     if (CS.gave) return; CS.gave = true;
     X.sh(9, NEST.x - 2.6, floor + 1, NEST.z - 8.5); X.sh(10, NEST.x + 2.6, floor + 1, NEST.z - 8.5);
@@ -602,11 +605,11 @@ function guardian(K, L, S, AR, NEST, exit, X) {
     if (CS.rel) { CS.rel = false; L.camFn = null; cam.yaw = p.yaw; cam.pitch = 0.3; cam.target.set(p.pos.x, p.pos.y + 1.5, p.pos.z); return false; } /* نرجّع الكاميرا ورا البطل */
     if (!CS.on || (window.__G && window.__G.vr && window.__G.vr.on)) return false; /* 🥽 بالنظارة ما نحرّك الكاميرا غصب */
     const t = CS.t, F = CS.F, Rt = CS.Rt, up = _ch.set(0, 1, 0), want = _cw, look = _cl2;
-    const sd = CS.side;
-    if (CS.shot === 0) { const a = CS.ang + sd * t * 0.17, c = D.root.position; want.set(c.x + Math.sin(a) * 11, floor + 3.2 + t * 0.25, c.z + Math.cos(a) * 11); look.copy(c).addScaledVector(F, 1.6).setY(floor + 2.8 - CS.bow * 1.0); }
-    else if (CS.shot === 1) { look.copy(p.pos).lerp(_tw, 0.5).setY(floor + 1.25); want.copy(look).addScaledVector(Rt, sd * 5.2).addScaledVector(F, 3.4).addScaledVector(up, 0.6); }
-    else if (CS.shot === 2) { const k = Math.min(1, (t - CS.t2) / 3); look.copy(_tw).addScaledVector(F, 0.3).addScaledVector(up, -0.1); want.copy(_hh).addScaledVector(Rt, sd * (1.45 + k * 0.25)).addScaledVector(F, -1.05).addScaledVector(up, 0.3 + k * 0.1); } /* من ورا كتف البطل: نشوف كفّه على جبينه وعينه تتسكّر */
-    else { const k = Math.min(1, (t - CS.t3) / 1.4); want.copy(p.pos).addScaledVector(F, 4.5 + k * 2.5).addScaledVector(Rt, sd * (2.5 + k)).setY(floor + 2.2 + k * 2.2); look.copy(p.pos).setY(floor + 1.2).lerp(_hd.set(0, floor + 5, NEST.z + 6), 0.35 + k * 0.2); }
+    const sd = CS.side, nar = camera.aspect < 1 ? 1.75 : 1; /* 📱 الجوال الطولي: نبعد الكاميرا عشان يبان كله */
+    if (CS.shot === 0) { const a = CS.ang + sd * t * 0.17, c = D.root.position; want.set(c.x + Math.sin(a) * 11 * nar, floor + 3.2 + t * 0.25 + (nar - 1) * 2, c.z + Math.cos(a) * 11 * nar); look.copy(c).addScaledVector(F, 1.6).setY(floor + 2.8 - CS.bow * 1.0); }
+    else if (CS.shot === 1) { look.copy(p.pos).lerp(_tw, 0.5).setY(floor + 1.25); want.copy(look).addScaledVector(Rt, sd * 5.2 * nar).addScaledVector(F, 3.4 * nar).addScaledVector(up, 0.6 * nar); }
+    else if (CS.shot === 2) { const k = Math.min(1, (t - CS.t2) / 3); look.copy(_tw).addScaledVector(F, 0.3).addScaledVector(up, -0.1); want.copy(_hh).addScaledVector(Rt, sd * (1.45 + k * 0.25) * nar).addScaledVector(F, -1.05 * nar).addScaledVector(up, 0.3 + k * 0.1); } /* من ورا كتف البطل: نشوف كفّه على جبينه وعينه تتسكّر */
+    else { const k = Math.min(1, (t - CS.t3) / 1.4); want.copy(p.pos).addScaledVector(F, (4.5 + k * 2.5) * nar).addScaledVector(Rt, sd * (2.5 + k) * nar).setY(floor + 2.2 + k * 2.2 * nar); look.copy(p.pos).setY(floor + 1.2).lerp(_hd.set(0, floor + 5, NEST.z + 6), 0.35 + k * 0.2); }
     if (CS.cut) { CS.cp.copy(want); CS.cl.copy(look); CS.cut = false; } else { CS.cp.lerp(want, 1 - Math.exp(-dt * 2.6)); CS.cl.lerp(look, 1 - Math.exp(-dt * 3.5)); }
     camera.position.copy(CS.cp); camera.lookAt(CS.cl); cam.target.set(p.pos.x, p.pos.y + 1.5, p.pos.z);
     return true;
@@ -644,6 +647,9 @@ function guardian(K, L, S, AR, NEST, exit, X) {
     /* الانحناءة: يبدأ بعد زفرة قصيرة، وجبهته تنزل لين مستوى كف البطل (نضبط ميل الرقبة شوي شوي) */
     CS.bow += ((t > 0.8 ? 1 : 0) - CS.bow) * kf(0.035, dt);
     if (CS.bow > 0.5) CS.padj = clamp(CS.padj + clamp((_tw.y - (floor + 1.42)) * 1.4, -0.7, 0.7) * dt * CS.bow, -0.6, 1.1);
+    /* الفك والخشم ما يدخلون بالأرض: لو نزلوا تحت الأرضية نرفع الراس بسرعة */
+    let lo = 99; for (const q of HEADLOW) lo = Math.min(lo, D.bones.head.localToWorld(_hq.copy(q)).y);
+    if (lo < floor + 0.12) CS.padj = Math.max(-0.6, CS.padj - (floor + 0.12 - lo) * 6 * dt);
   };
   /* بعد المشهد يرتاح شوي، وبعدين يطير بهدوء ويدور فوق العرش (يحرس البوابة) — ما يسد طريقك */
   const restTick = (dt) => { if (B.restT < 0) return; B.restT += dt; if (B.restT > 3.2 && B.st === 'tame') { B.restT = -1; takeOff(true); } };
