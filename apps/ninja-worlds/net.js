@@ -90,10 +90,23 @@ export class Net {
     this.c.scene.add(h.root); this.other = { h, tgt: null, name }; this.outfit();
   }
   outfit() { const o = this.other, cfg = this.c.cfg(); if (!o || !cfg) return; try { setSpy(o.h, !!(cfg.ship || cfg.city || cfg.outfit), cfg.outfit || (cfg.city ? 'street' : 'spy')); } catch (e) {} }
-  setOther(d) { if (!this.other || !d.ps) return; this.other.tgt = d.ps; }
+  setOther(d) { if (!this.other || !d.ps) return; this.other.tgt = d.ps; this.other.at = performance.now(); }
+  /* 👥 السيارة اللي يسوقها صديقك تتحرك عندك بنفس المكان (مع توقّع بسيط بين الرسائل)، وتقدر تركب جنبه */
+  carSync(t, dt) {
+    const C = this.c.cars, P = this.c.player, cr = t && t.dr && Array.isArray(t.cr) && t.cr.length === 7 ? t.cr : null;
+    let car = null; if (C && cr && !cr[6]) { car = C.list.find((x) => x.nid === cr[0]) || null; if (car && car === C.driving) car = null; }
+    if (this.pCar && this.pCar !== car) { const o = this.pCar; o.puppet = false; o.speed = 0; this.pCar = null; if (P && P.seat === o) { C.exit(P); this.c.say('🚗 ' + (this.other ? this.other.name : 'صديقك') + ' نزل من السيارة، ونزلت معه'); } }
+    if (!car) return !!(cr && cr[6]);
+    if (!car.puppet) { car.puppet = true; car.path = null; car.driver = false; car.air = false; car.vy = 0; } this.pCar = car;
+    const lag = Math.min(0.3, (performance.now() - (this.other.at || 0)) / 1000), sp = Math.max(-30, Math.min(60, +cr[5] || 0)), yw = +cr[4] || 0;
+    const tx = cr[1] + Math.sin(yw) * sp * lag, tz = cr[3] + Math.cos(yw) * sp * lag, k = Math.min(1, dt * 12);
+    if (Math.hypot(car.pos.x - tx, car.pos.z - tz) > 25) car.pos.set(tx, cr[2], tz); else { car.pos.x += (tx - car.pos.x) * k; car.pos.z += (tz - car.pos.z) * k; car.pos.y += (cr[2] - car.pos.y) * k; }
+    let dy = yw - car.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; car.yaw += dy * k; car.speed = sp; return true;
+  }
   myState() {
     const P = this.c.player, h = this.c.hero;
-    return { x: r2(P.pos.x), y: r2(P.pos.y), z: r2(P.pos.z), yaw: r2(P.yaw), k: KEYS.map((k) => r2(h.cur[k] || 0)), st: P.state, pr: P.prone ? 1 : 0, hp: P.hp, vx: r2(P.vel.x), vz: r2(P.vel.z), hid: P.inLocker ? 1 : 0, dr: P.driving ? 1 : 0 };
+    const c = P.driving, cr = c && c.nid != null ? [c.nid, r2(c.pos.x), r2(c.pos.y), r2(c.pos.z), r2(c.yaw), r2(c.speed), P.seat ? 1 : 0] : null;
+    return { x: r2(P.pos.x), y: r2(P.pos.y), z: r2(P.pos.z), yaw: r2(P.yaw), k: KEYS.map((k) => r2(h.cur[k] || 0)), st: P.state, pr: P.prone ? 1 : 0, hp: P.hp, vx: r2(P.vel.x), vz: r2(P.vel.z), hid: P.inLocker ? 1 : 0, dr: P.driving ? 1 : 0, cr };
   }
   /* ---------- المضيف ← الضيف: لقطة الحراس ---------- */
   snap() {
@@ -145,7 +158,7 @@ export class Net {
   update(dt) {
     if (!this.role) return;
     const o = this.other;
-    if (o && o.tgt) { const t = o.tgt, r = o.h.root; r.visible = !t.hid && !t.dr; r.position.lerp(new V(t.x, t.y, t.z), Math.min(1, dt * 12));
+    if (o && o.tgt) { const t = o.tgt, r = o.h.root, inCar = this.carSync(t, dt); r.visible = !t.hid && !(t.dr && inCar); r.position.lerp(new V(t.x, t.y, t.z), Math.min(1, dt * 12));
       let dy = t.yaw - r.rotation.y; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; r.rotation.y += dy * Math.min(1, dt * 12);
       const P = {}; KEYS.forEach((k, i) => (P[k] = t.k[i])); blendPose(o.h, P, dt, 16); }
     this.stub.inv = Math.max(0, this.stub.inv - dt);
@@ -157,7 +170,7 @@ export class Net {
       this.ctl = new Set(ctl.map((x) => x[0])); this.send({ t: 'p', ps: this.myState(), ctl }); }
   }
   onWorldLoaded(id) {
-    this._sentDefs = 0; this.outfit();
+    this._sentDefs = 0; this.pCar = null; this.outfit();
     if (this.role === 'host' && this.on) { this.send({ t: 'world', id }); this.c.enemies.pl2 = this.stub; this.stub.active = true; }
     if (this.role === 'guest') { this.c.enemies.puppet = true; this.hookGuest(); }
   }
@@ -167,6 +180,7 @@ export class Net {
     if (wasGuest) this.c.loadNet(null);
   }
   leave(silent) {
+    if (this.pCar) { const o = this.pCar, P = this.c.player; o.puppet = false; o.speed = 0; this.pCar = null; if (P && P.seat === o && this.c.cars) this.c.cars.exit(P); }
     try { if (this.conn) { if (!silent) this.send({ t: 'bye' }); this.conn.close(); } } catch (e) {}
     try { if (this.peer) this.peer.destroy(); } catch (e) {}
     this.conn = null; this.peer = null; this.pending = null; this.ctl = new Set();

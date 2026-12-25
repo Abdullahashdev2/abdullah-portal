@@ -323,7 +323,7 @@ export function w17(K, L, S) {
     const pl = L.player, P = pl && pl.pos; if (!P || !mine) return;
     if (!guided) { guided = true; L.guide && L.guide({ id: 'dunes', ico: '🏜️', title: 'سباق الطعوس!', short: '🚙 اركب السيارة الذهبية (✋) ووقّف عند خط البداية — السباق يبدأ لحاله',
       lines: ['🚙 سيارتك الذهبية جنب المخيّم: قرّب منها واضغط ✋ تركب.', '🏁 وقّف عند خط البداية (مربعات أبيض وأسود) والعد يبدأ لحاله: ٣ ٢ ١.', '🟢 مر من البوابات بالترتيب — الخضرا هي الجاية. لو ضيّعت، يطلع سهم أصفر يدلّك.', '⛰️ رؤوس الطعوس تطيّرك! والرمل برّا المسار يبطّيك.', '💎 فيه جواهر على المسار، وثلاث فوق القفزات.'] }); }
-    const R = race, driving = pl.driving === mine;
+    const R = race, driving = pl.driving === mine && !pl.seat;
     /* بداية السباق: سيارتك واقفة قريب من خط البداية */
     if (R.st === 'idle' || R.st === 'done') {
       if (R.st === 'done') R.doneT = (R.doneT || 0) + dt;

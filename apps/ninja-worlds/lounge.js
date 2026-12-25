@@ -337,6 +337,16 @@ const CSS = `
 .lgRngL{display:flex;justify-content:space-between;font-size:12px;color:#8190aa;margin:-2px 2px 4px}
 @media (max-height:460px){.lgVxP{display:none}.lgPanel .lgSt button{min-height:34px;font-size:13.5px;padding:0 10px}.lgPanel .lgVxR .lgBtn{min-height:42px;margin:4px 0}}
 .lgVxR .lgBtn{padding:0 6px;font-size:15px;gap:6px}.lgVxR .lgBtn[disabled]{opacity:.45}.lgVxR .lgBtn.on{background:linear-gradient(135deg,#fef3c7,#fbbf24);color:#1a1205;border-color:transparent}
+.lgWkG{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 6px}
+.lgWkG button{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;min-height:64px;padding:8px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;font:inherit;text-align:start;cursor:pointer}
+.lgWkG button b{grid-row:1/3;font-size:24px;line-height:1}.lgWkG button span{font-size:15px;font-weight:800}.lgWkG button small{font-size:12px;color:#a5b4cf;line-height:1.35}
+.lgWkG button:last-child:nth-child(odd){grid-column:1/-1}.lgWkG button[disabled]{opacity:.45;cursor:not-allowed}.lgWkG button:focus-visible{outline:3px solid #fbbf24;outline-offset:2px}
+.lgWB{position:fixed;z-index:6;right:calc(10px + env(safe-area-inset-right));top:calc(94px + env(safe-area-inset-top));transform:translateX(160%);display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px;border-radius:30px;background:rgba(8,12,28,.62);border:1px solid rgba(255,255,255,.14);color:#f1f5f9;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;direction:rtl;transition:transform .3s ease}
+.lgWB.on{transform:none}.lgWBn{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:16px}.lgWBn b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.lgWBd{width:12px;height:12px;border-radius:50%;background:#64748b;flex:none;transition:background .15s,box-shadow .15s}.lgWBd.on{background:#4ade80;box-shadow:0 0 0 5px rgba(74,222,128,.25)}
+.lgWB button{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font:inherit;cursor:pointer}
+.lgWB button svg{width:22px;height:22px}.lgWB .lgWBm.off{background:rgba(239,68,68,.34)}.lgWB button:focus-visible{outline:3px solid #fbbf24;outline-offset:2px}
+@media (min-width:1600px) and (min-height:900px){.lgWB{top:calc(130px + env(safe-area-inset-top));right:24px;padding:8px;gap:10px;border-radius:40px}.lgWBn{width:64px;height:20px}.lgWBd{width:16px;height:16px}.lgWB button{width:64px;height:64px}.lgWB button svg{width:32px;height:32px}.lgWkG button span{font-size:21px}.lgWkG button small{font-size:17px}.lgWkG button b{font-size:32px}.lgWkG button{min-height:86px}}
 .lgVxLk{margin:2px 0 8px;padding:10px 12px;border-radius:14px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.38);color:#fde68a;font-size:14px;font-weight:700;line-height:1.55;text-align:right}
 .lgVxLF{display:grid;gap:6px;margin:4px 0}.lgVxLF input{height:44px}.lgVxLF .lgBtn[disabled]{opacity:.45}.lgPanel .lgVxLN{margin-top:2px}
 .lgSt button[disabled]{opacity:.38;cursor:not-allowed}.lgRng[disabled]{opacity:.4}
@@ -421,6 +431,15 @@ const HTML = () => `
 <div class="lgPanel" id="lgPanel" role="dialog" aria-modal="false"><div class="lgPHd"><h3 id="lgPT"></h3><button class="lgX" id="lgPX" aria-label="إغلاق">${icon('close')}</button></div><div id="lgPB"></div></div>
 <div class="lgSheet" id="lgSheet"><div class="lgCard" id="lgCard"></div></div>`;
 const PL_AT = { night: 'بالليل تحت النجوم', home: 'بغرفة المعيشة', beach: 'عند البحر', car: 'بمشوار بالسيارة' }, PL_TO = { night: 'لليل تحت النجوم', home: 'لغرفة المعيشة', beach: 'للبحر', car: 'مشوار بالسيارة' };
+/* 🚶 «نتمشى»: عوالم هادية من اللعبة تدخلونها مع بعض، والمكالمة نفسها تبقى شغّالة طول المشوار */
+const WALKS = [
+  { k: 'vexplore', ic: '🌿', nm: 'استكشاف الوادي', d: 'شلال وبحيرة ومرج ورد، بدون سباق' },
+  { k: 'w17', ic: '🏜️', nm: 'طعوس', d: 'صحرا ذهبية، وسيارة تركبون فيها مع بعض' },
+  { k: 'w16', ic: '🏘️', nm: 'حارتي', d: 'الحارة والبقالة والحديقة، وسيارات' },
+  { k: 'w2', ic: '☁️', nm: 'الجزر السماوية', d: 'جزر فوق الغيوم (فيها حراس)' },
+  { k: 'hub', ic: '🌀', nm: 'ساحة البوابات', d: 'ومن البوابات تروحون لأي عالم' },
+];
+const WALK_K = WALKS.map((w) => w.k), walkOf = (k) => WALKS.find((w) => w.k === k) || WALKS[0];
 const fmt = (t) => { t = Math.max(0, t | 0); const h = (t / 3600) | 0, m = ((t % 3600) / 60) | 0, s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 const ERR = { 'peer-unavailable': 'ما لقينا المساحة — يمكن صاحبها مو فاتحها الحين', network: 'فيه مشكلة بالنت — نحاول مرة ثانية', 'server-error': 'خادم الربط ما رد — جرّب بعد شوي', 'socket-error': 'خادم الربط ما رد — جرّب بعد شوي', 'socket-closed': 'انقطع خادم الربط', 'browser-incompatible': 'المتصفح هذا ما يدعم الاتصال المباشر', 'unavailable-id': 'المساحة مفتوحة من جهاز ثاني' };
 
@@ -470,8 +489,8 @@ class Lounge {
     this.$('#lgEmo').onclick = () => { this.cancelPlace(); this.emoTray(this.$('#lgEmoT').hidden); };
     this.$('#lgFace').onclick = () => this.toggleFace();
     this.$('#lgPX').onclick = () => this.closePanel();
-    this.$('#lgAskN').onclick = () => this.askOff();
-    this.$('#lgAskY').onclick = () => { const k = this._ask; this.askOff(); if (k === 'hug') this.setHug(true); else if (k === 'hold') this.setHold(true); };
+    this.$('#lgAskN').onclick = () => { if (this._ask === 'walk') this.send({ t: 'wkN' }); this.askOff(); };
+    this.$('#lgAskY').onclick = () => { const k = this._ask, w = this._askW; this.askOff(); if (k === 'hug') this.setHug(true); else if (k === 'hold') this.setHold(true); else if (k === 'walk' && WALK_K.includes(w) && this.on) { this.send({ t: 'wkY', w }); this.walkStart('guest', w); } };
     const emo = this.$('#lgEmoT');
     emo.innerHTML = `<button data-g="wave">${icon('hand')}<span>لوّح</span></button><button data-g="heart">${pic('heart')}<span>قلب</span></button><button data-g="hug">${pic('hug')}<span>ضمّة</span></button><button data-g="hold">${pic('hold')}<span>امسك يدي</span></button>`
       + `<button data-g="look">${pic('face')}<span>شكلي</span></button><button data-g="expr">${pic('smile')}<span>تعابيري</span></button>` + (Gyro.ok() ? `<button data-g="gyro">${pic('gyro')}<span>راسي بالجوال</span></button>` : '') + `<button data-g="x">${icon('close')}<span>إغلاق</span></button>`;
@@ -498,7 +517,7 @@ class Lounge {
     sk.oninput = () => { this.seeking = true; if (this.media) this.$('#lgTime').textContent = fmt((sk.value / 1000) * this.media.dur) + ' / ' + fmt(this.media.dur); };
     sk.onchange = () => { this.seeking = false; if (this.media && this.media.dur) this.mediaCtl('seek', (sk.value / 1000) * this.media.dur); };
   }
-  toast(t, ms = 3600) { const el = this.$('#lgToast'); el.textContent = t; el.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => el.classList.remove('on'), ms); }
+  toast(t, ms = 3600) { const N = this.walking && window.__G && window.__G.net; if (N && N.c && N.c.say) { N.c.say(t); return; } const el = this.$('#lgToast'); el.textContent = t; el.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => el.classList.remove('on'), ms); }
   stat(kind, text) { const el = this.$('#lgStat'); el.className = 'lgChip lgGl ' + kind; el.querySelector('span').textContent = text; }
   sheet(html) { this.$('#lgCard').innerHTML = html; this.$('#lgSheet').classList.add('on'); this.tray(false); this.select(null); }
   closeSheet() { this.$('#lgSheet').classList.remove('on'); }
@@ -890,7 +909,7 @@ class Lounge {
     cv.addEventListener('pointerup', (e) => { if (!this.cloud.pointer('up', e)) up(e); }); cv.addEventListener('pointercancel', (e) => { this.cloud.pointer('up', e); pts.delete(e.pointerId); down = null; });
     cv.addEventListener('wheel', (e) => { e.preventDefault(); if (this.cloud.wheel(e)) return; this.orbit.dist = clamp(this.orbit.dist * (1 + Math.sign(e.deltaY) * 0.1), 2.5, 16); }, { passive: false });
     this.onKey = (e) => {
-      if (!this.alive) return; e.stopImmediatePropagation();
+      if (!this.alive || this.walking) return; e.stopImmediatePropagation();
       if (this.cloud.key(e)) return;
       const typing = e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
       if (e.type === 'keyup') { this.keys[e.code] = false; return; }
@@ -995,7 +1014,7 @@ class Lounge {
       this.micUI(); return true;
     } catch (e) { this.mic = null; this.micUI(); this.toast('ما سمحت بالمايك — تسمع شريكك بس هو ما يسمعك. اضغط زر المايك عشان تسمح', 5200); return false; }
   }
-  micUI() { const b = this.$('#lgMic'); const off = !this.mic || this.muted; b.innerHTML = icon(off ? 'micoff' : 'mic'); b.classList.toggle('off', off); this.me.muted = off; }
+  micUI() { const b = this.$('#lgMic'); const off = !this.mic || this.muted; b.innerHTML = icon(off ? 'micoff' : 'mic'); b.classList.toggle('off', off); this.me.muted = off; const w = this._wbM; if (w) { w.innerHTML = icon(off ? 'micoff' : 'mic'); w.classList.toggle('off', off); w.setAttribute('aria-label', off ? 'المايك مسكّت' : 'المايك شغّال'); } }
   micStream() {
     if (this.mic) return this.mic;
     if (!this._silent) { if (this.ac) this._silent = this.ac.createMediaStreamDestination().stream; else { const c = document.createElement('canvas'); this._silent = c.captureStream(1); } }
@@ -1272,6 +1291,7 @@ class Lounge {
   deny() { const p = this.pending; if (!p) return; this.pending = null; try { p.cn.send({ t: 'no' }); } catch (e) {} setTimeout(() => { try { p.cn.close(); } catch (e) {} }, 400); this.closeSheet(); }
   spawnOther(name, col, look) { if (this.other) this.other.dispose(); this.other = new Avatar(this, name, col, look); this.other.pos.set(0.8, 0, 3); this.other.buf = new NetBuf(120); this.other.netS = null; this.other.netF = false; this.oHug = 0; this.oHold = false; this.oFace = false; }
   lost() {
+    if (this.walking) this.walkBack(false); this._wkOut = null;
     const was = this.accepted; this.conn = null; this.accepted = false; this.endRemote(); this.oDid = ''; this.oVp = false; this.vxPartUI();
     /* الكاميرا ما تبقى شغّالة إذا طلع شريكك، والإيماءات ترجع لأولها */
     this.faceOff(); this.holo.hideNow(); this.rStream = null; this.myHug = 0; this.oHug = 0; this.myHold = false; this.oHold = false; this.oFace = false; this.askOff(); this.emoUI();
@@ -1401,6 +1421,11 @@ class Lounge {
       case 'share': if (!d.on && this.shareIn) this.endRemote(); else if (d.on) { this.stopMedia(); this.ensureTV(); } break;
       case 'cin': this.setCinema(!!d.on, true); break;
       case 'pl': this.setPlace(d.k, true); break;
+      case 'wk': if (!fromPeer || this.walking || !WALK_K.includes(d.w)) break; this.walkInvite(d.w); break;
+      case 'wkY': if (!fromPeer || this.walking || this._wkOut !== d.w) break; this._wkOut = null; this.walkStart('host', d.w); break;
+      case 'wkN': if (!fromPeer || !this._wkOut) break; this._wkOut = null; this.toast((this.other ? this.other.name : 'شريكك') + ' قال: مو الحين'); break;
+      case 'wkE': if (fromPeer && this.walking) this.walkBack(false); break;
+      case 'gw': if (fromPeer && this.walking && d.d && typeof d.d === 'object') { const N = window.__G && window.__G.net; if (N && this._br && N.conn === this._br) N.onData(d.d, this._br); } break;
       case 'bye': this._bye = true; this.toast(this.role === 'host' ? (this.other ? this.other.name : 'شريكك') + ' طلع' : 'صاحب المساحة طلع'); break;
     }
   }
@@ -1549,7 +1574,7 @@ class Lounge {
   /* ================= السينما ================= */
   /* ================= المكان: ليل، غرفة معيشة، بحر، مشوار ================= */
   placePanel() {
-    this.panel('place', icon('map') + '<span>وين نكون؟</span>', `<div class="lgPlG" id="lgPlG">${PLACES.map((p) => `<button data-p="${p.k}" class="lgPl-${p.k}"><b aria-hidden="true">${p.ic}</b><span>${p.nm}</span><small>${p.d}</small></button>`).join('')}</div><button class="lgBtn" id="lgPlS"></button><p class="lgNote">${this.on ? 'المكان يتغيّر عندكم الاثنين' : 'لما يدخل شريكك يكون معك بنفس المكان'}</p>`);
+    this.panel('place', icon('map') + '<span>وين نكون؟</span>', `<div class="lgPlG" id="lgPlG">${PLACES.map((p) => `<button data-p="${p.k}" class="lgPl-${p.k}"><b aria-hidden="true">${p.ic}</b><span>${p.nm}</span><small>${p.d}</small></button>`).join('')}</div><button class="lgBtn" id="lgPlS"></button><p class="lgNote">${this.on ? 'المكان يتغيّر عندكم الاثنين' : 'لما يدخل شريكك يكون معك بنفس المكان'}</p><div class="lgLab">🚶 نتمشى بعوالم اللعبة</div><div class="lgWkG" id="lgWkG">${WALKS.map((w) => `<button data-w="${w.k}"${this.on ? '' : ' disabled'}><b aria-hidden="true">${w.ic}</b><span>${w.nm}</span><small>${w.d}</small></button>`).join('')}</div><p class="lgNote">${this.on ? 'تختار العالم ويوصل شريكك طلب. المكالمة تبقى شغّالة طول المشوار، وصوته يجي من مكان شخصيته.' : 'يشتغل لما يدخل شريكك مساحتك'}</p>`);
     const paint = this._plPaint = () => {
       if (this._panel !== 'place') return;
       this.$('#lgPlG').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.p === this.venueK));
@@ -1557,6 +1582,7 @@ class Lounge {
     };
     paint();
     this.$('#lgPlG').onclick = (e) => { const b = e.target.closest('button[data-p]'); if (!b) return; this.venue.wake(); this.setPlace(b.dataset.p); paint(); };
+    this.$('#lgWkG').onclick = (e) => { const b = e.target.closest('button[data-w]'); if (b && !b.disabled) this.walkAsk(b.dataset.w); };
     this.$('#lgPlS').onclick = () => { const on = !this.venue.amb.on; this.S.amb = on; this.persist(); this.venue.setSound(on); paint(); };
   }
   /* التبديل: الشاشة تتلاشى، يتغير المكان وهي مغطاة، وترجع — والثاني يتبدّل معك */
@@ -1725,9 +1751,87 @@ class Lounge {
     this.$('#lgDone').onclick = () => this.closePanel();
   }
 
+  /* ================= 🚶 نتمشى بعوالم اللعبة =================
+     نفس الاتصال ونفس المكالمة (والصوت المتغيّر بحمايته)، بس المساحة تختفي واللعبة تشتغل تحتها.
+     اللي اختار العالم هو «صاحب العالم» باللعب الجماعي، ورسائل اللعب تمشي داخل اتصال المساحة (gw) */
+  walkAsk(k) {
+    if (!WALK_K.includes(k) || this.walking) return;
+    if (!this.on) { this.toast('أول خل شريكك يدخل مساحتك، بعدين تتمشون'); return; }
+    if (!(window.__G && window.__G.walkTo && window.__G.net)) { this.toast('هالشي يشتغل من داخل اللعبة بس'); return; }
+    if (this._wkOut && performance.now() - (this._wkAt || 0) < 4000) return;
+    this._wkOut = k; this._wkAt = performance.now(); this.send({ t: 'wk', w: k }); this.closePanel();
+    const w = walkOf(k); this.toast('⏳ أرسلنا لـ' + (this.other ? this.other.name : 'شريكك') + ' — ' + w.ic + ' ' + w.nm, 4000);
+  }
+  walkInvite(k) {
+    const w = walkOf(k); this._ask = 'walk'; this._askW = k;
+    this.$('#lgAskT').textContent = (this.other ? this.other.name : 'شريكك') + ' يبيكم تتمشون في «' + w.ic + ' ' + w.nm + '»';
+    this.$('#lgAskY').innerHTML = icon('run') + '<span>يلا</span>'; this.$('#lgAsk').hidden = false;
+  }
+  async walkStart(role, k) {
+    const G = window.__G; if (!G || !G.walkTo || !G.net || this.walking || !this.on) return;
+    const w = walkOf(k); this.walking = { role, k };
+    this.cancelPlace(); this.closePanel(); this.askOff(); this.tray(false); this.emoTray(false);
+    /* اللي ما له داعي وانتوا برا المساحة: فيديو الشاشة يوقف عندكم الاثنين، والكاميرا تنطفي (ما أحد يشوفها باللعبة) */
+    if (this.media && !this.media.paused) this.mediaCtl('pause');
+    if (this.face.on) this.faceOff(); if (this.expr.on) this.exprOff(false);
+    cancelAnimationFrame(this.raf); this.root.style.display = 'none'; window.__loungeOn = false; this.keys = {};
+    if (this.pan) { this.pan.refDistance = 3; this.pan.rolloffFactor = 0.5; this.pan.maxDistance = 30; }
+    const N = G.net; N.leave(true);
+    const br = (this._br = { open: true, peer: 'lounge', send: (m) => { if (this.walking && br.open) this.send({ t: 'gw', d: m }); }, close: () => { if (!br.open) return; br.open = false; if (this.walking && this._br === br) this.walkBack(true); } });
+    N.role = role; N.code = ''; N.conn = br;
+    this.walkBar(true); this._wkRaf = requestAnimationFrame(this.walkLoop);
+    const ok = await G.walkTo(role === 'host' ? k : null);
+    if (!this.walking || this._br !== br) return;
+    const ac = G.sfx && G.sfx.ctx; try { if (ac && ac.state !== 'running') ac.resume(); } catch (e) {} if (this._gameAc === ac) this._gameAc = null;
+    if (role !== 'host') { if (ok) N.c.say('🏠 الزر اللي على اليمين (أو قائمة الاستراحة) يرجعكم للمساحة'); return; }
+    if (!ok) { this.toast('ما قدرنا نفتح «' + w.nm + '» — جرّبوا عالم ثاني'); this.walkBack(true); return; }
+    const nm = this.other ? this.other.name : 'شريكك';
+    N.send({ t: 'welcome', world: G.worldId, name: this.name }); N.spawnOther(nm); N.c.enemies.pl2 = N.stub; N.stub.active = true; N.ui('connected');
+    N.c.say('👥 ' + nm + ' معك — تمشّوا براحتكم، وصوته يجي من مكانه'); N.c.say('🏠 الزر اللي على اليمين (أو قائمة الاستراحة) يرجعكم للمساحة');
+  }
+  walkLoop = () => {
+    if (!this.alive || !this.walking) return; this._wkRaf = requestAnimationFrame(this.walkLoop);
+    const G = window.__G, N = G && G.net, o = N && N.other, cam = G && G.camera, now = performance.now();
+    if (this.ac && this.pan && this.spatial && o && cam) {
+      const t = this.ac.currentTime, L = this.ac.listener, f = cam.getWorldDirection(this._wkF || (this._wkF = new V3())), c = cam.position, q = o.h.root.position;
+      const set = (prm, v, fb) => { if (prm) prm.setTargetAtTime(v, t, 0.05); else if (fb) fb(); };
+      set(L.positionX, c.x); set(L.positionY, c.y); set(L.positionZ, c.z, () => L.setPosition(c.x, c.y, c.z));
+      set(L.forwardX, f.x); set(L.forwardY, f.y); set(L.forwardZ, f.z); set(L.upX, 0); set(L.upY, 1); set(L.upZ, 0, () => L.setOrientation(f.x, f.y, f.z, 0, 1, 0));
+      const p = this.pan; set(p.positionX, q.x); set(p.positionY, q.y + 1.6); set(p.positionZ, q.z, () => p.setPosition(q.x, q.y + 1.6, q.z));
+    }
+    if (now - (this._wkLv || 0) > 80) { this._wkLv = now; const d = this._wbD; if (d) d.classList.toggle('on', !!(this.rAn && this.levelOf(this.rAn) > 0.035 && !(this.other && this.other.muted))); }
+  };
+  walkBar(on) {
+    if (on && !this._wb) {
+      const b = (this._wb = document.createElement('div')); b.className = 'lgWB'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'مشوار مع شريكك');
+      b.innerHTML = `<span class="lgWBn"><i class="lgWBd"></i><b></b></span><button class="lgWBm"></button><button class="lgWBh" aria-label="رجوع للمساحة" title="رجوع للمساحة">${icon('home')}</button>`;
+      document.body.appendChild(b); this._wbD = b.querySelector('.lgWBd'); this._wbM = b.querySelector('.lgWBm');
+      this._wbM.onclick = () => this.toggleMic(); b.querySelector('.lgWBh').onclick = () => this.walkBack(true);
+      for (const x of b.querySelectorAll('button')) x.addEventListener('keydown', (e) => e.stopPropagation());
+    }
+    /* زر بقائمة الاستراحة كمان (عشان الريموت ويد التحكم)، يختفي لما ترجعون */
+    let pb = document.getElementById('pLgBack');
+    if (on && !pb) { const side = document.querySelector('#pause .pzSide'), hub = document.getElementById('pHub'); if (side) { pb = document.createElement('button'); pb.id = 'pLgBack'; pb.type = 'button'; pb.textContent = '🏠 رجوع للمساحة'; pb.onclick = () => { const r = document.getElementById('pResume'); if (r) r.click(); this.walkBack(true); }; side.insertBefore(pb, hub ? hub.nextSibling : null); } }
+    else if (!on && pb) pb.remove();
+    if (!this._wb) return;
+    this._wb.querySelector('.lgWBn b').textContent = this.other ? this.other.name : 'شريكك'; this._wb.classList.toggle('on', !!on); this.micUI();
+  }
+  walkBack(send) {
+    if (!this.walking) return; this.walking = null; cancelAnimationFrame(this._wkRaf);
+    if (send) this.send({ t: 'wkE' });
+    const br = this._br; this._br = null; if (br) br.open = false;
+    const G = window.__G, N = G && G.net;
+    if (N && br && N.conn === br) { N.leave(true); N.ui('closed'); }
+    /* اللعبة توقف تحت المساحة مرة ثانية، وصوتها يسكت */
+    const ac = G && G.sfx && G.sfx.ctx; try { if (ac && ac.state === 'running') { ac.suspend(); this._gameAc = ac; } } catch (e) {}
+    if (this.pan) { this.pan.refDistance = 2; this.pan.rolloffFactor = 0.8; this.pan.maxDistance = 40; }
+    this.walkBar(false); window.__loungeOn = true; this.root.style.display = '';
+    if (this.alive) { this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.loop); this.toast('🏠 رجعتوا للمساحة', 2600); }
+  }
   /* ================= الخروج ================= */
   close() {
     if (!this.alive) return;
+    if (this.walking) this.walkBack(false); if (this._wb) { this._wb.remove(); this._wb = null; this._wbM = null; }
     this.send({ t: 'bye' }); this.alive = false; cancelAnimationFrame(this.raf); clearTimeout(this._rt); clearTimeout(this._svT);
     if (this.role === 'host') { this.S.objs = [...this.objs.values()].map((r) => r.o); this.persist(); }
     const st = (s) => s && s.getTracks().forEach((t) => t.stop());

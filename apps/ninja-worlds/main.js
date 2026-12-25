@@ -466,7 +466,7 @@ function applyGrade(id) {
 let checkpoint = null, cfg = null, radioPaused = false;
 function loadWorld(id, from) {
   if (!allowed(id)) { from = id; id = 'hub'; } /* 🔒 رجوع محفوظ لعالم صار مقفل → الساحة */
-  if (level) { freeWorld(level, { enemies, cars, npc, G, stealth }); level.dispose(); } enemies.clear(); G.crowd.clear(); $('#battleHud').classList.remove('on'); if (cars) cars.clear(); if (player) player.driving = null; sparks.clear(); dust.clear(); motes.clear();
+  if (level) { freeWorld(level, { enemies, cars, npc, G, stealth }); level.dispose(); } enemies.clear(); G.crowd.clear(); $('#battleHud').classList.remove('on'); if (cars) cars.clear(); if (player) { player.driving = null; player.seat = null; } sparks.clear(); dust.clear(); motes.clear();
   if (npc) { npc.root.removeFromParent(); npc = null; }
   level = new Level(scene); worldId = id; if (camera.far !== (LITE ? 260 : 6000)) { camera.far = LITE ? 260 : 6000; camera.updateProjectionMatrix(); } /* مدى السفينة القصير ما ينتقل لغيرها */ SAVE._from = from; SAVE._lite = LITE || LOW; $('#timer').classList.remove('on');
   level.player = player; level.snap = (cb) => { const old = renderer.getPixelRatio(), pr = Math.max(old, Math.min(devicePixelRatio, 2, Math.sqrt(4.2e6 / (innerWidth * innerHeight)))); if (pr > old + 0.01) { renderer.setPixelRatio(pr); resize(); } try { renderFrame(); cb(renderer.domElement); } finally { if (pr > old + 0.01) { renderer.setPixelRatio(old); resize(); } } }; /* 📷 وضع التصوير: نرسم إطار بدقة أعلى ونلقطه فوراً، ونرجّع الدقة */ level.cam = cam; level.say = (t) => say(t); level.persist = () => persist(); level.coins = (n, at) => addCoins(n, at); level.guide = (g) => guide(g); level.sfx = (n) => sfx[n] && sfx[n](); level.tone = (f, d = 0.5, w = 0, v = 0.18) => sfx.tone(f, f * 0.995, d, 'sine', v, w); level.sweep = (f0, f1, d, v = 0.15) => sfx.tone(f0, f1, d, 'sine', v); level.go = (to) => { if (!loading) goWorld(to, worldId); }; level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {}; level.snd = sfx; level.setCP = (x, y, z, yaw = 0) => { checkpoint = { pos: new V(x, y, z), yaw }; }; level.setSat = (s) => { GRADE = { ...GRADE, sat: s }; SAT_NOW = s; applySat(); }; SAT_NOW = null; applySat();
@@ -824,7 +824,7 @@ $('#pCheck').onclick = () => { togglePause(false); respawn('manual'); };
 $('#pHub').onclick = () => { togglePause(false); goWorld('hub', null); };
 $('#pSound').onclick = () => dropdown($('#pSound'), [[true, '🔊 شغّال'], [false, '🔇 مطفي']], sfx.on, (v) => { if (v !== sfx.on) sfx.toggle(); $('#pSound').textContent = sfx.on ? '🔊 الصوت: شغّال ▾' : '🔇 الصوت: مطفي ▾'; });
 /* 👥 اللعب مع صديق */
-const net = new Net({ get player() { return player; }, get hero() { return hero; }, get enemies() { return enemies; }, get stealth() { return stealth; }, scene, sfx, say: (t) => say(t), level: () => level, cfg: () => cfg, worldId: () => worldId,
+const net = new Net({ get player() { return player; }, get hero() { return hero; }, get enemies() { return enemies; }, get stealth() { return stealth; }, get cars() { return cars; }, scene, sfx, say: (t) => say(t), level: () => level, cfg: () => cfg, worldId: () => worldId,
   loadNet: (id) => goWorld(id || 'hub', null, true), netUI: (st, x, n) => coopUI(st, x, n) });
 try { $('#coopName').value = localStorage.getItem('nw_name') || ''; } catch (e) {}
 $('#coopName').oninput = () => { try { localStorage.setItem('nw_name', $('#coopName').value.trim() || 'لاعب'); } catch (e) {} };
@@ -1198,16 +1198,20 @@ function makeSenseMark() {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: senseTex, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
   s.scale.set(1.6, 2.6, 1); s.renderOrder = 999; s.userData.k = 0; s.visible = false; return s;
 }
+/* 👥 السيارة اللي يسوقها صديقك: تركب جنبه بدل ما تسوقها */
+function rideWith() { const c = cars.nearest(player.pos, 4); if (!c || !c.puppet || player.carry) return false; cars.ride(c, player); say('🚗 ركبت مع ' + (net.other ? net.other.name : 'صديقك') + ' — ✋ = تنزل'); return true; }
 function interact() {
   if (G.other.tryRift(player)) return;
   { const RU = level.animals && level.animals.rideU; if (RU && !RU.off && Math.hypot(RU.pos.x - player.pos.x, RU.pos.z - player.pos.z) < RU.r) { RU.use(); return; } } /* 🦌 جنب غزال/أيل أو راكب: الركوب/النزول أول شي */
   if (!(cfg && cfg.city) && cars.list.length) { // 🚗 سيارة كلمة السر تشتغل بكل العوالم
     if (player.driving) { cars.exit(player); sfx.tone(140, 90, 0.2, 'triangle', 0.08); return; }
+    if (rideWith()) return;
     const c = cars.nearest(player.pos, 4); if (c && (c.cheat || c.mine) && !player.carry) { cars.enter(c, player); say(c.mine ? '🚙 العصا: فوق = بنزين، تحت = فرامل/رجوع، يمين/يسار = دركسون • 🅿️ = فرامل يد • 💨 = نيترو • ✋ = انزل' : '🚗 العصا: فوق = بنزين، تحت = فرامل/رجوع • ✋ = تنزل'); return; }
   }
   if (cfg && cfg.battle) { G.charge.tryRage(player); return; }
   if (cfg && cfg.city) {
     if (player.driving) { cars.exit(player); sfx.tone(140, 90, 0.2, 'triangle', 0.08); return; }
+    if (rideWith()) return;
     const c = cars.nearest(player.pos, 3.3); if (c && !player.carry) { cars.enter(c, player); if (!level._driveTip) { level._driveTip = true; say('🚗 العصا: فوق = بنزين، تحت = فرامل/رجوع، يمين/يسار = دركسون • 🅿️ = فرامل يد (تفحيط) • 💨 = نيترو • 📯 = بوري • ✋ = انزل'); } return; }
   }
   for (const P of level.panels || []) if (!P.done && Math.hypot(P.front.x - player.pos.x, P.front.z - player.pos.z) < 1.5 && Math.abs(P.pos.y - player.pos.y) < 1.2) {
@@ -1653,7 +1657,7 @@ function worldLogic(dt) {
   if ((cfg.city || cars.list.some((c) => c.mine)) && !stealth.on) {
     let cl = '';
     if (player.driving) { const c = player.driving; cl = `🚗 ${Math.round(Math.abs(c.speed) * 3.6)} كم/س  •  💨 ${'▮'.repeat(Math.round(c.nitro * 5))}${'▯'.repeat(5 - Math.round(c.nitro * 5))}`; }
-    else { const c = cars.nearest(player.pos, 3.3); if (c && !c.noEnter) cl = c.driver ? 'اسحب السائق واركب 🚗 ✋' : 'اركب السيارة 🚗 ✋'; }
+    else { const c = cars.nearest(player.pos, 3.3); if (c && !c.noEnter) cl = c.puppet ? 'اركب مع صديقك 🚗 ✋' : c.driver ? 'اسحب السائق واركب 🚗 ✋' : 'اركب السيارة 🚗 ✋'; }
     if (cl) label = cl;
   }
   const edgeN = stealth.on && stealth.seaEdge();
@@ -1899,7 +1903,10 @@ if (/[?&]lounge(=|&|$)/.test(location.search)) import('./lounge.js').then((m) =>
 
 /* ---------------- debug / test hooks ---------------- */
 let clockReal = 0;
-window.__G = { get post() { return post; }, showDone: () => showDone(), skyC, renderFrame: () => renderFrame(), get clock() { return { game: tNow, real: clockReal, paused, started }; }, scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
+window.__G = { camera, get post() { return post; }, showDone: () => showDone(), skyC, renderFrame: () => renderFrame(), get clock() { return { game: tNow, real: clockReal, paused, started }; }, scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get worldId() { return worldId; },
+  /* 👥 تشغيل اللعبة والذهاب لعالم مع صديق (من غير القائمة). يرجع لما يخلص التحميل */
+  walkTo: (id) => { if (id && !WORLDS[id]) id = 'hub'; if (!started) { RESUME = null; $('#startBtn').click(); } else if (paused) togglePause(false); if (id && worldId !== id) setTimeout(() => goWorld(id, worldId), 60);
+    return new Promise((res) => { const t0 = performance.now(), chk = () => { if (started && !loading && (!id || worldId === id)) res(true); else if (performance.now() - t0 > 25000) res(false); else setTimeout(chk, 150); }; setTimeout(chk, 120); }); }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
   get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg, q: qLevel, dyn: dynS, mode: qMode }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id, from = null) => loadWorld(id, from), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },

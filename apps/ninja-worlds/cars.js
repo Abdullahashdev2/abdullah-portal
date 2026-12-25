@@ -63,12 +63,12 @@ export function buildCar(color, kind, opt = {}) {
 }
 
 export class Cars {
-  constructor(game) { this.g = game; this.list = []; this.driving = null; this.runners = []; }
-  clear() { this.stopEngine(); for (const c of this.list) c.g.removeFromParent(); for (const r of this.runners) r.m.removeFromParent(); this.list = []; this.runners = []; this.driving = null; }
+  constructor(game) { this.g = game; this.list = []; this.driving = null; this.runners = []; this.nid = 0; }
+  clear() { this.stopEngine(); for (const c of this.list) c.g.removeFromParent(); for (const r of this.runners) r.m.removeFromParent(); this.list = []; this.runners = []; this.driving = null; this.nid = 0; }
   spawn(o) {
     const kind = o.kind || BODY_KINDS[(this.list.length * 3 + 1) % BODY_KINDS.length], color = o.color ?? COLORS[this.list.length % COLORS.length], m = buildCar(color, kind, o.path ? { lod: 1 } : {});
     m.g.position.set(o.x, o.y || 0, o.z); this.g.scene.add(m.g);
-    const c = { ...m, free: !!o.free, mine: !!o.mine, dune: !!o.dune, pit: 0, rol: 0, kind: o.kind || 'car', pos: m.g.position, yaw: o.yaw || 0, speed: 0, vy: 0, air: false, steer: 0, path: o.path || null, pi: o.pi || 0, driver: !!o.path, color, nitro: 1, spin: 0, cool: 0 };
+    const c = { ...m, free: !!o.free, mine: !!o.mine, dune: !!o.dune, pit: 0, rol: 0, kind: o.kind || 'car', pos: m.g.position, yaw: o.yaw || 0, speed: 0, vy: 0, air: false, steer: 0, path: o.path || null, pi: o.pi || 0, driver: !!o.path, color, nitro: 1, spin: 0, cool: 0, nid: this.nid++ };
     if (c.path) { const p = c.path[c.pi % c.path.length]; c.pos.set(p[0], 0, p[1]); }
     this.list.push(c); return c;
   }
@@ -86,11 +86,14 @@ export class Cars {
     this.driving = c; c.speed = c.speed * 0.3; player.driving = c; player.vel.set(0, 0, 0);
     this.g.sfx.tone(90, 140, 0.5, 'sawtooth', 0.08); // تشغيل المكينة
   }
+  /* 👥 تركب جنب صديقك: السيارة يسوقها هو (تتحرك من رسائله)، وأنت معه */
+  ride(c, player) { player.driving = c; player.seat = c; player.vel.set(0, 0, 0); this.g.sfx.tone(120, 160, 0.25, 'triangle', 0.06); }
   exit(player) {
-    const c = this.driving; if (!c) return false;
+    const c = this.driving || (player.seat && player.driving); if (!c) return false;
     const side = new V(Math.cos(c.yaw), 0, -Math.sin(c.yaw)); // يمين السيارة
-    for (const s of [-1, 1]) { const p = c.pos.clone().addScaledVector(side, s * 2.0); p.y = c.pos.y; if (player.bodyFree ? player.bodyFree(p) : true) { player.spawn(p, c.yaw); break; } }
-    this.driving = null; player.driving = null; c.speed *= 0.5; this.stopEngine(); return true;
+    for (const s of player.seat ? [1, -1] : [-1, 1]) { const p = c.pos.clone().addScaledVector(side, s * 2.0); p.y = c.pos.y; if (player.bodyFree ? player.bodyFree(p) : true) { player.spawn(p, c.yaw); break; } }
+    if (this.driving === c) { this.driving = null; c.speed *= 0.5; this.stopEngine(); }
+    player.driving = null; player.seat = null; return true;
   }
   runner(c) { // السائق يهرب يركض
     const m = new THREE.Group(); const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.9, 4, 8), new THREE.MeshStandardMaterial({ color: 0x64748b })); b.position.y = 0.8; m.add(b);
@@ -205,6 +208,8 @@ export class Cars {
   update(dt, player, inp) {
     for (const c of this.list) {
       c.cool = Math.max(0, c.cool - dt);
+      /* 👥 سيارة يسوقها صديقك: مكانها يجي من رسائله (net.js)، هنا بس العجلات تدور */
+      if (c.puppet) { if (c.far) { c.far = false; for (const w of c.wheels) w.visible = true; if (c.glow) c.glow.visible = true; } c.g.rotation.y = c.yaw; for (const w of c.wheels) w.rotation.x += c.speed * dt / 0.38; continue; }
       if (c === this.driving) this.drive(c, dt, inp); else if (c.ai) c.ai(c, dt); else this.traffic(c, dt, player);
       if (c.hold) c.speed = 0;
       if (c.dune && !c.air) this.duneDrive(c, dt);
