@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>شاشة التطوير المباشرة</title>
+<meta name="claude:search" content="شاشة منحنية مباشرة تعرض شغل وكلاء تطوير لعبة وهم يشتغلون: حالة كل وكيل، وش يسوي الحين، وآخر لقطة من شغله، وسجل الأحداث. تشبه شاشة مراقبة سينمائية متكورة في غرفة مظلمة، تتحدث تلقائياً.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#04060c;--ink:#e8eef9;--dim:#8d9bb5;--acc:#5eead4;--acc2:#a78bfa;--warm:#fbbf24;--glass:rgba(14,20,36,.82);--line:rgba(148,163,184,.16)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 70% at 50% 0%,#101a33 0%,var(--bg) 62%);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",system-ui,Tahoma,sans-serif;overflow-x:clip;min-height:100vh}
+.room{max-width:1500px;margin:0 auto;padding:22px 16px 40px}
+.rig{perspective:1500px;padding-top:6px}
+.screen{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:0;border-radius:26px;padding:10px;background:linear-gradient(180deg,#1b2333,#0b0f18);box-shadow:0 0 0 1px rgba(255,255,255,.06),0 30px 80px -20px rgba(0,0,0,.9),0 0 120px -30px var(--glow,#5eead4)}
+.screen::after{content:"";position:absolute;inset:4px;border-radius:22px;pointer-events:none;background:linear-gradient(100deg,rgba(255,255,255,.07),transparent 18%,transparent 82%,rgba(255,255,255,.05))}
+.seg{position:relative;background:#060a14;overflow:hidden;padding:16px}
+.seg::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.42),transparent 14%,transparent 86%,rgba(0,0,0,.42));z-index:2}
+.seg.c{border-radius:18px}
+@media(min-width:1000px){
+ .screen{grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) minmax(0,1fr);gap:2px;transform:rotateX(3deg);transform-style:preserve-3d;background:none;box-shadow:none;padding:0}
+ .screen::after{display:none}
+ .seg{box-shadow:0 0 0 9px #151c2b,0 0 0 10px rgba(255,255,255,.07),0 30px 70px -24px #000,0 0 90px -30px var(--glow,#5eead4)}
+ .seg.r{border-radius:0 18px 18px 0;transform-origin:left center;transform:rotateY(-16deg)}
+ .seg.l{border-radius:18px 0 0 18px;transform-origin:right center;transform:rotateY(16deg)}
+ .seg.c{border-radius:4px}
+}
+@media(max-width:999px){.seg{border-radius:18px;margin-bottom:8px}.seg.c{order:-1}.screen{transform:perspective(900px) rotateX(2deg)}}
+.stand{width:160px;height:46px;margin:0 auto;background:linear-gradient(180deg,#1a2130,#0a0d14);clip-path:polygon(30% 0,70% 0,100% 100%,0 100%);opacity:.9}
+.floor{height:60px;margin:-6px auto 0;max-width:900px;background:radial-gradient(50% 100% at 50% 0,color-mix(in srgb,var(--glow,#5eead4) 22%,transparent),transparent 70%);filter:blur(6px);animation:breathe 7s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.55}}
+h1{margin:0;font-size:clamp(24px,3.2vw,40px);line-height:1.1;font-weight:700}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.live{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--acc)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(.7);opacity:.5}}
+.sub{color:var(--dim);font-size:14px}
+.prog{height:10px;border-radius:99px;background:rgba(148,163,184,.14);overflow:hidden;margin:8px 0 4px}
+.prog i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width 1s}
+.hero{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:16/8.4;background:#0b1222;border:1px solid var(--line)}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s}
+.hero img.on{opacity:1}
+.hero .cap{position:absolute;inset-inline:0;bottom:0;padding:26px 14px 10px;background:linear-gradient(0deg,rgba(2,6,14,.92),transparent);font-weight:600;z-index:1}
+.hero .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
+.headline{font-size:18px;font-weight:600;margin:12px 0 4px}
+h2{margin:0 0 10px;font-size:17px;color:var(--dim);font-weight:600}
+.agents{display:grid;gap:8px}
+.ag{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
+.ag .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:rgba(94,234,212,.1)}
+.ag b{display:block;font-size:15px}
+.ag small{display:block;color:var(--dim);font-size:13px;line-height:1.35}
+.ag .th{width:64px;height:40px;border-radius:8px;object-fit:cover;border:1px solid var(--line)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:99px;margin-top:3px}
+.chip.working{background:rgba(94,234,212,.14);color:var(--acc)}
+.chip.working::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.4s infinite}
+.chip.done{background:rgba(251,191,36,.15);color:var(--warm)}
+.chip.merged{background:rgba(167,139,250,.18);color:#c4b5fd}
+.chip.paused{background:rgba(148,163,184,.16);color:var(--dim)}
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.feed li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:8px 10px;border-radius:12px;background:rgba(15,23,42,.6);border:1px solid var(--line);font-size:14px}
+.feed time{color:var(--acc);font-weight:600;font-variant-numeric:tabular-nums}
+.feed li.new{animation:in .8s ease}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.st{padding:10px;border-radius:12px;background:var(--glass);border:1px solid var(--line);text-align:center}
+.st b{display:block;font-size:26px;line-height:1.1}
+.st span{color:var(--dim);font-size:13px}
+.ticker{margin-top:10px;overflow:hidden;white-space:nowrap;border-radius:10px;background:rgba(94,234,212,.07);border:1px solid var(--line);padding:6px 0;font-size:14px;color:#bff7ee}
+.ticker span{display:inline-block;padding-inline-start:100%;animation:tick 26s linear infinite}
+@keyframes tick{to{transform:translateX(100%)}}
+.note{color:var(--dim);font-size:13px;text-align:center;margin-top:14px}
+.typing{display:inline-flex;gap:3px;margin-inline-start:6px;vertical-align:middle}.typing i{width:5px;height:5px;border-radius:50%;background:var(--acc);opacity:.3;animation:ty 1.2s infinite}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes ty{40%{opacity:1;transform:translateY(-2px)}}
+.el{font-size:12px;color:var(--dim)}
+.ag.working{border-color:rgba(94,234,212,.28)}
+.hero.flash::after{content:"لقطة جديدة";position:absolute;top:10px;inset-inline-start:10px;z-index:2;padding:3px 10px;border-radius:99px;background:var(--acc);color:#042f2e;font-weight:700;font-size:13px;animation:fl 4s forwards}
+@keyframes fl{80%{opacity:1}to{opacity:0}}
+.seg.c::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(180deg,transparent,rgba(94,234,212,.05) 50%,transparent);background-size:100% 220%;animation:scan 7s linear infinite}
+@keyframes scan{from{background-position:0 -120%}to{background-position:0 120%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.ticker span{padding:0 12px}}
+</style>
+</head>
+<body>
+<div class="room">
+ <div class="rig">
+  <div class="screen" id="scr">
+   <section class="seg l">
+    <h2>الوكلاء</h2>
+    <div class="agents" id="agents"><div class="sub">ينتظر أول تحديث…</div></div>
+   </section>
+   <section class="seg c">
+    <div class="top">
+     <h1>شاشة التطوير المباشرة</h1>
+     <span class="live"><span class="dot"></span><span>مباشر</span> <span class="sub" id="clock"></span></span>
+    </div>
+    <div class="hero" id="hero"><div class="empty">أول لقطة توصل مع أول تحديث</div><div class="cap" id="cap"></div></div>
+    <div class="headline" id="head">يتجهّز…</div>
+    <div class="sub" id="phase"></div><div class="sub" id="ago"></div>
+    <div class="prog"><i id="bar" style="width:0%"></i></div>
+    <div class="sub" id="progT"></div>
+    <div class="stats">
+     <div class="st"><b id="sW">–</b><span>شغّالين</span></div>
+     <div class="st"><b id="sM">–</b><span>اندمجوا</span></div>
+     <div class="st"><b id="sF">–</b><span>ملفات تغيّرت</span></div>
+    </div>
+    <div class="ticker"><span id="tick">…</span></div>
+   </section>
+   <section class="seg r">
+    <h2>اللي صار الحين</h2>
+    <ul class="feed" id="feed"></ul>
+   </section>
+  </div>
+  <div class="stand"></div>
+  <div class="floor"></div>
+ </div>
+ <p class="note" id="note">الشاشة تتحدّث لحالها كل ما صار شي جديد، وما تحتاج تسوي تحديث للصفحة.</p>
+</div>
+<script>
+{
+const $ = (i) => document.getElementById(i);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = (u) => (typeof u === 'string' && (u.startsWith('https://') || u.startsWith('/_blob/'))) ? u : '';
+const AR = (n) => Number(n || 0).toLocaleString('ar-EG');
+const ST = { working: 'شغّال الحين', done: 'خلّص', merged: 'اندمج', paused: 'متوقف مؤقت' };
+let now = null, agents = [], feed = [], shots = [], si = 0, seen = new Set(), booted = false, lastAny = 0;
+
+function dur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? AR(m) + ' د' : AR(Math.floor(m / 60)) + ' س ' + AR(m % 60) + ' د'; }
+function tickClock() {
+  const d = new Date(); $('clock').textContent = d.toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  if (lastAny) { const s = Math.round((Date.now() - lastAny) / 1000); $('ago').textContent = s < 60 ? 'آخر تحديث قبل ' + AR(s) + ' ث' : 'آخر تحديث قبل ' + dur(s * 1000); }
+  document.querySelectorAll('[data-since]').forEach((e) => { const t = Number(e.dataset.since); if (t) e.textContent = 'صار له ' + dur(Date.now() - t); });
+}
+function hero() {
+  if (!shots.length) return; si = si % shots.length;
+  [...$('hero').querySelectorAll('img')].forEach((im, k) => im.classList.toggle('on', k === si));
+  $('cap').textContent = shots[si].cap; si++;
+}
+function renderTop() {
+  const d = now || {};
+  $('head').textContent = d.headline || ''; $('phase').textContent = d.phase || '';
+  if (d.glow && /^#[0-9a-f]{6}$/i.test(d.glow)) $('scr').style.setProperty('--glow', d.glow);
+}
+function renderAgents() {
+  const A = agents.slice().sort((x, y) => (Number(x.order) || 0) - (Number(y.order) || 0));
+  const tot = A.length, mg = A.filter((a) => a.status === 'merged').length, wk = A.filter((a) => a.status === 'working').length;
+  $('bar').style.width = tot ? Math.round(mg / tot * 100) + '%' : '0%';
+  $('progT').textContent = tot ? 'اندمج ' + AR(mg) + ' من ' + AR(tot) : '';
+  $('sW').textContent = AR(wk); $('sM').textContent = AR(mg); $('sF').textContent = AR(A.reduce((s, a) => s + (Number(a.files) || 0), 0));
+  $('agents').innerHTML = A.map((a) => {
+    const th = safeUrl(a.shot), st = ST[a.status] ? a.status : 'working', since = Number(a.since) || 0;
+    return `<div class="ag ${st}"><div class="ic">${esc(a.icon || '•')}</div><div><b>${esc(a.name)}</b><small>${esc(a.step)}${st === 'working' ? '<span class="typing"><i></i><i></i><i></i></span>' : ''}</small><span class="chip ${st}">${esc(ST[st])}</span>${st === 'working' && since ? ` <span class="el" data-since="${since}"></span>` : ''}</div>${th ? `<img class="th" alt="" src="${esc(th)}">` : '<span></span>'}</div>`;
+  }).join('');
+  const ns = A.filter((a) => safeUrl(a.shot)).sort((x, y) => (Number(y.shotAt) || 0) - (Number(x.shotAt) || 0)).map((a) => ({ url: safeUrl(a.shot), cap: (a.icon ? a.icon + ' ' : '') + (a.shotCap || a.name || '') }));
+  if (JSON.stringify(ns) !== JSON.stringify(shots)) {
+    const fresh = shots.length && ns.length && ns[0].url !== shots[0].url;
+    shots = ns; si = 0; const h = $('hero');
+    h.querySelectorAll('img,.empty').forEach((e) => e.remove());
+    shots.forEach((s) => { const im = document.createElement('img'); im.alt = ''; im.src = s.url; h.insertBefore(im, $('cap')); });
+    hero(); if (fresh) { h.classList.remove('flash'); void h.offsetWidth; h.classList.add('flash'); }
+  }
+  tickClock();
+}
+function renderFeed() {
+  $('feed').innerHTML = feed.map((e) => { const k = String(e.ts) + e.text; const n = booted && !seen.has(k); seen.add(k); return `<li class="${n ? 'new' : ''}"><time>${esc(e.t)}</time><span>${esc(e.text)}</span></li>`; }).join('');
+  $('tick').textContent = feed.length ? feed.slice(0, 4).map((e) => e.text).join('   ✦   ') : '…';
+}
+setInterval(tickClock, 1000);
+setInterval(hero, 6500);
+(async () => {
+  const timer = setTimeout(() => { if (!booted) $('note').textContent = 'ما وصل تحديث للحين… الشاشة بتشتغل أول ما يوصل.'; }, 10000);
+  const fail = () => { clearTimeout(timer); $('note').textContent = 'انقطع الاتصال بالشاشة مؤقتاً… ترجع لحالها.'; };
+  try {
+    const db = await claude.use('db');
+    if (!db) { clearTimeout(timer); $('note').textContent = 'سجّل دخولك عشان تشوف الشاشة المباشرة.'; return; }
+    const bump = (u) => { const t = Date.parse(u || ''); if (t && t > lastAny) lastAny = t; };
+    db.doc('live/now').onSnapshot((snap) => { clearTimeout(timer); if (snap.exists) { now = snap.data(); bump(now.updated); renderTop(); } }, fail);
+    db.collection('agents').onSnapshot((qs) => { clearTimeout(timer); agents = qs.docs.map((d) => d.data()); agents.forEach((a) => bump(a.updated)); renderAgents(); booted = true; }, fail);
+    db.collection('feed').orderBy('ts', 'desc').limit(16).onSnapshot((qs) => { feed = qs.docs.map((d) => d.data()); if (feed[0]) { const t = Number(feed[0].ts); if (t > lastAny) lastAny = t; } renderFeed(); booted = true; }, fail);
+  } catch (e) { clearTimeout(timer); $('note').textContent = 'الشاشة المباشرة مو متاحة هنا.'; }
+})();
+}
+</script>
+</body>
+</html>
