@@ -1304,7 +1304,7 @@ function readInput() {
   };
   vin.jump = vin.atk = vin.roll = vin.act = vin.sp = vin.aim = vin.prone = vin.throw = vin.fly = vin.rope = vin.run = 0;
   /* 🎬 مشهد سينمائي بالعالم (مثل الطيحة بالنفق): الأزرار ما تحرّك البطل لين يخلص */
-  if (level && level.cine) Object.assign(inp, { mx: 0, mz: 0, ix: 0, iy: 0, jumpP: false, atkP: false, rollP: false, actP: false, spP: false, aimP: false, throwP: false, proneP: false, flyP: false, ropeP: false, jumpH: false, rollH: false });
+  if (level && level.cine) { const any = inp.jumpP || inp.atkP || inp.rollP || inp.actP || inp.spP; Object.assign(inp, { mx: 0, mz: 0, ix: 0, iy: 0, jumpP: false, atkP: false, rollP: false, actP: false, spP: false, aimP: false, throwP: false, proneP: false, flyP: false, ropeP: false, jumpH: false, rollH: false }); const ci = level.cineIn && level.cineIn(any); if (ci) Object.assign(inp, ci); } /* level.cineIn: مشي البطل بالمشهد، وأي زر = تخطّي */
   if (G.demo) { /* 🎓 درس التدريب «شوف»: اللعبة تحرّك البطل بنفسها (مثل فيديو) وأزرار اللاعب ما تأثر */
     const d = G.demo() || {}, a = d.ix || 0, b = d.iy || 0, fw = new V(Math.sin(cam.yaw), 0, Math.cos(cam.yaw)), rt = new V(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)), m2 = fw.multiplyScalar(b).add(rt.multiplyScalar(a));
     Object.assign(inp, { mx: m2.x, mz: m2.z, ix: a, iy: b, jumpP: !!d.jumpP, jumpH: !!d.jumpH, atkP: !!d.atkP, actP: !!d.actP, rollP: !!d.rollP, rollH: false, spP: false, aimP: false, throwP: false, proneP: !!d.proneP });
@@ -1651,6 +1651,7 @@ let ikDt = 1 / 60; // ⏱️ وقت الفريم الحقيقي للـ IK (يت�
 function handIK() {
   const sk = skin && skin.active ? skin : null, bone = (e, k) => (e.m.rb && e.m.rb[k]) || e.m.h[k]; // الحارس الواقعي: نمسك عظامه هو
   const IK = (side, T, w) => { armIK(hero, side, T, w); if (sk) sk.reach(side, T, w); };
+  if (level && level.reach) { const r = level.reach(); if (r) { IK(r.side, r.p, r.w); return; } } /* 🎬 كف البطل على شي بالمشهد (مثل جبهة الحارس الأخير) */
   const e = stealth.holding;
   if (e && e.m && e.m.h) { e.m.g.updateMatrixWorld(true); const nk = bone(e, 'neck').getWorldPosition(_hA).clone(), f = _hF.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)), r = _hB.set(f.z, 0, -f.x);
     IK('R', nk.clone().addScaledVector(f, 0.1).addScaledVector(r, -0.06).add(new V(0, 0.02, 0)), 1); // ذراع تلف الرقبة من قدّام

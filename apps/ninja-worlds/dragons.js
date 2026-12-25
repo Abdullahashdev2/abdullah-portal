@@ -7,7 +7,7 @@
    كل شي بالثواني (dt) والمتر. الأرقام بجدول game-speed-time. */
 import * as THREE from 'three';
 import { mat, glowSprite } from './fx.js';
-import { makeDragonKind, spawnDragon, KINDS, FOOT_H } from './dragon-rig.js';
+import { makeDragonKind, spawnDragon, makeFire, noiseTex, KINDS, FOOT_H } from './dragon-rig.js';
 
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
@@ -61,18 +61,6 @@ function basaltTex() {
   return (TEX = { map: T(cm, true), emi: T(ce, true) });
 }
 
-/* ضجيج متكرر (يتكرر بلا حدود) يُحسب مرة وحدة: أرخص بكثير من حساب الضجيج داخل الشيدر على الجوال */
-let NTEX = null;
-function noiseTex() {
-  if (NTEX) return NTEX;
-  const S = 256, d = new Uint8Array(S * S * 4); let k = 3; const rr = () => { k = (k * 16807) % 2147483647; return k / 2147483647; };
-  const oct = [[8, 0.5], [16, 0.28], [32, 0.15], [64, 0.07]].map(([n, a]) => ({ n, a, g: Float32Array.from({ length: n * n }, rr) }));
-  const sm = (t) => t * t * (3 - 2 * t);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let v = 0; for (const o of oct) { const fx = (x / S) * o.n, fy = (y / S) * o.n, xi = Math.floor(fx), yi = Math.floor(fy), u = sm(fx - xi), w = sm(fy - yi), g = (a, b) => o.g[((b % o.n) * o.n) + (a % o.n)];
-    v += o.a * (g(xi, yi) * (1 - u) * (1 - w) + g(xi + 1, yi) * u * (1 - w) + g(xi, yi + 1) * (1 - u) * w + g(xi + 1, yi + 1) * u * w); } const i = (y * S + x) * 4; d[i] = d[i + 1] = d[i + 2] = Math.round(v * 255); d[i + 3] = 255; }
-  NTEX = new THREE.DataTexture(d, S, S); NTEX.wrapS = NTEX.wrapT = THREE.RepeatWrapping; NTEX.magFilter = THREE.LinearFilter; NTEX.minFilter = THREE.LinearMipmapLinearFilter; NTEX.generateMipmaps = true; NTEX.needsUpdate = true;
-  return NTEX;
-}
 /* ---------- الشيدرات ---------- */
 const NOISE = 'float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}';
 function cloudSeaMat(sunDir, fogC) {
@@ -382,15 +370,16 @@ export function w18(K, L, S) {
   };
   const wyvAnim = (e, dt, anim) => {
     const m = e.m, D = m.D; if (!D) return;
-    let hov = 1.0 + 0.18 * Math.sin(e.t * 2.1 + e.def.x), flap = 0.75, rate = 1.7, k = 0.08, jaw = 0, pitch = 0.15, legs = 0.2;
+    let hov = 1.0 + 0.18 * Math.sin(e.t * 2.1 + e.def.x), flap = 0.75, rate = 1.7, k = 0.08, jaw = 0, pitch = 0.15, legs = 0.2, rear = 0, throat = 0, rx = 0;
     if (anim === 'walk') { hov = 1.15 + 0.15 * Math.sin(e.t * 2.4); flap = 0.85; rate = 1.9; }
-    if (anim === 'windup') { const w = Math.min(1, e.t / 1.2); hov = 1.4 + w * 1.1; flap = 1; rate = 2.2 + w * 1.2; k = 0.1; jaw = 0.3 + w * 0.7; pitch = 0.45; legs = 1; e.m.eyes.forEach((q) => q.scale.setScalar(0.8 + w * 1.6 + Math.sin(e.t * 30) * 0.2)); }
-    if (anim === 'strike') { hov = 0.35; flap = 0.5; rate = 1.2; k = 0.4; jaw = 1; pitch = 0.6; legs = 1; }
+    if (anim === 'windup') { const w = Math.min(1, e.t / 1.2); hov = 1.4 + w * 1.1; flap = 1; rate = 2.2 + w * 1.2; k = 0.1; jaw = 0.15 + w * 0.5; pitch = 0.45; legs = 1; rear = Math.min(1, w * 1.6); throat = w; rx = -0.25; e.m.eyes.forEach((q) => q.scale.setScalar(0.8 + w * 1.6 + Math.sin(e.t * 30) * 0.2)); }
+    if (anim === 'strike') { hov = 0.35; flap = 0.5; rate = 1.2; k = 0.4; jaw = 1; pitch = 0.6; legs = 1; throat = 0.5; rx = 0.35; }
     if (anim === 'stagger') { hov = 1.7; flap = 0.35; rate = 1; k = 0.25; pitch = -0.4; }
     if (e.st === 'dying') { flap = 0.2; legs = 0.3; if (Math.random() < dt * 20 && m.g0 && m.g0.fx) m.g0.fx.emit(_v.set(e.pos.x, e.pos.y + 1.4, e.pos.z), { color: 0xffa040, count: 2, speed: 2, life: 0.9, size: 0.3, grav: -2 }); }
     m.rig.position.y += (hov - m.rig.position.y) * kf(k, dt);
-    m.rig.rotation.x = (anim === 'strike' ? 0.35 : anim === 'windup' ? -0.25 : 0) * 1;
-    D.pose(dt, { flap, rate, fold: 0, legs, yaw: 0, pitch, jaw, sway: 0.25 });
+    m.rig.rotation.x += (rx - m.rig.rotation.x) * kf(0.18, dt); /* ميلان الجسم ينعّم (ما ينط بين الحالات) */
+    m.rear = (m.rear || 0) + (rear - (m.rear || 0)) * kf(rear > (m.rear || 0) ? 0.08 : 0.25, dt);
+    D.pose(dt, { flap, rate, fold: 0, legs, yaw: 0, pitch, jaw, sway: 0.25, rear: m.rear, throat });
     /* الضربة: وميض أبيض بدل لون الأعداء الافتراضي */
     const bm = m.bodyM; if (bm && bm.emissive) { bm.emissive.setHex(e.flash > 0 ? 0xffffff : 0x000000); bm.emissiveIntensity = e.flash > 0 ? 0.6 : 0; }
   };
@@ -459,10 +448,21 @@ function guardian(K, L, S, AR, NEST, exit, X) {
   const stripM = fireStripMat(), strip = new THREE.Mesh(sg, stripM); strip.visible = false; strip.userData.dyn = true; strip.renderOrder = 2; strip.frustumCulled = false; L.add(strip);
   const globs = RINGS.map((R) => { const g = glowSprite(0xffa040, 2.2, 1); g.visible = false; g.userData.dyn = true; L.add(g); R.glob = g; return g; });
   void globs;
+  /* 🔥 نار من الفم (مخروط بشيدر) + نور الشظية وقت المشهد */
+  const fire = makeFire(); L.add(fire.mesh);
+  const orb = glowSprite(0xffe2a0, 1.6, 0); orb.visible = false; orb.userData.dyn = true; L.add(orb);
+  const fireTo = new V(), fireAt = new V();
   const snd = (fn) => { try { if (L.snd) fn(L.snd); } catch (e) { /* الصوت اختياري */ } };
   const roar = (v = 1) => snd((s) => { s.tone(170, 60, 1.5, 'sawtooth', 0.07 * v); s.tone(120, 48, 1.6, 'square', 0.035 * v); s.noise(1.3, 380, 0.7, 0.07 * v, 'lowpass', 0, 160); });
   const breathSnd = () => snd((s) => s.noise(2.2, 900, 0.5, 0.11, 'bandpass', 0, 300));
   const emit = (p, o) => L.emit && L.emit(p, o);
+  /* التنبيه قبل النار: شهقة طويلة (هوا ينسحب) + شرار ودخان من الخشم — الحلق يتوهّج بالشيدر */
+  const intake = () => snd((s) => { s.noise(1.25, 300, 1.2, 0.07, 'bandpass', 0, 1400); s.tone(70, 110, 1.2, 'sine', 0.05); });
+  const _sm = new V(); let smAcc = 0;
+  const smoke = (dt, k) => {
+    smAcc += dt * (4 + k * 16); if (smAcc < 1) return; smAcc = 0; D.mouth.getWorldPosition(_sm);
+    emit(_sm, { color: Math.random() < 0.55 ? 0xffb050 : 0x4a3a36, count: 1, speed: 0.8, up: 1.2, life: 0.9, size: 0.35, grav: -0.8, drag: 0.6 });
+  };
   const warnT = () => (B.assist ? DRAGON.warnAssist : DRAGON.warn);
 
   /* --- مسارات الطيران --- */
@@ -506,18 +506,18 @@ function guardian(K, L, S, AR, NEST, exit, X) {
     const T = NEST.clone().setY(floor + FOOT_H * SC); for (let i = 1; i <= 10; i++) pts.push(H.clone().lerp(T, i / 10));
     B.path = mkPath(pts); B.s = 0; B.speed = 12; B.st = 'land'; B.t = 0; B.landWarned = false;
   };
-  const takeOff = () => {
+  const takeOff = (gentle) => {
     const up = NEST.clone().setY(floor + 12), pts = [B.pos.clone()]; for (let i = 1; i <= 8; i++) pts.push(B.pos.clone().lerp(up, i / 8));
     const a = angOf(NEST) + 0.8, ex = circlePos(a, new V()); hermite(up, new V(0, 6, -14), ex, new V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(30), 24, pts);
-    B.path = mkPath(pts); B.s = 0; B.speed = 6; B.st = 'takeoff'; B.t = 0; roar(0.8);
-    const p = P(); if (p && p.pos.distanceTo(NEST) < 10) B.gust = 0.8;
+    B.path = mkPath(pts); B.s = 0; B.speed = gentle ? 4.5 : 6; B.st = 'takeoff'; B.t = 0; roar(gentle ? 0.35 : 0.8);
+    const p = P(); if (!gentle && p && p.pos.distanceTo(NEST) < 10) B.gust = 0.8;
     emit(NEST.clone().setY(floor + 0.3), { color: 0xd9b89a, count: 40, speed: 9, flat: true, life: 0.9, size: 0.7, grav: 0 });
   };
   const nextAct = () => {
     if (!B.queue.length) B.queue = B.assist ? ['pass', 'land'] : B.phase === 1 ? ['pass', 'pass', 'land'] : B.phase === 2 ? ['pass', 'rain', 'pass', 'land'] : ['pass', 'rain', 'pass', 'rain', 'land'];
     const a = B.queue.shift(); if (a === 'pass') startPass(); else if (a === 'rain') startRain(); else startLand();
   };
-  const clearAttacks = () => { RINGS.forEach(offRing); strip.visible = false; cone.visible = coneF.visible = false; A.line = null; B.raining = false; B.rain = null; B.gAtk = null; };
+  const clearAttacks = () => { RINGS.forEach(offRing); strip.visible = false; cone.visible = coneF.visible = false; A.line = null; B.raining = false; B.rain = null; B.gAtk = null; fire.stop(); B.tRear = 0; B.tThroat = 0; };
 
   /* --- ضرب الحارس (نفس نظام ضربات البطل: hitArc / hitRadius) --- */
   const HP = [new V(), new V(), new V()], HR = [1.5, 0.9, 1.3], LOC = [new V(0, 0.4, 1.0), new V(0, 2.6, 5.6), new V(0, 0.2, -1.8)];
@@ -544,31 +544,117 @@ function guardian(K, L, S, AR, NEST, exit, X) {
   };
   L.bossBar = () => (B.fight && !B.tame ? { name: '🐉 الحارس الأخير', k: B.hp / B.max } : null);
 
-  /* --- الثقة: ما يموت. ينزّل راسه ويعطيك الشظايا --- */
+  /* --- الثقة: ما يموت. مشهد قصير (~٩ ثواني، أي زر أو لمسة تتخطاه): ينزّل راسه، البطل يلمس جبهته، ونور الشظية يمشي من صدره لكف البطل --- */
+  const LINES = ['«ما كنت أبي أهزمك… كنت أبي أعرف إذا تستاهل.»', '«حميت هالنور من يوم انكسر المدار… الحين صار أمانة عندك، يا حامل الوصل.»'];
+  const CS = { on: false, t: 0, shot: 0, cut: true, cp: new V(), cl: new V(), walk: false, reachW: 0, bow: 0, padj: 0, flow: -1, closeE: 0, skip: false, ui: null, yaw: Math.PI, ang: 0, gave: false, rel: false,
+    S: new V(), F: new V(), Rt: new V(), t2: 0, t3: 0, touchT: -1, sub1: false, heart: 0, side: 1 };
+  const _cw = new V(), _cl2 = new V(), _bw = new V(), _tw = new V(), _to = new V(), _ch = new V(), _n2 = new V(), _hd = new V(), _hh = new V();
+  const cineUI = (on) => {
+    if (on) {
+      if (!document.getElementById('dgCineCss')) { const st = document.createElement('style'); st.id = 'dgCineCss';
+        st.textContent = '#dgCine{position:fixed;inset:0;pointer-events:none;z-index:12}#dgCine .dgBar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .5s ease}#dgCine .dgT{top:0}' +
+          '#dgCine .dgB{bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding-bottom:env(safe-area-inset-bottom)}#dgCine.on .dgBar{height:max(58px,13vh)}' +
+          '#dgCine .dgSub{color:#ffe4b8;font-size:clamp(15px,2.5vw,26px);text-align:center;padding:0 6vw;opacity:0;transition:opacity .6s;text-shadow:0 0 14px rgba(255,140,40,.6);line-height:1.45}#dgCine .dgSub.on{opacity:1}' +
+          '#dgCine .dgSkip{color:rgba(255,255,255,.42);font-size:12px;letter-spacing:0}';
+        document.head.appendChild(st); }
+      const d = document.createElement('div'); d.id = 'dgCine'; d.dir = 'rtl'; d.innerHTML = '<div class="dgBar dgT"></div><div class="dgBar dgB"><div class="dgSub"></div><div class="dgSkip"></div></div>';
+      d.querySelector('.dgSkip').textContent = 'اضغط أي زر للتخطّي'; document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('on')); CS.ui = d;
+    } else if (CS.ui) { const d = CS.ui; CS.ui = null; d.classList.remove('on'); setTimeout(() => d.remove(), 520); }
+  };
+  const sub = (txt) => { if (!CS.ui) return; const e = CS.ui.querySelector('.dgSub'); e.classList.remove('on'); void e.offsetWidth; e.textContent = txt; e.classList.add('on'); };
+  const onSkip = (e) => { if (e && e.key === 'Escape') return; if (CS.on && CS.t > 0.8) CS.skip = true; };
+  const giveShards = () => {
+    if (CS.gave) return; CS.gave = true;
+    X.sh(9, NEST.x - 2.6, floor + 1, NEST.z - 8.5); X.sh(10, NEST.x + 2.6, floor + 1, NEST.z - 8.5);
+    emit(NEST.clone().setY(floor + 3), { color: 0xffd27a, count: 60, speed: 6, life: 1.2, size: 0.4, grav: -1 });
+    exit.setActive(true); B.gateOn = true; L.complete = true; L.shake(0.4); if (L.sfx) L.sfx('win');
+    if (!B.fireHits) L.onStar && L.onStar(2);
+  };
   const tame = () => {
-    B.tame = true; B.st = 'tame'; B.t = 0; clearAttacks(); B.fight = false;
-    L.say('🐉 الحارس الأخير نزّل راسه… النار اللي بعيونه صارت ذهبية.');
-    B.tameStep = 0;
+    B.tame = true; B.st = 'tame'; B.t = 0; clearAttacks(); B.fight = false; B.restT = -1;
+    const p = P(), a = p ? Math.atan2(p.pos.x - NEST.x, p.pos.z - NEST.z) : Math.PI;
+    Object.assign(CS, { on: true, t: 0, shot: 0, cut: true, walk: false, reachW: 0, bow: 0, padj: 0, flow: -1, closeE: 0, skip: false, gave: false, rel: false, touchT: -1, sub1: false, heart: 0 });
+    CS.yaw = Math.PI + clamp(angDiff(Math.PI, a), -0.55, 0.55); /* يواجه الساحة (مو البوابة اللي وراه) وصوب البطل شوي */
+    CS.F.set(Math.sin(CS.yaw), 0, Math.cos(CS.yaw)); CS.Rt.set(CS.F.z, 0, -CS.F.x);
+    CS.side = p && (p.pos.x - NEST.x) * CS.Rt.x + (p.pos.z - NEST.z) * CS.Rt.z < 0 ? -1 : 1; /* البطل يوقف على جنب راسه (جهته هو) */
+    CS.ang = Math.atan2(CS.F.x - CS.Rt.x * CS.side * 1.1, CS.F.z - CS.Rt.z * CS.side * 1.1);
+    L.cine = true; L.camFn = cineCam; L.cineIn = cineIn; L.reach = cineReach;
+    cineUI(true); roar(0.5); snd((s) => s.tone(98, 92, 3.5, 'sine', 0.05));
+    addEventListener('pointerdown', onSkip, true); addEventListener('keydown', onSkip, true);
   };
-  /* خطوات النهاية بوقت اللعبة (تتوقف مع الإيقاف، وما تشتغل بعد ما تطلع من العالم) */
-  const tameTick = () => {
-    if (B.tameStep === 0 && B.t > 2.6) { B.tameStep = 1; L.say('«ما كنت أبي أهزمك… كنت أبي أعرف إذا تستاهل. الشظايا لك، يا حامل الوصل.»'); }
-    if (B.tameStep === 1 && B.t > 5.2) {
-      B.tameStep = 2;
-      X.sh(9, NEST.x - 2.2, floor + 1, NEST.z - 5.5); X.sh(10, NEST.x + 2.2, floor + 1, NEST.z - 5.5);
-      emit(NEST.clone().setY(floor + 3), { color: 0xffd27a, count: 60, speed: 6, life: 1.2, size: 0.4, grav: -1 });
-      exit.setActive(true); B.gateOn = true; L.complete = true; L.shake(0.4); if (L.sfx) L.sfx('win');
-      if (!B.fireHits) L.onStar && L.onStar(2);
-      L.say('✨ البوابة بين العوالم انفتحت! خذ الشظايا وادخل.');
+  const endCine = (skipped) => {
+    if (!CS.on) return; CS.on = false; CS.walk = false;
+    removeEventListener('pointerdown', onSkip, true); removeEventListener('keydown', onSkip, true);
+    giveShards(); cineUI(false); orb.visible = false; CS.flow = -1; CS.closeE = 0;
+    L.cine = false; L.cineIn = null; L.reach = null; CS.rel = true; B.restT = 0;
+    L.say(skipped ? '🐉 «الشظايا أمانة عندك، يا حامل الوصل.» ✨ البوابة بين العوالم انفتحت!' : '✨ البوابة بين العوالم انفتحت! خذ الشظايا وادخل.');
+  };
+  /* البطل يمشي بنفسه لقدّام راسه (مدخل اللعب مقفول وقت المشهد — main.js level.cine) */
+  const cineIn = (any) => {
+    if (any) onSkip(); if (!CS.walk) return null; const p = P(); if (!p) return null;
+    const dx = CS.S.x - p.pos.x, dz = CS.S.z - p.pos.z, d = Math.hypot(dx, dz); if (d < 0.1) { CS.walk = false; return null; }
+    const m = Math.min(0.34, d * 0.7); return { mx: (dx / d) * m, mz: (dz / d) * m, iy: m };
+  };
+  /* كف البطل (اليد اللي جهة الراس) على جبين الحارس — فوق عينه */
+  const cineReach = () => (CS.reachW > 0.001 ? { side: CS.side > 0 ? 'L' : 'R', p: _tw.clone().addScaledVector(_to, 0.05), w: CS.reachW } : null);
+  const cineCam = (dt, camera, cam) => {
+    const p = P(); if (!p) return false;
+    if (CS.rel) { CS.rel = false; L.camFn = null; cam.yaw = p.yaw; cam.pitch = 0.3; cam.target.set(p.pos.x, p.pos.y + 1.5, p.pos.z); return false; } /* نرجّع الكاميرا ورا البطل */
+    if (!CS.on || (window.__G && window.__G.vr && window.__G.vr.on)) return false; /* 🥽 بالنظارة ما نحرّك الكاميرا غصب */
+    const t = CS.t, F = CS.F, Rt = CS.Rt, up = _ch.set(0, 1, 0), want = _cw, look = _cl2;
+    const sd = CS.side;
+    if (CS.shot === 0) { const a = CS.ang + sd * t * 0.17, c = D.root.position; want.set(c.x + Math.sin(a) * 11, floor + 3.2 + t * 0.25, c.z + Math.cos(a) * 11); look.copy(c).addScaledVector(F, 1.6).setY(floor + 2.8 - CS.bow * 1.0); }
+    else if (CS.shot === 1) { look.copy(p.pos).lerp(_tw, 0.5).setY(floor + 1.25); want.copy(look).addScaledVector(Rt, sd * 5.2).addScaledVector(F, 3.4).addScaledVector(up, 0.6); }
+    else if (CS.shot === 2) { const k = Math.min(1, (t - CS.t2) / 3); look.copy(_tw).addScaledVector(F, 0.3).addScaledVector(up, -0.1); want.copy(_hh).addScaledVector(Rt, sd * (1.45 + k * 0.25)).addScaledVector(F, -1.05).addScaledVector(up, 0.3 + k * 0.1); } /* من ورا كتف البطل: نشوف كفّه على جبينه وعينه تتسكّر */
+    else { const k = Math.min(1, (t - CS.t3) / 1.4); want.copy(p.pos).addScaledVector(F, 4.5 + k * 2.5).addScaledVector(Rt, sd * (2.5 + k)).setY(floor + 2.2 + k * 2.2); look.copy(p.pos).setY(floor + 1.2).lerp(_hd.set(0, floor + 5, NEST.z + 6), 0.35 + k * 0.2); }
+    if (CS.cut) { CS.cp.copy(want); CS.cl.copy(look); CS.cut = false; } else { CS.cp.lerp(want, 1 - Math.exp(-dt * 2.6)); CS.cl.lerp(look, 1 - Math.exp(-dt * 3.5)); }
+    camera.position.copy(CS.cp); camera.lookAt(CS.cl); cam.target.set(p.pos.x, p.pos.y + 1.5, p.pos.z);
+    return true;
+  };
+  const flowPt = (k, out) => { /* مسار النور: الصدر ← الرقبة ← الراس ← الجبين ← الكف */
+    const pts = [_ch, _n2, _hd, _tw]; const f = clamp(k, 0, 1) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)); return out.copy(pts[i]).lerp(pts[i + 1], f - i);
+  };
+  const cineTick = (dt) => {
+    const p = P(); if (!p) return; CS.t += dt; p.inv = Math.max(p.inv || 0, 2); /* ما فيه ضرر وقت المشهد */
+    if (CS.skip) return endCine(true);
+    const t = CS.t;
+    D.bones.chest.getWorldPosition(_ch); _ch.y -= 0.6; D.bones.n2.getWorldPosition(_n2); D.bones.head.getWorldPosition(_hd); D.brow.getWorldPosition(_bw);
+    D.bones.head.localToWorld(_tw.set(CS.side * 0.38, 0.36, 0.62)); D.bones.head.localToWorld(_to.set(CS.side * 1.3, 0.75, 0.62)).sub(_tw).normalize(); _hh.copy(p.pos).setY(p.pos.y + 1.45);
+    if (!CS.sub1 && t > 0.7) { CS.sub1 = true; sub(LINES[0]); }
+    if (CS.shot === 0 && t >= 3.0) { /* قطع: البطل واقف قدّام راسه بمسافة، ويمشي له */
+      CS.shot = 1; CS.cut = true; CS.S.copy(_tw).addScaledVector(CS.Rt, CS.side * 0.42).addScaledVector(CS.F, -0.06).setY(floor);
+      const st = CS.S.clone().addScaledVector(CS.F, 2.6).addScaledVector(CS.Rt, CS.side * 1.4); if (p.pos.distanceTo(st) > 0.5) { p.pos.copy(st); p.vel.set(0, 0, 0); }
+      p.yaw = Math.atan2(CS.S.x - p.pos.x, CS.S.z - p.pos.z); CS.walk = true;
     }
+    if (CS.shot === 1 && (!CS.walk || t >= 5.8)) { CS.shot = 2; CS.cut = true; CS.t2 = t; CS.walk = false; if (Math.hypot(p.pos.x - CS.S.x, p.pos.z - CS.S.z) > 0.25) { p.pos.x = CS.S.x; p.pos.z = CS.S.z; } }
+    if (CS.shot >= 1 && !CS.walk) { p.vel.x *= 0.5; p.vel.z *= 0.5; p.yaw += angDiff(p.yaw, Math.atan2(_tw.x - p.pos.x, _tw.z - p.pos.z)) * kf(0.15, dt); }
+    if (CS.shot === 2) {
+      const k = t - CS.t2; CS.reachW = clamp((k - 0.15) / 0.55, 0, 1); CS.reachW = CS.reachW * CS.reachW * (3 - 2 * CS.reachW);
+      if (k > 0.7 && CS.touchT < 0) { CS.touchT = t; CS.flow = 0; sub(LINES[1]); L.shake(0.12); snd((s) => { s.tone(392, 392, 1.6, 'sine', 0.05); s.tone(587, 587, 1.8, 'sine', 0.035, 0.12); s.tone(784, 784, 2, 'sine', 0.025, 0.25); }); emit(_tw, { color: 0xffe6a0, count: 24, speed: 2.5, life: 0.8, size: 0.25, grav: -0.5 }); }
+      if (CS.flow >= 0) {
+        CS.flow = Math.min(1.2, CS.flow + dt / 1.5); orb.visible = CS.flow < 1; flowPt(CS.flow, orb.position); orb.material.opacity = 0.9 * Math.min(1, CS.flow * 4); orb.scale.setScalar(1.4 + Math.sin(t * 9) * 0.25);
+        if (Math.random() < dt * 40) emit(orb.position, { color: 0xffd98a, count: 1, speed: 0.8, life: 0.7, size: 0.22, grav: -0.6 });
+        if (CS.flow >= 1 && !CS.burst) { CS.burst = true; emit(_tw.clone().addScaledVector(_to, 0.3), { color: 0xffe6a0, count: 70, speed: 5, life: 1.1, size: 0.35, grav: -1 }); snd((s) => s.tone(1175, 1175, 1.2, 'sine', 0.04)); }
+      }
+      CS.closeE += ((CS.touchT >= 0 && CS.flow < 1.1 ? 1 : 0) - CS.closeE) * kf(0.12, dt);
+      CS.heart += ((CS.touchT >= 0 ? 1.2 : 0.2) - CS.heart) * kf(0.06, dt);
+      if (k > 3.0) { CS.shot = 3; CS.cut = true; CS.t3 = t; giveShards(); }
+    }
+    if (CS.shot === 3) { CS.reachW += (0 - CS.reachW) * kf(0.1, dt); CS.closeE += (0 - CS.closeE) * kf(0.1, dt); CS.heart += (0.3 - CS.heart) * kf(0.05, dt); if (t - CS.t3 > 1.5) endCine(false); }
+    /* الانحناءة: يبدأ بعد زفرة قصيرة، وجبهته تنزل لين مستوى كف البطل (نضبط ميل الرقبة شوي شوي) */
+    CS.bow += ((t > 0.8 ? 1 : 0) - CS.bow) * kf(0.035, dt);
+    if (CS.bow > 0.5) CS.padj = clamp(CS.padj + clamp((_tw.y - (floor + 1.42)) * 1.4, -0.7, 0.7) * dt * CS.bow, -0.6, 1.1);
   };
+  /* بعد المشهد يرتاح شوي، وبعدين يطير بهدوء ويدور فوق العرش (يحرس البوابة) — ما يسد طريقك */
+  const restTick = (dt) => { if (B.restT < 0) return; B.restT += dt; if (B.restT > 3.2 && B.st === 'tame') { B.restT = -1; takeOff(true); } };
 
   /* --- التحديث كل فريم --- */
   const tmp = new V(), tmp2 = new V(), mouth = new V();
   let fireAcc = 0;
   L.anim.push((dt, t) => {
     if (dt <= 0) return; const p = P(); if (!p) return; B.t += dt;
-    if (B.st === 'tame') tameTick();
+    if (CS.on) cineTick(dt); restTick(dt);
+    B.tRear = 0; B.tThroat = 0; let fireOn = false;
     const pp = p.pos, inArena = Math.hypot(pp.x - AR.c.x, pp.z - AR.c.z) < AR.r + 1.5 && pp.y > floor - 1.5 && pp.y < floor + 8;
     /* بداية المعركة */
     if (!B.fight && !B.tame && inArena) {
@@ -602,13 +688,13 @@ function guardian(K, L, S, AR, NEST, exit, X) {
         else { B.path = null; B.st = 'circle'; B.t = 0; B.a = angOf(B.pos); }
       }
     } else if (B.st === 'ground' || B.st === 'tame') {
-      B.pos.set(NEST.x, floor + FOOT_H * SC - (B.st === 'tame' ? Math.min(0.55, B.t * 0.3) : 0), NEST.z);
+      B.drop = B.st === 'tame' ? Math.min(0.55, B.t * 0.3) : 0; B.pos.set(NEST.x, floor + FOOT_H * SC - B.drop, NEST.z);
     }
     /* الاتجاه من السرعة (والميلان مع اللفة) */
     const vx = (B.pos.x - B.prev.x) / dt, vy = (B.pos.y - B.prev.y) / dt, vz = (B.pos.z - B.prev.z) / dt, hs = Math.hypot(vx, vz);
     const grounded = B.st === 'ground' || B.st === 'tame';
     if (grounded) {
-      const ty = B.st === 'tame' ? Math.atan2(pp.x - B.pos.x, pp.z - B.pos.z) : B.gAtk && B.gAtk.k !== 'sweep' ? B.groundYaw : Math.atan2(pp.x - B.pos.x, pp.z - B.pos.z);
+      const ty = B.st === 'tame' ? (CS.on ? CS.yaw : Math.atan2(pp.x - B.pos.x, pp.z - B.pos.z)) : B.gAtk && B.gAtk.k !== 'sweep' ? B.groundYaw : Math.atan2(pp.x - B.pos.x, pp.z - B.pos.z);
       if (!(B.gAtk && B.gAtk.lock)) B.groundYaw += clamp(angDiff(B.groundYaw, ty), -0.9 * dt, 0.9 * dt);
       B.yaw = B.groundYaw + (B.spin || 0); B.yawRate = 0;
     } else if (hs > 1) { const ty = Math.atan2(vx, vz), d = angDiff(B.yaw, ty) * kf(0.12, dt); B.yaw += d; B.yawRate += (d / dt - B.yawRate) * kf(0.1, dt); B.groundYaw = B.yaw; }
@@ -624,20 +710,21 @@ function guardian(K, L, S, AR, NEST, exit, X) {
     /* --- الحركة الإجرائية --- */
     let flap = 0.75, rate = 0.9, fold = 0, legs = 0, jaw = 0, crouch = 0;
     if (!grounded) { const climb = clamp(vy / 6, -1, 1); flap = clamp(0.55 + climb * 0.4 - (hs > 14 ? 0.15 : 0), 0.15, 1); rate = 0.75 + flap * 0.35; if (B.st === 'land' || B.st === 'takeoff') { flap = 1; rate = 1.35; legs = B.st === 'land' ? clamp((B.s - (B.path ? B.path.len - 18 : 0)) / 10, 0, 1) : clamp(1 - B.t, 0, 1); } }
-    else { fold = B.st === 'tame' ? 0.55 : 0.85; legs = 1; flap = 0.08; rate = 0.5; crouch = B.st === 'tame' ? Math.min(1, B.t * 0.5) : 0; }
+    else { fold = B.st === 'tame' ? 0.62 : 0.85; legs = 1; flap = B.st === 'tame' ? 0.05 : 0.08; rate = 0.5; }
     /* --- خط النار --- */
     const Ln = A.line;
     if (Ln && B.st === 'pass') {
       const remain = Ln.sA - B.s, wt = warnT();
-      if (Ln.warn < 0 && remain <= wt * B.speed + 2) { Ln.warn = 0; strip.visible = true; stripM.uniforms.mode.value = 0; roar(0.9); }
+      if (Ln.warn < 0 && remain <= wt * B.speed + 2) { Ln.warn = 0; strip.visible = true; stripM.uniforms.mode.value = 0; roar(0.9); intake(); }
       if (Ln.warn >= 0) Ln.warn += dt;
       D.mouth.getWorldPosition(mouth);
       const prog = (mouth.x - Ln.A.x) * Ln.dir.x + (mouth.z - Ln.A.z) * Ln.dir.z;
-      if (Ln.warn >= 0 && !Ln.fire) { stripM.uniforms.warn.value = clamp(Ln.warn / wt, 0, 1); jaw = clamp(Ln.warn / wt, 0, 1) * 0.6; if (Ln.warn >= wt && prog > -6) { Ln.fire = true; Ln.front = Math.max(0, prog + 4); stripM.uniforms.mode.value = 1; breathSnd(); } }
+      if (Ln.warn >= 0 && !Ln.fire) { const k = clamp(Ln.warn / wt, 0, 1); stripM.uniforms.warn.value = k; jaw = 0.12 + k * 0.18; B.tRear = Math.min(1, k * 2.2); B.tThroat = k; smoke(dt, k); if (Ln.warn >= wt && prog > -6) { Ln.fire = true; Ln.front = Math.max(0, prog + 4); stripM.uniforms.mode.value = 1; breathSnd(); } }
       if (Ln.fire && !Ln.done) {
-        jaw = 1; Ln.front = Math.min(DRAGON.lineLen, Math.max(Ln.front, prog + 4)); const tail = Ln.front - DRAGON.fireTail + (Ln.front >= DRAGON.lineLen ? (Ln.endT = (Ln.endT || 0) + dt) * B.speed : 0);
+        jaw = 1; B.tThroat = 1; Ln.front = Math.min(DRAGON.lineLen, Math.max(Ln.front, prog + 4)); const tail = Ln.front - DRAGON.fireTail + (Ln.front >= DRAGON.lineLen ? (Ln.endT = (Ln.endT || 0) + dt) * B.speed : 0);
         stripM.uniforms.front.value = Ln.front; stripM.uniforms.tail.value = Math.max(0, tail);
         if (tail >= DRAGON.lineLen) { Ln.done = true; strip.visible = false; }
+        if (Ln.front < DRAGON.lineLen) { fireOn = true; fireTo.set(Ln.A.x + Ln.dir.x * Ln.front, floor + 0.2, Ln.A.z + Ln.dir.z * Ln.front); fire.aim(mouth, fireTo, 0.15); }
         /* نار من الفم للأرض + لهب على الخط */
         fireAcc += dt * 140; const gx = Ln.A.x + Ln.dir.x * Ln.front, gz = Ln.A.z + Ln.dir.z * Ln.front;
         while (fireAcc > 1) { fireAcc--; const u = Math.max(0, tail) + rnd() * (Ln.front - Math.max(0, tail)), w = (rnd() - 0.5) * DRAGON.fireHalfW * 1.6;
@@ -681,8 +768,9 @@ function guardian(K, L, S, AR, NEST, exit, X) {
             if (st >= 1) { B.spin = 0; B.gAtk = null; B.gAtkT = 2.0; } }
         } else {
           const k = clamp(g.t / wt, 0, 1); cone.position.set(B.pos.x, floor + 0.07, B.pos.z); coneF.position.copy(cone.position); cone.rotation.y = coneF.rotation.y = g.yaw;
-          if (g.t < wt) { cone.visible = coneF.visible = true; cone.scale.setScalar(DRAGON.coneLen); coneF.scale.setScalar(Math.max(0.01, DRAGON.coneLen * k)); cone.material.opacity = 0.18 + 0.12 * Math.sin(t * 16); coneF.material.opacity = 0.22 + 0.2 * k; jaw = k * 0.5; }
-          else { cone.visible = coneF.visible = false; jaw = 1; if (!g.snd) { g.snd = true; breathSnd(); }
+          if (g.t < wt) { cone.visible = coneF.visible = true; cone.scale.setScalar(DRAGON.coneLen); coneF.scale.setScalar(Math.max(0.01, DRAGON.coneLen * k)); cone.material.opacity = 0.18 + 0.12 * Math.sin(t * 16); coneF.material.opacity = 0.22 + 0.2 * k; jaw = 0.12 + k * 0.2; B.tRear = Math.min(1, k * 2.2); B.tThroat = k; smoke(dt, k); if (!g.in) { g.in = true; intake(); } }
+          else { cone.visible = coneF.visible = false; jaw = 1; B.tThroat = 1; if (!g.snd) { g.snd = true; breathSnd(); }
+            if (g.t < wt + 0.95) { fireOn = true; D.mouth.getWorldPosition(fireAt); fireTo.set(B.pos.x + Math.sin(g.yaw) * DRAGON.coneLen * 0.85, floor + 0.3, B.pos.z + Math.cos(g.yaw) * DRAGON.coneLen * 0.85); fire.aim(fireAt, fireTo, 0.4); }
             D.mouth.getWorldPosition(mouth); fireAcc += dt * 160;
             while (fireAcc > 1) { fireAcc--; const a = g.yaw + (rnd() - 0.5) * coneHalf * 1.8, sp = 13 + rnd() * 6; emit(mouth, { color: rnd() > 0.5 ? 0xffd27a : 0xff6a1a, count: 1, speed: 1.5, life: 0.75, size: 0.9, grav: -1, drag: 0.4, vel: tmp2.set(Math.sin(a) * sp, -2.5, Math.cos(a) * sp) }); }
             const ad = Math.abs(angDiff(g.yaw, Math.atan2(pp.x - B.pos.x, pp.z - B.pos.z)));
@@ -694,16 +782,28 @@ function guardian(K, L, S, AR, NEST, exit, X) {
       for (let i = 0; i < 3; i++) { const dx = pp.x - HP[i].x, dz = pp.z - HP[i].z, dd = Math.hypot(dx, dz), rr = HR[i] + 0.35; if (dd < rr && dd > 1e-3 && pp.y - floor < 3) { pp.x += (dx / dd) * (rr - dd); pp.z += (dz / dd) * (rr - dd); } }
       if (B.landHits >= 8 || (!B.gAtk && (B.t > (B.assist ? DRAGON.groundT + 3 : DRAGON.groundT) || !B.fight))) { B.spin = 0; clearAttacks(); takeOff(); }
     }
+    /* بعد الثقة: جسمه (الصدر والورك) يدفّك بهدوء — ما تمشي من داخله */
+    if (B.st === 'tame' && !CS.on) for (const i of [0, 2]) { const dx = pp.x - HP[i].x, dz = pp.z - HP[i].z, dd = Math.hypot(dx, dz), rr = HR[i] + 0.35; if (dd < rr && dd > 1e-3 && pp.y - floor < 3) { const k = (rr - dd) * kf(0.25, dt); pp.x += (dx / dd) * k; pp.z += (dz / dd) * k; } }
     if (B.gust > 0) { B.gust -= dt; const dx = pp.x - NEST.x, dz = pp.z - NEST.z, dd = Math.hypot(dx, dz) || 1; if (dd < 10) { pp.x += (dx / dd) * 3.5 * dt; pp.z += (dz / dd) * 3.5 * dt; } }
-    D.pose(dt, { flap, rate, fold, legs, jaw: Math.max(jaw, B.st === 'tame' ? 0 : 0), yaw: B.hy, pitch: B.st === 'tame' ? 0.9 : B.hp2, sway: grounded ? 0.12 : 0.22, crouch, tailYaw: B.spin ? Math.sin(B.spin) * 2 : 0 });
+    /* سحب الراس لورا وتوهّج الحلق (التنبيه قبل النار) — يرجع بسرعة لحظة النار */
+    B.rear = (B.rear || 0) + (B.tRear - (B.rear || 0)) * kf(B.tRear > (B.rear || 0) ? 0.06 : 0.22, dt); B.throat = (B.throat || 0) + (B.tThroat - (B.throat || 0)) * kf(0.15, dt);
+    if (fireOn && !fire.on) fire.start(); if (!fireOn && fire.on) fire.stop(); fire.tick(dt, t);
+    /* وضعية الثقة: تنعّم (ما تنط لما يخلص المشهد) */
+    if (B.st === 'tame') { const T = B.tp || (B.tp = { bow: 0, pitch: B.hp2 || 0, yaw: 0 }), k = kf(CS.on ? 0.2 : 0.025, dt);
+      T.bow += ((CS.on ? CS.bow : 0.45) - T.bow) * k; T.pitch += ((CS.on ? CS.padj : 0.2) - T.pitch) * k; T.yaw += ((CS.on ? 0 : B.hy * 0.5) - T.yaw) * k; }
+    const tameP = B.st === 'tame' ? { bow: B.tp.bow, pitch: B.tp.pitch, yaw: B.tp.yaw, closeEyes: CS.closeE, throat: Math.max(0, Math.min(1, CS.flow)), heart: CS.heart, jaw: CS.on && CS.t < 1.2 ? 0.25 * Math.sin(Math.min(1, CS.t / 1.2) * Math.PI) : 0 } : null;
+    if (B.st === 'tame' && CS.flow >= 0) D.u.uThroatC.value.setHex(0xffd27a); else D.u.uThroatC.value.setHex(0xff7a1a);
+    const aimY = B.gAtk && B.gAtk.k === 'cone' ? 0 : B.hy, aimP = (fireOn || B.tRear > 0) && !grounded ? 0.55 : B.gAtk && B.gAtk.k === 'cone' ? 0.3 : B.hp2;
+    D.pose(dt, { flap, rate, fold, legs, jaw, yaw: aimY, pitch: aimP, sway: grounded ? 0.12 : 0.22, tailYaw: B.spin ? Math.sin(B.spin) * 2 : 0, plant: grounded ? (B.drop || 0) / SC : undefined, rear: B.rear, throat: B.throat, ...(tameP || {}) });
+    if (CS.on) D.root.updateMatrixWorld(true);
     /* نقاط الضرب على الجسم */
     for (let i = 0; i < 3; i++) HP[i].copy(LOC[i]).applyMatrix4(D.root.matrixWorld);
     /* ألوان: وميض الضربة، وبعد الثقة عيون ذهبية هادية */
     B.flash = Math.max(0, B.flash - dt); D.bodyM.emissive.setHex(B.flash > 0 ? 0xffffff : 0x000000); D.bodyM.emissiveIntensity = B.flash > 0 ? 0.5 : 0;
-    if (B.st === 'tame') { D.glowK += (0.55 - D.glowK) * kf(0.02, dt); D.glowM.emissive.lerp(_c.setHex(0xffe08a), kf(0.02, dt)); D.eyes.forEach((e) => e.material.color.lerp(_c.setHex(0xfff0b0), kf(0.03, dt))); }
+    if (B.st === 'tame') { D.glowK += (0.55 - D.glowK) * kf(0.02, dt); D.u.uGlowC.value.lerp(_c.setHex(0xffe08a), kf(0.02, dt)); D.eyes.forEach((e) => e.material.color.lerp(_c.setHex(0xfff0b0), kf(0.03, dt))); }
     else D.glowK = grounded ? 1.25 : 1;
     X.gM.uniforms.t.value = t; X.gM.uniforms.on.value += ((B.gateOn ? 1 : 0) - X.gM.uniforms.on.value) * kf(0.02, dt); X.gGlow.material.opacity = 0.18 + X.gM.uniforms.on.value * 0.5;
   });
-  L.guardian = { B, D, startPass, startRain, startLand, takeOff }; /* 🧪 للفحص (Playwright) */
+  L.guardian = { B, D, CS, startPass, startRain, startLand, takeOff, tame, fire }; /* 🧪 للفحص (Playwright) */
   L.onDispose = L.onDispose || []; L.onDispose.push(() => { L.foes = null; L.bossBar = null; });
 }
