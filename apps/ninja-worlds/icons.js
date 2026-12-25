@@ -17,6 +17,7 @@ const P = {
   key: '<circle cx="20" cy="32" r="10"/><path d="M30 32h26M48 32v9M41 32v6"/>',
   cloud: '<path d="M18 46h28a10 10 0 0 0 0-20 14 14 0 0 0-27-3A11 11 0 0 0 18 46z"/><path d="M24 52l-2 5M33 52l-2 5M42 52l-2 5" opacity=".6"/>',
   clock: '<circle cx="32" cy="32" r="21"/><path d="M32 20v13l9 6"/>',
+  timeback: '<path d="M17.5 42A18 18 0 1 0 17.5 22"/><path d="M9 17.5 16.5 23.5 24 18.5"/><path d="M33 22v10.5l-7 5"/>', /* ⏪ «ارجع الوقت» (w19): ساعة وسهم يلف لورا */
   eye: '<path d="M6 32s10-16 26-16 26 16 26 16-10 16-26 16S6 32 6 32z"/><circle cx="32" cy="32" r="7"/>',
   map: '<path d="M8 16l15-6 18 6 15-6v38l-15 6-18-6-15 6z"/><path d="M23 10v38M41 16v38" opacity=".6"/>',
   mirror: '<ellipse cx="32" cy="26" rx="15" ry="18"/><path d="M32 44v12M24 56h16"/><path d="M26 18l8-4M24 26l12-6" opacity=".55"/>',

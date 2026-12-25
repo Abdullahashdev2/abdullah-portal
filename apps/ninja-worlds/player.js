@@ -152,6 +152,7 @@ export class Player {
   /* ---------- main update ---------- */
   update(dt, inp) {
     if (this.inLocker) { this.t += dt; this.vel.set(0, 0, 0); this.state = 'ground'; return; }
+    if (this.timeHold) { this.t += dt; return; } /* ⏪ «ارجع الوقت» (rewind.js) يحرّك البطل على طريقه القديم */
     this.t += dt; this.inv = Math.max(0, this.inv - dt); this.noGrab = Math.max(0, this.noGrab - dt); this.flip = Math.max(0, this.flip - dt); this.landT = Math.max(0, this.landT - dt);
     if (inp.jumpP) this.jumpBuf = 0.14; else this.jumpBuf = Math.max(0, this.jumpBuf - dt);
     this.inp = inp;
@@ -554,7 +555,7 @@ export class Player {
     };
     const st = this.state;
     const hs = Math.hypot(this.vel.x, this.vel.z);
-    this.phase += dt * (st === 'wallrun' ? 15 : st === 'wallup' ? 16 : st === 'hug' ? (this.hug && this.hug.move ? 9 : 1) : Math.max(2, hs * 1.45));
+    this.phase += (this.timeHold ? -dt : dt) * (st === 'wallrun' ? 15 : st === 'wallup' ? 16 : st === 'hug' ? (this.hug && this.hug.move ? 9 : 1) : Math.max(2, hs * 1.45));
     if (st === 'ground' || (st === 'roll' && false)) {
       if (s > 0.06) run(Math.min(1, s * (this.onBeam ? 1.6 : 1)));
       else { P.chestX = Math.sin(t * 2) * 0.03; P.hipY = Math.sin(t * 2) * 0.012 - 0.04; P.knL = P.knR = 0.18; P.thLx = P.thRx = 0.06; P.shRx = 0.65; P.elR = 1.0; P.shRz = 0.25; P.shLz = 0.25; P.elL = 0.5; P.headY = Math.sin(t * 0.5) * 0.2; }

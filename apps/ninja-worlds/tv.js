@@ -1,8 +1,8 @@
 // «الشاشة الكبيرة»: the game runs on the TV/PC, a phone becomes a wireless controller (WebRTC via PeerJS)
 const loadScript = (src) => new Promise((res, rej) => { if (document.querySelector(`script[data-src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.dataset.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const PAD_KEYS = ['jump', 'atk', 'roll', 'act', 'sp', 'pause', 'aim', 'throw', 'prone', 'fly', 'rope', 'run', 'zin', 'zout', '__ok'];
-export const remote = { on: false, mx: 0, my: 0, jumpH: false, rollH: false };
+const PAD_KEYS = ['jump', 'atk', 'roll', 'act', 'sp', 'pause', 'aim', 'throw', 'prone', 'fly', 'rope', 'run', 'rew', 'zin', 'zout', '__ok'];
+export const remote = { on: false, mx: 0, my: 0, jumpH: false, rollH: false, rewH: false };
 let peer = null, conn = null, last = {}, hooks = null, code = '', tvSeen = 0, tvTries = 0;
 const $ = (s) => document.querySelector(s);
 const status = (t) => { $('#tvStatus').textContent = t; };
@@ -32,7 +32,7 @@ function create() {
     conn = c; tvSeen = performance.now(); last = {};
     c.on('open', () => { remote.on = true; lastLayout = ''; status('✅ الجوال متصل! استمتع 🎮'); hooks.onConnect(); setTimeout(closeTV, 1400); });
     c.on('data', (d) => { if (conn !== c) return; tvSeen = performance.now(); onData(d); });
-    c.on('close', () => { if (conn !== c) return; remote.on = false; remote.mx = remote.my = 0; remote.jumpH = remote.rollH = false; conn = null; hooks.onDisconnect(); });
+    c.on('close', () => { if (conn !== c) return; remote.on = false; remote.mx = remote.my = 0; remote.jumpH = remote.rollH = remote.rewH = false; conn = null; hooks.onDisconnect(); });
   });
 }
 function render() {
@@ -45,7 +45,7 @@ function render() {
 function onData(d) {
   if (!d || typeof d !== 'object') return;
   const h = d.h && typeof d.h === 'object' ? d.h : {};
-  remote.mx = clamp(+d.x || 0, -1, 1); remote.my = clamp(+d.y || 0, -1, 1); remote.jumpH = !!(d.j || h.jump); remote.rollH = !!(d.r || h.roll);
+  remote.mx = clamp(+d.x || 0, -1, 1); remote.my = clamp(+d.y || 0, -1, 1); remote.jumpH = !!(d.j || h.jump); remote.rollH = !!(d.r || h.roll); remote.rewH = !!h.rew; /* ⏪ مطوّل */
   /* 70.1: كل أزرار اللعب (مو بس ٥) — الرمي والانبطاح والطيران والخطّاف والسرعة والتكبير */
   if (d.c && typeof d.c === 'object') for (const k of PAD_KEYS) {
     const v = d.c[k] | 0, p = last[k];
@@ -64,5 +64,5 @@ export function attachPortal(h, layout, force) {
   if (!portalCast() && !force) return;
   Object.defineProperty(window, '__castLayout', { configurable: true, get: layout });
   window.__castInput = (d) => { if (!remote.on) { remote.on = true; last = {}; hooks = h; h.onConnect(); } hooks = h; onData({ ...d, j: !!(d.h && d.h.jump), r: !!(d.h && d.h.roll) }); };
-  window.__castLeave = () => { remote.on = false; remote.mx = remote.my = 0; remote.jumpH = remote.rollH = false; h.onDisconnect(); };
+  window.__castLeave = () => { remote.on = false; remote.mx = remote.my = 0; remote.jumpH = remote.rollH = remote.rewH = false; h.onDisconnect(); };
 }
