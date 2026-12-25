@@ -11,7 +11,10 @@ export function starDefs(id) {
   return [['finish', 'خلّص العالم 🏁'], PUZZLES[id] ? ['puzzle', PUZZLES[id]] : ['shards', 'اجمع كل الشظايا 💎'], CHALLENGE[id] || ['nohit', 'خلّصه بدون ما تنضرب ❤️']];
 }
 export function starsOf(S, id) { return (S.stars && S.stars[id]) || [false, false, false]; }
-export function starTotal(S) { let n = 0; for (const k in S.stars || {}) n += S.stars[k].filter(Boolean).length; return n; }
-export function starIcons(S, id) { return starsOf(S, id).map((b) => (b ? '★' : '☆')).join(''); }
+/* 👑 وضع الأبطال: كل عالم تخلّصه فيه = تاج + نجمة إضافية (heroic.js) */
+export const heroDone = (S, id) => !!(S.heroic && typeof S.heroic === 'object' && S.heroic[id] === true && !NO_STARS.includes(id));
+export function heroStars(S) { let n = 0; if (S.heroic && typeof S.heroic === 'object') for (const k of Object.keys(S.heroic)) if (/^w\d{1,2}$/.test(k) && heroDone(S, k)) n++; return n; }
+export function starTotal(S) { let n = 0; for (const k in S.stars || {}) n += S.stars[k].filter(Boolean).length; return n + heroStars(S); }
+export function starIcons(S, id) { return starsOf(S, id).map((b) => (b ? '★' : '☆')).join('') + (heroDone(S, id) ? ' 👑' : ''); }
 // 🔓 الأبطال يفتحون بالنجوم
 export const HERO_NEED = { masoub: 0, layla: 0, classic: 0, samurai: 0, saif: 2, zil: 3, reem: 4, nova: 6, salma: 8 };

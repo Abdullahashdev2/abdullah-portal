@@ -27,6 +27,9 @@ const P = {
   trophy: '<path d="M20 10h24v14a12 12 0 0 1-24 0z"/><path d="M20 16h-8c0 8 4 12 9 12M44 16h8c0 8-4 12-9 12"/><path d="M32 36v10M22 54h20M26 46h12v8H26z"/>',
   play: '<path d="M22 14v36l30-18z" fill="currentColor" stroke-width="3"/>',
   dojo: '<circle cx="32" cy="32" r="20"/><circle cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="3" fill="currentColor"/><path d="M46 18l8-8M50 10h4v4"/>',
+  /* 18.3: كتاب القصة + تاج وضع الأبطال */
+  story: '<path d="M32 24c-6-4-14-5-22-4v32c8-1 16 0 22 4 6-4 14-5 22-4V20c-8-1-16 0-22 4z"/><path d="M32 24v32"/><path d="M32 5l2.4 6 6 2.4-6 2.4L32 22l-2.4-6.2-6-2.4 6-2.4z" fill="currentColor" stroke-width="2"/>',
+  crown: '<path d="M10 22l11 11 11-17 11 17 11-11-5 25H15z"/><path d="M15 54h34"/><circle cx="10" cy="19" r="3"/><circle cx="32" cy="12" r="3"/><circle cx="54" cy="19" r="3"/>',
   book: '<path d="M32 18c-6-4-14-5-22-4v34c8-1 16 0 22 4 6-4 14-5 22-4V14c-8-1-16 0-22 4z"/><path d="M32 18v34"/><path d="M17 24c3 0 6 .6 9 1.6M17 32c3 0 6 .6 9 1.6M38 25.6c3-1 6-1.6 9-1.6" opacity=".55"/>',
   person: '<circle cx="32" cy="20" r="9"/><path d="M14 54c2-11 9-17 18-17s16 6 18 17"/><path d="M24 19h16" opacity=".55"/>',
   tv: '<rect x="8" y="14" width="48" height="31" rx="5"/><path d="M22 54h20M32 45v9"/><path d="M26 25l10 5-10 5z" fill="currentColor" stroke-width="2"/>',
