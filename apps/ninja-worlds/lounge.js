@@ -1,5 +1,5 @@
 // «مساحتنا» — نسخة تجريبية مخفية (ما لها زر ولا خبر ولا ذكر في الواجهة).
-// غرفة خاصة لشخصين في فراغ أسود: يحطون فيها نور وكنبة وشاشة كبيرة ونباتات وقهوة، يتكلمون بصوت عالي الجودة
+// غرفة خاصة لشخصين بمكان يختارونه (ليل، غرفة معيشة، بحر، مشوار بالسيارة): يحطون فيها نور وكنبة وشاشة كبيرة ونباتات وقهوة، يتكلمون بصوت عالي الجودة
 // (WebRTC / Opus)، ويشوفون فيديو مع بعض (رابط مباشر أو يوتيوب بمزامنة، أو مشاركة شاشة/تبويب).
 // الدخول: ?lounge في الرابط، أو كلمة السر في «كلمة سر» (مخزّنة كبصمة، مو نص).
 // الربط بنفس طريقة اللعب مع صديق (PeerJS) لكن برقم غرفة طويل عشوائي (~١٢٨ بت) ما ينخمّن، وصاحب المساحة يسمح أو يرفض.
@@ -15,6 +15,7 @@ import { WebView, WEB_CSS, routeAddress, cleanWebUrl, cleanSites, siteName, wic 
 import { CloudLink, CLOUD_CSS } from './lounge-cloud.js';
 import { VoiceFx, VOX, VOX_K, voxName, myVox } from './lounge-voice.js';
 import { ExprCam, packExpr, cleanExpr } from './lounge-expr.js';
+import { Venue, PLACES, PLACE_K, CAR_ID, placeOf } from './lounge-places.js';
 
 const V3 = THREE.Vector3, _hp = new THREE.Vector3();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -175,6 +176,8 @@ class Avatar {
     this.look = null; this.gest = null; this.hugW = 0; this.holdW = 0;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.012; L.scene.add(this.ring);
+    /* ظل ناعم تحت الشخص (يبان بالأماكن المنوّرة) */
+    this.shd = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: L.venue.tex.shadow, transparent: true, depthWrite: false, opacity: 0.4 })); this.shd.rotation.x = -Math.PI / 2; this.shd.renderOrder = -1; L.scene.add(this.shd);
     this.spk = new THREE.Sprite(new THREE.SpriteMaterial({ map: L.tex.ring, color: col, transparent: true, depthWrite: false, opacity: 0 })); this.spk.position.y = 2.55; this.spk.scale.setScalar(0.3); this.root.add(this.spk);
     this.mute = new THREE.Sprite(new THREE.SpriteMaterial({ map: L.tex.mute, transparent: true, depthWrite: false })); this.mute.position.y = 2.55; this.mute.scale.setScalar(0.26); this.mute.visible = false; this.root.add(this.mute);
     this.setLook(name, col); L.scene.add(this.root);
@@ -196,11 +199,12 @@ class Avatar {
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
     this.life.post(dt, this, ctx);
     this.ring.position.set(this.pos.x, 0.012, this.pos.z); this.ring.visible = !this.sit && !this.floor;
+    { const V = this.L.venue; this.shd.visible = V.shOp > 0 && V.furn && !this.sit; this.shd.position.set(this.pos.x, 0.026, this.pos.z); this.shd.material.opacity = Math.min(0.6, V.shOp * 1.15); }
     const lv = this.muted ? 0 : this.level; this.spk.material.opacity += ((lv > 0.04 ? 0.95 : 0) - this.spk.material.opacity) * ease(12, dt);
     this.spk.scale.setScalar(0.26 + Math.min(0.3, lv * 1.6)); this.mute.visible = this.muted;
   }
   contact(dt, ctx) { this.life.contact(dt, this, ctx); }
-  dispose() { this.root.removeFromParent(); this.ring.removeFromParent(); }
+  dispose() { this.root.removeFromParent(); this.ring.removeFromParent(); this.shd.removeFromParent(); this.shd.geometry.dispose(); this.shd.material.dispose(); }
 }
 
 /* ---------- مصادر الفيديو ---------- */
@@ -340,6 +344,22 @@ const CSS = `
 #lg.bar .lgAsk{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 144px)}
 .lgCamOn{position:absolute;z-index:4;top:calc(max(10px,env(safe-area-inset-top)) + 118px);left:max(12px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-radius:20px;font-weight:800;font-size:13.5px;max-width:calc(100vw - 24px);box-sizing:border-box}
 .lgCamOn[hidden]{display:none}
+.lgFade{position:absolute;inset:0;z-index:2;background:#05060a;opacity:0;pointer-events:none;transition:opacity .36s ease}.lgFade.on{opacity:1}
+.lgDock button.dim{opacity:.42}
+.lgPlG{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
+.lgPlG button{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:1px;min-height:106px;padding:10px 12px;border-radius:16px;border:2px solid rgba(255,255,255,.14);color:#fff;text-align:start;cursor:pointer;overflow:hidden;font:inherit;transition:transform .2s,border-color .2s,box-shadow .2s}
+.lgPlG button::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.5))}
+.lgPlG button>*{position:relative}
+.lgPlG button b{position:absolute;top:8px;inset-inline-start:10px;font-size:26px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+.lgPlG button span{font-weight:800;font-size:16px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.lgPlG button small{font-size:12.5px;line-height:1.35;opacity:.95;text-shadow:0 1px 5px rgba(0,0,0,.7)}
+.lgPlG button.on{border-color:#fde68a;box-shadow:0 0 0 3px rgba(253,230,138,.28)}
+.lgPlG button:active{transform:scale(.97)}
+.lgPl-night{background:radial-gradient(1.5px 1.5px at 22% 30%,#fff,transparent),radial-gradient(1px 1px at 62% 18%,#fff,transparent),radial-gradient(1.5px 1.5px at 80% 44%,#e0e7ff,transparent),radial-gradient(1px 1px at 40% 52%,#fff,transparent),radial-gradient(circle at 72% 22%,#2a3366 0,#0b0d1d 55%,#04050a 100%)}
+.lgPl-home{background:linear-gradient(180deg,#bcd9f2 0,#f3ead9 36%,#e2c49b 70%,#a77b52 100%)}
+.lgPl-beach{background:radial-gradient(circle at 50% 50%,#fff1c9 0,#ffcf8f 5%,transparent 12%),linear-gradient(180deg,#2c3170 0,#c56f8c 34%,#ffb377 50%,#3f7f86 53%,#274a6a 68%,#e4cba0 72%,#d8b98a 100%)}
+.lgPl-car{background:radial-gradient(3px 3px at 76% 20%,#eef2ff,transparent),linear-gradient(180deg,#0e1640 0,#3a3a78 44%,#d88a6a 55%,#2b2d32 57%,#1b1c20 100%)}
+@media (max-height:460px){.lgPlG{grid-template-columns:repeat(4,1fr);gap:8px}.lgPlG button{min-height:84px;padding:8px 9px}.lgPlG button small{display:none}.lgPlG button b{font-size:22px}}
 .lgCamOn.lgExOn{padding:5px 6px 5px 12px}.lgCamOn.lgExOn b{font-size:20px;line-height:1}.lgCamOn.lgEx2{top:calc(max(10px,env(safe-area-inset-top)) + 176px)}
 .lgCamOn video{width:46px;height:46px;border-radius:50%;object-fit:cover;transform:scaleX(-1);background:#000;flex:none;box-shadow:0 0 0 2px rgba(248,113,113,.8)}
 .lgCamOn i{width:9px;height:9px;border-radius:50%;background:#ef4444;flex:none;animation:lgRec 1.2s ease-in-out infinite}
@@ -379,7 +399,9 @@ const HTML = () => `
 <div class="lgTray lgGl" id="lgEmoT" hidden></div>
 <div class="lgAsk lgGl" id="lgAsk" hidden><span id="lgAskT"></span><button class="pri" id="lgAskY"></button><button id="lgAskN">مو الحين</button></div>
 <div class="lgSel lgGl" id="lgSel" hidden></div>
+<div class="lgFade" id="lgFade"></div>
 <div class="lgDock lgGl">
+  <button id="lgPlc">${icon('map')}<span>المكان</span></button>
   <button id="lgAdd">${icon('plus')}<span>أضف</span></button>
   <button id="lgScr">${icon('tv')}<span>الشاشة</span></button>
   <button id="lgSit">${pic('sit')}<span>اجلس</span></button>
@@ -389,6 +411,7 @@ const HTML = () => `
 <div class="lgToast lgGl" id="lgToast"></div>
 <div class="lgPanel" id="lgPanel" role="dialog" aria-modal="false"><div class="lgPHd"><h3 id="lgPT"></h3><button class="lgX" id="lgPX" aria-label="إغلاق">${icon('close')}</button></div><div id="lgPB"></div></div>
 <div class="lgSheet" id="lgSheet"><div class="lgCard" id="lgCard"></div></div>`;
+const PL_AT = { night: 'بالليل تحت النجوم', home: 'بغرفة المعيشة', beach: 'عند البحر', car: 'بمشوار بالسيارة' }, PL_TO = { night: 'لليل تحت النجوم', home: 'لغرفة المعيشة', beach: 'للبحر', car: 'مشوار بالسيارة' };
 const fmt = (t) => { t = Math.max(0, t | 0); const h = (t / 3600) | 0, m = ((t % 3600) / 60) | 0, s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 const ERR = { 'peer-unavailable': 'ما لقينا المساحة — يمكن صاحبها مو فاتحها الحين', network: 'فيه مشكلة بالنت — نحاول مرة ثانية', 'server-error': 'خادم الربط ما رد — جرّب بعد شوي', 'socket-error': 'خادم الربط ما رد — جرّب بعد شوي', 'socket-closed': 'انقطع خادم الربط', 'browser-incompatible': 'المتصفح هذا ما يدعم الاتصال المباشر', 'unavailable-id': 'المساحة مفتوحة من جهاز ثاني' };
 
@@ -402,7 +425,7 @@ class Lounge {
     this.S = loadS(); let nm = ''; try { nm = localStorage.getItem('nw_name') || ''; } catch (e) {}
     this.name = cleanName(this.S.name || nm) || 'أنا'; this.col = cleanCol(this.S.col, COLS[0]);
     this.objs = new Map(); this.role = null; this.peer = null; this.conn = null; this.pending = null; this.accepted = false;
-    this.muted = false; this.voxK = 'off'; this.vfx = null; this.spatial = false; this.cinT = 0; this.cin = 0; this.place = null; this.sel = null; this.keys = {};
+    this.venueK = PLACE_K.includes(this.S.place) ? this.S.place : 'night'; this.muted = false; this.voxK = 'off'; this.vfx = null; this.spatial = false; this.cinT = 0; this.cin = 0; this.place = null; this.sel = null; this.keys = {};
     this.media = null; this.src = null; this.shareOut = null; this.shareIn = null; this.rtt = 0.12; this.syncT = 0; this.pingT = 0; this.sendT = 0; this.suppress = 0; this.seekHold = 0; this.t = 0;
     this.orbit = { yaw: 0, pitch: 0.42, dist: 7.5 }; this.tgt = new V3(0, 1.1, 3);
     /* الحضور: نظرة، إيماءات، ضمّة/مسك يد (لازم الاثنين يوافقون)، يد تحكم، جيروسكوب، وكاميرا الوجه */
@@ -410,6 +433,9 @@ class Lounge {
     this.pad = new Pad(); this.gyro = new Gyro(); this._smp = {};
     this.dom(); this.three(); this.bind();
     this.loadLayout(this.S.objs || []);
+    this.venue.amb.on = this.S.amb !== false; this.venue.set(this.venueK); this.placeUI();
+    /* أصوات المكان تحتاج أول لمسة (قانون المتصفحات) */
+    this.root.addEventListener('pointerdown', () => this.venue.wake(), { once: true, capture: true });
     this.startSheet(roomFrom(new URLSearchParams(location.search).get('lounge') || ''));
     this.last = performance.now(); this.raf = requestAnimationFrame(this.loop);
   }
@@ -425,7 +451,8 @@ class Lounge {
     const tray = this.$('#lgTray');
     tray.innerHTML = Object.entries(KINDS).map(([k, d]) => `<button data-k="${k}">${icon(d.ic)}<span>${d.n}</span></button>`).join('') + `<button data-k="x">${icon('close')}<span>إغلاق</span></button>`;
     tray.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.tray(false); if (b.dataset.k !== 'x') this.startPlace(b.dataset.k); };
-    this.$('#lgAdd').onclick = () => { this.cancelPlace(); this.tray(this.$('#lgTray').hidden); };
+    this.$('#lgAdd').onclick = () => { if (!this.venue.furn) { this.toast('القطع تبان بالأماكن الثانية، مو بالسيارة 🙂', 2800); return; } this.cancelPlace(); this.tray(this.$('#lgTray').hidden); };
+    this.$('#lgPlc').onclick = () => { if (this.panelOn && this._panel === 'place') this.closePanel(); else this.placePanel(); };
     this.$('#lgSit').onclick = () => this.toggleSit();
     this.$('#lgEmo').onclick = () => { this.cancelPlace(); this.emoTray(this.$('#lgEmoT').hidden); };
     this.$('#lgFace').onclick = () => this.toggleFace();
@@ -490,6 +517,7 @@ class Lounge {
     const n = 260, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = Math.random() * 7, r = 2 + Math.random() * 20; pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = 0.3 + Math.random() * 6; pos[i * 3 + 2] = Math.sin(a) * r; }
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.motes = new THREE.Points(pg, new THREE.PointsMaterial({ map: this.tex.steam, color: 0xc7d2fe, size: 0.09, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); S.add(this.motes);
+    this.venue = new Venue(this);
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new V3(0, 1, 0), 0);
     /* 🌐 المتصفح السحابي على نفس الشاشة (يحتاج الرسّام والشعاع، فيجي بعدهم) */
     this.cloud = new CloudLink(this);
@@ -525,20 +553,20 @@ class Lounge {
   addObj(raw, fromNet) {
     const o = this.cleanObj(raw); if (!o) return false;
     const have = this.objs.get(o.id);
-    if (have) { have.o = o; have.g.position.set(o.x, 0, o.z); have.g.rotation.y = o.r; if (!fromNet) this.send({ t: 'obj', o }); this.saveSoon(); return true; }
+    if (have) { have.o = o; have.g.position.set(o.x, 0, o.z); have.g.rotation.y = o.r; this.venue.shdDirty = true; if (!fromNet) this.send({ t: 'obj', o }); this.saveSoon(); return true; }
     const d = KINDS[o.k];
     if (this.objs.size >= MAX_OBJS || this.count(o.k) >= d.max || (d.light && this.lightCount() >= MAX_LIGHTS)) { if (!fromNet) this.toast(d.light ? 'وصلت لأقصى عدد أنوار (' + MAX_LIGHTS + ')' : 'وصلت للحد من هذي القطعة'); return false; }
     const g = this.makeGroup(o); g.position.set(o.x, 0, o.z); g.rotation.y = o.r; g.userData.lid = o.id; this.scene.add(g);
     const rec = { o, g, ex: g.userData.ex, light: null, seed: Math.random() * 9 };
     if (d.light) { const l = this.lights.find((x) => x.userData.free); if (l) { l.userData.free = false; rec.light = l; l.color.set(o.k === 'orb' ? 0xf2f5ff : 0xffe6c4); } }
-    this.objs.set(o.id, rec);
+    this.objs.set(o.id, rec); g.visible = this.venue.furn; this.venue.shdDirty = true;
     if (o.k === 'tv' && this.vEl) this.attachTex();
     if (!fromNet) this.send({ t: 'obj', o }); this.saveSoon(); return true;
   }
   delObj(id, fromNet) {
     const r = this.objs.get(id); if (!r) return;
     if (r.light) { r.light.intensity = 0; r.light.userData.free = true; }
-    r.g.removeFromParent(); r.g.traverse((m) => { if (m.isSprite && m.material) m.material.dispose(); }); this.objs.delete(id);
+    r.g.removeFromParent(); r.g.traverse((m) => { if (m.isSprite && m.material) m.material.dispose(); }); this.objs.delete(id); this.venue.shdDirty = true;
     if (this.sel === id) this.select(null);
     if (this.me.sit && this.me.sit[0] === id) this.stand();
     if (!fromNet) this.send({ t: 'del', id }); this.saveSoon();
@@ -565,7 +593,7 @@ class Lounge {
     this.toast((rec ? 'اضغط المكان الجديد على الأرض' : 'اضغط على الأرض عشان تحط ال' + d.n.replace(/^ال/, '')) + ' — أو «أضف» للإلغاء', 5000);
   }
   aimGhost(p) {
-    const P = this.place; if (!P) return; P.p.copy(p); P.p.x = clamp(P.p.x, -ROOM_R, ROOM_R); P.p.z = clamp(P.p.z, -ROOM_R, ROOM_R);
+    const P = this.place; if (!P) return; P.p.copy(p); this.venue.clampPos(P.p);
     if (!P.id) { const dx = this.me.pos.x - P.p.x, dz = this.me.pos.z - P.p.z; if (dx * dx + dz * dz > 0.5) P.r = Math.round(Math.atan2(dx, dz) / (Math.PI / 4)) * (Math.PI / 4); }
     P.g.position.set(P.p.x, 0, P.p.z); P.g.rotation.y = P.r;
   }
@@ -591,7 +619,9 @@ class Lounge {
 
   /* ================= الحركة والجلوس ================= */
   camFwd() { return new V3(-Math.sin(this.orbit.yaw), 0, -Math.cos(this.orbit.yaw)); }
-  seatOf(id, i) { const r = this.objs.get(id); if (!r) return null; const o = r.o, sx = i ? 0.48 : -0.48, sz = 0.06, c = Math.cos(o.r), s = Math.sin(o.r); return { x: o.x + sx * c + sz * s, z: o.z - sx * s + sz * c, yaw: o.r, fx: o.x + sx * c + 0.95 * s, fz: o.z - sx * s + 0.95 * c }; }
+  seatOk(id) { return id === CAR_ID ? this.venue.k === 'car' : !!this.objs.get(id); }
+  seatRot(id) { if (id === CAR_ID) return Math.PI; const r = this.objs.get(id); return r ? r.o.r : 0; }
+  seatOf(id, i) { if (id === CAR_ID) return this.venue.seat(i); const r = this.objs.get(id); if (!r) return null; const o = r.o, sx = i ? 0.48 : -0.48, sz = 0.06, c = Math.cos(o.r), s = Math.sin(o.r); return { x: o.x + sx * c + sz * s, z: o.z - sx * s + sz * c, yaw: o.r, fx: o.x + sx * c + 0.95 * s, fz: o.z - sx * s + 0.95 * c }; }
   goSit(id, idx) {
     const oth = this.other && this.other.sit;
     if (idx == null) { const a = this.seatOf(id, 0), b = this.seatOf(id, 1); idx = oth && oth[0] === id ? 1 - oth[1] : (Math.hypot(a.x - this.me.pos.x, a.z - this.me.pos.z) <= Math.hypot(b.x - this.me.pos.x, b.z - this.me.pos.z) ? 0 : 1); }
@@ -619,6 +649,7 @@ class Lounge {
   }
   /* زر «اجلس / قوم»: أقرب مكان فاضي بالكنبة (لين ٣٫٥ متر)، وإذا ما فيه كنبة قريبة يجلس على الأرض بمكانه */
   toggleSit() {
+    if (!this.venue.walk) { this.toast('إنتو بالسيارة 🚗 — تنزلون لما تختارون مكان ثاني من «المكان»', 3200); return; }
     const m = this.me; this.select(null);
     if (m.sit || m.floor || (this.walk && this.walk.sit)) { if (this.walk && this.walk.sit) this.walk = null; this.stand(); return; }
     if (this.myHug) this.setHug(false);
@@ -636,6 +667,12 @@ class Lounge {
     if (pad && Math.hypot(pad.mx, pad.my) > 0.05) { kx = pad.mx; kz = -pad.my; mag = Math.min(1, Math.hypot(kx, kz)); run = mag > 0.92; }
     let want = 0, face = null;
     this.standHold = Math.max(0, this.standHold - dt);
+    /* بالسيارة: كل واحد بمقعده (صاحب المساحة يسوق)، وما فيه مشي */
+    if (!this.venue.walk) {
+      if (!m.sit) this.sitNow(CAR_ID, this.role === 'guest' ? 1 : 0, true);
+      if (mag && !this._carHi) { this._carHi = true; this.toast('إنتو بالسيارة 🚗 — اختار مكان ثاني من «المكان» عشان تنزلون', 3800); }
+      m.spd = 0; this.walk = null; return;
+    }
     if (this.sitTr) {
       const T = this.sitTr; T.t = Math.min(1, T.t + dt / T.d); const k = T.t * T.t * (3 - 2 * T.t);
       m.pos.x = T.ax + (T.bx - T.ax) * k; m.pos.z = T.az + (T.bz - T.az) * k; if (T.yaw != null) m.yaw += wrapA(T.yaw - m.yaw) * ease(10, dt);
@@ -663,7 +700,7 @@ class Lounge {
       if (d > 0.04) { dx = ex / d; dz = ez / d; want = Math.min(3.4, Math.max(o.spd * 0.95, d * 3)); }
     }
     m.spd += (want - m.spd) * ease(want > m.spd ? 6 : 10, dt);
-    if (m.spd > 0.02 && (dx || dz)) { m.pos.x = clamp(m.pos.x + dx * m.spd * dt, -ROOM_R, ROOM_R); m.pos.z = clamp(m.pos.z + dz * m.spd * dt, -ROOM_R, ROOM_R); m.yaw += wrapA((face != null && m.spd < 0.5 ? face : Math.atan2(dx, dz)) - m.yaw) * ease(10, dt); this.turnT = 0; }
+    if (m.spd > 0.02 && (dx || dz)) { m.pos.x += dx * m.spd * dt; m.pos.z += dz * m.spd * dt; this.venue.clampPos(m.pos); m.yaw += wrapA((face != null && m.spd < 0.5 ? face : Math.atan2(dx, dz)) - m.yaw) * ease(10, dt); this.turnT = 0; }
     else {
       if (!want) m.spd = m.spd < 0.03 ? 0 : m.spd;
       if (face != null) m.yaw += wrapA(face - m.yaw) * ease(6, dt);
@@ -709,6 +746,7 @@ class Lounge {
     return !m.sit && !o.sit && !m.floor && !o.floor && Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z) < 1.25;
   }
   setHug(on) {
+    if (on && !this.venue.walk) { this.toast('الضمّة برّا السيارة 🙂 — بس تقدرون تمسكون يد بعض', 3200); return; }
     if (on && !this.on) { this.toast('الضمّة تحتاج شريكك يكون معك'); return; }
     const was = this.myHug > performance.now(); this.myHug = on ? performance.now() + 12000 : 0; this.hugT = 0; this.askOff('hug');
     if (on) { if (this.me.sit || this.me.floor) this.stand(true); this.walk = null; if (!(this.oHug > performance.now())) this.toast('طلبت ضمّة — ننتظر ' + (this.other ? this.other.name : 'شريكك') + ' يوافق'); }
@@ -809,7 +847,7 @@ class Lounge {
       if (this.holdOn) {
         holdW = 1;
         if (!this.holdSide) { const lx = Math.cos(o.yaw), lz = -Math.sin(o.yaw); this.holdSide = (m.pos.x - o.pos.x) * lx + (m.pos.z - o.pos.z) * lz > 0 ? 1 : -1; }
-        let sofa = null; if (m.sit && o.sit) { const a = this.seatOf(m.sit[0], 0), b = this.seatOf(m.sit[0], 1), r = this.objs.get(m.sit[0]); if (a && b && r) sofa = new V3((a.x + b.x) / 2 + Math.sin(r.o.r) * 0.16, SEAT_Y + 0.2, (a.z + b.z) / 2 + Math.cos(r.o.r) * 0.16); }
+        let sofa = null; if (m.sit && o.sit) { const a = this.seatOf(m.sit[0], 0), b = this.seatOf(m.sit[0], 1), sr = this.seatRot(m.sit[0]); if (a && b) sofa = new V3((a.x + b.x) / 2 + Math.sin(sr) * 0.16, SEAT_Y + 0.2, (a.z + b.z) / 2 + Math.cos(sr) * 0.16); }
         const H = holdPoint(m, o, sofa), dir = new V3(o.pos.x - m.pos.x, 0, o.pos.z - m.pos.z).normalize().multiplyScalar(0.026);
         this._hold = [H.p.clone().sub(dir), H.sa, H.p.clone().add(dir), H.sb];
       } else this.holdSide = 0;
@@ -880,13 +918,14 @@ class Lounge {
   }
   tap(x, y) {
     this.tray(false); this.emoTray(false);
+    if (!this.venue.walk) return;
     const p = this.floorAt(x, y);
     if (this.place) { if (p) this.commitPlace(p); return; }
     if (this.cinT) return;
     const id = this.pickObj(x, y);
     if (id) { this.select(this.sel === id ? null : id); return; }
     this.select(null);
-    if (p) { if (this.me.sit || this.me.floor) this.stand(true); if (this.myHug) this.setHug(false); this.sitTr = null; this.walk = { x: clamp(p.x, -ROOM_R, ROOM_R), z: clamp(p.z, -ROOM_R, ROOM_R) }; this.tapFx(p); }
+    if (p) { if (this.me.sit || this.me.floor) this.stand(true); if (this.myHug) this.setHug(false); this.sitTr = null; const q = this.venue.clampPos({ x: p.x, z: p.z }); this.walk = { x: q.x, z: q.z }; this.tapFx(p); }
   }
   tapFx(p) {
     if (!this.mark) { this.mark = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 32), new THREE.MeshBasicMaterial({ color: 0xfef3c7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.mark.rotation.x = -Math.PI / 2; this.scene.add(this.mark); }
@@ -1084,7 +1123,7 @@ class Lounge {
   accept() {
     const p = this.pending; if (!p) return; this.pending = null; this.conn = p.cn; this.accepted = true; this.closeSheet();
     this.spawnOther(p.name, p.col, p.lk);
-    p.cn.send({ t: 'ok', name: this.name, col: this.col, lk: this.lookObj(), objs: [...this.objs.values()].map((r) => r.o), src: this.src, web: this.web.on ? this.web.url : 0, cb: this.cloud.hello(), vs: this.vState(), cin: this.cinT, mu: this.me.muted ? 1 : 0, vx: this.voxK, share: this.shareOut ? 1 : 0 });
+    p.cn.send({ t: 'ok', name: this.name, col: this.col, lk: this.lookObj(), objs: [...this.objs.values()].map((r) => r.o), src: this.src, web: this.web.on ? this.web.url : 0, cb: this.cloud.hello(), vs: this.vState(), cin: this.cinT, pl: this.venueK, mu: this.me.muted ? 1 : 0, vx: this.voxK, share: this.shareOut ? 1 : 0 });
     this.stat('ok', 'معك: ' + p.name); this.toast(p.name + ' دخل مساحتك');
     if (this.shareOut) setTimeout(() => this.callShare(), 600);
   }
@@ -1166,7 +1205,7 @@ class Lounge {
         this.spawnOther(cleanName(d.name) || 'صاحب المساحة', cleanCol(d.col), cleanLook(d.lk)); this.other.muted = !!d.mu; this.otherVox(d.vx, true);
         /* الضيف يطلع جنب صاحب المساحة مو فوقه، ووجهه له */
         if (!this.me.sit && Math.hypot(this.me.pos.x + 0.8, this.me.pos.z - 3) < 0.05) { this.me.pos.set(0.8, 0, 3); this.me.yaw = -Math.PI + 0.5; }
-        this.loadLayout(d.objs); this.stat('ok', 'أنت في مساحة ' + this.other.name); this.toast('دخلت مساحة ' + this.other.name);
+        this.loadLayout(d.objs); if (PLACE_K.includes(d.pl) && d.pl !== this.venueK) this.setPlace(d.pl, true, true); this.stat('ok', 'أنت في مساحة ' + this.other.name); this.toast('دخلت مساحة ' + this.other.name);
         this.stopAll(false); if (d.src) this.setSource(d.src, true); else if (typeof d.web === 'string') this.openWeb(d.web, true); else if (d.cb) this.cloud.net({ e: d.cb }); if (d.vs) this.onVS(d.vs);
         this.setCinema(!!d.cin, true); this.callVoice(); this.send({ t: 'mu', on: this.me.muted ? 1 : 0 }); this.send({ t: 'vfx', k: this.voxK });
         return;
@@ -1184,7 +1223,7 @@ class Lounge {
         const q = Number(d.q), ts = Number.isFinite(q) && q >= 0 && q < 1e13 ? q : NaN;
         o.buf.push(ts, { x: num(d.x, -ROOM_R, ROOM_R), z: num(d.z, -ROOM_R, ROOM_R), y: num(d.y, -7, 7), v: num(d.v, 0, 5), ha: d.ha == null ? null : num(d.ha, -7, 7), hp: d.hp == null ? null : num(d.hp, -1.6, 1.6) }, performance.now());
         if (d.e != null) { const e = cleanExpr(d.e); if (e) { o.netE = e; o.netEAt = performance.now(); } }
-        o.netS = Array.isArray(d.s) && typeof d.s[0] === 'string' && this.objs.get(d.s[0]) ? [d.s[0], d.s[1] ? 1 : 0] : null; o.netF = !!d.f;
+        o.netS = Array.isArray(d.s) && typeof d.s[0] === 'string' && this.seatOk(d.s[0]) ? [d.s[0], d.s[1] ? 1 : 0] : null; o.netF = !!d.f;
         break;
       }
       case 'lk': if (this.other) { const o = this.other, nm = cleanName(d.nm) || o.name, col = cleanCol(d.col, o.col); o.setStyle(cleanLook(d)); if (nm !== o.name || col !== o.col) { o.setLook(nm, col); this.stat('ok', (this.role === 'host' ? 'معك: ' : 'أنت في مساحة ') + nm); } } break;
@@ -1215,6 +1254,7 @@ class Lounge {
       case 'vc': if (this.role === 'host') { this.onVS(d); this.syncT = 0; } break;
       case 'share': if (!d.on && this.shareIn) this.endRemote(); else if (d.on) { this.stopMedia(); this.ensureTV(); } break;
       case 'cin': this.setCinema(!!d.on, true); break;
+      case 'pl': this.setPlace(d.k, true); break;
       case 'bye': this._bye = true; this.toast(this.role === 'host' ? (this.other ? this.other.name : 'شريكك') + ' طلع' : 'صاحب المساحة طلع'); break;
     }
   }
@@ -1361,7 +1401,42 @@ class Lounge {
   endRemote() { if (!this.shareIn) return; try { this.shareIn.v.srcObject = null; } catch (e) {} this.shareIn = null; this.clearScreen(); }
 
   /* ================= السينما ================= */
+  /* ================= المكان: ليل، غرفة معيشة، بحر، مشوار ================= */
+  placePanel() {
+    this.panel('place', icon('map') + '<span>وين نكون؟</span>', `<div class="lgPlG" id="lgPlG">${PLACES.map((p) => `<button data-p="${p.k}" class="lgPl-${p.k}"><b aria-hidden="true">${p.ic}</b><span>${p.nm}</span><small>${p.d}</small></button>`).join('')}</div><button class="lgBtn" id="lgPlS"></button><p class="lgNote">${this.on ? 'المكان يتغيّر عندكم الاثنين' : 'لما يدخل شريكك يكون معك بنفس المكان'}</p>`);
+    const paint = this._plPaint = () => {
+      if (this._panel !== 'place') return;
+      this.$('#lgPlG').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.p === this.venueK));
+      this.$('#lgPlS').textContent = this.venue.amb.on ? '🔊 أصوات المكان: شغّالة' : '🔇 أصوات المكان: طافية';
+    };
+    paint();
+    this.$('#lgPlG').onclick = (e) => { const b = e.target.closest('button[data-p]'); if (!b) return; this.venue.wake(); this.setPlace(b.dataset.p); paint(); };
+    this.$('#lgPlS').onclick = () => { const on = !this.venue.amb.on; this.S.amb = on; this.persist(); this.venue.setSound(on); paint(); };
+  }
+  /* التبديل: الشاشة تتلاشى، يتغير المكان وهي مغطاة، وترجع — والثاني يتبدّل معك */
+  setPlace(k, fromNet, quiet) {
+    if (!PLACE_K.includes(k) || (k === this.venueK && !this._plT)) return;
+    if (fromNet) { const n = performance.now(); if (n - (this._plNet || 0) < 700) return; this._plNet = n; }
+    this.venueK = k; if (this.role !== 'guest') { this.S.place = k; this.persist(); }
+    if (!fromNet) this.send({ t: 'pl', k });
+    const f = this.$('#lgFade'), tok = (this._plTok = (this._plTok || 0) + 1); f.classList.add('on');
+    clearTimeout(this._plT); this._plT = setTimeout(() => { if (tok !== this._plTok || !this.alive) return; this._plT = 0; this.applyPlace(k); requestAnimationFrame(() => f.classList.remove('on')); }, 380);
+    if (!quiet) { const p = placeOf(k), who = fromNet && this.other ? this.other.name + ' أخذكم ' + PL_TO[k] : (this.on ? 'صرتوا ' : 'صرت ') + PL_AT[k]; this.toast(p.ic + ' ' + who, 2600); }
+    if (this._plPaint) this._plPaint();
+  }
+  applyPlace(k) {
+    const m = this.me, was = this.venue.k;
+    if (k === 'car' && this.cinT) this.setCinema(false, true);
+    if (k === 'car') { if (this.place) this.cancelPlace(); this.select(null); this.tray(false); }
+    this.venue.set(k);
+    for (const r of this.objs.values()) r.g.visible = this.venue.furn;
+    if (k === 'car') { this.walk = null; this.sitTr = null; if (this.myHug) this.setHug(false); m.floor = false; m.sit = null; this.sitNow(CAR_ID, this.role === 'guest' ? 1 : 0, true); this.orbit.yaw = 0.42; this.orbit.pitch = 0.34; this.orbit.dist = 6.2; }
+    else { if (m.sit && m.sit[0] === CAR_ID) { m.sit = null; this.sitTr = null; } if (was === 'car') { m.pos.x += this.role === 'guest' ? 0.5 : -0.5; this.orbit.dist = 7.5; } this.venue.clampPos(m.pos); }
+    this.placeUI();
+  }
+  placeUI() { const car = !this.venue.walk; for (const id of ['#lgAdd', '#lgSit', '#lgCin']) this.$(id).classList.toggle('dim', car); this.$('#lgPlc').classList.toggle('on', this.venueK !== 'night'); }
   setCinema(on, fromNet) {
+    if (on && !this.venue.furn) { if (!fromNet) this.toast('السينما بالأماكن الثانية — بالسيارة الفيديو يكمل صوت بس مثل الراديو 📻', 3600); return; }
     this.cinT = on ? 1 : 0; this.$('#lgCin').classList.toggle('on', on); this.$('#lgCin').querySelector('span').textContent = on ? 'اطلع' : 'سينما';
     this.select(null); this.cancelPlace(); this.tray(false);
     if (on) {
@@ -1413,7 +1488,7 @@ class Lounge {
         o.spd += (Math.min(5, Number.isFinite(sm.v) ? sm.v : Math.hypot(sm.vx, sm.vz)) - o.spd) * ease(8, dt);
         if (sm.ha == null) o.look = null; else { o.look = o.look || {}; o.look.y = sm.ha; o.look.p = sm.hp || 0; }
       }
-      o.sit = o.netS && this.objs.get(o.netS[0]) ? o.netS : null; o.floor = !o.sit && !!o.netF;
+      o.sit = o.netS && this.seatOk(o.netS[0]) ? o.netS : null; o.floor = !o.sit && !!o.netF;
     }
     const [cm, co] = this.presence(dt);
     const nowE = performance.now(); this.me.expr = this.expr.fresh() ? this.expr.v : null; if (o) o.expr = o.netE && nowE - o.netEAt < 700 ? o.netE : null;
@@ -1425,17 +1500,17 @@ class Lounge {
     if (this.mark && this.mark.visible) { const t = (this.mark.userData.t += dt); this.mark.scale.setScalar(1 + t * 2.5); this.mark.material.opacity = Math.max(0, 1 - t * 1.6); if (t > 0.7 || !this.walk) this.mark.visible = false; }
     /* السينما: نطفي الأنوار شوي شوي، والشاشة تكبر */
     this.cin += (this.cinT - this.cin) * ease(2.6, dt); const ci = this.cin, dim = 1 - 0.88 * ci;
-    this.hemi.intensity = 0.85 * (1 - 0.7 * ci); this.scene.fog.density = 0.05 * (1 - 0.55 * ci);
+    const fu = this.venue.lightK;
     this.cloud.update(dt);
     const tv = this.findK('tv'), playing = !!(this.vEl || this.ovOn || this.cloud.live);
     for (const r of this.objs.values()) {
       const ex = r.ex;
-      if (r.o.k === 'orb') { const y = 1.9 + Math.sin(this.t * 1.1 + r.seed) * 0.12; ex.orb.position.y = y; if (r.light) { r.light.position.set(r.o.x, y, r.o.z); r.light.intensity = 60 * dim; } }
-      else if (r.o.k === 'lamp' && r.light) { r.light.position.set(r.o.x, 1.5, r.o.z); r.light.intensity = 38 * dim; ex.bulb.material.color.setScalar(0.35 + 0.65 * dim); }
+      if (r.o.k === 'orb') { const y = 1.9 + Math.sin(this.t * 1.1 + r.seed) * 0.12; ex.orb.position.y = y; if (r.light) { r.light.position.set(r.o.x, y, r.o.z); r.light.intensity = 60 * dim * fu; } }
+      else if (r.o.k === 'lamp' && r.light) { r.light.position.set(r.o.x, 1.5, r.o.z); r.light.intensity = 38 * dim * fu; ex.bulb.material.color.setScalar(0.35 + 0.65 * dim); }
       else if (r.o.k === 'table' && ex.steam) for (const s of ex.steam) { const u = s.userData; u.ph = (u.ph + dt * 0.45) % 1; s.position.set(u.x + Math.sin(u.ph * 6 + u.x * 9) * 0.02, 0.56 + u.ph * 0.32, u.z); s.material.opacity = Math.sin(u.ph * Math.PI) * 0.28; s.scale.setScalar(0.08 + u.ph * 0.12); }
       else if (r.o.k === 'tv') { const sc = 1 + 0.9 * ci; r.g.scale.setScalar(sc); this.scrFx.update(dt, ex.scr, this.vEl, this.ovOn); if (ex.bias) { ex.bias.material.color.copy(this.scrFx.col); ex.bias.material.opacity = (playing ? 0.18 + 0.3 * this.scrFx.lum : 0.16) * (0.6 + 0.4 * ci); } }
     }
-    if (tv) { const c = Math.cos(tv.o.r), s = Math.sin(tv.o.r), sc = 1 + 0.9 * ci; this.scrLight.position.set(tv.o.x + s * 2.2 * sc, TV_Y * sc, tv.o.z + c * 2.2 * sc); this.scrLight.color.copy(this.scrFx.col); this.scrLight.intensity = (playing ? 5 + 20 * this.scrFx.lum : 4) * (0.5 + 0.5 * ci) * sc; } else this.scrLight.intensity = 0;
+    if (tv && this.venue.furn) { const c = Math.cos(tv.o.r), s = Math.sin(tv.o.r), sc = 1 + 0.9 * ci; this.scrLight.position.set(tv.o.x + s * 2.2 * sc, TV_Y * sc, tv.o.z + c * 2.2 * sc); this.scrLight.color.copy(this.scrFx.col); this.scrLight.intensity = (playing ? 5 + 20 * this.scrFx.lum : 4) * (0.5 + 0.5 * ci) * sc; } else this.scrLight.intensity = 0;
     this.motes.rotation.y += dt * 0.012;
     /* الكاميرا */
     const cam = this.cam, m = this.me, tg = this.tgt; tg.x += (m.pos.x - tg.x) * ease(6, dt); tg.y += ((m.sit ? 0.95 : m.floor ? 0.72 : 1.15) - tg.y) * ease(6, dt); tg.z += (m.pos.z - tg.z) * ease(6, dt);
@@ -1450,7 +1525,7 @@ class Lounge {
       want.lerp(cpos, ci); look.lerp(C, ci);
     }
     if (!this._camInit) { this._camInit = true; cam.position.copy(want); } else cam.position.lerp(want, ease(8, dt));
-    cam.lookAt(look); cam.updateMatrixWorld(); this.holo.update(dt, this.oFace ? this.other : null, cam);
+    cam.lookAt(look); cam.updateMatrixWorld(); this.holo.update(dt, this.oFace ? this.other : null, cam); this.venue.update(dt, cam, ci);
     /* الشبكة: مواعيد الإرسال بالوقت الحقيقي (ساعة الجهاز)، مو بوقت اللعبة المحدود بـ٠٫١ث للفريم */
     const wall = performance.now() / 1000, wdt = Math.max(0, Math.min(1, wall - (this._wall || wall))); this._wall = wall;
     if (this.on) {
@@ -1477,7 +1552,7 @@ class Lounge {
     const w = this._w, h = this._h, cam = this.cam, v = new V3();
     const proj = (p) => { v.copy(p).applyMatrix4(cam.matrixWorldInverse); if (v.z > -0.15) return null; v.copy(p).project(cam); return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]; };
     const tv = this.findK('tv');
-    if (this.ovOn && tv) {
+    if (this.ovOn && tv && this.venue.furn) {
       const cs = this.scrFx.corners(tv.ex.scr, cam.position, this._cq || (this._cq = [])), q = [];
       for (const c of cs) { const p = proj(c); if (!p) { q.length = 0; break; } q.push(p); }
       const css = q.length === 4 ? quadCSS(960, 540, q) : null;
@@ -1510,7 +1585,7 @@ class Lounge {
     this.send({ t: 'bye' }); this.alive = false; cancelAnimationFrame(this.raf); clearTimeout(this._rt); clearTimeout(this._svT);
     if (this.role === 'host') { this.S.objs = [...this.objs.values()].map((r) => r.o); this.persist(); }
     const st = (s) => s && s.getTracks().forEach((t) => t.stop());
-    st(this.mic); if (this.shareOut) st(this.shareOut.st); this.face.stop(); this.expr.stop(); this.gyro.stop(); this.holo.hideNow();
+    st(this.mic); if (this.shareOut) st(this.shareOut.st); this.face.stop(); this.expr.stop(); this.gyro.stop(); this.holo.hideNow(); clearTimeout(this._plT); this.venue.dispose();
     for (const c of [this.faceCall, this.faceIn]) { try { c && c.close(); } catch (e) {} }
     for (const c of [this.vcall, this.shareCall, this.shareOut && this.shareOut.call]) { try { c && c.close(); } catch (e) {} }
     setTimeout(() => { try { this.conn && this.conn.close(); } catch (e) {} try { this.peer && this.peer.destroy(); } catch (e) {} }, 150);
