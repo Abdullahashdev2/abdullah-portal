@@ -3,6 +3,8 @@
 // و«من عيون البطل» (أول شخص). وقت الجلسة: حلقة النظارة تشغّل نفس frame() باللعبة، والـ rAF العادي يوقف،
 // فالوقت يبقى = الوقت الحقيقي (dt بالثواني). الرسم العادي ما يتغيّر أبداً لين تدخل الجلسة.
 // main.js يعطينا وصلات صغيرة (ctx) ويسوي VR.pre قبل المحاكاة وVR.post بعد الكاميرا.
+// القوائم والرسائل داخل النظارة: vr-ui.js (لوحة عائمة + شعاع اليد). ما ينبني شي منها إلا وقت الجلسة.
+import { createVrUi } from './vr-ui.js';
 
 export const VR_CFG = {
   snap: Math.PI / 6, /* لفّة العصا اليمنى ٣٠° */
@@ -12,7 +14,13 @@ export const VR_CFG = {
   eye: 1.6, /* طول العين لو النظارة ما تعرف الأرض (مرجع local) */
   dead: 0.18, /* نفس منطقة اليد الميتة في readInput */
   snapCool: 0.25, /* أقل وقت بين لفّتين */
+  smoothRate: 1.3, /* اللف الناعم: ٧٥°/ث (أقل من ٩٠ عشان ما يدوّخ) */
 };
+/* إعدادات النظارة المحفوظة (الكاميرا، طريقة اللف، ستارة الراحة) — نتحقق من كل قيمة */
+export function parseCfg(raw) {
+  let c = {}; try { c = JSON.parse(raw || '{}') || {}; } catch (e) { c = {}; }
+  return { turn: ['30', '45', 'smooth'].includes(c.turn) ? c.turn : '30', vig: ['light', 'strong', 'off'].includes(c.vig) ? c.vig : 'light', mode: c.mode === 'fp' ? 'fp' : 'tp' };
+}
 
 /* ---------- 🧮 دوال صافية (تنفحص لحالها بدون نظارة) ---------- */
 export function dz(v, d = VR_CFG.dead) { const a = Math.abs(v || 0); return a < d ? 0 : Math.sign(v) * Math.min(1, (a - d) / (1 - d)); }
@@ -65,6 +73,14 @@ export function snapStep(rx, armed) {
 }
 /** قوة ستارة الراحة (أول شخص) حسب السرعة م/ث */
 export function vignetteFor(speedH, speedV) { return Math.max(0, Math.min(0.85, (speedH + Math.abs(speedV) * 0.5 - 2.5) / 5)); }
+/** ستارة الراحة حسب الإعداد: بعيون البطل ما تنطفي أبداً (أقلها خفيفة)، واللف الناعم دايماً معه ستارة */
+export function vignetteWant(mode, vig, speedH, speedV, rigV, turning) {
+  let w;
+  if (mode === 'fp') w = vig === 'strong' ? Math.max(0, Math.min(0.9, (speedH + Math.abs(speedV) * 0.5 - 1.2) / 3.5)) : vignetteFor(speedH, speedV);
+  else w = vig === 'off' ? 0 : vig === 'strong' ? Math.min(0.6, Math.max(0, (rigV - 1.5) / 5)) : Math.min(0.4, Math.max(0, (rigV - 3) / 8));
+  if (turning > 0) w = Math.max(w, Math.min(0.6, turning * (vig === 'strong' ? 0.75 : 0.5)));
+  return w;
+}
 const ease = (k, dt) => 1 - Math.pow(1 - k, dt * 60);
 
 /* ---------- 🥽 الجلسة ---------- */
@@ -72,88 +88,46 @@ export function initVR(VR, ctx) {
   const { THREE, renderer, scene, camera, cam } = ctx;
   const $ = (s) => document.querySelector(s);
   const flag = /[?&]vr=1\b/.test(location.search);
+  let cfg0 = null; try { cfg0 = localStorage.getItem('nw_vr'); } catch (e) {}
   const S = {
     supported: false, session: null, refType: 'local-floor', mode: 'tp', dist: VR_CFG.dist, distK: 1, yaw: 0,
     head: { x: 0, y: VR_CFG.eye, z: 0 }, hq: new THREE.Quaternion(), prev: {}, armed: true, autoFwd: false,
-    anc: { x: 0, y: 0, z: 0, init: false }, eyeY: 0, rigP: { x: 0, y: 0, z: 0 }, vig: 0, saved: null, hudKey: '', hudT: 0, hudYaw: 0, sel: 0,
+    anc: { x: 0, y: 0, z: 0, init: false }, eyeY: 0, rigP: { x: 0, y: 0, z: 0 }, vig: 0, saved: null, sel: 0,
+    cfg: parseCfg(cfg0), ctl: [], uiIn: null, turning: 0, noLag: false, playT: 0, breakAt: 20 * 60, hitT: -99,
   };
+  S.mode = S.cfg.mode;
   VR.state = S;
   const virt = { mx: 0, my: 0, jumpH: false, rollH: false };
+  /* ⚠️ بدون نظارة ما ننشئ شي ثقيل: الحامل والكاميرا الوسيطة خفاف (بدون رسم)، والباقي يتبنى أول جلسة (build) */
   const rig = new THREE.Group(); rig.name = 'vrRig';
   /* كاميرا وسيطة داخل الحامل: three يحسب منها عيون النظارة، وكاميرا اللعبة تبقى بمكانها (بالعالم) ونحط فيها مكان راسك الحقيقي
      — فكل كود اللعبة (الصوت، الضباب، تحت الماء، المطر) يشوف مكان راسك بالضبط */
   const proxy = new THREE.PerspectiveCamera(); rig.add(proxy);
   const camW = new THREE.Vector3(), camQ = new THREE.Quaternion(), qYaw = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3();
-
-  /* ---- لوحة صغيرة داخل النظارة (القلوب والجواهر والتعليمات) ---- */
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const g2 = cv.getContext('2d');
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const hudMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
-  const hudMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.36), hudMat); hudMesh.renderOrder = 1e6; hudMesh.frustumCulled = false;
-  const hud = new THREE.Group(); hud.name = 'vrHud'; hud.add(hudMesh); hud.visible = false;
-  /* ---- ستارة الراحة: حلقة سودا حول طرف النظر وقت السرعة (أول شخص) ---- */
-  const ringG = new THREE.RingGeometry(0.09, 0.6, 48, 2), cols = [];
-  for (let i = 0; i < ringG.attributes.position.count; i++) { const r = Math.hypot(ringG.attributes.position.getX(i), ringG.attributes.position.getY(i)); cols.push(0, 0, 0, r < 0.1 ? 0 : 1); }
-  ringG.setAttribute('color', new THREE.Float32BufferAttribute(cols, 4));
-  const vigMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
-  const vig = new THREE.Mesh(ringG, vigMat); vig.position.z = -0.2; vig.renderOrder = 1e6 + 1; vig.frustumCulled = false;
-  const headG = new THREE.Group(); headG.name = 'vrHead'; headG.add(vig); headG.visible = false;
-
-  function rr(x, y, w, h, r) { g2.beginPath(); g2.moveTo(x + r, y); g2.arcTo(x + w, y, x + w, y + h, r); g2.arcTo(x + w, y + h, x, y + h, r); g2.arcTo(x, y + h, x, y, r); g2.arcTo(x, y, x + w, y, r); g2.closePath(); }
-  function heart(x, y, k, full) {
-    g2.beginPath(); g2.moveTo(x, y + 0.3 * k); g2.bezierCurveTo(x, y, x - 0.5 * k, y, x - 0.5 * k, y + 0.3 * k); g2.bezierCurveTo(x - 0.5 * k, y + 0.6 * k, x, y + 0.75 * k, x, y + k);
-    g2.bezierCurveTo(x, y + 0.75 * k, x + 0.5 * k, y + 0.6 * k, x + 0.5 * k, y + 0.3 * k); g2.bezierCurveTo(x + 0.5 * k, y, x, y, x, y + 0.3 * k); g2.closePath();
-    if (full) { g2.fillStyle = '#f43f5e'; g2.fill(); } g2.lineWidth = 5; g2.strokeStyle = full ? '#fecdd3' : 'rgba(255,255,255,.45)'; g2.stroke();
+  const mtx = new THREE.Matrix4(), rays = [0, 1, 2, 3].map(() => ({ hand: 'right', src: null, trigE: false, o: new THREE.Vector3(), d: new THREE.Vector3() }));
+  const saveCfg = () => { S.cfg.mode = S.mode; try { localStorage.setItem('nw_vr', JSON.stringify(S.cfg)); } catch (e) {} };
+  /* اهتزاز خفيف بيد وحدة (أو الثنتين) */
+  function haptic(hand, v, ms) {
+    if (!S.session) return;
+    for (const src of S.session.inputSources) { if (hand && hand !== 'both' && src.handedness !== hand) continue; try { const h = src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if (h && h.pulse) h.pulse(v, ms); } catch (e) {} }
   }
-  function gem(x, y, k) { g2.beginPath(); g2.moveTo(x - 0.3 * k, y); g2.lineTo(x + 0.3 * k, y); g2.lineTo(x + 0.5 * k, y + 0.3 * k); g2.lineTo(x, y + k); g2.lineTo(x - 0.5 * k, y + 0.3 * k); g2.closePath(); g2.fillStyle = '#7dd3fc'; g2.fill(); g2.lineWidth = 4; g2.strokeStyle = '#e0f2fe'; g2.stroke(); }
-  function text(t, x, y, size, color = '#f8fafc', w = 900) { g2.font = `${w} ${size}px system-ui, "Segoe UI", Tahoma, sans-serif`; g2.fillStyle = color; g2.fillText(t, x, y); }
-  function wrap(t, maxW, size) { g2.font = `700 ${size}px system-ui, Tahoma, sans-serif`; const out = []; let line = ''; for (const w of String(t).split(/\s+/)) { const n = line ? line + ' ' + w : w; if (g2.measureText(n).width > maxW && line) { out.push(line); line = w; } else line = n; } if (line) out.push(line); return out; }
-  const EMO = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
-  const clean = (t) => String(t || '').replace(EMO, '').replace(/[▾▶]/g, '').replace(/\s+/g, ' ').trim();
-  const btnText = (b) => { const l = b.querySelector('.pt b'), v = b.querySelector('.pt small'); return l ? clean(l.textContent) + (v && clean(v.textContent) ? ' — ' + clean(v.textContent) : '') : clean(b.textContent) || clean(b.getAttribute('aria-label')); };
-  function fit(t, maxW, size) { g2.font = `700 ${size}px system-ui, Tahoma, sans-serif`; if (g2.measureText(t).width <= maxW) return t; let s = t; while (s.length > 3 && g2.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; }
+  /* 🪟 واجهة النظارة (لوحة القوائم، رسائل البطل، القلوب) */
+  const ui = createVrUi({ THREE, ctx, S, api: { setMode: (m, quiet) => setMode(m, quiet), exit: () => exit(), saveCfg, haptic } });
+  VR.ui = ui;
+  /* ---- ستارة الراحة: حلقة سودا حول طرف النظر وقت الحركة — تتبنى أول جلسة ---- */
+  let vig = null, vigMat = null, headG = null;
+  function buildVig() {
+    if (headG) return;
+    const ringG = new THREE.RingGeometry(0.09, 0.6, 48, 2), cols = [];
+    for (let i = 0; i < ringG.attributes.position.count; i++) { const r = Math.hypot(ringG.attributes.position.getX(i), ringG.attributes.position.getY(i)); cols.push(0, 0, 0, r < 0.1 ? 0 : 1); }
+    ringG.setAttribute('color', new THREE.Float32BufferAttribute(cols, 4));
+    vigMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
+    vig = new THREE.Mesh(ringG, vigMat); vig.position.z = -0.2; vig.renderOrder = 1e6 + 10; vig.frustumCulled = false;
+    headG = new THREE.Group(); headG.name = 'vrHead'; headG.add(vig); headG.visible = false;
+  }
   const viewName = () => (S.mode === 'tp' ? 'طاولة العملاق' : 'من عيون البطل');
-
-  function hudContent() {
-    const p = ctx.player, toastOn = $('#toast') && $('#toast').classList.contains('on');
-    if (ctx.guideOn) { const gd = ctx.guideOn; return { kind: 'card', title: (gd.title || 'شرح'), lines: (gd.lines || []).slice(0, 3), foot: 'A أو الزناد: فهمت' }; }
-    const m = ctx.menu && ctx.menu.active();
-    if (m) {
-      const bs = ctx.menu.buttons(m), f = m.querySelector('.navfocus'), i = Math.max(0, bs.indexOf(f)), own = m.id === 'pause' || m.id === 'done';
-      const title = m.id === 'pause' ? 'استراحة' : m.id === 'done' ? 'خلصت المرحلة!' : m.id === 'modePick' ? 'اختر طريقة اللعب' : clean((m.querySelector('h1,h2,h3,b') || {}).textContent || 'قائمة');
-      return { kind: 'menu', title, items: [bs[i - 1], bs[i], bs[i + 1]].map((b) => (b ? btnText(b) : '')), n: (i + 1) + '/' + bs.length,
-        foot: 'العصا اليسرى: تنقّل · A: اختيار · ' + (m.id === 'pause' ? 'Y: كمّل · ' : '') + 'B: ' + (own ? 'اطلع من النظارة' : 'رجوع'), foot2: 'ضغطة العصا اليمنى: الكاميرا (' + viewName() + ')' };
-    }
-    if (ctx.paused) return { kind: 'card', title: 'استراحة', lines: ['Y: كمّل اللعب', 'ضغطة العصا اليمنى: الكاميرا (' + viewName() + ')', 'B: اطلع من الواقع الافتراضي'], foot: 'العصا اليمنى: لفّ ٣٠° · فوق/تحت: قرّب وبعّد المنظر' };
-    const gems = (($('#shards') && $('#shards').textContent) || '').replace(/\s+/g, ' ').trim();
-    return { kind: 'bar', hp: p ? Math.max(0, Math.ceil(p.hp)) : 0, max: p ? Math.min(10, p.maxHp || 5) : 5, gems, toast: toastOn ? ($('#toastText') || {}).textContent || '' : '', fwd: S.autoFwd };
-  }
-  function drawHud(c) {
-    g2.clearRect(0, 0, 1024, 512); g2.direction = 'rtl'; g2.textAlign = 'right'; g2.textBaseline = 'top';
-    if (c.kind === 'menu') {
-      rr(12, 12, 1000, 488, 40); g2.fillStyle = 'rgba(8,12,32,.92)'; g2.fill(); g2.lineWidth = 6; g2.strokeStyle = 'rgba(251,191,36,.85)'; g2.stroke();
-      text(c.title, 960, 34, 56, '#fde68a'); g2.textAlign = 'left'; text(c.n, 60, 46, 30, '#94a3b8', 700); g2.textAlign = 'right';
-      if (c.items[0]) text(fit(c.items[0], 860, 38), 930, 116, 38, 'rgba(203,213,225,.55)', 700);
-      rr(50, 168, 924, 92, 24); g2.fillStyle = 'rgba(251,191,36,.16)'; g2.fill(); g2.lineWidth = 4; g2.strokeStyle = '#fbbf24'; g2.stroke();
-      text(fit(c.items[1] || '', 880, 50), 950, 186, 50, '#fff7d6');
-      if (c.items[2]) text(fit(c.items[2], 860, 38), 930, 280, 38, 'rgba(203,213,225,.55)', 700);
-      text(fit(c.foot, 950, 33), 975, 370, 33, '#7dd3fc', 700); text(fit(c.foot2, 950, 31), 975, 424, 31, '#cbd5e1', 700); return;
-    }
-    if (c.kind === 'card') {
-      rr(12, 12, 1000, 488, 40); g2.fillStyle = 'rgba(8,12,32,.9)'; g2.fill(); g2.lineWidth = 6; g2.strokeStyle = 'rgba(251,191,36,.85)'; g2.stroke();
-      text(c.title, 960, 40, 64, '#fde68a'); let y = 136; for (const l of c.lines) for (const w of wrap(l, 900, 40)) { if (y > 380) break; text(w, 960, y, 40, '#f1f5f9', 700); y += 54; }
-      text(c.foot, 960, 430, 30, '#7dd3fc', 700); return;
-    }
-    rr(12, 12, 1000, 250, 36); g2.fillStyle = 'rgba(8,12,32,.78)'; g2.fill(); g2.lineWidth = 4; g2.strokeStyle = 'rgba(125,211,252,.5)'; g2.stroke();
-    for (let i = 0; i < c.max; i++) heart(950 - i * 74, 40, 60, i < c.hp);
-    gem(110, 40, 60); g2.textAlign = 'left'; g2.direction = 'ltr'; text(c.gems || '0', 160, 44, 54, '#e0f2fe'); g2.textAlign = 'right'; g2.direction = 'rtl';
-    text('Y: القائمة · ضغطة العصا اليمنى: ' + (S.mode === 'tp' ? 'من عيون البطل' : 'الطاولة') + (c.fwd ? ' · مشي تلقائي' : ''), 980, 130, 34, '#cbd5e1', 700);
-    if (c.toast) { const ws = wrap(c.toast, 960, 36).slice(0, 2); rr(12, 290, 1000, 70 + 50 * ws.length, 30); g2.fillStyle = 'rgba(30,27,75,.85)'; g2.fill(); ws.forEach((w, i) => text(w, 980, 316 + i * 50, 36, '#fef9c3', 700)); }
-  }
-  function hudTick(dt) {
-    if ((S.hudT -= dt) > 0) return; S.hudT = 0.2;
-    const c = hudContent(), key = JSON.stringify(c); if (key === S.hudKey) return; S.hudKey = key; drawHud(c); tex.needsUpdate = true; S.hudCard = c.kind !== 'bar';
-  }
+  /* أي قائمة أو بطاقة شرح أو إيقاف = اليدين للقائمة (مو للعب) */
+  const isModal = () => !!(ctx.guideOn || (ctx.menu && ctx.menu.active()) || ctx.paused);
 
   /* ---- أول شخص: نخبّي راس البطل (والوشاح) عشان ما يسد النظر، والكفوف والسيف يبانون ---- */
   function hideHead(on) {
@@ -188,7 +162,8 @@ export function initVR(VR, ctx) {
       if (snap) S.distK = 1; else S.distK += (occK(A, eyeRef) - S.distK) * ease(S.occ < S.distK ? 0.2 : 0.03, dt);
       want = rigTP(A, S.yaw, S.dist * S.distK, eyeRef);
       const o = S.rigP;
-      if (snap) S.rigP = want; else { const k = ease(0.1, dt); S.rigP = { x: S.rigP.x + (want.x - S.rigP.x) * k, y: S.rigP.y + (want.y - S.rigP.y) * k, z: S.rigP.z + (want.z - S.rigP.z) * k }; }
+      /* noLag: وقت اللف الناعم ندور حول البطل مباشرة (بدون تأخير يخلي راسك يتأرجح) */
+      if (snap || S.noLag) S.rigP = want; else { const k = ease(0.1, dt); S.rigP = { x: S.rigP.x + (want.x - S.rigP.x) * k, y: S.rigP.y + (want.y - S.rigP.y) * k, z: S.rigP.z + (want.z - S.rigP.z) * k }; }
       S.rigV = snap || !(dt > 0) ? 0 : Math.hypot(S.rigP.x - o.x, S.rigP.z - o.z) / dt; /* سرعة المنظر (للستارة) */
     }
     if (rig.parent !== scene) scene.add(rig);
@@ -207,51 +182,53 @@ export function initVR(VR, ctx) {
     if (h) S.occ = Math.max(0.35, Math.min(1, (h.distance - 0.5) / L));
     return S.occ;
   }
-  function setMode(m) {
-    S.mode = m; hideHead(m === 'fp'); S.anc.init = false; vigMat.opacity = 0; S.vig = 0;
-    placeRig(true, 0); ctx.say && ctx.say(m === 'tp' ? '🥽 الكاميرا: طاولة العملاق (تشوف البطل من فوق ووراه)' : '🥽 الكاميرا: من عيون البطل (لو دخت ارجع للطاولة)');
-    S.hudKey = ''; label();
+  function setMode(m, quiet) {
+    S.mode = m; hideHead(m === 'fp'); S.anc.init = false; if (vigMat) vigMat.opacity = 0; S.vig = 0; saveCfg();
+    placeRig(true, 0);
+    /* من لوحة القائمة: القيمة الجديدة تبان على اللوحة نفسها (بدون رسالة فوقها) */
+    if (!quiet && ctx.say) ctx.say(m === 'tp' ? '🥽 الكاميرا: طاولة العملاق (تشوف البطل من فوق ووراه)' : '🥽 الكاميرا: من عيون البطل (لو دخت ارجع للطاولة)');
+    label();
   }
 
   /* ---- كل فريم، قبل المحاكاة: نقرأ الراس واليدات ونحوّلها لإدخال اللعبة ---- */
   VR.pre = (dt, xrf) => {
     if (!VR.on || !S.session) return;
+    const ref = renderer.xr.getReferenceSpace();
     try {
-      const pose = xrf && xrf.getViewerPose ? xrf.getViewerPose(renderer.xr.getReferenceSpace()) : null;
+      const pose = xrf && xrf.getViewerPose ? xrf.getViewerPose(ref) : null;
       if (pose) { const t = pose.transform, P = t.position, O = t.orientation; S.head.x = P.x; S.head.y = P.y; S.head.z = P.z; S.hq.set(O.x, O.y, O.z, O.w); }
     } catch (e) { /* فقدان التتبع لحظة: نكمّل بآخر وضع */ }
-    const st = readPads(S.session.inputSources), b = st.btn, edge = (k) => b[k] && !S.prev[k];
+    /* وين تأشّر كل يد (للوحة القوائم): مكانها واتجاهها بمرجع النظارة، ونحوّلها للعالم بعد ما نحط الحامل */
+    S.ctl.length = 0;
+    if (xrf && xrf.getPose && ref) for (const src of S.session.inputSources) {
+      if (!src || !src.targetRaySpace || src.targetRayMode === 'screen' || S.ctl.length >= 4) continue;
+      try { const p = xrf.getPose(src.targetRaySpace, ref); if (p) S.ctl.push({ hand: src.handedness === 'left' || src.handedness === 'right' ? src.handedness : 'none', m: p.transform.matrix, src }); } catch (e) {}
+    }
+    const st = readPads(S.session.inputSources), b = st.btn, E = {};
+    for (const k in b) E[k] = b[k] && !S.prev[k];
     S.pads = st.pads;
     /* اهتزاز خفيف باليدين لما تنضرب */
-    const hp = ctx.player ? ctx.player.hp : 0; if (S.hp != null && hp < S.hp) for (const src of S.session.inputSources) { try { const h = src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if (h && h.pulse) h.pulse(0.5, 60); } catch (e) {} } S.hp = hp;
+    const hp = ctx.player ? ctx.player.hp : 0; if (S.hp != null && hp < S.hp) { haptic('both', 0.5, 60); S.hitT = S.playT; } S.hp = hp;
     let mv = { mx: 0, my: 0, jumpH: false, rollH: false };
-    const menu = ctx.menu && ctx.menu.active();
-    if (ctx.guideOn) { if (edge('A') || edge('Rt')) ctx.closeGuide(); }
-    else if (menu) {
-      /* أي قائمة باللعبة (الاستراحة، اختيار الطور عند البوابة، نهاية المرحلة…) تشتغل من داخل النظارة: نفس تنقّل يد التحكم */
-      const own = menu.id === 'pause' || menu.id === 'done', y = -st.ly;
-      S.navT = Math.max(0, (S.navT || 0) - dt);
-      if (Math.abs(y) > 0.55 && S.navT <= 0) { ctx.menu.nav(y > 0 ? -1 : 1); S.navT = 0.26; } else if (Math.abs(y) < 0.3) S.navT = 0;
-      if (!menu.querySelector('.navfocus')) ctx.menu.nav(0);
-      if (menu.id === 'pause' && edge('Y')) ctx.togglePause(false);
-      else if (edge('A') || edge('Rt')) ctx.menu.select();
-      else if (edge('Rs')) setMode(S.mode === 'tp' ? 'fp' : 'tp');
-      else if (edge('B')) { if (own) exit(); else ctx.menu.back(); }
-    } else if (ctx.paused) {
-      if (edge('Y')) ctx.togglePause(false);
-      else if (edge('Rs')) setMode(S.mode === 'tp' ? 'fp' : 'tp');
-      else if (edge('B')) exit();
-    } else {
-      if (edge('Y')) ctx.togglePause(true);
-      if (edge('Rs')) setMode(S.mode === 'tp' ? 'fp' : 'tp');
-      for (const k in PRESS) if (edge(k)) ctx.vin[PRESS[k]] = (ctx.vin[PRESS[k]] || 0) + 1;
+    const modal = isModal();
+    if (modal) S.uiIn = { st, E }; /* القائمة/الشرح/النهاية: الأزرار للوحة (vr-ui) */
+    else {
+      S.uiIn = null;
+      if (E.Y) ctx.togglePause(true);
+      if (E.Rs) setMode(S.mode === 'tp' ? 'fp' : 'tp');
+      for (const k in PRESS) if (E[k]) ctx.vin[PRESS[k]] = (ctx.vin[PRESS[k]] || 0) + 1;
       mv = padsToVirt(st, S.autoFwd);
     }
-    /* لفّة ٣٠° (تشتغل حتى وقت الاستراحة عشان تعدّل وقفتك) */
-    S.snapT = Math.max(0, (S.snapT || 0) - dt);
-    const sn = S.snapT > 0 ? { turn: 0, armed: S.armed || Math.abs(st.rx) < 0.3 } : snapStep(st.rx, S.armed); S.armed = sn.armed;
-    if (sn.turn) { S.yaw += sn.turn * VR_CFG.snap; S.snapT = VR_CFG.snapCool; if (S.mode === 'fp') S.vig = Math.max(S.vig, 0.6); placeRig(true, 0); }
-    if (S.mode === 'tp' && Math.abs(st.ry) > 0.3 && !sn.turn) { S.dist = Math.max(VR_CFG.minDist, Math.min(VR_CFG.maxDist, S.dist * Math.exp(st.ry * dt * 1.2))); }
+    /* اللف بالعصا اليمنى (يشتغل حتى بالقائمة عشان تعدّل وقفتك): لفّة ٣٠° أو ٤٥°، أو ناعم مع ستارة الراحة */
+    S.turning = 0; let turned = false;
+    if (S.cfg.turn === 'smooth') {
+      if (st.rx) { const d = -st.rx * VR_CFG.smoothRate * dt; S.yaw += d; ui.snap(d); S.turning = Math.abs(st.rx); S.noLag = true; turned = true; }
+    } else {
+      S.snapT = Math.max(0, (S.snapT || 0) - dt);
+      const sn = S.snapT > 0 ? { turn: 0, armed: S.armed || Math.abs(st.rx) < 0.3 } : snapStep(st.rx, S.armed); S.armed = sn.armed;
+      if (sn.turn) { const d = sn.turn * (S.cfg.turn === '45' ? Math.PI / 4 : VR_CFG.snap); S.yaw += d; ui.snap(d); S.snapT = VR_CFG.snapCool; if (S.mode === 'fp') S.vig = Math.max(S.vig, 0.6); placeRig(true, 0); turned = true; }
+    }
+    if (S.mode === 'tp' && !modal && Math.abs(st.ry) > 0.3 && !turned) { S.dist = Math.max(VR_CFG.minDist, Math.min(VR_CFG.maxDist, S.dist * Math.exp(st.ry * dt * 1.2))); }
     Object.assign(virt, mv); ctx.setVirt(virt);
     S.prev = { ...b };
     /* الحركة بالنسبة لاتجاه راسك: cam.yaw = وين تطالع */
@@ -261,26 +238,30 @@ export function initVR(VR, ctx) {
   /* ---- بعد كاميرا اللعبة: نحط الحامل، اللوحة، والستارة ---- */
   VR.post = (dt) => {
     if (!VR.on || !S.session) return;
-    placeRig(false, dt);
+    placeRig(false, dt); S.noLag = false;
     proxy.near = camera.near; proxy.far = camera.far; renderer.xr.updateCamera(proxy); /* cameraAutoUpdate طافي: نحدّث عيون النظارة هنا */
     syncCam();
     if (headG.parent !== scene) scene.add(headG);
     headG.position.copy(camW); headG.quaternion.copy(camQ); headG.updateMatrixWorld(true);
     if (S.mode === 'fp') hideHead(true);
-    { /* ستارة الراحة: قوية بأول شخص حسب سرعة البطل، وخفيفة بالطاولة لما المنظر نفسه يتحرك بسرعة */
+    { /* ستارة الراحة حسب الإعداد: بأول شخص حسب سرعة البطل، وبالطاولة لما المنظر نفسه يتحرك بسرعة، ووقت اللف الناعم */
       const p = ctx.player, v = p ? p.vel : { x: 0, y: 0, z: 0 };
-      const want = S.mode === 'fp' ? vignetteFor(Math.hypot(v.x, v.z), v.y) : Math.min(0.4, Math.max(0, ((S.rigV || 0) - 3) / 8));
+      const want = vignetteWant(S.mode, S.cfg.vig, Math.hypot(v.x, v.z), v.y, S.rigV || 0, S.turning);
       S.vig += (want - S.vig) * ease(0.15, dt); vigMat.opacity = S.vig; vig.visible = S.vig > 0.02; vig.scale.setScalar(1 + (1 - S.vig) * 1.6); }
-    /* اللوحة: تلحق اتجاه راسك بهدوء (مو ملصوقة بعيونك) */
-    hudTick(dt);
-    const hy = yawOfQuat(camQ.x, camQ.y, camQ.z, camQ.w); let dY = hy - S.hudYaw; dY = Math.atan2(Math.sin(dY), Math.cos(dY));
-    if (S.hudCard || Math.abs(dY) > 0.5) S.hudYaw += dY * ease(S.hudCard ? 0.3 : 0.06, dt); else S.hudYaw += dY * ease(0.02, dt);
-    if (hud.parent !== scene) scene.add(hud);
-    hud.position.copy(camW); hud.rotation.set(0, S.hudYaw + Math.PI, 0);
-    if (S.hudCard) { hudMesh.position.set(0, -0.05, -0.95); hudMesh.rotation.set(0, 0, 0, 'XYZ'); hudMesh.scale.setScalar(1.25); }
-    /* تحت يمين، بعيد عن البطل (اللي غالباً بنص النظر وتحت) — ومايلة تواجه عينك */
-    else { hudMesh.position.set(0.5, -0.46, -0.85); hudMesh.rotation.set(-0.38, -0.53, 0, 'YXZ'); hudMesh.scale.setScalar(0.85); }
-    hud.updateMatrixWorld(true);
+    /* 🪟 اللوحة والأشعة */
+    const n = S.ctl.length, list = [];
+    for (let i = 0; i < n; i++) {
+      const c = S.ctl[i], r = rays[i]; mtx.fromArray(c.m).premultiply(rig.matrixWorld);
+      r.o.setFromMatrixPosition(mtx); r.d.set(-mtx.elements[8], -mtx.elements[9], -mtx.elements[10]).normalize();
+      r.hand = c.hand; r.src = c.src; r.trigE = !!(S.uiIn && (c.hand === 'left' ? S.uiIn.E.Lt : c.hand === 'right' ? S.uiIn.E.Rt : false)); list.push(r);
+    }
+    ui.frame(dt, { head: camW, headYaw: yawOfQuat(camQ.x, camQ.y, camQ.z, camQ.w), rays: list, st: S.uiIn && S.uiIn.st, edges: S.uiIn && S.uiIn.E });
+    S.uiIn = null;
+    /* ⏳ بعد ٢٠ دقيقة لعب بالنظارة: نقترح استراحة بهدوء (مو وسط قتال: على الأرض وما انضربت آخر ٨ ثواني) */
+    if (!isModal()) {
+      S.playT += dt; const p = ctx.player;
+      if (S.playT > S.breakAt && p && p.onGround && S.playT - S.hitT > 8) { S.breakAt = S.playT + 20 * 60; ctx.say && ctx.say('🥽 صار لك وقت طويل داخل النظارة — وقف شوي، ريّح عيونك واشرب موية، وبعدين كمّل 💧'); }
+    }
   };
 
   /* ---- دخول وخروج ---- */
@@ -300,11 +281,13 @@ export function initVR(VR, ctx) {
     try { renderer.xr.setFramebufferScaleFactor(ctx.LOW ? 0.8 : 1); } catch (e) {}
     await renderer.xr.setSession(session);
     try { renderer.xr.setFoveation(1); } catch (e) {}
-    S.yaw = cam.yaw + Math.PI; S.anc.init = false; S.hudYaw = cam.yaw; S.autoFwd = false; S.prev = {}; S.armed = true; S.hp = null; S.dist = VR_CFG.dist;
-    S.head = { x: 0, y: type === 'local' ? 0 : VR_CFG.eye, z: 0 }; S.hq.identity();
-    renderer.xr.cameraAutoUpdate = false; scene.add(rig); scene.add(hud); scene.add(headG); hud.visible = true; headG.visible = true;
+    S.yaw = cam.yaw + Math.PI; S.anc.init = false; S.autoFwd = false; S.prev = {}; S.armed = true; S.hp = null; S.dist = VR_CFG.dist;
+    S.head = { x: 0, y: type === 'local' ? 0 : VR_CFG.eye, z: 0 }; S.hq.identity(); S.playT = 0; S.breakAt = 20 * 60; S.hitT = -99; S.ctl.length = 0;
+    /* أول جلسة: نبني الستارة واللوحات (قبلها ما فيه ولا صورة ولا شكل) */
+    buildVig(); ui.preview(false); ui.attach(scene);
+    renderer.xr.cameraAutoUpdate = false; scene.add(rig); scene.add(headG); headG.visible = true;
     perfOn(); VR.on = true; hideHead(S.mode === 'fp'); placeRig(true, 0);
-    session.addEventListener('selectstart', onSelStart); session.addEventListener('selectend', onSelEnd);
+    session.addEventListener('selectstart', onSelStart); session.addEventListener('selectend', onSelEnd); session.addEventListener('visibilitychange', onVis);
     ctx.stopRaf();
     /* ⚠️ three يشغّل نفس الدالة كمان من rAF الصفحة (بدون إطار نظارة) — نتجاهلها وإلا تصير حلقتين واللعبة تسرع */
     renderer.setAnimationLoop((t, f) => { if (f) ctx.frame(t, f); });
@@ -318,17 +301,20 @@ export function initVR(VR, ctx) {
   function onSelEnd(e) {
     if (e.inputSource && e.inputSource.gamepad && e.inputSource.gamepad.buttons.length) return; if (!S.sel) return;
     const held = performance.now() - S.sel; S.sel = 0;
-    if (ctx.guideOn) { ctx.closeGuide(); return; }
-    if (ctx.paused) { ctx.togglePause(false); return; }
+    /* بالقوائم: النظر = المؤشر، والضغطة تختار الزر اللي تطالعه */
+    if (isModal()) { ui.selectSrc(e.inputSource); return; }
     if (held > 550) { S.autoFwd = !S.autoFwd; ctx.say && ctx.say(S.autoFwd ? '🚶 مشي تلقائي: شغّال (يمشي وين تطالع)' : '🚶 مشي تلقائي: طافي'); }
     else ctx.vin.jump = (ctx.vin.jump || 0) + 1;
   }
+  /* قائمة النظام بالنظارة (أو شلتها عن راسك): نوقف اللعبة عشان ما تموت وأنت مو شايف */
+  function onVis() { const s = S.session; if (s && s.visibilityState && s.visibilityState !== 'visible' && ctx.started && !ctx.paused && !ctx.guideOn) ctx.togglePause(true); }
   function cleanup() {
     if (!VR.on && !S.session) return;
     const s = S.session; S.session = null; VR.on = false;
-    try { s && s.removeEventListener('selectstart', onSelStart); s && s.removeEventListener('selectend', onSelEnd); } catch (e) {}
+    try { s && s.removeEventListener('selectstart', onSelStart); s && s.removeEventListener('selectend', onSelEnd); s && s.removeEventListener('visibilitychange', onVis); } catch (e) {}
     renderer.setAnimationLoop(null); renderer.xr.enabled = false;
-    renderer.xr.cameraAutoUpdate = true; rig.removeFromParent(); hud.removeFromParent(); headG.removeFromParent(); hud.visible = false; headG.visible = false;
+    renderer.xr.cameraAutoUpdate = true; rig.removeFromParent(); ui.release(); if (headG) { headG.removeFromParent(); headG.visible = false; }
+    S.uiIn = null; S.ctl.length = 0;
     hideHead(false); if (ctx.skin && ctx.skin.bn && ctx.skin.bn.Head) ctx.skin.bn.Head.scale.setScalar(ctx.skin.headS || 1);
     perfOff(); ctx.setVirt(null); cam.lastManual = -9;
     try { ctx.resize(); } catch (e) {}
@@ -382,5 +368,7 @@ export function initVR(VR, ctx) {
     if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { S.supported = !!ok; if (btn) btn.hidden = !(ok || flag); label(); }).catch(() => {});
   } catch (e) { /* ما فيه WebXR */ }
   VR.enterForTest = (s) => start(s);
+  /* 🔍 معاينة لوحة النظارة بدون نظارة (للفحص والصور): __G.vrUiPreview() / ('help') / (false) */
+  try { if (window.__G) window.__G.vrUiPreview = (on = true, opt) => (VR.on ? ui.summary() : ui.preview(on, opt)); } catch (e) {}
   return VR;
 }

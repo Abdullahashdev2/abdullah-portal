@@ -700,7 +700,7 @@ function goWorld(id, from, viaNet) {
   $('#ldSub').textContent = m.sub; $('#ldTitle').textContent = name; $('#ldTease').textContent = m.tease; $('#ldTip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
   const bar = (p, t) => { $('#ldFill').style.width = p + '%'; $('#ldPct').textContent = t; };
   bar(8, 'تجهيز العالم…'); L.classList.add('on'); const t0 = performance.now();
-  const raf2 = (fn) => requestAnimationFrame(() => requestAnimationFrame(fn));
+  const raf2 = (fn) => (VR.on ? setTimeout(fn, 40) : requestAnimationFrame(() => requestAnimationFrame(fn))); /* 🥽 بالنظارة rAF الصفحة واقف: بدونه التحميل يعلّق */
   setTimeout(() => raf2(() => {
     bar(35, 'بناء المكان…');
     raf2(() => {
