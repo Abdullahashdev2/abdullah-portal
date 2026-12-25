@@ -513,6 +513,39 @@ body.tvmode .sheet .card,body.tvmode #guide .gcard{zoom:1.45}
 #looks .btns.lkP button{border-radius:50%;margin:0;padding:0;font-size:0;min-height:0;opacity:1}
 @media (orientation:landscape) and (max-height:540px){#looks{padding:10px}#looks .card{width:min(860px,100%);display:grid;grid-template-columns:1fr 1fr;gap:0 18px;padding:14px 16px}#looks h2,#looks .lkDone{grid-column:1/-1}#looks .lkH{margin:8px 0 6px}#looks .lkSw{gap:8px}#looks .lkSw button{width:38px;height:38px}#looks .lkRow{grid-template-columns:repeat(3,1fr)}#looks .lkRow button{padding:7px 9px;font-size:13px}#looks .lkDone{margin-top:10px;padding:10px}.lkG{display:contents}}
 .btns.lkP{position:static;width:auto;height:auto;display:flex;gap:18px;justify-content:center;align-items:center;scale:1!important;opacity:1!important}.btns.lkP button{position:relative;width:56px;height:56px;display:grid}.btns.lkP button.big{width:68px;height:68px}.btns.lkP button small{display:none}
+/* 🎯 إطار التركيز لمربعات الاستراحة كان ينقص من الطرف (الشريط يقصّه): مساحة زيادة للإطار بدون ما يتحرك شي */
+#pause .pzMain{padding:10px;margin:-8px}#pHap{--tc:#a5f3fc}
+/* 📺 U-09: نصوص التلفزيون. على ١٠٨٠ وفوق (متصفح تلفزيون = body.lite، أو جوال متصل كيد تحكم = body.tvmode) ما فيه نص أصغر من ٢٤ بكسل مرسوم.
+   اللوحات مكبّرة ×١٫٦٥ (البداية والشريط ×١٫٦، الحماية ×١٫٥٥) فأصغر خط داخلها ١٥px. الجوال ما يتغيّر. الفحص: node tools/ninja-tv-text-check.js */
+@media (min-width:1700px) and (min-height:900px){
+ body.lite .sheet .card,body.lite #guide .gcard,body.lite #radio .rbox,body.tvmode .sheet .card,body.tvmode #guide .gcard,body.tvmode #radio .rbox{zoom:1.65}
+ body.lite #tv .card,body.tvmode #tv .card{zoom:1.5}
+ body.lite #coopReq,body.tvmode #coopReq{zoom:1.6}
+ body.lite #title .tPanel,body.tvmode #title .tPanel{zoom:1.6}
+ body.lite #title .k,body.lite #title .tile small,body.lite #startBtn .tk,body.lite #title .keys,body.lite #title .thint,body.lite #title .keys kbd,body.lite #title .tStats>span,body.tvmode #title .k,body.tvmode #title .tile small,body.tvmode #startBtn .tk,body.tvmode #title .keys,body.tvmode #title .thint,body.tvmode #title .keys kbd,body.tvmode #title .tStats>span{font-size:15px}
+ body.lite #title .tile b,body.tvmode #title .tile b{font-size:16px}
+ body.lite #title .tile b,body.lite #title .tile small,body.tvmode #title .tile b,body.tvmode #title .tile small{white-space:normal}
+ body.lite #pause .pzHead small,body.lite #pause .pzStats>span,body.lite #pause .pt small,body.lite #upgList span,body.lite #upgList em,body.lite #help,body.tvmode #pause .pzHead small,body.tvmode #pause .pzStats>span,body.tvmode #pause .pt small,body.tvmode #upgList span,body.tvmode #upgList em,body.tvmode #help{font-size:15px}
+ body.lite #pause .pzTabs button,body.lite #pause .pt b,body.lite #upgList b,body.tvmode #pause .pzTabs button,body.tvmode #pause .pt b,body.tvmode #upgList b{font-size:15.5px}
+ body.lite .lkH,body.lite .lkName,body.lite #looks .lkRow button small,body.lite #looks .lkSw button[data-v=month],body.lite .mpOpt small,body.lite .mpOpt em,body.lite .vrow,body.lite #coopBody,body.lite #coopReq h3,body.lite #progList .prow2 b,body.lite #progList .prow2 span,body.lite #progList .prow2 .hint,body.lite #progTotal span,body.lite #doneStats span,body.lite #guide .gtop small,body.lite #gOff,body.lite #radio .rsusw,body.lite #radio .rhead span,body.tvmode .lkH,body.tvmode .lkName,body.tvmode #looks .lkRow button small,body.tvmode #looks .lkSw button[data-v=month],body.tvmode .mpOpt small,body.tvmode .mpOpt em,body.tvmode .vrow,body.tvmode #coopBody,body.tvmode #coopReq h3,body.tvmode #progList .prow2 b,body.tvmode #progList .prow2 span,body.tvmode #progList .prow2 .hint,body.tvmode #progTotal span,body.tvmode #doneStats span,body.tvmode #guide .gtop small,body.tvmode #gOff,body.tvmode #radio .rsusw,body.tvmode #radio .rhead span{font-size:15px}
+ body.lite #looks .lkRow button,body.tvmode #looks .lkRow button{font-size:15.5px}
+ body.lite #keypad .card>div[style],body.lite #codeSheet .card p,body.lite #codeMsg,body.tvmode #keypad .card>div[style],body.tvmode #codeSheet .card p,body.tvmode #codeMsg{font-size:15px!important}
+ body.lite #tvUrl,body.tvmode #tvUrl{font-size:16px}
+ body.lite #tv .card>div[style],body.tvmode #tv .card>div[style]{font-size:16px!important}
+ body.lite #vaultSheet .vNote,body.lite #vSub,body.tvmode #vaultSheet .vNote,body.tvmode #vSub{font-size:15.5px}
+ body.lite #topbar .pill,body.lite #tvBadge,body.lite #wname,body.lite #bossbar,body.tvmode #topbar .pill,body.tvmode #tvBadge,body.tvmode #wname,body.tvmode #bossbar{font-size:15px}
+ body.lite #toastText,body.tvmode #toastText{font-size:15px!important}
+ body.lite #looks .card,body.tvmode #looks .card{width:min(1000px,100%);display:grid;grid-template-columns:1fr 1fr;gap:0 22px}body.lite #looks h2,body.lite #looks .lkDone,body.tvmode #looks h2,body.tvmode #looks .lkDone{grid-column:1/-1}
+}
+/* البطاقات المكبّرة كانت تطلع برّا الشاشة من تحت (تقدّمك، التحكم، المتجر، طريقة اللعب): نحدّها بطول الشاشة ÷ التكبير وتتمرّر */
+@media (min-width:1700px) and (min-height:900px){
+ .sheet:not(#pause):not(#vaultSheet) .card{max-height:calc((100vh - 40px) / 1.65);max-height:calc((100dvh - 40px) / 1.65);overflow-y:auto;overscroll-behavior:contain}
+ #pause .pzMain{max-height:calc((100vh - 40px) / 1.65 - 56px);max-height:calc((100dvh - 40px) / 1.65 - 56px);overflow-y:auto}
+}
+@media (min-width:2200px) and (min-height:1200px){
+ .sheet:not(#pause):not(#vaultSheet) .card{max-height:calc((100vh - 40px) / 2.1);max-height:calc((100dvh - 40px) / 2.1);overflow-y:auto;overscroll-behavior:contain}
+ #pause .pzMain{max-height:calc((100vh - 40px) / 2.1 - 56px);max-height:calc((100dvh - 40px) / 2.1 - 56px);overflow-y:auto}
+}
 </style>
 <script type="importmap">{"imports":{"three":"../saeq-albatal/lib/three.module.min.js","sky":"../saeq-albatal/lib/Sky.js","gltf":"../saeq-albatal/lib/loaders/GLTFLoader.js"}}</script>
 </head>
@@ -632,6 +665,7 @@ body.tvmode .sheet .card,body.tvmode #guide .gcard{zoom:1.45}
    <button id="pLooks">🎨 تخصيص: الألوان والأزرار والأصوات</button>
    <button id="pSound">🔊 الصوت: شغّال ▾</button>
    <button id="pVol">🎚️ ضبط الأصوات</button>
+   <button id="pHap" hidden>📳 الاهتزاز: شغّال</button>
    <button id="pHQ">🎮 الجودة: تلقائي</button>
    <button id="pCtl">🎮 التحكم والشاشة (رتّب الأزرار، العصا، الثيم)</button>
    <button id="pVault">🛡️ حماية بياناتك: آخر نسخة …</button>

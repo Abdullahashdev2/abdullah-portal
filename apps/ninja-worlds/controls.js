@@ -1,6 +1,7 @@
 // 🎮 التحكم والشاشة: محرّر أماكن (كل زر وعدّاد تحرّكه وتكبّره وتخبّيه) + عصا حركة قابلة للتخصيص بالكامل
 // يحفظ بالجهاز (localStorage). التحريك يستخدم خاصيتي translate و scale المستقلتين، فما يخرّب تموضع الأزرار حسب الموقف.
 
+import { hap } from './haptics.js'; /* 📳 مفتاح الاهتزاز العام (الإعدادات) يحكم اهتزاز العصا برضو */
 const $ = (s) => document.querySelector(s);
 const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
 
@@ -65,7 +66,7 @@ export function joyMove(e, out) {
   if (J.mode === 'follow' && l > R) { const k = (l - R) / l; jo.x += dx * k; jo.y += dy * k; const j = $('#joy'); j.style.left = jo.x + 'px'; j.style.top = jo.y + 'px'; dx = e.clientX - jo.x; dy = e.clientY - jo.y; l = R; }
   if (l > R) { dx = (dx / l) * R; dy = (dy / l) * R; l = R; }
   let m = l / R; const dz = J.dead; m = m <= dz ? 0 : (m - dz) / (1 - dz);
-  if (J.run) { const sp = m > 0.92; if (sp && !sprintOn && J.vib && navigator.vibrate) navigator.vibrate(12); sprintOn = sp; $('#joy').classList.toggle('sprint', sp); m = sp ? 1 : Math.min(0.62, m * 0.68); } // دفعة للآخر = ركض كامل
+  if (J.run) { const sp = m > 0.92; if (sp && !sprintOn && J.vib) hap.raw(12); sprintOn = sp; $('#joy').classList.toggle('sprint', sp); m = sp ? 1 : Math.min(0.62, m * 0.68); } // دفعة للآخر = ركض كامل
   const a = Math.atan2(dy, dx), mx = l > 0 ? Math.cos(a) * m : 0, my = l > 0 ? -Math.sin(a) * m : 0;
   if (out) { out.mx = mx; out.my = my; }
   $('#knob').style.transform = `translate(calc(-50% + ${dx / J.size}px), calc(-50% + ${dy / J.size}px))`;
