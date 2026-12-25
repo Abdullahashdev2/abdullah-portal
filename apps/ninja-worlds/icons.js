@@ -11,6 +11,8 @@ const P = {
   home: '<path d="M10 30 32 12l22 18"/><path d="M16 26v26h32V26"/><path d="M27 52V38h10v14"/>',
   cart: '<path d="M8 12h7l6 28h26l5-20H18"/><circle cx="25" cy="50" r="3.5"/><circle cx="43" cy="50" r="3.5"/>',
   chart: '<path d="M10 54h44"/><path d="M16 46V32M28 46V20M40 46V28M52 46V14" stroke-width="6"/>',
+  /* 18.3: قياس السلاسة (خط نبض الفريمات) */
+  pulse: '<rect x="8" y="12" width="48" height="40" rx="7" opacity=".45"/><path d="M13 34h9l4-10 7 20 6-26 5 16h7"/>',
   shirt: '<path d="M22 10 10 18l5 10 6-3v29h22V25l6 3 5-10-12-8c-1 5-5 8-10 8s-9-3-10-8z"/>',
   users: '<circle cx="24" cy="22" r="8"/><path d="M8 52c1-10 7-16 16-16s15 6 16 16"/><circle cx="44" cy="24" r="6.5" opacity=".7"/><path d="M42 37c8 0 13 5 14 13" opacity=".7"/>',
   cube: '<path d="M32 8 54 20v24L32 56 10 44V20z"/><path d="M10 20l22 12 22-12M32 32v24" opacity=".7"/>',
