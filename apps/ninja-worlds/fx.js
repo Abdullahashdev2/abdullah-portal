@@ -188,6 +188,7 @@ const MUSIC = {
   w14: { bpm: 70, chords: [[38, 45, 50, 53, 57], [41, 48, 53, 56], [36, 43, 48, 52, 55], [40, 47, 52, 55]], scale: [62, 64, 65, 69, 71, 74], arp: 0.4, lead: 0.18, drum: true },
   w16: { bpm: 92, chords: [[60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]], scale: [72, 74, 76, 79, 81, 84], arp: 0.5, lead: 0.3 },
   w17: { bpm: 104, chords: [[50, 57, 62, 65], [48, 55, 60, 63], [46, 53, 58, 62], [45, 52, 57, 61]], scale: [62, 63, 66, 67, 69, 70, 74], arp: 0.7, lead: 0.4, drum: true },
+  w20: { bpm: 64, chords: [[53, 60, 65, 69], [50, 57, 62, 65], [46, 53, 58, 62], [48, 55, 60, 64]], scale: [65, 67, 69, 72, 74, 77, 79], arp: 0.6, lead: 0.26, drum: false }, /* 🙃 تهويدة ليل حالمة (فا كبير) — بدون طبول */
   w19: { bpm: 72, chords: [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61]], scale: [62, 64, 66, 69, 71, 74, 76], arp: 0.8, lead: 0.3, drum: false }, /* 🕰️ صندوق موسيقى هادي — بدون طبول */
   w18: { bpm: 84, chords: [[45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59], [40, 47, 52, 55]], scale: [57, 59, 60, 64, 65, 67, 69, 72], arp: 0.55, lead: 0.38, drum: true },
   w15: { bpm: 80, chords: [[55, 62, 67, 71], [52, 59, 64, 67], [48, 55, 60, 64], [50, 57, 62, 66]], scale: [67, 69, 71, 74, 76, 79, 81], arp: 0.55, lead: 0.28 },
@@ -294,6 +295,7 @@ export class Sound {
       case 'fire': wind(0.3); noise('highpass', 2500, 0.5, 0.06); { const r = noise('lowpass', 90, 1, 0.35); lfo(r.gg.gain, 0.2, 0.15); } break;
       case 'cave': { const r = noise('lowpass', 110, 1, 0.3); lfo(r.gg.gain, 0.05, 0.12); const h = noise('bandpass', 420, 6, 0.07); lfo(h.f.frequency, 0.07, 140); lfo(h.gg.gain, 0.11, 0.05); osc('sine', 49, 0.025); } break; // كهف: هدير بعيد + صفير هوا بالأنفاق
       case 'scary': osc('sine', 55, 0.06); osc('sine', 58.3, 0.05); wind(0.25); break;
+      case 'dream': { wind(0.16); /* 🙃 نسمة ليل + همهمة دافية تتنفّس + بريق زجاج بعيد */ const h1 = osc('sine', 174.6, 0.012); lfo(h1.gg.gain, 0.06, 0.008); const h2 = osc('sine', 261.6, 0.007); lfo(h2.gg.gain, 0.045, 0.005); const sh = noise('bandpass', 5200, 3, 0.018); lfo(sh.gg.gain, 0.13, 0.014); } break;
       case 'clock': { wind(0.3); /* 🕰️ تك-توك ساعة خفيف (مولّد) + دفء ناعم */ const sr = a.sampleRate, b = a.createBuffer(1, Math.round(sr * 2), sr), d = b.getChannelData(0);
         [[0, 2600], [1, 1750]].forEach(([at, f]) => { const s0 = Math.round(at * sr); for (let i = 0; i < sr * 0.05; i++) { const t = i / sr, e = Math.exp(-t * 140); d[s0 + i] += (Math.sin(TAU2 * f * t) * 0.6 + (Math.random() * 2 - 1) * 0.4) * e * 0.5; } });
         const s = a.createBufferSource(); s.buffer = b; s.loop = true; const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2100; bp.Q.value = 0.8; const gg = a.createGain(); gg.gain.value = 0.2; s.connect(bp); bp.connect(gg); gg.connect(syn); s.start(); this.ambNodes.push(s);

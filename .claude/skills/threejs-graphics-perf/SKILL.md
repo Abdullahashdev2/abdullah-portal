@@ -84,3 +84,8 @@ const r = await page.evaluate(() => { const R = __G.renderer; R.info.autoReset =
 - [ ] Numbers before/after in the commit message or ROADMAP note (calls, tris, programs) for normal and LITE.
 - [ ] Screenshots at the same camera spot before/after (phone 412×915 and TV 1920×1080), opened and judged.
 - [ ] `node tools/ninja-swallow-check.js apps/ninja-worlds` ✅; world fuzz / `tools/world-check.mjs` if a world changed.
+
+## Mirror worlds (w20)
+- To show a second level hanging upside down above the first, clone its static meshes into one group with `rotation.z = π` (a proper rotation, so faces stay front-facing) and leave out lights, shadows, far decor, portals and checkpoints. Mark the group `batchable` so `L.batch()` merges the copies too. Moving parts and instanced meshes get a twin under the group whose matrices are copied each visual tick.
+- Billboard glows and small unlit lanterns must shrink when the camera comes within about 2 m (in the vertex shader, from the instance centre's view depth). Otherwise a camera that passes one fills the screen with a blob, which is easy to hit when the camera rolls during a flip.
+- Give each `onBeforeCompile` variant its own `customProgramCacheKey`. Two materials with the same key but different shader edits share one program, so whichever compiles first wins.

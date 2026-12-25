@@ -23,6 +23,7 @@ import { w16 } from './hood.js';
 import { w17 } from './dunes.js';
 import { w18 } from './dragons.js';
 import { w19 } from './clocks.js';
+import { w20 } from './dreams.js';
 const V = THREE.Vector3;
 const zone = (x, z, w, d, y, pad = 1) => ({ x0: x - w / 2 + pad, x1: x + w / 2 - pad, z0: z - d / 2 + pad, z1: z + d / 2 - pad, y });
 
@@ -53,6 +54,7 @@ export function hub(K, L, S) {
     { id: 'w17', nm: 'طعوس 🏜️', col: 0xf59e0b },
     { id: 'w18', nm: 'عرش التنانين 🐉', col: 0xff7a2a },
     { id: 'w19', nm: 'مدينة الساعات 🕰️', col: 0xf5c46b },
+    { id: 'w20', nm: 'سوق الأحلام المقلوب 🙃', col: 0xc084fc },
     { id: 'w13', nm: 'وادي الأزهار 🌸', col: 0xf9a8d4, modes: [{ to: 'w13', ico: '🏁', t: 'المباراة', s: '«الحياة أو الموت»: ٤٩ متسابق… واحد يبقى' }, { to: 'vexplore', ico: '🌿', t: 'استكشاف وراحة', s: 'بدون سباق: تمشّى، اكتشف أسرار الوادي، وارتاح' }, { to: 'vtrain', ico: '🌸', t: 'تدريب البقاء', s: 'نفس الوادي بدون متسابقين: ٧ دروس', rec: !vtrainDone() }] },
   ];
   // 🔒 عوالم «عالمي+» لو الأقفال شغّالة وما عندك اشتراك: البوابة تبين مقفلة بنجمة وتقول لك كيف تفتحها
@@ -1239,4 +1241,4 @@ export function w12(K, L, S) {
   return cfg;
 }
 
-export const WORLDS = { w19, w18, w17, w16, w15, w14, dojo, vtrain, vexplore, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };
+export const WORLDS = { w20, w19, w18, w17, w16, w15, w14, dojo, vtrain, vexplore, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };

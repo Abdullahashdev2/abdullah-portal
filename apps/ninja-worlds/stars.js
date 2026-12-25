@@ -6,6 +6,7 @@ const CHALLENGE = {
   w17: ['win', 'اطلع الأول بسباق الطعوس 🥇'],
   w18: ['nofire', 'اكسب ثقة «الحارس الأخير» بدون ما تلمسك ناره 🔥'],
   w19: ['fast', 'رجّع الشظية للساعة بأقل من ٦ دقايق ⏱️'],
+  w20: ['flips', 'خلّصه بـ٢٠ قلبة أو أقل 🙃'],
 };
 export const NO_STARS = ['hub', 'w13', 'dojo', 'vtrain', 'vexplore'];
 export function starDefs(id) {

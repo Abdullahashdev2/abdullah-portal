@@ -14,7 +14,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const easeOut = (k) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
 const ATK = [0, 0.3, 0.3, 0.46];
 
-const _rv = new V();
+const _rv = new V(), _vq = new THREE.Quaternion();
 export class Player {
   constructor(game, hero) {
     this.g = game; this.h = hero; this.pos = new V(); this.vel = new V(); this.yaw = 0;
@@ -653,7 +653,9 @@ export class Player {
     this.rootTilt = (this.rootTilt || 0) + (tiltT - (this.rootTilt || 0)) * (this.state === 'swing' ? 1 : Math.min(1, dt * (this.state === 'swim' || this.state === 'fly' || this.state === 'glide' ? 4 : 12)));
     if (this.state === 'swim') h.root.position.y += 0.9 * Math.sin(this.rootTilt);
     else if (this.rootTilt && this.state !== 'swing') { /* 🕊️ ندوّر حول الورك (مو القدم) عشان الجسم يبقى بمكانه وهو ينمدّ */ const a2 = this.rootTilt, k2 = 0.95 * Math.sin(a2); h.root.position.y += 0.95 * (1 - Math.cos(a2)); h.root.position.x -= Math.sin(this.yaw) * k2; h.root.position.z -= Math.cos(this.yaw) * k2; }
-    h.root.rotation.x = this.rootTilt; h.root.rotation.y += this.state === 'spin' ? (this.st.spT / 0.55) * Math.PI * 4 : this.state === 'charge' && (this.st.cN === 2 || this.st.cN === 99) ? (this.st.cT / this.st.cD) * Math.PI * 4 : 0;
+    /* 🙃 z يرجع صفر كل فريم: لفّة «اقلب» (تحت) تنكتب بالدوران، ولو ما رجّعناها تتراكم ويبقى البطل منسدح بعد القلبة */
+    h.root.rotation.z = 0; h.root.rotation.x = this.rootTilt; h.root.rotation.y += this.state === 'spin' ? (this.st.spT / 0.55) * Math.PI * 4 : this.state === 'charge' && (this.st.cN === 2 || this.st.cN === 99) ? (this.st.cT / this.st.cD) * Math.PI * 4 : 0;
+    if (this.visRoll) { /* 🙃 w20 «اقلب» (flip.js): البطل يلف حول وسطه مع الكاميرا — يبقى ثابت بالشاشة والعالم هو اللي يلف */ const r = this.visRoll; _vq.setFromAxisAngle(r.ax, r.a); h.root.quaternion.premultiply(_vq); h.root.position.sub(r.c).applyQuaternion(_vq).add(r.c); }
     h.root.visible = !(this.inv > 0 && this.hp > 0 && this.state !== 'roll' && Math.floor(this.t * 16) % 2 === 0 && this.inv < 1.15);
     h.sword.visible = !this.carry && !h.spy && !h.noSword && this.state !== 'fly' && this.state !== 'glide' && this.state !== 'rope'; /* 🕊️ بالطيران السيف يرجع غمده (ما يطلع واقف من اليد) */
   }

@@ -20,6 +20,7 @@ The game is meant to look professional. A child should not be able to spot a bod
 - **Additive bone edits accumulate.** three.js `AnimationMixer` does not rewrite a bone when the clip value has not changed. Any procedural rotation (`rotW`, `aimBone`, IK) must restore the saved clip pose before `mixer.update`, then re-save the pose after it (see `Skin.touch/saved` in skin.js and `R.sv` in guards3d.js). Skipping this folded the hero in half while walking (10.1 → 10.2).
 - **The pelvis "up" axis differs per rig.** Quaternius/UE rigs use Z up. When stripping root motion, use `flatHips()`: freeze horizontal motion but keep the vertical drop. Getting this wrong made sleeping guards float 1 m above the ground.
 - **Clips already contain lean.** Sprint already leans forward, so do not add a speed-based lean on top. Lean only from acceleration.
+- **A visual roll written into `h.root.quaternion` leaks into the Euler angles.** three.js keeps `rotation` and `quaternion` in sync, and player.js only resets `rotation.x` and `rotation.y` each frame. So the w20 flip roll piled up in `rotation.z`, and the hero stayed lying on the floor after landing (20). Reset `rotation.z = 0` every frame (now done), and test the hero's on-screen angle in numbers: the up axis in camera space must stay at 0° during the flip.
 - **Step-by-step sim is not real play.** Always also test with the real rAF loop (`tools/ninja-body-check.js`).
 
 ## Required verification before push
