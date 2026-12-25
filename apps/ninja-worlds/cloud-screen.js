@@ -120,6 +120,8 @@ export class CloudScreen {
       this.t0 = performance.now(); this.set('live');
       /* العنوان الحالي (للشريط): من أحداث التبويبات، ونفحصه قبل ما نعرضه */
       try { const up = (id, info, tab) => { const u = (tab && tab.url) || (info && info.url); if (typeof u === 'string' && /^https?:/i.test(u)) { this.url = u.slice(0, 2048); if (this.o.onUrl) this.o.onUrl(this.url); } }; this.hb.tabs.onUpdated.addListener(up); this.hb.tabs.onActivated.addListener(async () => { const u = await this.currentUrl(); if (u) up(0, { url: u }); }); } catch (e) {}
+      /* تبويبات جديدة (روابط تفتح بتبويب ثاني): نعدّها عشان يطلع زر «اقفل التبويب» — المتصفح بدون شريط تبويبات */
+      try { const cnt = () => this.countTabs(); this.hb.tabs.onCreated.addListener(cnt); this.hb.tabs.onRemoved.addListener(cnt); } catch (e) {}
       this.currentUrl().then((u) => { if (u && /^https?:/i.test(u)) { this.url = u; if (this.o.onUrl) this.o.onUrl(u); } });
       /* تذكرة الدخول تنتهي كل ساعة: نجددها عشان «أطفيها» يوصل السيرفر حتى بعد ساعات */
       clearInterval(this._tokIv); if (this.owner) this._tokIv = setInterval(async () => { try { this.tok = (await (this.o.token || ownerToken)()) || this.tok; } catch (e) {} }, 40 * 60e3);
@@ -187,6 +189,8 @@ export class CloudScreen {
   async currentUrl() { try { const t = await this.hb.tabs.query({ active: true }); return (t && t[0] && t[0].url) || ''; } catch (e) { return ''; } }
 
   home() { return this.open(HOME); }
+  async countTabs() { let n = 1; try { const t = await this.hb.tabs.query({}); n = Array.isArray(t) ? t.length : 1; } catch (e) {} this.tabs = n; if (this.o.onTabs) this.o.onTabs(n); return n; }
+  async closeTab() { if (!this.hb) return; try { const t = await this.hb.tabs.query({ active: true }); const all = await this.hb.tabs.query({}); if (t && t[0] && all && all.length > 1) await this.hb.tabs.remove(t[0].id); } catch (e) {} this.countTabs(); }
   /* صوت المتصفح ينحجب أحياناً لين تلمس الصفحة (حماية المتصفحات من الصوت التلقائي) */
   wakeAudio() { if (this.au && this.au.paused && this.au.srcObject) this.au.play().catch(() => {}); }
   destroyClient() {

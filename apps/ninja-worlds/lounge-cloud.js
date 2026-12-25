@@ -45,11 +45,12 @@ export class CloudLink {
     this.L = L; this.focus = false; this.held = {}; this.cap = null; this.lastP = null; this.padT = 0; this.sT = 0; this.mT = 0; this._kv = ''; this._netT = 0;
     /* تلفزيون (ما فيه فأرة ولا لمس): الأسهم تحرك مؤشر، وOK يضغط — مثل متصفحات التلفزيون */
     this.tvMode = !matchMedia('(pointer:fine)').matches && !('ontouchstart' in window) && !(navigator.maxTouchPoints > 0);
-    this.cs = new CloudScreen({ renderer: L.R, toast: (m, ms) => L.toast(m, ms), onState: (s, why) => this.onState(s, why), onTexture: () => this.attach(), onSize: () => this.attach(), onUrl: (u) => this.urlUI(u) });
+    this.cs = new CloudScreen({ renderer: L.R, toast: (m, ms) => L.toast(m, ms), onState: (s, why) => this.onState(s, why), onTexture: () => this.attach(), onSize: () => this.attach(), onUrl: (u) => this.urlUI(u), onTabs: (n) => this.tabsUI(n) });
     const bar = this.bar = document.createElement('div'); bar.className = 'lgCb lgGl'; bar.id = 'lgCb'; bar.hidden = true;
     bar.innerHTML = `<div class="lgCbA"><input id="lgCbAd" dir="ltr" placeholder="ابحث أو اكتب عنوان" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go" aria-label="العنوان"><span class="lgCbT" id="lgCbT"></span></div>
       <div class="lgWRow"><button id="lgCbBk" aria-label="رجوع" title="رجوع">${wic('bk')}</button><button id="lgCbFw" aria-label="تقدّم" title="تقدّم">${wic('fw')}</button><button id="lgCbRe" aria-label="تحديث" title="تحديث">${wic('re')}</button><button id="lgCbHm" aria-label="الصفحة الأولى" title="الصفحة الأولى">${icon('home')}</button>
       <button class="lgCbU" id="lgCbU" aria-label="العنوان" title="العنوان">${cic('link')}</button>
+      <button id="lgCbTb" hidden aria-label="اقفل التبويب" title="اقفل التبويب">${wic('tab')}<span id="lgCbTbN"></span></button>
       <span style="flex:1"></span>
       <button id="lgCbKb" aria-label="كيبورد" title="كيبورد">${cic('kbd')}<span>كيبورد</span></button><button id="lgCbFo"></button><button id="lgCbFu" aria-label="ملء الشاشة" title="ملء الشاشة">${wic('full')}</button><button class="dng" id="lgCbX" aria-label="أطفيه" title="أطفيه">${icon('close')}</button></div>`;
     L.root.appendChild(bar);
@@ -57,6 +58,7 @@ export class CloudLink {
     $('#lgCbBk').onclick = () => this.cs.back(); $('#lgCbFw').onclick = () => this.cs.forward(); $('#lgCbRe').onclick = () => this.cs.reload(); $('#lgCbHm').onclick = () => this.cs.home();
     $('#lgCbU').onclick = () => { bar.classList.toggle('showA'); if (bar.classList.contains('showA')) $('#lgCbAd').focus(); };
     $('#lgCbKb').onclick = () => this.keyboard();
+    $('#lgCbTb').onclick = () => this.cs.closeTab();
     $('#lgCbFo').onclick = () => this.setFocus(!this.focus);
     $('#lgCbFu').onclick = () => L.setCinema(!L.cinT);
     $('#lgCbX').onclick = () => L.stopAll(true);
@@ -110,7 +112,7 @@ export class CloudLink {
     const L = this.L;
     if (s === 'live') { this.bar.hidden = false; this.bar.classList.remove('wait'); L.root.classList.add('bar'); this.attach(); this.urlUI(this.cs.url); }
     if (s === 'off') {
-      this.bar.hidden = true; this.bar.classList.remove('wait', 'showA'); this.setFocus(false); this.cur.visible = this.peerCur.visible = false;
+      this.bar.hidden = true; this.bar.classList.remove('wait', 'showA'); this.setFocus(false); this.tabsUI(1); this.cur.visible = this.peerCur.visible = false;
       const tv = this.tv(); if (tv && tv.ex.scr.material.map === this.cs.tex) L.clearScreen();
       if (!L.media && !(L.web && L.web.on)) L.root.classList.remove('bar');
       /* انطفى من السيرفر (مهلة) وأنا صاحبه → نقول لشريكي */
@@ -125,6 +127,7 @@ export class CloudLink {
     L.scrFx.content(tv.ex.scr, this.cs.tex, this.cs.w, this.cs.h);
     if (this.cur.parent !== tv.ex.scr) { tv.ex.scr.add(this.cur); tv.ex.scr.add(this.peerCur); }
   }
+  tabsUI(n) { const b = this.$('#lgCbTb'); b.hidden = !(n > 1); this.$('#lgCbTbN').textContent = 'اقفل التبويب (' + AR(n) + ')'; }
   urlUI(u) { const ad = this.$('#lgCbAd'); if (document.activeElement !== ad) ad.value = u ? hostOf(u) : ''; }
 
   /* ---------- وضع «تحكّم بالصفحة» ---------- */
