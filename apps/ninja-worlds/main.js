@@ -36,6 +36,7 @@ import { skinRigid } from './rig-fuse.js'; /* ⚡ قطع الشخصية بنفس
 import { warmFull, warmLight, newRoots, lockLights, holdLights, pollWarm, watchAdds, takeAdded } from './warm.js'; /* ⚡ ١٨٫٣ تجهيز الرسم قبل ما تحتاجه */
 import { FM, initSmooth } from './smooth.js'; /* 📊 ١٨٫٣ قياس السلاسة (طافي = بدون أي كلفة) */
 import { makeCtl, frameStats } from './quality-ctl.js'; /* ⚡ ١٨٫٣ الدقة المتغيّرة بهدوء */
+import { makeRotate } from './orient.js'; /* 🔄 زر يلف اللعبة بالعرض أو يرجعها طولي */
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
@@ -988,6 +989,8 @@ try {
   const pills = () => { pillDeco($('#shards'), 'gem'); pillDeco($('#coins'), 'star'); };
   pills(); new MutationObserver(pills).observe($('#topbar'), { childList: true, subtree: true, characterData: true });
   $('#pauseBtn').innerHTML = icon('pause'); $('#dTro').innerHTML = icon('trophy');
+  /* 🔄 للجوال والتابلت بس (مو التلفزيون ولا الكمبيوتر) */
+  if ($('#rotBtn') && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) && !STREAM) { $('#rotBtn').hidden = false; document.body.classList.add('hasRot'); makeRotate({ btn: $('#rotBtn'), say: (t) => say(t), icon }); }
   document.querySelectorAll('.pzI[data-i]').forEach((e) => { e.innerHTML = icon(e.dataset.i); });
   const tabs = [...document.querySelectorAll('.pzTabs button')];
   tabs.forEach((tb, i) => tb.onclick = (ev) => {

@@ -47,7 +47,11 @@ export function applyJoy() {
   const h = document.querySelector('.joyhint'); if (h) h.style.display = J.mode !== 'float' ? 'none' : '';
 }
 let joyBusy = false;
-export function home() { return { x: J.hx * innerWidth, y: J.hy * innerHeight }; }
+export function home() {
+  /* 📱 بالطولي وبالمكان الأصلي: العصا على نفس دائرة «حرّك هنا» تحت يسار (مو بنص الشاشة) */
+  if (innerWidth < innerHeight && J.hx === JDEF.hx && J.hy === JDEF.hy) return { x: 73, y: innerHeight - 85 };
+  return { x: J.hx * innerWidth, y: J.hy * innerHeight };
+}
 function placeHome() { const j = $('#joy'), h = home(); j.style.left = h.x + 'px'; j.style.top = h.y + 'px'; const k = $('#knob'); if (k) k.style.transform = 'translate(-50%,-50%)'; }
 addEventListener('resize', () => { if (J.mode !== 'float' && !joyBusy) placeHome(); });
 

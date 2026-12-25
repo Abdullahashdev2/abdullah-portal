@@ -3,6 +3,8 @@ const P = {
   /* 17.0: أيقونات الواجهة الأمامية */
   /* 18: التخصيص */
   palette: '<path d="M32 8C18 8 8 18 8 31c0 12 10 21 21 21 4 0 5-3 3-6-2-3 0-7 4-7h6c7 0 14-5 14-13C56 16 45 8 32 8z"/><circle cx="20" cy="30" r="3.2" fill="currentColor" stroke="none"/><circle cx="27" cy="19" r="3.2" fill="currentColor" stroke="none"/><circle cx="39" cy="18" r="3.2" fill="currentColor" stroke="none"/><circle cx="46" cy="28" r="3.2" fill="currentColor" stroke="none"/>',
+  /* 🔄 لف اللعبة: جوال مايل وسهمين يلفّون حوله (الشكل المعروف لتدوير الشاشة) */
+  rot: '<rect x="24" y="14" width="16" height="36" rx="3.5" transform="rotate(45 32 32)"/><path d="M8 27A25 25 0 0 1 27 8"/><path d="M20 6l7 2-2 7"/><path d="M56 37A25 25 0 0 1 37 56"/><path d="M44 58l-7-2 2-7"/>',
   /* U-10: الاهتزاز (جوال وموجات على الجنبين) */
   vibrate: '<rect x="22" y="10" width="20" height="44" rx="5"/><path d="M29 46h6"/><path d="M13 24c-3 4-3 12 0 16M7 19c-5 7-5 19 0 26M51 24c3 4 3 12 0 16M57 19c5 7 5 19 0 26"/>',
   /* 17.1: أيقونات قائمة الاستراحة */
