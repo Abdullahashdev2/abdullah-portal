@@ -5,6 +5,7 @@ const CHALLENGE = {
   w12: ['ko', 'اهزم ٣٠٠ جندي ⚔️'], w9: ['nohit', 'خلّصه بدون ما تنضرب ❤️'],
   w17: ['win', 'اطلع الأول بسباق الطعوس 🥇'],
   w18: ['nofire', 'اكسب ثقة «الحارس الأخير» بدون ما تلمسك ناره 🔥'],
+  w19: ['fast', 'رجّع الشظية للساعة بأقل من ٦ دقايق ⏱️'],
 };
 export const NO_STARS = ['hub', 'w13', 'dojo', 'vtrain', 'vexplore'];
 export function starDefs(id) {

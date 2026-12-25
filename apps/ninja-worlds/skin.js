@@ -333,6 +333,7 @@ export class Skin {
     else if (this.cur) this.cur.timeScale = 1;
     if (this.cur && st === 'swing') this.cur.timeScale = 0.35; // رجول مرتخية بهدوء
     if (this.cur && P.dragging && this.curName === 'crawl') this.cur.timeScale = -Math.max(0.6, Math.min(1.4, hs / 1.3)); // خطوات لورا
+    if (this.cur && P.timeHold && (this.curName === 'run' || this.curName === 'walk')) this.cur.timeScale = -Math.abs(this.cur.timeScale); /* ⏪ الوقت يرجع: الخطوات لورا */
     // ⚠️ المكسر ما يعيد كتابة العظمة إذا قيمة الكليب ما تغيّرت — فنرجّع وضعية الكليب قبل التحديث، وإلا تتراكم الطبقات وينطوي الجسم
     if (!this.touch) { this.touch = [...Object.values(this.bn || {}), ...Object.values(this.arm || {}).flat()].filter(Boolean); this.saved = this.touch.map((b) => b.quaternion.clone()); }
     else this.touch.forEach((b, i) => b.quaternion.copy(this.saved[i]));
