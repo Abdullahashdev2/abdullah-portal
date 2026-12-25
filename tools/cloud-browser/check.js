@@ -13,7 +13,7 @@ process.stdout.write('— السيرفر —\n' + srv); bad += (srv.match(/❌/g
   const b = await chromium.launch(); const p = await b.newPage(); const errs = [];
   p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(`http://localhost:${PORT}/tools/cloud-browser/client-test.html`);
-  await p.waitForFunction(() => window.__T, null, { timeout: 30000 });
+  await p.waitForFunction(() => window.__T, null, { timeout: 30000 }).catch((e) => { console.log('❌ الصفحة ما خلصت:', errs.join(' | ') || e.message); process.exit(1); });
   const T = await p.evaluate(() => window.__T);
   console.log('— المتصفح —'); for (const [c, m] of T) { console.log((c ? '✅ ' : '❌ ') + m); if (!c) bad++; }
   if (errs.length) { console.log('❌ أخطاء بالصفحة:', errs); bad++; }

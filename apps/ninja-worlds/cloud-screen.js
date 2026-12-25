@@ -12,6 +12,7 @@ const API = '/api/cloud-browser';
 const FB = { apiKey: 'AIzaSyDji29RllwH-IjsXMGRAIFlwekD-tJdRNU', authDomain: 'abdullah-apps-dev2.firebaseapp.com', projectId: 'abdullah-apps-dev2', appId: '1:649786113734:web:a0ba215f0a71cf260c21c7' };
 const PROFILE_KEY = 'nw_cb_profile';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const _P0 = new THREE.Vector2(0, 0);
 
 /* رابط الانضمام لازم يكون https ومن نطاق الخدمة بس (نفس فحص السيرفر) — أي شي ثاني من الشريك نرفضه */
 export function embedOk(e) {
@@ -110,9 +111,16 @@ export class CloudScreen {
       if (this.vid !== f) { this.vid = f; if (this.tex && !(this.tex instanceof THREE.VideoTexture)) this.tex.dispose(); this.tex = new THREE.VideoTexture(f); this.tex.colorSpace = THREE.SRGBColorSpace; this.w = f.videoWidth || 16; this.h = f.videoHeight || 9; if (this.o.onTexture) this.o.onTexture(this.tex); }
       return;
     }
-    const old = this._prevBmp; this.tex.image = f; this.tex.flipY = false; this.tex.repeat.set(1, -1); this.tex.offset.set(0, 1); this.tex.needsUpdate = true;
-    if (f && f.width && (f.width !== this.w || f.height !== this.h)) { this.w = f.width; this.h = f.height; if (this.o.onSize) this.o.onSize(this.w, this.h); }
-    this._prevBmp = f; if (old && old !== f && old.close) requestAnimationFrame(() => { try { old.close(); } catch (e) {} });
+    /* ImageBitmap يتجاهل flipY بكروت الشاشة، فنقلب الصورة بإحداثيات الخامة (مثل مثال الخدمة الرسمي) */
+    const old = this._prevBmp, R = this.o.renderer, sized = f && f.width && (f.width !== this.w || f.height !== this.h);
+    if (sized) { this.w = f.width; this.h = f.height; if (this.o.onSize) this.o.onSize(this.w, this.h); }
+    /* نفس المقاس ومرفوعة من قبل → ننسخ فوقها (texSubImage2D) بدل ما نحجز خامة جديدة كل فريم */
+    if (R && this._up && !sized && this.tex.image) { try { if (!this._src) this._src = new THREE.Texture(); this._src.image = f; R.copyTextureToTexture(_P0, this._src, this.tex); } catch (e) { this._up = false; } }
+    /* مقاس جديد: نحرر الخامة القديمة من كرت الشاشة (المساحة المحجوزة ثابتة المقاس) وتنحجز من جديد */
+    if (sized && this.frames > 1) { this.tex.dispose(); this._up = false; }
+    if (!(R && this._up && !sized)) { this.tex.image = f; this.tex.flipY = false; this.tex.repeat.set(1, -1); this.tex.offset.set(0, 1); this.tex.needsUpdate = true; this._up = !!R && this.frames > 1; }
+    /* نقفل الفريم اللي قبله بعد ما يكون انرفع (يحرر الذاكرة فوراً بدل ما ننتظر المنظّف) */
+    this._prevBmp = f; if (old && old !== f && old !== this.tex.image && old.close) requestAnimationFrame(() => { try { old.close(); } catch (e) {} });
     if (this.frames === 1 && this.o.onTexture) this.o.onTexture(this.tex);
   }
   audio(track) {

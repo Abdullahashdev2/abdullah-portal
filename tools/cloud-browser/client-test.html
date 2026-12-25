@@ -2,6 +2,7 @@
 <!-- 🌐 اختبار «المتصفح السحابي» بدون الخدمة الحقيقية: مكتبة وهمية ترسل فريمات وتسجّل كل لمسة وزر -->
 <script type="importmap">{"imports":{"three":"../../apps/saeq-albatal/lib/three.module.min.js"}}</script>
 <body><script type="module">
+import * as THREE from 'three';
 import { CloudScreen, uvToPage, webAddress, embedOk } from '../../apps/ninja-worlds/cloud-screen.js';
 const log = [], ev = [], tabsUp = []; let opts0 = null;
 const sdk = { getRegionInfo: async () => ({ region: 'AS' }), default: async (box, url, opts) => { opts0 = opts; const cv = new OffscreenCanvas(1280, 720), g = cv.getContext('2d');
@@ -32,5 +33,24 @@ ok(embedOk('https://abcdefghijklmnopqrstuvwxy.hyperbeam.com/x') && !embedOk('htt
 const g = new CloudScreen({ sdk }); ok(!(await g.join('https://evil.com/x')), 'guest refuses foreign link'); ok(await g.join('https://abcdefghijklmnopqrstuvwxy.hyperbeam.com/x?token=t') && !g.owner, 'guest joins, not owner');
 const n0 = calls.length; g.stop(); await new Promise((r) => setTimeout(r, 30)); ok(calls.length === n0, 'guest stop never calls the server');
 cs.stop(); await new Promise((r) => setTimeout(r, 50)); ok(calls.at(-1).action === 'stop' && calls.at(-1).id === '85a208c0-8fc1-4b27-bcbc-941f6208480b' && cs.state === 'off' && cs.hb === null, 'owner stop ends the paid session');
+
+/* رسم حقيقي: فوق أحمر وتحت أزرق → لازم يطلع صح (مو مقلوب)، وبعدين فوق أخضر → النسخ فوق الخامة يشتغل */
+const cv = document.createElement('canvas'); cv.width = 160; cv.height = 90; document.body.appendChild(cv);
+const R = new THREE.WebGLRenderer({ canvas: cv, preserveDrawingBuffer: true }); R.outputColorSpace = THREE.SRGBColorSpace;
+const scn = new THREE.Scene(), cam = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0, 2); cam.position.z = 1;
+const mat = new THREE.MeshBasicMaterial({ toneMapped: false }); scn.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat));
+let top = '#ff0000'; const fcv = new OffscreenCanvas(320, 180), fg = fcv.getContext('2d');
+const sdk2 = { getRegionInfo: async () => ({ region: 'EU' }), default: async (box, url, opts) => { const iv = setInterval(async () => { fg.fillStyle = top; fg.fillRect(0, 0, 320, 90); fg.fillStyle = '#0000ff'; fg.fillRect(0, 90, 320, 90); opts.frameCb(await createImageBitmap(fcv)); }, 40); return { sendEvent() {}, resize: async () => {}, destroy: () => clearInterval(iv), tabs: {} }; } };
+const vis = new CloudScreen({ sdk: sdk2, renderer: R, onTexture: (t) => { mat.map = t; mat.needsUpdate = true; } });
+await vis.join('https://abcdefghijklmnopqrstuvwxy.hyperbeam.com/x?token=t');
+const px = (x, y) => { const g = R.getContext(), a = new Uint8Array(4); g.readPixels(x, y, 1, 1, g.RGBA, g.UNSIGNED_BYTE, a); return a; };
+const draw = async (ms) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { R.render(scn, cam); await new Promise((r) => requestAnimationFrame(r)); } };
+await draw(500); let up = px(80, 80), dn = px(80, 10);
+ok(up[0] > 200 && up[2] < 60 && dn[2] > 200 && dn[0] < 60, 'image upright on screen (top red, bottom blue): ' + [...up].slice(0, 3) + ' / ' + [...dn].slice(0, 3));
+ok(vis._up === true, 'after first frames, updates copy over the same texture');
+top = '#00ff00'; await draw(400); up = px(80, 80);
+ok(up[1] > 200 && up[0] < 60, 'new frames keep showing (copy path): ' + [...up].slice(0, 3));
+ok(R.info.memory.textures <= 2, 'no texture pile-up: ' + R.info.memory.textures);
+vis.stop();
 window.__T = T;
 </script>
