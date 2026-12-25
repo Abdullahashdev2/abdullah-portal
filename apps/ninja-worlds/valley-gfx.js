@@ -5,6 +5,7 @@
 // - قوس قزح بين رذاذ الشلال وقت النهار
 // كل وحدة = رسمة وحدة (draw call)، وكلها تتبع لون الشمس والسما من نظام الليل والنهار.
 import * as THREE from 'three';
+import { HQ } from './gfx-hq.js';
 
 const own = (m) => { m.userData.own = true; return m; };
 const NOISE = `
@@ -82,19 +83,24 @@ a*=smoothstep(.01,.2,d.y)*.85;gl_FragColor=vec4(c*3.4,a);
     const dt = new THREE.DataTexture(dd, N, N, THREE.RGBAFormat); dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.needsUpdate = true;
     const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 1, 1); geo.rotateX(-Math.PI / 2);
     const m = own(new THREE.ShaderMaterial({
-      uniforms: { ...U, dep: { value: dt }, box: { value: new THREE.Vector4(x0, z0, x1 - x0, z1 - z0) }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 } },
+      uniforms: { ...U, dep: { value: dt }, box: { value: new THREE.Vector4(x0, z0, x1 - x0, z1 - z0) }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 }, hq: HQ.hq, skyCube: HQ.skyCube, skyOk: HQ.skyOk },
       transparent: true, depthWrite: false, fog: true,
       vertexShader: '#include <fog_pars_vertex>\nvarying vec3 wp;void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
-      fragmentShader: '#include <fog_pars_fragment>\nuniform float t;uniform vec3 sunDir,sunCol,skyTop,skyHor,amb;uniform sampler2D dep;uniform vec4 box;varying vec3 wp;' + NOISE + `
+      fragmentShader: '#include <fog_pars_fragment>\nuniform float t,hq,skyOk;uniform vec3 sunDir,sunCol,skyTop,skyHor,amb;uniform sampler2D dep;uniform samplerCube skyCube;uniform vec4 box;varying vec3 wp;' + NOISE + `
 void main(){vec2 q=(wp.xz-box.xy)/box.zw;float d=texture2D(dep,q).r;if(d<.002)discard;
-vec2 p=wp.xz*.35;float e=.05;float h0=fbm4(p+vec2(t*.25,t*.18))+.5*fbm4(p*2.7-vec2(t*.35,-t*.2));
+vec2 p=wp.xz*.35;vec3 N;
+if(hq>.5){float e=.05;float h0=fbm4(p+vec2(t*.25,t*.18))+.5*fbm4(p*2.7-vec2(t*.35,-t*.2));
 float hx=fbm4(p+vec2(e,0.)+vec2(t*.25,t*.18))+.5*fbm4((p+vec2(e,0.))*2.7-vec2(t*.35,-t*.2));
 float hz=fbm4(p+vec2(0.,e)+vec2(t*.25,t*.18))+.5*fbm4((p+vec2(0.,e))*2.7-vec2(t*.35,-t*.2));
-vec3 N=normalize(vec3((h0-hx)*1.6,1.,(h0-hz)*1.6));vec3 V=normalize(cameraPosition-wp);float ndv=max(dot(N,V),0.);
+N=normalize(vec3((h0-hx)*1.6,1.,(h0-hz)*1.6));}
+else{/* ⚡ ١٨٫٣: الجوال (جودة متوسطة وأقل): موج بمعادلتين بدل ٢٤ ضجيج لكل بكسل */
+vec2 g=vec2(.8,.6)*cos(dot(vec2(.8,.6),p)*2.6+t*1.1)*.05+vec2(-.6,.8)*cos(dot(vec2(-.6,.8),p)*4.3+t*1.6)*.035;N=normalize(vec3(-g.x,1.,-g.y));}
+vec3 V=normalize(cameraPosition-wp);float ndv=max(dot(N,V),0.);
 float F=.02+.98*pow(1.-ndv,5.);vec3 R=reflect(-V,N);vec3 sky=mix(skyHor,skyTop,clamp(R.y*1.6,0.,1.));
+R.y=abs(R.y)+.02;sky=mix(sky,textureCube(skyCube,R).rgb,skyOk*hq*.85); /* ✨ ١٨٫٣ (الجودة العالية): انعكاس السما الحقيقية بالغيوم */
 vec3 shallow=vec3(.30,.72,.68)*amb,deep=vec3(.03,.22,.42)*amb;vec3 body=mix(shallow,deep,smoothstep(0.,.75,d));
 vec3 c=mix(body,sky,F*.85);c+=sunCol*pow(max(dot(R,sunDir),0.),240.)*5.+sunCol*pow(max(dot(R,sunDir),0.),24.)*.25;
-float fo=(1.-smoothstep(.0,.07,d))*(.55+.45*sin(t*1.6+fbm4(wp.xz*.8)*9.));c=mix(c,amb*1.05,fo*.75);
+float fo=(1.-smoothstep(.0,.07,d))*(.55+.45*sin(t*1.6+(hq>.5?fbm4(wp.xz*.8):vn(wp.xz*.8)*.94)*9.));c=mix(c,amb*1.05,fo*.75);
 float a=mix(.5,.93,smoothstep(0.,.35,d))+F*.2;gl_FragColor=vec4(c,clamp(a,0.,1.));
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
