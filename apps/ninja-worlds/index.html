@@ -698,6 +698,7 @@ body.tvmode .sheet .card,body.tvmode #guide .gcard{zoom:1.45}
    <button id="pGuides">📖 شروحات اللعبة: تظهر (وتوقّف اللعبة)</button>
    <button id="pVR" hidden>🥽 الواقع الافتراضي: البس النظارة واضغط</button>
    <button id="pHelp">🎮 طريقة اللعب</button>
+   <button id="pDev">🛠️ إعدادات المطور</button>
   <div id="help">
     🏃 <b>اركض بمحاذاة جدار مضيء واقفز</b> = تركض على الجدار. وأنت عليه اضغط قفز = تنط للجهة الثانية.<br>
     ⬆️ <b>واجه جدار مضيء واقفز</b> = تطلع عليه. اضغط قفز وأنت عليه = شقلبة لورا.<br>
@@ -747,6 +748,17 @@ body.tvmode .sheet .card,body.tvmode #guide .gcard{zoom:1.45}
   <button id="codeOk">✓ جرّب الكلمة</button>
   <button id="codeOff">↺ رجّع اللعبة طبيعية (بدون غش)</button>
   <button id="codeClose">رجوع</button></div></div>
+<div class="sheet" id="devSheet"><div class="card"><h2 style="margin:0 0 6px">🛠️ إعدادات المطور</h2>
+  <p id="devP" style="margin:0 0 10px;font-size:15px;opacity:.85">لصاحب اللعبة بس. اكتب رمز المطور، وينحفظ على هالجهاز.</p>
+  <input id="devIn" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="رمز المطور" aria-label="رمز المطور" style="width:100%;box-sizing:border-box;font:inherit;font-size:20px;letter-spacing:4px;padding:10px 12px;border-radius:12px;border:2px solid #93c5fd;background:#0f172a;color:#fff;text-align:center">
+  <div id="devMsg" role="status" style="min-height:22px;margin:8px 0;font-size:15px;text-align:center"></div>
+  <button id="devOk">✓ افتح</button>
+  <div id="devOpts" hidden>
+   <button id="devVx" aria-pressed="true">🎙️ مغيّر الصوت بالمساحة: ظاهر</button>
+   <p style="margin:6px 0 10px;font-size:14px;opacity:.85;line-height:1.5">تفعّله عند شريكك من داخل المساحة: زر 🎙️ ← «شريكك»، بضغطة وهو معك، أو بباركود ترسله له.</p>
+   <button id="devLock">🔒 اقفل وضع المطور على هالجهاز</button>
+  </div>
+  <button id="devClose">رجوع</button></div></div>
 <div id="cheatBadge">😈 صعوبة فائقة</div>
 <div class="sheet" id="looks"><div class="card">
  <h2><span class="pi" id="lkIco"></span>تخصيص</h2>

@@ -773,7 +773,7 @@ function togglePause(v) { if (G.storyPause) { G.storyPause(v); return; } if ($('
 /* ---------- console-style menu navigation (phone controller / gamepad): stick moves, jump selects, roll goes back ---------- */
 let navIdx = 0, navCool = 0;
 function activeMenu() {
-  for (const s of ['#vaultSheet', '#vaultAsk', '#storySheet', '#modePick', '#looks', '#keypad', '#volSheet', '#codeSheet', '#ctlSheet', '#prog', '#radio', '#tv', '#done', '#pause']) { const e = $(s); if (e && e.classList.contains('on')) return e; }
+  for (const s of ['#vaultSheet', '#vaultAsk', '#storySheet', '#modePick', '#looks', '#keypad', '#volSheet', '#devSheet', '#codeSheet', '#ctlSheet', '#prog', '#radio', '#tv', '#done', '#pause']) { const e = $(s); if (e && e.classList.contains('on')) return e; }
   const t = document.getElementById('title'); if (t && !t.classList.contains('off')) return t;
   return null;
 }
@@ -797,7 +797,7 @@ function menuDir(dx, dy) {
   navIdx = best; menuNav(0); ui.move(best);
 }
 function menuSelect() { const m = activeMenu(); if (!m) return; const bs = menuButtons(m); const b = bs[Math.min(navIdx, bs.length - 1)]; if (b) { b.click(); setTimeout(() => { if (activeMenu()) menuNav(0); }, 60); } }
-function menuBack() { if (vault.back() || lore.back()) return; if ($('#looks').classList.contains('on')) { $('#looks').classList.remove('on'); return; } if ($('#modePick').classList.contains('on')) mpClose(true); else if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
+function menuBack() { if (vault.back() || lore.back()) return; if ($('#looks').classList.contains('on')) { $('#looks').classList.remove('on'); return; } if ($('#modePick').classList.contains('on')) mpClose(true); else if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#devSheet').classList.contains('on')) $('#devSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
 let gpPrev = {};
 function menuPoll(dt) {
   navCool = Math.max(0, navCool - dt);
@@ -869,6 +869,32 @@ $('#pCtl').onclick = () => $('#ctlSheet').classList.add('on');
   $('#codeOk').onclick = tryCode; $('#codeClose').onclick = () => $('#codeSheet').classList.remove('on');
   $('#codeOff').onclick = () => { off(); msg('✅ رجعت اللعبة طبيعية', '#86efac'); say('✅ رجعت اللعبة طبيعية'); };
   const ci = $('#codeIn'); for (const ev of ['keydown', 'keyup', 'keypress']) ci.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Enter') tryCode(); });
+}
+{ // 🛠️ إعدادات المطور: رمز صاحب اللعبة (التحقق كله في devmode.js، والرمز نفسه ما ينحفظ بالكود)
+  const dm = () => import('./devmode.js');
+  const dMsg = (t, c) => { const m = $('#devMsg'); m.textContent = t; m.style.color = c || ''; };
+  let pv = 0;
+  const paint = async () => {
+    const my = ++pv; let own = false, d = null; try { d = await dm(); own = await d.isOwner(); } catch (e) {}
+    if (my !== pv) return;
+    /* أزرار البطاقة عليها display من الستايل، فنخفيها بـ display مو hidden */
+    $('#devIn').hidden = own; $('#devOk').hidden = own; $('#devOk').style.display = own ? 'none' : ''; $('#devOpts').hidden = !own;
+    $('#devP').textContent = own ? '✅ وضع المطور شغّال على هالجهاز.' : 'لصاحب اللعبة بس. اكتب رمز المطور، وينحفظ على هالجهاز.';
+    if (own) { const v = d.getFlag('vx') !== false; $('#devVx').textContent = '🎙️ مغيّر الصوت بالمساحة: ' + (v ? 'ظاهر' : 'مخفي'); $('#devVx').setAttribute('aria-pressed', String(v)); }
+  };
+  let busy = false, fails = 0, waitT = 0;
+  const tryDev = async () => {
+    if (busy) return; if (Date.now() < waitT) return dMsg('⏳ محاولات كثير — انتظر شوي وجرّب', '#fde68a');
+    const v = $('#devIn').value; if (!v.trim()) return dMsg('اكتب الرمز أول', '#fde68a');
+    busy = true; dMsg('… نتأكد', '#cbd5e1'); let ok = false; try { ok = await (await dm()).unlock(v); } catch (e) {} busy = false; $('#devIn').value = '';
+    if (!ok) { if (++fails >= 5) { fails = 0; waitT = Date.now() + 30000; } return dMsg('❌ الرمز غلط', '#fca5a5'); }
+    fails = 0; dMsg('✅ انفتح وضع المطور على هالجهاز', '#86efac'); paint();
+  };
+  $('#pDev').onclick = () => { dMsg(''); $('#devSheet').classList.add('on'); paint(); };
+  $('#devOk').onclick = tryDev; $('#devClose').onclick = () => $('#devSheet').classList.remove('on');
+  $('#devVx').onclick = async () => { const d = await dm(); d.setFlag('vx', d.getFlag('vx') === false); paint(); };
+  $('#devLock').onclick = async () => { (await dm()).lock(); dMsg('🔒 انقفل وضع المطور على هالجهاز', '#fde68a'); paint(); };
+  const di = $('#devIn'); for (const ev of ['keydown', 'keyup', 'keypress']) di.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Enter') tryDev(); });
 }
 $('#ctlClose').onclick = () => $('#ctlSheet').classList.remove('on');
 $('#ctlEdit').onclick = () => { $('#ctlSheet').classList.remove('on'); $('#pause').classList.remove('on'); if (TOUCH && !remote.on) $('#touch').classList.add('on'); openEditor((saved) => { $('#pause').classList.add('on'); if (!TOUCH) $('#touch').classList.remove('on'); say(saved ? '✅ انحفظ ترتيبك — كل شي بمكانه اللي اخترته' : '↩️ ما تغيّر شي'); }); };
@@ -978,7 +1004,7 @@ $('#pHQ').onclick = () => dropdown($('#pHQ'), [['ultra', '⚡ فائق: أعلى
 $('#pUpg').onclick = () => { renderShop(); $('#upgList').classList.toggle('on'); };
 /* ⏸ ١٧.١: قائمة الاستراحة بتبويبات ومربعات بأيقوناتنا. الأزرار نفسها (ونصوصها تتغير من الكود)، ونزيّنها:
    الإيموجي يصير أيقونة، و«الاسم: القيمة» يصير عنوان وتحته القيمة */
-const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help', pVault: 'shield', pVR: 'vr', pStory: 'story', pHero: 'crown', pHap: 'vibrate', pSmooth: 'pulse' };
+const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help', pVault: 'shield', pVR: 'vr', pStory: 'story', pHero: 'crown', pHap: 'vibrate', pSmooth: 'pulse', pDev: 'wrench' };
 const EMO = /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\s]+/u;
 function pzDeco(b) {
   if (!b || !PZ_IC[b.id] || b.querySelector(':scope > .pi')) return;
