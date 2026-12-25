@@ -4,6 +4,7 @@ import { glowSprite, textSprite } from './fx.js';
 import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
 import { buildSoldier, blendPose, BASE } from './hero.js';
 import { loadLook, dressGuard, poseGuard } from './guards3d.js';
+import { heroic as HM } from './heroic.js'; /* 👑 وضع الأبطال: كل المضاعفات من مكان واحد */
 const V = THREE.Vector3;
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
@@ -135,7 +136,7 @@ export class Enemies {
   hitRadius(p, r, dmg, knock) { let n = 0; { const F = this.g.level && this.g.level.foes; if (F) n += F.hitRadius(p, r, dmg, knock); } for (const e of this.list) { if (!e.alive) continue; if (Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < r + (e.boss ? 2 : e.big ? 0.6 : 0) && Math.abs(e.pos.y - p.y) < 2.5) if (this.hurt(e, dmg, p, knock)) n++; } if (this.g.crowd && this.g.crowd.on) n += this.g.crowd.hitRadius(p, r, dmg, knock); return n; }
   update(dt, plMain) {
     if (this.frozen) return; // 🌀 اللاعب بالجانب الآخر: الحراس بعالمهم
-    const attackers = this.list.filter((e) => e.st === 'windup' || e.st === 'strike').length, P2 = this.pl2 && this.pl2.active ? this.pl2 : null;
+    const attackers = this.list.filter((e) => e.st === 'windup' || e.st === 'strike').length, P2 = this.pl2 && this.pl2.active ? this.pl2 : null, HK = HM.k;
     for (const e of this.list) {
       e.t += dt; e.cd -= dt;
       // 👥 مع صديق: كل حارس يتعامل مع أقرب لاعب له
@@ -150,7 +151,7 @@ export class Enemies {
         if (vis && e.m.small) { const lod = d > 15 && !pl.aiming; if (e._lod !== lod) { e._lod = lod; for (const o of e.m.small) o.visible = !lod; } }
         if (vis && e.m.proxy) { const far2 = d > 22 && !pl.aiming && e.alive && !['sleep', 'dragged', 'held', 'thrown', 'drowsy'].includes(e.st); if (e._far !== far2) { e._far = far2; e.m.proxy.visible = far2; (e.m.real || e.m.h.root).visible = !far2; } } }
       if (this.cullR) { const sh = d < 15; if (e._sh !== sh) { e._sh = sh; e.m.g.traverse((o) => { if (o.isMesh && o !== e.m.cone) o.castShadow = sh; }); } } // ظل الجنود البعيدين ما يبين — نوفّره
-      const seen = d < 15 && Math.abs(dy) < 2.6 && pl.hp > 0, toYaw = Math.atan2(dx, dz);
+      const seen = d < 15 * HK.sight && Math.abs(dy) < 2.6 && pl.hp > 0, toYaw = Math.atan2(dx, dz);
       // knockback + zone clamp
       e.pos.x += e.kb.x * dt; e.pos.z += e.kb.z * dt; e.kb.multiplyScalar(Math.exp(-7 * dt));
       let anim = 'idle';
@@ -178,11 +179,11 @@ export class Enemies {
             if (e.cd <= 0 && d < 16) { e.st = 'windup'; e.t = 0; this.g.sfx.enemyAtk(); }
           } else if (seen) {
             e.yaw += angDiff(e.yaw, toYaw) * Math.min(1, dt * 6);
-            if (d > e.reach * 0.85) { const sp = e.speed * (d > 6 ? 1 : 0.85) * (this.g.cheat && this.g.cheat.on ? 1.35 : 1); e.pos.x += (dx / d) * sp * dt; e.pos.z += (dz / d) * sp * dt; anim = 'walk'; }
-            else if (e.cd <= 0 && attackers < 2 && Math.abs(dy) < 1.6) { e.st = 'windup'; e.t = 0; this.g.sfx.enemyAtk(); }
+            if (d > e.reach * 0.85) { const sp = e.speed * (d > 6 ? 1 : 0.85) * (this.g.cheat && this.g.cheat.on ? 1.35 : 1) * HK.spd; e.pos.x += (dx / d) * sp * dt; e.pos.z += (dz / d) * sp * dt; anim = 'walk'; }
+            else if (e.cd <= 0 && attackers < HK.pack && Math.abs(dy) < 1.6) { e.st = 'windup'; e.t = 0; this.g.sfx.enemyAtk(); }
           } else { e.yaw += Math.sin(e.t * 0.5) * dt * 0.3; }
           break;
-        case 'windup': e.yaw += angDiff(e.yaw, toYaw) * Math.min(1, dt * 3); if (e.t > (e.def.windup || (e.boss ? (e.hp < 14 ? 0.7 : 0.95) : e.big ? 0.75 : 0.55))) { e.st = 'strike'; e.t = 0; e.hit = false; } anim = 'windup'; break;
+        case 'windup': e.yaw += angDiff(e.yaw, toYaw) * Math.min(1, dt * 3); if (e.t > HM.tele(e.def.windup || (e.boss ? (e.hp < 14 ? 0.7 : 0.95) : e.big ? 0.75 : 0.55), e.volley ? 0.3 : 0)) { e.st = 'strike'; e.t = 0; e.hit = false; } anim = 'windup'; break;
         case 'strike': {
           anim = 'strike';
           if (!e.big && !e.archer) { e.pos.x += Math.sin(e.yaw) * 6 * dt * (e.t < 0.12 ? 1 : 0); e.pos.z += Math.cos(e.yaw) * 6 * dt * (e.t < 0.12 ? 1 : 0); }
@@ -196,7 +197,7 @@ export class Enemies {
           if (e.t > 0.25) { e.st = 'recover'; e.t = 0; }
           break;
         }
-        case 'recover': anim = 'idle'; if (e.t > (e.big ? 1.0 : 0.75)) { e.st = 'idle'; e.cd = e.boss ? (e.hp < 14 ? 0.8 : 1.4) : e.archer ? 1.6 + Math.random() : 0.4 + Math.random() * 0.8; } break;
+        case 'recover': anim = 'idle'; if (e.t > (e.big ? 1.0 : 0.75) * HK.cool) { e.st = 'idle'; e.cd = (e.boss ? (e.hp < 14 ? 0.8 : 1.4) : e.archer ? 1.6 + Math.random() : 0.4 + Math.random() * 0.8) * HK.cool; } break;
         case 'stagger': anim = 'stagger'; if (e.t > 0.42) { e.st = 'idle'; e.cd = 0.3; } break;
         case 'dying': {
           const k = e.t / 0.7; m.inner.scale.setScalar(Math.max(0.01, 1 - k)); m.inner.rotation.y += dt * 10; m.inner.position.y = k * 0.8;
@@ -246,6 +247,7 @@ export class Enemies {
   }
   fire(e, pl, spread = 0, color = 0x22d3ee) {
     const h = e.boss ? 3.5 : 1.3, from = e.pos.clone().add(new V(Math.sin(e.yaw) * 0.6, h, Math.cos(e.yaw) * 0.6)), to = pl.pos.clone().add(new V(0, 1.1, 0));
+    { const ld = HM.k.lead; if (ld && pl.vel && !e.captain) { const fl = from.distanceTo(to) / (e.boss ? 11 : e.ship ? 15 : 9.5); to.x += pl.vel.x * fl * ld; to.z += pl.vel.z * fl * ld; } } /* 👑 الرامي يتوقّع وين بتروح */
     const vel = to.sub(from).normalize().applyAxisAngle(new V(0, 1, 0), spread).multiplyScalar(e.boss ? 11 : e.ship ? 15 : 9.5);
     if (e.ship) color = 0xfff2a8;
     const m = new THREE.Group(); m.add(glowSprite(color, e.boss ? 1.8 : 1.1, 1)); m.add(glowSprite(0xffffff, 0.4, 1)); m.position.copy(from); this.g.scene.add(m);
@@ -294,7 +296,7 @@ export class Enemies {
       }
     }
     const s = pl.hp > 0 ? this.sees(e, pl, d, dy, dx, dz) : 0;
-    if (s) { e.sus += dt * 1.6 * s; e.yaw += angDiff(e.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 2 * e.sus); e.wait = Math.max(e.wait, 0.3); }
+    if (s) { e.sus += dt * 1.6 * s * HM.k.react; e.yaw += angDiff(e.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 2 * e.sus); e.wait = Math.max(e.wait, 0.3); }
     else e.sus = Math.max(0, e.sus - dt * 0.5);
     if (e.sus >= 1) { if (e.ship) { e.st = 'radio'; e.radioT = 1.5; e.t = 0; this.g.sfx.tone(980, 980, 0.18, 'square', 0.12); this.g.onSpotted && this.g.onSpotted(e); } else this.alarm(e); }
     if (e.ship && e.st !== 'radio') this.lookForBodies(e);

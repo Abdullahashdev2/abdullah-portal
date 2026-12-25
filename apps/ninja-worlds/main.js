@@ -22,6 +22,8 @@ import { Net } from './net.js';
 import { Weather, WEATHERS, TIMES } from './weather.js';
 import { icon, NW_LOGO } from './icons.js';
 import { ui, PACKS } from './uisnd.js';
+import { lore } from './lore.js'; /* 📖 سطر القصة عند دخول العالم + كتاب القصة */
+import { heroic } from './heroic.js'; /* 👑 وضع الأبطال (اختياري) */
 import { vault } from './vault.js'; /* 🛡️ حماية بياناتك: نسخ تلقائية وفحص سلامة الحفظ (لازم ينحمّل قبل ما نقرا الحفظ) */
 import { remote, openTV, closeTV, sendTV, sendLayout, attachPortal } from './tv.js';
 import { joyDown, joyMove, joyUp, openEditor, initControlSheet, editing, G as VIS } from './controls.js';
@@ -346,7 +348,7 @@ function computeUpg() {
   const u = SAVE.upg;
   G.mods = charOf(SAVE.char).mods;
   Object.assign(G.upg, { spin: u.spin > 0, fire: u.dmg > 0, dash: u.dash > 0, fastSpin: u.bolt > 0, dmg: u.dmg + (G.mods.dmg || 0), hearts: u.hearts, darts: u.darts });
-  if (player) { player.maxHp = Math.max(1, BASE_HP + u.hearts + (G.mods.hp || 0)); player.hp = Math.min(player.hp, player.maxHp); }
+  if (player) { player.maxHp = Math.max(1, heroic.hearts(BASE_HP + u.hearts + (G.mods.hp || 0))); player.hp = Math.min(player.hp, player.maxHp); }
   if (trail) trail.c.setHex(G.upg.fastSpin ? 0x7df9ff : G.upg.fire ? 0xffa040 : 0x9be7ff);
   if (hero) hero.sword.traverse((o) => { if (o.material && o.material.color && o.geometry && o.geometry.parameters && o.geometry.parameters.depth > 0.8) { o.material.emissive && o.material.emissive.setHex(G.upg.fastSpin ? 0x0891b2 : G.upg.fire ? 0xc2410c : 0x000000); if (o.material.emissive) o.material.emissiveIntensity = 0.8; } });
   const sp = document.getElementById('spBtn'); if (sp) sp.dataset.v = ''; // يتحدّث كل فريم حسب الأداة/الدوّامة
@@ -445,7 +447,7 @@ function loadWorld(id, from) {
   level.useLights = QL[qLevel].lights; level.group.traverse((o) => { if (o.isPointLight) o.visible = QL[qLevel].lights; });
   level.warm = warmSoon; heavyNow = false;
   if (qHeavyPending && !LITE) applyQuality(qLevel); /* ⚡ تغيير الظلال المؤجَّل يصير هنا مع شاشة التحميل */
-  level.buildGrid(); level.keys = {}; liteify(level.group); if (cfg.ship || cfg.batch) { try { level.batch(cfg.batchCell || 24); } catch (e) { console.warn('batch failed', e); } } freezeStatic(level.group); buildDrawDist(); tuneEnv(); banner(cfg.name, cfg.sub); hudUpdate(); stealth.setup(level, cfg); stormT = 4;
+  level.buildGrid(); level.keys = {}; liteify(level.group); if (cfg.ship || cfg.batch) { try { level.batch(cfg.batchCell || 24); } catch (e) { console.warn('batch failed', e); } } freezeStatic(level.group); buildDrawDist(); tuneEnv(); heroic.enter(cfg.id); banner(cfg.name, cfg.sub, id); hudUpdate(); stealth.setup(level, cfg); stormT = 4;
   if (started) sfx.music(cfg.music);
   net.onWorldLoaded(id);
 }
@@ -583,9 +585,11 @@ function checkShardStar() { if (cfg && cfg.shardTotal && starDefs(cfg.id)[1][0] 
 function finishStars() {
   giveStar(cfg.id, 0); checkShardStar(); const [kind] = starDefs(cfg.id)[2];
   if ((kind === 'nohit' && !level.hits) || (kind === 'noalarm' && !level.alarms) || (kind === 'ko' && G.crowd && G.crowd.ko >= 300)) giveStar(cfg.id, 2);
+  if (heroic.finish(SAVE, cfg.id, CHEAT.on)) { persist(); hudUpdate(); } /* 👑 تاج + نجمة إضافية */
 }
 migrateStars();
-function banner(name, sub) { if (!started) return; /* ما يطلع فوق شاشة البداية */ bannerShowT = 3.4; $('#bName').textContent = name; $('#bSub').textContent = sub || ''; const b = $('#banner'); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
+lore.bind({ save: () => SAVE, persist: () => persist(), world: () => worldId }); heroic.bind({ save: () => SAVE, persist: () => persist(), world: () => worldId, say: (t) => say(t), changed: () => { computeUpg(); hudUpdate(); } });
+function banner(name, sub, wid) { if (!started) return; /* ما يطلع فوق شاشة البداية */ bannerShowT = 3.4; $('#bName').textContent = name; $('#bSub').textContent = sub || ''; const b = $('#banner'); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); lore.caption(b, wid); /* 📖 wid = دخول عالم: سطر القصة */ }
 function hudUpdate() {
   if (!player) return;
   $('#coins').textContent = '⭐ ' + starTotal(SAVE);
@@ -615,7 +619,7 @@ function showDone() {
   $('#doneMsg').textContent = cfg.id === 'w6' ? '🏆 خلّصت العوالم الستة كلها — أنت بطل بوابات العوالم! ارجع جمّع اللي فاتك 💎' : n < cfg.shardTotal ? 'باقي شظايا مخبّية — تقدر ترجع لهالعالم وتدوّرها 👀' : 'جمعت كل الشظايا! أسطورة 🌟';
   if (BONUS[cfg.id] && !SAVE.shards.includes(BONUS[cfg.id].id)) $('#doneMsg').textContent = BONUS[cfg.id].hint + ' — ارجع وجرّب 💪';
   $('#doneStars').innerHTML = ''; if (!NO_STARS.includes(cfg.id)) { const a = starsOf(SAVE, cfg.id); $('#doneStars').innerHTML = starDefs(cfg.id).map((d, k) => `<div class="${a[k] ? 'on' : ''}"><b>${a[k] ? '⭐' : '☆'}</b><span>${d[1]}</span></div>`).join(''); const miss = starDefs(cfg.id).find((d, k) => !a[k]); if (miss) $('#doneMsg').textContent = '☆ باقي نجمة: ' + miss[1] + ' — ارجع وجرّب 💪'; else $('#doneMsg').textContent = '🌟 أخذت النجوم الثلاث! أتقنت هالعالم'; }
-  $('#done').classList.add('on'); paused = true;
+  heroic.done($('#done .card'), SAVE, cfg.id); $('#done').classList.add('on'); paused = true;
 }
 $('#doneBtn').onclick = () => { $('#done').classList.remove('on'); paused = false; goWorld('hub', cfg.id); };
 /* ---------- شاشة التحميل: رسمة للعالم + اسم + جملة تشويقية + شريط — بدل الشاشة السوداء ---------- */
@@ -717,7 +721,7 @@ function togglePause(v) { if (G.storyPause) { G.storyPause(v); return; } if ($('
 /* ---------- console-style menu navigation (phone controller / gamepad): stick moves, jump selects, roll goes back ---------- */
 let navIdx = 0, navCool = 0;
 function activeMenu() {
-  for (const s of ['#vaultSheet', '#vaultAsk', '#modePick', '#looks', '#keypad', '#volSheet', '#codeSheet', '#ctlSheet', '#prog', '#radio', '#tv', '#done', '#pause']) { const e = $(s); if (e && e.classList.contains('on')) return e; }
+  for (const s of ['#vaultSheet', '#vaultAsk', '#storySheet', '#modePick', '#looks', '#keypad', '#volSheet', '#codeSheet', '#ctlSheet', '#prog', '#radio', '#tv', '#done', '#pause']) { const e = $(s); if (e && e.classList.contains('on')) return e; }
   const t = document.getElementById('title'); if (t && !t.classList.contains('off')) return t;
   return null;
 }
@@ -741,7 +745,7 @@ function menuDir(dx, dy) {
   navIdx = best; menuNav(0); ui.move(best);
 }
 function menuSelect() { const m = activeMenu(); if (!m) return; const bs = menuButtons(m); const b = bs[Math.min(navIdx, bs.length - 1)]; if (b) { b.click(); setTimeout(() => { if (activeMenu()) menuNav(0); }, 60); } }
-function menuBack() { if (vault.back()) return; if ($('#looks').classList.contains('on')) { $('#looks').classList.remove('on'); return; } if ($('#modePick').classList.contains('on')) mpClose(true); else if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
+function menuBack() { if (vault.back() || lore.back()) return; if ($('#looks').classList.contains('on')) { $('#looks').classList.remove('on'); return; } if ($('#modePick').classList.contains('on')) mpClose(true); else if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
 let gpPrev = {};
 function menuPoll(dt) {
   navCool = Math.max(0, navCool - dt);
@@ -922,7 +926,7 @@ $('#pHQ').onclick = () => dropdown($('#pHQ'), [['ultra', '⚡ فائق: أعلى
 $('#pUpg').onclick = () => { renderShop(); $('#upgList').classList.toggle('on'); };
 /* ⏸ ١٧.١: قائمة الاستراحة بتبويبات ومربعات بأيقوناتنا. الأزرار نفسها (ونصوصها تتغير من الكود)، ونزيّنها:
    الإيموجي يصير أيقونة، و«الاسم: القيمة» يصير عنوان وتحته القيمة */
-const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help', pVault: 'shield', pVR: 'vr' };
+const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help', pVault: 'shield', pVR: 'vr', pStory: 'story', pHero: 'crown' };
 const EMO = /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\s]+/u;
 function pzDeco(b) {
   if (!b || !PZ_IC[b.id] || b.querySelector(':scope > .pi')) return;
@@ -1005,7 +1009,7 @@ $('#startBtn').onclick = () => {
   sfx.music(cfg.music); sfx.ear = camera; sfx.amb(ambFor()); $('#hudWrap').classList.add('on'); if (TOUCH && !remote.on) $('#touch').classList.add('on');
   try { if (TOUCH && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
   if (RESUME && RESUME !== worldId) { const r = RESUME; RESUME = null; setTimeout(() => goWorld(r, null), 300); }
-  else setTimeout(() => banner(cfg.name, cfg.sub), 400);
+  else setTimeout(() => banner(cfg.name, cfg.sub, worldId), 400);
   setTimeout(() => { if (!guideOn && guideQ.length) nextGuide(); }, 1300);
   setTimeout(() => { const t = level.triggers.find((t) => !t.fired && Math.hypot(t.pos.x - player.pos.x, t.pos.z - player.pos.z) < t.r); if (t) { t.fired = true; say(t.text); } }, 900);
 };
@@ -1761,7 +1765,7 @@ function frame(now, xrf) {
     // title: slow orbit around the plaza
     tNow += dt; cam.yaw += dt * 0.08; level.update(dt, player);
   }
-  menuPoll(dt); player.animate(dt); animateNpc(dt);
+  menuPoll(dt); lore.tick(dt); player.animate(dt); animateNpc(dt);
   if (skin && skin.active) { skin.headS = VIS.head; skin.bodyS = VIS.body; skin.update(dt, player); }
   else if (hero && player) { // 📏 حجم البطل للشخصيات المرسومة — يرجع طبيعي وقت التعلّق والتسلّق والسحب
     const exact = player.state === 'hang' || player.state === 'climb' || player.state === 'wallup' || player.state === 'swing' || player.dragging;
