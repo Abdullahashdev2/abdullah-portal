@@ -115,7 +115,7 @@ export function gfxVary(m, kind) {
   if (!m || m.userData.nwVary) return m; m.userData.nwVary = true;
   const tiles = TILES[kind] || 0, prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
-    if (prev) prev(sh, r);
+    if (prev) prev.call(m, sh, r);
     sh.uniforms.nwOn = GFX.on; sh.uniforms.nwVaryK = GFX.vary; sh.uniforms.nwTiles = { value: tiles };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNwW;').replace('#include <project_vertex>', `#include <project_vertex>
 { vec4 nwP = vec4( transformed, 1.0 );
@@ -147,7 +147,7 @@ function rimMat(m) {
   if (!m || !m.isMeshStandardMaterial || m.userData.nwRim) return false; m.userData.nwRim = true;
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
-    if (prev) prev(sh, r);
+    if (prev) prev.call(m, sh, r);
     sh.uniforms.nwRim = GFX.rim; sh.uniforms.nwFill = GFX.fill;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 nwRim;\nuniform vec3 nwFill;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { float nwF = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += nwRim * (nwF * nwF * nwF) * (.35 + .65 * diffuseColor.a); }`)
