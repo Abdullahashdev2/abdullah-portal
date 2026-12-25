@@ -85,6 +85,11 @@ const r = await page.evaluate(() => { const R = __G.renderer; R.info.autoReset =
 - [ ] Screenshots at the same camera spot before/after (phone 412×915 and TV 1920×1080), opened and judged.
 - [ ] `node tools/ninja-swallow-check.js apps/ninja-worlds` ✅; world fuzz / `tools/world-check.mjs` if a world changed.
 
+## Walkable shadows (w21)
+- A "solid shadow" is two things: a 4-vertex strip mesh (one shared canvas material, UV offset animated) for the look, and a pool of AABB tiles in `L.boxes` + `L.dyn` for the feet. Create the pool once at world build (before `buildGrid`), hide unused tiles with `active = false`, and move live ones with `path: () => b.tgt` so `Level.update` gives them a `delta` and the player is carried when a strip slides.
+- Rebuild tiles only when a strip's length or start changes by more than ~0.2–0.3 m, at most every 0.05 s; otherwise just move them. 150 tiles + 1 point light cost no extra draw calls beyond the visible strips (w21: 97–147 calls, TV 48–98).
+- When placing an object that other checks measure distance to (here: "too far from لمعة → recall"), set its current position in the same step as its target. A stale position (0,0,0) made the far-check recall it the moment it was placed, but only on islands more than 55 m from the origin, so the first test island hid the bug.
+
 ## Mirror worlds (w20)
 - To show a second level hanging upside down above the first, clone its static meshes into one group with `rotation.z = π` (a proper rotation, so faces stay front-facing) and leave out lights, shadows, far decor, portals and checkpoints. Mark the group `batchable` so `L.batch()` merges the copies too. Moving parts and instanced meshes get a twin under the group whose matrices are copied each visual tick.
 - Billboard glows and small unlit lanterns must shrink when the camera comes within about 2 m (in the vertex shader, from the instance centre's view depth). Otherwise a camera that passes one fills the screen with a blob, which is easy to hit when the camera rolls during a flip.

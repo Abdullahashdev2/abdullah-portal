@@ -3,6 +3,8 @@ const P = {
   /* 17.0: أيقونات الواجهة الأمامية */
   /* 18: التخصيص */
   palette: '<path d="M32 8C18 8 8 18 8 31c0 12 10 21 21 21 4 0 5-3 3-6-2-3 0-7 4-7h6c7 0 14-5 14-13C56 16 45 8 32 8z"/><circle cx="20" cy="30" r="3.2" fill="currentColor" stroke="none"/><circle cx="27" cy="19" r="3.2" fill="currentColor" stroke="none"/><circle cx="39" cy="18" r="3.2" fill="currentColor" stroke="none"/><circle cx="46" cy="28" r="3.2" fill="currentColor" stroke="none"/>',
+  /* 🌙 «لمعة» (w21): روح نور بجناحين، وتحتها ظلّ ممدود */
+  lumi: '<circle cx="32" cy="20" r="7"/><path d="M25 18c-6-6-13-3-12 3 1 4 7 5 12 2M39 18c6-6 13-3 12 3-1 4-7 5-12 2"/><path d="M32 9V5M22 12l-3-3M42 12l3-3"/><path d="M24 40h16l8 18H16z"/><path d="M32 30v6"/>',
   /* 🙃 «اقلب» (w20): شخص فوق الخط وانعكاسه تحت، وسهم يلف من فوق لتحت */
   flip: '<path d="M6 32h30"/><circle cx="20" cy="11" r="4.6"/><path d="M20 16.5v10M13.5 21.5 20 24l6.5-2.5"/><circle cx="20" cy="53" r="4.6"/><path d="M20 47.5v-10M13.5 42.5 20 40l6.5 2.5"/><path d="M44 10a22 22 0 0 1 0 44"/><path d="M37 49l7 5 5-7"/>',
   /* 🔄 لف اللعبة: جوال مايل وسهمين يلفّون حوله (الشكل المعروف لتدوير الشاشة) */
