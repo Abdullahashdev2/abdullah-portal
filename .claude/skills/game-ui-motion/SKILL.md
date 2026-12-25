@@ -49,6 +49,11 @@ For overall visual direction (palette, type, avoiding generic AI looks) also rea
 - The 🔄 button (`orient.js`) rotates with fullscreen + `screen.orientation.lock` from the top page (the portal iframe is same-origin, so it asks `window.top`). iOS Safari can't lock: it shows a clear «لف الجوال» message. Toasts and other top-left widgets must leave room for it (`body.hasRot`).
 - Don't reference a `const` defined later in main.js from earlier top-level code (TDZ error, and a `try` around it silently skips the rest of the block).
 
+## Lessons from 22 («قلب المدار»)
+
+- `el.classList.toggle(name, value)` with `value === undefined` ignores the force and **flips the class every frame**. Always pass a real boolean: `toggle('warn', !!x)`. This made the pulse badge blink before the first pulse.
+- On touch the world-ability button (`#rewBtn`) already shows the ability name and its ready state, so the keyboard pill (`#flipHud`, `#lumiHud`, `#waslHud`) is hidden with `@media (pointer:coarse)`. At 412×915 it sat over the attack button. Extra HUD (like the pulse timer) goes to the top on touch, under the toasts.
+
 ## Screenshot test (phone portrait, phone landscape, TV)
 
 Serve the worktree (`python3 -m http.server <port>`), then a short Node script with `require('playwright')`, Chromium args `['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']`:

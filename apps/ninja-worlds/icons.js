@@ -3,6 +3,8 @@ const P = {
   /* 17.0: أيقونات الواجهة الأمامية */
   /* 18: التخصيص */
   palette: '<path d="M32 8C18 8 8 18 8 31c0 12 10 21 21 21 4 0 5-3 3-6-2-3 0-7 4-7h6c7 0 14-5 14-13C56 16 45 8 32 8z"/><circle cx="20" cy="30" r="3.2" fill="currentColor" stroke="none"/><circle cx="27" cy="19" r="3.2" fill="currentColor" stroke="none"/><circle cx="39" cy="18" r="3.2" fill="currentColor" stroke="none"/><circle cx="46" cy="28" r="3.2" fill="currentColor" stroke="none"/>',
+  /* 🔗 «اوصل» (w22): مرساتين وبينهم خيط نور */
+  wasl: '<circle cx="14" cy="44" r="7"/><circle cx="50" cy="20" r="7"/><path d="M20 40L44 24"/><path d="M24 30l-3-6M34 34l3 6M38 20l-2-6"/><path d="M9 56h10M45 32h10"/>',
   /* 🌙 «لمعة» (w21): روح نور بجناحين، وتحتها ظلّ ممدود */
   lumi: '<circle cx="32" cy="20" r="7"/><path d="M25 18c-6-6-13-3-12 3 1 4 7 5 12 2M39 18c6-6 13-3 12 3-1 4-7 5-12 2"/><path d="M32 9V5M22 12l-3-3M42 12l3-3"/><path d="M24 40h16l8 18H16z"/><path d="M32 30v6"/>',
   /* 🙃 «اقلب» (w20): شخص فوق الخط وانعكاسه تحت، وسهم يلف من فوق لتحت */

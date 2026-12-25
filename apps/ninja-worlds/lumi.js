@@ -19,7 +19,7 @@ const sm = (k) => k * k * (3 - 2 * k);
 
 const CSS = '#lumiHud{position:fixed;z-index:9;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;' +
   'background:rgba(8,20,36,.55);border:1px solid rgba(165,243,252,.4);color:#ecfeff;font:700 12px system-ui,sans-serif;pointer-events:none}' +
-  '#lumiHud .ic{width:18px;height:18px;color:#a5f3fc}#lumiHud kbd{font:800 11px system-ui;opacity:.8;border:1px solid rgba(255,255,255,.3);border-radius:5px;padding:0 5px}@media (pointer:coarse){#lumiHud kbd{display:none}}' +
+  '#lumiHud .ic{width:18px;height:18px;color:#a5f3fc}#lumiHud kbd{font:800 11px system-ui;opacity:.8;border:1px solid rgba(255,255,255,.3);border-radius:5px;padding:0 5px}@media (pointer:coarse){#lumiHud{display:none}}' +
   'body.lumimode #rewBtn{--c:165,243,252}#lumiHud.out span:after,body.lumimode #rewBtn.out small:after{content:" ↩"}' +
   'body.lumimode #rewBtn.ready,#lumiHud.ready{animation:lumiGlow 1.4s ease-in-out infinite alternate}@keyframes lumiGlow{to{box-shadow:0 0 0 4px rgba(165,243,252,.28),0 0 22px rgba(165,243,252,.7)}}' +
   'body.lumimode #rewBtn.nope,#lumiHud.nope{animation:lumiNo .3s}@keyframes lumiNo{25%{translate:-4px 0}75%{translate:4px 0}}';

@@ -307,8 +307,8 @@ const ambFor = () => {
   if (k === 'breeze' && cfg.ship) k = 'sea'; /* 🚢 السفينة والجو هادي: موج */
   return k;
 };
-const SURF = { w21: 'grass', w20: 'conc', w19: 'conc', hub: 'conc', w1: 'conc', w2: 'grass', w3: 'snow', w4: 'conc', w5: 'conc', w6: 'conc', w7: 'metal', w8: 'conc', w9: 'conc', w10: 'wood', w11: 'snow', w12: 'grass', w13: 'grass', w14: 'conc', w15: 'grass', w16: 'conc', w17: 'snow', w18: 'conc' };
-const AMB = { w21: 'night', w20: 'dream', w19: 'clock', hub: 'breeze', w1: 'breeze', w2: 'wind', w3: 'wind', w4: 'breeze', w5: 'night', w6: 'fire', w7: 'storm', w8: 'city', w9: 'wind', w10: 'sea', w11: 'wind', w12: 'wind', w13: 'breeze', w14: 'cave', w15: 'breeze', w16: 'city', w17: 'wind', w18: 'wind' };
+const SURF = { w22: 'conc', w21: 'grass', w20: 'conc', w19: 'conc', hub: 'conc', w1: 'conc', w2: 'grass', w3: 'snow', w4: 'conc', w5: 'conc', w6: 'conc', w7: 'metal', w8: 'conc', w9: 'conc', w10: 'wood', w11: 'snow', w12: 'grass', w13: 'grass', w14: 'conc', w15: 'grass', w16: 'conc', w17: 'snow', w18: 'conc' };
+const AMB = { w22: 'night', w21: 'night', w20: 'dream', w19: 'clock', hub: 'breeze', w1: 'breeze', w2: 'wind', w3: 'wind', w4: 'breeze', w5: 'night', w6: 'fire', w7: 'storm', w8: 'city', w9: 'wind', w10: 'sea', w11: 'wind', w12: 'wind', w13: 'breeze', w14: 'cave', w15: 'breeze', w16: 'city', w17: 'wind', w18: 'wind' };
 const ROOM = { w5: 0.2, w7: 0.12, w1: 0.12, w14: 0.38 };
 addEventListener('resize', () => { qPR(); resize(); }); resize(); /* ⚡ ١٨٫٣ الميزانية تتبع حجم الشاشة (تقسيم الشاشة/تدوير) */
 
@@ -453,6 +453,7 @@ const GRADES = {
   w18: { sat: 1.12, con: 1.09, tint: [1.06, 0.98, 0.93], mood: 'rgba(255,110,60,.08)', vig: .44 },
   w19: { sat: 1.1, con: 1.06, tint: [1.05, 0.99, 0.93], mood: 'rgba(255,190,110,.07)', vig: .34 }, /* 🕰️ غروب ذهبي دافي */
   w20: { sat: 1.05, con: 1.04, tint: [1.02, 0.97, 1.06], mood: 'rgba(190,150,255,.07)', vig: .32 }, /* 🙃 ليل حلم بنفسجي وردي */
+  w22: { sat: 1.1, con: 1.05, tint: [1.02, 0.98, 1.06], mood: 'rgba(196,181,253,.07)', vig: .34 }, /* 🌌 فراغ نجوم بنفسجي وذهبي */
   w21: { sat: 1.08, con: 1.06, tint: [0.95, 1.0, 1.07], mood: 'rgba(103,232,249,.06)', vig: .36 }, /* 🌙 ليل غابة أزرق فيروزي */
   w15: { sat: 0.3, con: 1.04, tint: [1.0, 1.0, 1.0], mood: 'rgba(210,225,255,.05)', vig: .3 },
 };
@@ -687,6 +688,7 @@ const WMETA = {
   w8: { sub: 'عالم السيارات', tease: 'مدينة ما تنام… اسرق سيارة، طِر من المنحدرات، وسوق لأي عالم تبيه', sky: ['#0f0524', '#4c1d95', '#f472b6'] },
   w13: { sub: 'الحياة أو الموت', tease: 'وادي ورود وشجر وبحيرة زرقاء… جميل، بس مو كل شي فيه مثل ما يبان', sky: ['#1e3a5f', '#f9a8d4', '#fde68a'] },
   w12: { sub: 'عالم الساموراي', tease: 'وادي الضباب الأحمر… ألف سيف ينتظرونك، وجيشك يحتاجك', sky: ['#2a0a0a', '#9b1c1c', '#f59e0b'] },
+  w22: { sub: 'آخر الرحلة', tease: 'القلب اللي يربط كل العوالم مكسور… وقطع العوالم طايرة حوله. اوصلها بخيوط نور 🔗، ورجّع الشظايا الكبيرة الأربع', sky: ['#120b2e', '#4c1d95', '#fde68a'] },
   w21: { sub: 'الظلّ صار جسر', tease: 'غابة ليل تضوي بنفسها… والظلال فيها صلبة! خذ «لمعة» 🌙 روح النور الصغيرة، وخلّ ظلال الفطر جسور لين قلب شجرة الصدى', sky: ['#0b1530', '#1e3a8a', '#67e8f9'] },
   w20: { sub: 'فوق صار تحت', tease: 'سوق ليلي تنباع فيه الأحلام… نصّه معلّق فوق راسك بالمقلوب! تعلّم «اقلب» 🙃 وطِح لفوق، ورجّع الشظية لقنديل الميزان', sky: ['#1e1b4b', '#7c3aed', '#f9a8d4'] },
   w19: { sub: 'الوقت يرجع لورا', tease: 'أبراج ساعات وتروس نحاس طايرة وقت الغروب… شظية علقت داخل الساعة الكبيرة، تعلّم «ارجع الوقت» ⏪ ورجّعها', sky: ['#3b1d2a', '#d97706', '#fde2a8'] },
@@ -697,7 +699,7 @@ const WMETA = {
   w14: { sub: 'العالم المخفي', tease: 'تحت الساحة… أنفاق ومناجم محد يعرف عنها، وجذور البلّورة تضوي بالظلام', sky: ['#020409', '#0c1a2e', '#155e75'] },
   w7: { sub: 'عالم التسلّل', tease: 'ليلة عاصفة… سفينة مليانة حراس، وبوصلة الظل مخبّاة فوق الجسر', sky: ['#020617', '#1e293b', '#64748b'] },
 };
-const WORLD_NAMES = { w21: '🌙 غابة الظلال المضيئة', w20: '🙃 سوق الأحلام المقلوب', w19: '🕰️ مدينة الساعات', w18: '🐉 عرش التنانين', w17: '🏜️ طعوس', w16: '🏘️ حارتي', w15: '🏮 وادي الفصول', w14: '🕳️ الأنفاق المنسية', vtrain: '🌸 تدريب البقاء', vexplore: '🌿 استكشاف الوادي', dojo: '🎓 ساحة التدريب', w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
+const WORLD_NAMES = { w22: '🌌 قلب المدار', w21: '🌙 غابة الظلال المضيئة', w20: '🙃 سوق الأحلام المقلوب', w19: '🕰️ مدينة الساعات', w18: '🐉 عرش التنانين', w17: '🏜️ طعوس', w16: '🏘️ حارتي', w15: '🏮 وادي الفصول', w14: '🕳️ الأنفاق المنسية', vtrain: '🌸 تدريب البقاء', vexplore: '🌿 استكشاف الوادي', dojo: '🎓 ساحة التدريب', w13: '🌸 وادي الأزهار', w12: '⚔️ ميدان الألف سيف', hub: '🌀 ساحة البوابات', w1: '📚 أطلال المكتبة البلورية', w2: '☁️ الجزر السماوية', w3: '🏜️ حصن الرمال الذهبية', w4: '🌊 الأعماق الزرقاء', w5: '🌙 قلعة الظلال الليلية', w6: '🌋 قلب البركان', w7: '🚢 سفينة العاصفة', w8: '🌃 مدينة النيون', w9: '🏜️ طريق الغروب', w10: '🤿 الشعاب العميقة', w11: '🏔️ قمم الثلج' };
 const TIPS = ['💡 الجدار المضيء بالرونات تقدر تركض عليه.', '💡 اضغط قفز قدّام الجدار = تطلع عليه.', '💡 في السفينة: ادفع للجدار = تلتصق فيه وتطل من الزاوية.', '💡 السفينة: اقفز جنب الحاجز = تتعلّق برّا والحراس ما يشوفونك.', '💡 امسك الحارس من الخلف ⚔️ وارمه في البحر عند الحافة 🌊.', '💡 القنّاصة: احبس نفسك 🫁 عشان يثبت المنظار.', '💡 الموجة الكبيرة = الحراس يتمسكون وما يشوفون — استغلها!', '💡 اخنق حارس = تاخذ الراديو، وتقلّد صوت القائد 📻.', '💡 الكوينز تشتري فيها ترقيات من 🛒 المتجر.', '💡 لا تطوّل وأنت ماسك الحارس — بيفلت ويعلن الإنذار!'];
 function drawLoaderArt(id) {
   const cv = $('#ldArt'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.width = Math.round(innerWidth * dpr), H = cv.height = Math.round(innerHeight * dpr), g = cv.getContext('2d');
@@ -915,7 +917,7 @@ const padLayout = () => { const L2 = ninjaLayout(); for (const b of L2.buttons) 
     const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
     const id = el.dataset.btn, h = el.innerHTML, sv = h.match(/<svg[\s\S]*<\/svg>/), sm = h.match(/<small>([\s\S]*?)<\/small>/), name = sm ? sm[1].replace(/<[^>]*>/g, '') : '';
     const tr = cs.translate && cs.translate !== 'none' ? cs.translate.split(' ').map(px) : [0, 0];
-    list.push({ id, label: (id === 'rew' && document.body.classList.contains('flipmode') ? '🙃' : id === 'rew' && document.body.classList.contains('lumimode') ? '🌙' : PAD_EMO[id] || '🔘') + ' ' + name, name, svg: sv ? sv[0] : null, c: cs.getPropertyValue('--c').trim(), br: cs.borderRadius, off: el.classList.contains('off'), rot: document.body.classList.contains('bs-sym'),
+    list.push({ id, label: (id === 'rew' && document.body.classList.contains('flipmode') ? '🙃' : id === 'rew' && document.body.classList.contains('lumimode') ? '🌙' : id === 'rew' && document.body.classList.contains('waslmode') ? '🔗' : PAD_EMO[id] || '🔘') + ' ' + name, name, svg: sv ? sv[0] : null, c: cs.getPropertyValue('--c').trim(), br: cs.borderRadius, off: el.classList.contains('off'), rot: document.body.classList.contains('bs-sym'),
       pos: { r: px(cs.right) - (tr[0] || 0), b: px(cs.bottom) - (tr[1] || 0), w: px(cs.width), h: px(cs.height), s: parseFloat(cs.scale) || 1 } });
   }
   if (stealth.aiming) { const sv = (q) => { const m = (document.querySelector(q) || {}).innerHTML; const x = m && m.match(/<svg[\s\S]*<\/svg>/); return x ? x[0] : null; }; /* نفس أزرار التكبير ونَفَس القنّاص اللي تطلع بالنص */

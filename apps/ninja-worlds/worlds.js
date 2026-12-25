@@ -9,7 +9,7 @@ import { addSkyGear } from './sky-gear.js';
 import { addSkyMine } from './sky-mine.js';
 import { addSkyBeauty } from './sky-beauty.js';
 import * as THREE from 'three';
-import { textSprite } from './fx.js';
+import { textSprite, glowTex } from './fx.js';
 import { w13 } from './valley.js';
 import { dojo, dojoDone } from './dojo.js';
 import { vtrain, vtrainDone } from './vtrain.js';
@@ -25,6 +25,7 @@ import { w18 } from './dragons.js';
 import { w19 } from './clocks.js';
 import { w20 } from './dreams.js';
 import { w21 } from './glowwood.js';
+import { w22 } from './heart.js';
 const V = THREE.Vector3;
 const zone = (x, z, w, d, y, pad = 1) => ({ x0: x - w / 2 + pad, x1: x + w / 2 - pad, z0: z - d / 2 + pad, z1: z + d / 2 - pad, y });
 
@@ -104,6 +105,22 @@ export function hub(K, L, S) {
   // البلّورة بالنص
   K.plat({ x: 0, y: 0.5, z: 0, w: 3.2, d: 3.2, h: 0.5, m: 'dark', rock: false });
   K.crystal({ x: 0, y: 0.5, z: 0, color: 0x7dd3fc, s: 1.15, light: true, n: 7 });
+  /* 🌌 W-06: البلّورة اللي بالنص آخر قطعة ثابتة من «قلب المدار». حولها ٤ أنوار للشظايا الكبيرة — لما تكتمل تنفتح */
+  { const NEED = [['w18', '🐉', 'عرش التنانين', 0xff7a2a], ['w19', '🕰️', 'مدينة الساعات', 0xf5c46b], ['w20', '🙃', 'سوق الأحلام المقلوب', 0xc084fc], ['w21', '🌙', 'غابة الظلال المضيئة', 0x67e8f9]];
+    const miss = NEED.filter((n) => !S.done[n[0]]), ready = !miss.length, started = miss.length < NEED.length, orbs = [];
+    NEED.forEach(([id, , , col], i) => {
+      const on = !!S.done[id], m = new THREE.MeshStandardMaterial({ color: on ? col : 0x3a4256, emissive: on ? col : 0x000000, emissiveIntensity: on ? 1.5 : 0, roughness: 0.3, flatShading: true }); m.userData.own = true;
+      const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), m); g.scale.y = 1.5; g.userData.dyn = true; L.add(g); orbs.push(g);
+    });
+    let gl = null;
+    if (ready) { gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xfde68a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 })); gl.material.userData.own = true; gl.scale.setScalar(6); gl.position.set(0, 1.6, 0); L.add(gl); }
+    L.anim.push((dt, t) => { orbs.forEach((g, i) => { const a = t * 0.6 + (i / 4) * Math.PI * 2; g.position.set(Math.cos(a) * 1.35, 2.5 + Math.sin(t * 2 + i) * 0.1, Math.sin(a) * 1.35); g.rotation.y = t * 1.5; }); if (gl) gl.material.opacity = 0.35 + 0.2 * Math.sin(t * 2.2); });
+    if (started) K.usable({ pos: new V(0, 0, 0), r: 2.7, label: ready ? (S.done.w22 ? '🌌 ارجع لـ«قلب المدار»' : '🌌 ادخل «قلب المدار»') : `💎 البلّورة (${NEED.length - miss.length}/4)`, use: () => {
+      if (!ready) { L.say(`💎 البلّورة تنتظر الشظايا الكبيرة: ${miss.map((n) => n[1] + ' «' + n[2] + '»').join(' · ')}`); return; }
+      L.say('🌌 البلّورة انفتحت… «قلب المدار» يناديك'); setTimeout(() => L.go('w22'), 700);
+    } });
+    if (ready && !S.done.w22) K.trigger({ x: 0, z: 0, r: 4.5, text: '🌌 الشظايا الكبيرة الأربع رجعت! البلّورة تنبض… قرّب واضغط ✋' });
+  }
   // ركن التمرين بالزوايا (برّا الحلقة): جدار الركض وجدار التسلّق
   K.wall({ x: -16.2, y: 4.5, z: -12.5, w: 0.6, d: 8, h: 4.5, m: 'dark', run: true });
   K.plat({ x: 15, y: 3.8, z: -15, w: 3, d: 3, h: 3.8, m: 'dark', rock: false, run: true, runFaces: ['-x', '+z'] });
@@ -1243,4 +1260,4 @@ export function w12(K, L, S) {
   return cfg;
 }
 
-export const WORLDS = { w21, w20, w19, w18, w17, w16, w15, w14, dojo, vtrain, vexplore, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };
+export const WORLDS = { w22, w21, w20, w19, w18, w17, w16, w15, w14, dojo, vtrain, vexplore, hub, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13 };

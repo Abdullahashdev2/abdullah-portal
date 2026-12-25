@@ -33,6 +33,8 @@ description: Required guide for designing or changing worlds, quests, bosses, mo
 - **Assist without shame:** after 3 failures at the same spot, offer help (slower enemies, more hearts, show the path) — opt-in, never mocking. Keep an optional "hard" twist (time trial, no-hit medal) for experts instead of making the main path harder.
 - **Readable creature design:** a strong silhouette, a clear colour language (friendly = warm/soft, dangerous = sharp/contrast), and a "tell" body part that lights up before attacking. Dragons and big monsters: majestic, not gory.
 - Tune with numbers (seconds, metres, hits) and write new values into the `game-speed-time` table.
+- **A bridge tied to a moving platform** (thread, shadow, rope) should not swing sideways: a sideways move turns the bridge around its fixed end, and a player walking straight drifts up to a metre off it (w22 measured). Move such platforms up/down or along the bridge, so the bridge only tilts or stretches.
+- **Gap sizes:** jump ≈ 3.7 m, jump + air dash ≈ 7 m. When a gap must be crossed with the world's ability, make it ≥ 8.5 m.
 
 ## All-ages tone
 

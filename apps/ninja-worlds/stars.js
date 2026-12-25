@@ -8,6 +8,7 @@ const CHALLENGE = {
   w19: ['fast', 'رجّع الشظية للساعة بأقل من ٦ دقايق ⏱️'],
   w20: ['flips', 'خلّصه بـ٢٠ قلبة أو أقل 🙃'],
   w21: ['nofall', 'خلّصه بدون ما تطيح ولا مرة 🌙'],
+  w22: ['threads', 'خلّصه بـ٢٢ خيط أو أقل 🔗'],
 };
 export const NO_STARS = ['hub', 'w13', 'dojo', 'vtrain', 'vexplore'];
 export function starDefs(id) {

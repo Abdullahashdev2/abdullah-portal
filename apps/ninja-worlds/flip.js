@@ -25,7 +25,7 @@ const CSS = '#flipFx{position:fixed;inset:0;z-index:8;pointer-events:none;opacit
   '#flipFx.on{opacity:1}' +
   '#flipHud{position:fixed;z-index:9;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;' +
   'background:rgba(20,12,40,.55);border:1px solid rgba(196,181,253,.4);color:#f3e8ff;font:700 12px system-ui,sans-serif;pointer-events:none}' +
-  '#flipHud.on{display:flex}#flipHud .ic{width:18px;height:18px;color:#c4b5fd}#flipHud kbd{font:800 11px system-ui;opacity:.8;border:1px solid rgba(255,255,255,.3);border-radius:5px;padding:0 5px}@media (pointer:coarse){#flipHud kbd{display:none}}' +
+  '#flipHud.on{display:flex}#flipHud .ic{width:18px;height:18px;color:#c4b5fd}#flipHud kbd{font:800 11px system-ui;opacity:.8;border:1px solid rgba(255,255,255,.3);border-radius:5px;padding:0 5px}@media (pointer:coarse){#flipHud{display:none}}' +
   '#flipHud.no{opacity:.5}body.flipmode #rewBtn{--c:196,181,253}body.flipmode #rewBtn.no{opacity:.45}' +
   'body.flipmode #rewBtn.ready,#flipHud.ready{animation:flipGlow 1.4s ease-in-out infinite alternate}@keyframes flipGlow{to{box-shadow:0 0 0 4px rgba(196,181,253,.28),0 0 22px rgba(196,181,253,.7)}}' +
   'body.flipmode #rewBtn.nope,#flipHud.nope{animation:flipNo .3s}@keyframes flipNo{25%{translate:-4px 0}75%{translate:4px 0}}';
