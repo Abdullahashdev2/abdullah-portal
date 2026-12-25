@@ -4,6 +4,7 @@ import { mat, glowSprite, runeTex, cloudTex, textSprite } from './fx.js';
 import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
 import { finishKitNature } from './kit-nature.js';
 import { PORTAL_VS, PORTAL_FS, gfxMountainGeo, gfxMountainMat } from './gfx-plus.js';
+import { waterMat } from './gfx-hq.js';
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
 const V = THREE.Vector3;
 
@@ -448,11 +449,7 @@ export function makeKit(L) {
     L.waters = L.waters || []; const W = { x0, x1, z0, z1, y0, y1 }; L.waters.push(W);
     if (hidden) return W; /* الشكل يرسمه العالم بنفسه (مثل بحيرة الوادي) */
     const w = x1 - x0, d = z1 - z0, geo = new THREE.PlaneGeometry(w, d, Math.ceil(w / 1.5), Math.ceil(d / 1.5)); geo.rotateX(-Math.PI / 2);
-    const um = own(new THREE.ShaderMaterial({
-      uniforms: { t: { value: 0 }, c: { value: new THREE.Color(color) }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 } }, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: true,
-      vertexShader: '#include <fog_pars_vertex>\nuniform float t;varying vec3 wp;void main(){vec3 p=position;p.y+=sin(p.x*.6+t*1.6)*.08+cos(p.z*.5+t*1.3)*.08;vec4 w=modelMatrix*vec4(p,1.);wp=w.xyz;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
-      fragmentShader: '#include <fog_pars_fragment>\nuniform float t;uniform vec3 c;varying vec3 wp;void main(){float a=sin(wp.x*1.3+t*2.)*sin(wp.z*1.1-t*1.7);float s=smoothstep(.6,1.,a);vec3 col=mix(c,vec3(.85,1.,1.),s*.6);gl_FragColor=vec4(col,.62+s*.2);\n#include <fog_fragment>\n}',
-    }));
+    const um = waterMat(color, W); (L.hqWaters = L.hqWaters || []).push(um); /* 🌊 ١٨٫٣: ماء موحّد (gfx-hq.js) — عالي الجودة بالأجهزة القوية، ونفس القديم بالباقي */
     const m = new THREE.Mesh(geo, um); m.position.set((x0 + x1) / 2, y1, (z0 + z1) / 2); L.add(m);
     L.anim.push((dt, t) => { um.uniforms.t.value = t; });
     return W;

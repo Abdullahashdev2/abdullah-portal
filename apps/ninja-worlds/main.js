@@ -1798,7 +1798,7 @@ function frame(now, xrf) {
   if (G.crowd.on) G.crowd.render(tNow, camera);
   weather.update(dt, camera, cam.roof);
   updateDrawDist(dt);
-  gfxTick(dt, { lite: LITE, q: qLevel, post, hemi, sun, hero: hero && hero.root, renderer }); /* ✨ تدريج + حافة نور البطل */
+  gfxTick(dt, { lite: LITE, q: qLevel, post, hemi, sun, hero: hero && hero.root, renderer, scene, camera, sky, skyC, blob, enemies, npc, level }); /* ✨ تدريج + حافة نور البطل + (١٨٫٣) ظل التلامس والماء والسما */
   renderFrame();
   if (STREAM && now - streamLast >= 1000 / streamFps - 4) { streamLast = now; streamDraw(); }
 }

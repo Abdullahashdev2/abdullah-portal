@@ -8,12 +8,14 @@
    كل شي يتحكم فيه مستوى الجودة: الأجهزة الضعيفة (سريعة/أسرع/التلفزيون) تطفي الإضافات بمفتاح واحد (بدون إعادة بناء الشيدرات). */
 import * as THREE from 'three';
 import { Sky } from 'sky';
+import { HQ, HQDBG, hqTick } from './gfx-hq.js'; /* ✨ ١٨٫٣: ظل التلامس + ماء وسما عالية الجودة */
 
 /* مفاتيح مشتركة (uniforms) — تتغيّر بدون ما نعيد بناء أي شيدر */
 export const GFX = {
   on: { value: 1 }, /* ١ = اللمسات شغّالة، ٠ = طافية (الأجهزة الضعيفة) */
   rim: { value: new THREE.Color(0, 0, 0) },
   vary: { value: 1 },
+  fill: { value: new THREE.Color(0, 0, 0) }, /* ١٨٫٣ نور مرتد خفيف على الجهة المظلّلة من الشخصيات */
 };
 
 const NOISE = `
@@ -24,10 +26,24 @@ float nwN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(nwH(
 /* ---------- ١) السما: غيوم + عمق ---------- */
 (function patchSky() {
   const S = Sky.SkyShader; if (S.nwPatched) return; S.nwPatched = true;
-  S.uniforms.nwCloud = { value: 0.5 }; S.uniforms.nwDeep = { value: 0.6 }; S.uniforms.nwSeed = { value: new THREE.Vector2(0, 0) };
+  S.uniforms.nwCloud = { value: 0.5 }; S.uniforms.nwDeep = { value: 0.6 }; S.uniforms.nwSeed = { value: new THREE.Vector2(0, 0) }; S.uniforms.nwHQ = { value: 0 };
   const CL = `
   {
     float dy = direction.y, sunH = vSunDirection.y;
+    if (nwHQ > .5) {
+      /* ١٨٫٣ (الجودة العالية): قرص شمس حقيقي يتوهّج + حزام دافي على الأفق وقت الغروب/الشروق، وسما أبرد فوق */
+      float day2 = smoothstep(-.1, .04, sunH), low = (1. - smoothstep(.02, .34, sunH)) * day2;
+      float lumS = dot(retColor, vec3(.2126, .7152, .0722));
+      vec2 hd = normalize(direction.xz + vec2(1e-4)), sdir = normalize(vSunDirection.xz + vec2(1e-4));
+      float az = dot(hd, sdir) * .5 + .5;
+      float band = exp(-max(dy, 0.) * 8.) * smoothstep(-.08, .02, dy);
+      retColor += vec3(1., .44, .17) * band * az * az * low * (lumS * .8 + .04);
+      retColor *= mix(vec3(1.), vec3(.88, .9, 1.1), low * smoothstep(.12, .7, dy));
+      float ct = max(cosTheta, 0.);
+      vec3 sc = pow(Fex, vec3(.55));
+      float disk = smoothstep(.99986, .99993, cosTheta);
+      retColor += sc * (disk * 12. + pow(ct, 420.) * 1.4 + pow(ct, 48.) * (.18 + .3 * low)) * day2;
+    }
     retColor *= mix(vec3(1.), vec3(.6,.78,1.1), smoothstep(-.02,.55,dy) * nwDeep * smoothstep(-.05,.2,sunH));
     if (nwCloud > 0.001 && dy > -.03) {
       vec2 cp = direction.xz / (max(dy, 0.) + .1) * 1.1 + nwSeed;
@@ -49,11 +65,13 @@ float nwN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(nwH(
     }
   }
   gl_FragColor = vec4( retColor, 1.0 );`;
-  S.fragmentShader = S.fragmentShader.replace('uniform vec3 up;', 'uniform vec3 up;\nuniform float nwCloud;\nuniform float nwDeep;\nuniform vec2 nwSeed;\n' + NOISE).replace('gl_FragColor = vec4( retColor, 1.0 );', CL);
+  S.fragmentShader = S.fragmentShader.replace('uniform vec3 up;', 'uniform vec3 up;\nuniform float nwCloud;\nuniform float nwDeep;\nuniform vec2 nwSeed;\nuniform float nwHQ;\n' + NOISE).replace('gl_FragColor = vec4( retColor, 1.0 );', CL);
 })();
 /* كمية الغيوم لكل عالم (cfg.clouds يغلبها) */
 const CLOUDS = { hub: 0.62, w1: 0.38, w2: 0.5, w3: 0.22, w4: 0.5, w5: 0.32, w6: 0.18, w7: 0.75, w9: 0.4, w10: 0.45, w11: 0.55, w12: 0.4, w13: 0.45, w15: 0.4, w16: 0.4, w17: 0.25 };
+let skyRef = null, skyCRef = null;
 export function gfxAtmo(cfg, sky, skyC) {
+  if (sky) skyRef = sky; if (skyC) skyCRef = skyC;
   if (!cfg || !sky) return; const u = sky.material.uniforms; if (!u.nwCloud) return;
   const id = cfg.id || '', want = cfg.clouds != null ? cfg.clouds : CLOUDS[id] != null ? CLOUDS[id] : 0.4;
   u.nwCloud.value = want; let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997; u.nwSeed.value.set(h * 0.731, h * 0.377);
@@ -130,13 +148,26 @@ function rimMat(m) {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
-    sh.uniforms.nwRim = GFX.rim;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 nwRim;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{ float nwF = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += nwRim * (nwF * nwF * nwF) * (.35 + .65 * diffuseColor.a); }`);
+    sh.uniforms.nwRim = GFX.rim; sh.uniforms.nwFill = GFX.fill;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 nwRim;\nuniform vec3 nwFill;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ float nwF = 1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.); totalEmissiveRadiance += nwRim * (nwF * nwF * nwF) * (.35 + .65 * diffuseColor.a); }`)
+      /* ١٨٫٣: نور مرتد ناعم على الجهة اللي ما تشوف الشمس (مثل عاكس التصوير) — الوجه والذراع بالظل ما يصيرون أسود */
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+{ float nwB = clamp(.5 - .5 * dot(geometryNormal, directionalLights[0].direction), 0., 1.); reflectedLight.indirectDiffuse += material.diffuseColor * nwFill * (.25 + .75 * nwB * nwB); }
+#endif`);
   };
   const ck = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null;
-  m.customProgramCacheKey = () => (ck ? ck() : '') + 'nwRim';
+  m.customProgramCacheKey = () => (ck ? ck() : '') + 'nwRim2';
   return true;
+}
+/* الأعداء والشخصيات: نفس الحافة والنور المرتد — مرة وحدة لكل جسم جديد (قبل أول رسمة، فما فيه تعليق) */
+function charRoot(root, renderer) {
+  if (!root || root.userData.nwChar) return; root.userData.nwChar = true;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (rimMat(m) && renderer && renderer.properties.get(m).program) m.needsUpdate = true;
+  });
 }
 let rimT = 0;
 /* كل ثانية: أي قطعة جديدة على البطل (لبس، شخصية، موديل وصل من النت) تاخذ حافة النور */
@@ -213,7 +244,7 @@ if (nwOn > .5) {
 }
 
 /* ---------- كل فريم ---------- */
-const _c = new THREE.Color();
+const _c = new THREE.Color(), _c2 = new THREE.Color();
 export function gfxTick(dt, o) {
   const on = o.lite || o.q >= 3 ? 0 : 1; GFX.on.value = on;
   if (o.post && o.post.comp && o.post.comp.uniforms.nwT) o.post.comp.uniforms.nwT.value = (o.post.comp.uniforms.nwT.value + dt) % 100;
@@ -224,4 +255,17 @@ export function gfxTick(dt, o) {
     _c.multiplyScalar(k / mx); GFX.rim.value.lerp(_c, 1 - Math.pow(0.05, dt));
   }
   gfxRim(o.hero, o.renderer, dt);
+  if (on && o.sun && !HQDBG.noFill) {
+    /* النور المرتد: جزء صغير من لون الشمس + لون الأرض — أقوى شوي لما الشمس واطية (غروب) */
+    _c.copy(o.sun.color).multiplyScalar(o.sun.intensity * 0.065);
+    if (o.hemi) _c.add(_c2.copy(o.hemi.groundColor).multiplyScalar(o.hemi.intensity * 0.12));
+    GFX.fill.value.lerp(_c, 1 - Math.pow(0.05, dt));
+  } else GFX.fill.value.setRGB(0, 0, 0);
+  if (on) {
+    if (o.npc) charRoot(o.npc.root, o.renderer);
+    const E = o.enemies && o.enemies.list; if (E) for (let i = 0; i < E.length; i++) if (E[i].m && E[i].m.g) charRoot(E[i].m.g, o.renderer);
+  }
+  /* السما: قرص الشمس وحزام الغروب بالجودة العالية بس (السما تنرسم مرة بالصورة المكعّبة، فنعيد رسمها لما يتغيّر) */
+  if (skyRef && skyRef.material.uniforms.nwHQ) { const u = skyRef.material.uniforms.nwHQ, v = HQ.hq.value; if (u.value !== v) { u.value = v; if (skyCRef) skyCRef.key = null; } }
+  if (!o.sky) o.sky = skyRef; if (!o.skyC) o.skyC = skyCRef; hqTick(dt, o);
 }
