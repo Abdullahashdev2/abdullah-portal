@@ -3,9 +3,15 @@
 // والنبع السري نظيف… والغزلان تعرف مكانه (راقبها!).
 import * as THREE from 'three';
 import { mat } from './fx.js';
+import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
 
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
+/* ⚡ ١٨٫٢: قطع صغيرة كثيرة بنفس المادة وما تتحرك لحالها = قطعة وحدة (رسمة وحدة بدل ٥–٧) */
+function fuse(parent, list, mt) {
+  const geos = list.map((m) => { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k); g.applyMatrix4(m.matrix); m.geometry.dispose(); return g; });
+  const me = new THREE.Mesh(mergeGeometries(geos, false), mt); geos.forEach((g) => g.dispose()); parent.add(me); return me;
+}
 const ITEMS = {
   water: { em: '🍶', name: 'ماء نظيف' }, med: { em: '💊', name: 'دواء السم' }, band: { em: '🩹', name: 'ضماد' },
   food: { em: '🍞', name: 'أكل' }, herb: { em: '🌿', name: 'عشبة القمر' }, compass: { em: '🧭', name: 'بوصلة البرج' }, splint: { em: '🪵', name: 'جبيرة' },
@@ -101,7 +107,7 @@ export function addSurvival(K, L, ctx) {
     const fernM = own(new THREE.MeshLambertMaterial({ color: 0x2f7a3a, side: THREE.DoubleSide }));
     for (let i = 0; i < 18; i++) { const a = R() * Math.PI * 2, r = SP.r + 1.2 + R() * 3, x = SP.x + Math.cos(a) * r, z = SP.z + Math.sin(a) * r, f = new THREE.Group();
       for (let k = 0; k < 6; k++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 1.1), fernM); l.geometry.translate(0, 0.55, 0); l.rotation.set(-0.9, k / 6 * Math.PI * 2, 0, 'YXZ'); f.add(l); }
-      f.position.set(x, heightAt(x, z), z); f.scale.setScalar(0.7 + R() * 0.6); L.add(f); }
+      f.position.set(x, heightAt(x, z), z); f.scale.setScalar(0.7 + R() * 0.6); f.userData.batchable = true; L.add(f); } /* ⚡ السرخس ثابت = يندمج */
     const glint = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0.9, depthWrite: false })); const GN = 30, gp = new Float32Array(GN * 3);
     for (let i = 0; i < GN; i++) { const a = R() * 6.28, r = Math.sqrt(R()) * SP.r * 0.9; gp[i * 3] = SP.x + Math.cos(a) * r; gp[i * 3 + 1] = y + 0.38; gp[i * 3 + 2] = SP.z + Math.sin(a) * r; }
     glint.geometry.setAttribute('position', new THREE.BufferAttribute(gp, 3)); glint.userData.dyn = true; L.add(glint);
@@ -164,10 +170,12 @@ export function addSurvival(K, L, ctx) {
   { const leaf = own(new THREE.MeshLambertMaterial({ color: 0x2d6a2e, flatShading: true })), red = own(new THREE.MeshLambertMaterial({ color: 0xdc2626, emissive: 0x3b0000 })), pur = own(new THREE.MeshLambertMaterial({ color: 0x7e22ce, emissive: 0x1e0033 }));
     let n = 0; for (let i = 0; i < 80 && n < 16; i++) { const x = (R() - 0.5) * 380, z = (R() - 0.5) * 380, y = heightAt(x, z); if (y < wy + 0.6 || y > 20 || Math.hypot(x - M.volcano.x, z - M.volcano.z) < 90 || Math.hypot(x, z) < 30) continue; n++;
       const bad = n % 3 === 0, g = new THREE.Group(), bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.75, 1), leaf); bush.scale.set(1.2, 0.8, 1.1); bush.position.y = 0.5; bush.castShadow = true; g.add(bush);
-      const berries = []; for (let k = 0; k < 14; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 5, 4), bad ? pur : red), a = R() * 6.28, e = R() * 1.2; b.position.set(Math.cos(a) * Math.cos(e) * 0.88, 0.5 + Math.sin(e) * 0.62, Math.sin(a) * Math.cos(e) * 0.8); g.add(b); berries.push(b); }
+      const one = []; for (let k = 0; k < 14; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 5, 4)), a = R() * 6.28, e = R() * 1.2; b.position.set(Math.cos(a) * Math.cos(e) * 0.88, 0.5 + Math.sin(e) * 0.62, Math.sin(a) * Math.cos(e) * 0.8); one.push(b); }
+      /* ⚡ كل أكلة تشيل ٥ حبات: نخليها ٣ عناقيد (٥+٥+٤) كل عنقود رسمة وحدة — نفس السلوك بالضبط */
+      const berries = [one.slice(0, 5), one.slice(5, 10), one.slice(10)].map((c) => fuse(g, c, bad ? pur : red));
       g.position.set(x, y, z); g.userData.nobatch = true; L.add(g); let left = 3;
       const U = K.usable({ pos: new V(x, y, z), r: 1.8, label: bad ? '🫐 كل من الثمر البنفسجي' : '🍒 كل من الثمر الأحمر', use: () => {
-        left--; for (let k = 0; k < 5; k++) { const b = berries.find((q) => q.visible); if (b) b.visible = false; }
+        left--; { const b = berries.find((q) => q.visible); if (b) b.visible = false; }
         S.hunger = Math.min(100, S.hunger + 12); S.thirst = Math.min(100, S.thirst + 4);
         if (bad) { S.poison = Math.min(100, S.poison + 9); S.poisoned = true; say('🫐 حلو… بس بطنك يوجعك شوي 🤢 (الثمر البنفسجي فيه سم خفيف!)'); } else say('🍒 ثمر أحمر حلو: +أكل');
         if (left <= 0) { U.off = true; setTimeout(() => { left = 3; U.off = false; berries.forEach((b) => (b.visible = true)); }, 150000); } // يطلع من جديد بعد دقيقتين ونص
@@ -178,7 +186,8 @@ export function addSurvival(K, L, ctx) {
   { const nutM = own(new THREE.MeshLambertMaterial({ color: 0x7c4a1e })), done = new Set();
     for (const sq of (L.animals && L.animals.squirrels) || []) { const t = sq.tree; if (done.has(t)) continue; done.add(t);
       const a = R() * 6.28, x = t.x + Math.cos(a) * 1.3, z = t.z + Math.sin(a) * 1.3, y = heightAt(x, z), g = new THREE.Group();
-      for (let k = 0; k < 7; k++) { const nn = new THREE.Mesh(new THREE.SphereGeometry(0.055, 5, 4), nutM); nn.scale.y = 0.8; nn.position.set((R() - 0.5) * 0.35, 0.04, (R() - 0.5) * 0.35); g.add(nn); }
+      const nuts = []; for (let k = 0; k < 7; k++) { const nn = new THREE.Mesh(new THREE.SphereGeometry(0.055, 5, 4)); nn.scale.y = 0.8; nn.position.set((R() - 0.5) * 0.35, 0.04, (R() - 0.5) * 0.35); nuts.push(nn); }
+      fuse(g, nuts, nutM); /* ⚡ الجوز يختفي كله مرة وحدة = قطعة وحدة */
       g.position.set(x, y, z); g.userData.nobatch = true; L.add(g); let left = 2;
       const U = K.usable({ pos: new V(x, y, z), r: 1.3, label: '🌰 اجمع جوز', use: () => { left--; S.hunger = Math.min(100, S.hunger + 10); say('🌰 جوز! (السناجب تجمّعه هنا 🐿️) +أكل'); if (left <= 0) { U.off = true; g.visible = false; } } });
     } }

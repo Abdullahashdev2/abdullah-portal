@@ -69,6 +69,8 @@ const r = await page.evaluate(() => { const R = __G.renderer; R.info.autoReset =
 - Enemies and props built from many rigid pieces under one animated parent: merge same-material pieces into one mesh at build time (see `fuse()` in enemies.js). Keep the animated parents (`inner`, arms) as they are.
 - Tiny meshes (radius < 0.12 m) don't need `castShadow`: their shadow is invisible at the current shadow-map resolution.
 - Measure from 8 yaw angles around spawn (worst angle matters, not the average). Read the real draw list (frustum + layers + material.visible) grouped by top-level group to find the culprit, instead of guessing.
+- Open worlds (valley w13, 380 m): measure a grid of points across the map (every 75 m × 4 yaws), not only spawn. In 18.2 the worst spot was 700 while spawn was 597.
+- Pickups that hide piece by piece (berries: 5 per bite): group the pieces into one mesh per bite (3 bunches), not one mesh per berry. Same behaviour, a fraction of the draws.
 - Check edits with `node --input-type=module --check < file.js`: plain `node --check` on a `.js` file can miss a syntax error in an ES module.
 
 ## Before push

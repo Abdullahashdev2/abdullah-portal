@@ -61,6 +61,16 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "nw-182",
+      date: "2026-12-25",
+      title: "🌸 عالم العوالم ١٨٫٢: وادي الأزهار أخف بالنص",
+      items: [
+        "🌸 وادي الأزهار صار أخف بكثير: أسوأ مكان من ٧٠٠ رسمة إلى ٣٥٢",
+        "🍒 الشجيرات والجوز والسرخس بنفس الشكل والسلوك، بس ترسم أسرع",
+      ],
+      app: "ninja-worlds",
+    },
+    {
       id: "nw-181",
       date: "2026-12-25",
       title: "⚡ عالم العوالم ١٨٫١: أخف وأنعم على الجوال",
@@ -1956,7 +1966,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "18.1",
+      version: "18.2",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
