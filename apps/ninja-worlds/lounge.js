@@ -14,6 +14,7 @@ import { FaceCam, FaceHolo, blankVideoTrack, tuneFaceSender } from './lounge-fac
 import { WebView, WEB_CSS, routeAddress, cleanWebUrl, cleanSites, siteName, wic } from './lounge-web.js';
 import { CloudLink, CLOUD_CSS } from './lounge-cloud.js';
 import { VoiceFx, VOX, VOX_K, voxName, myVox } from './lounge-voice.js';
+import { ExprCam, packExpr, cleanExpr } from './lounge-expr.js';
 
 const V3 = THREE.Vector3, _hp = new THREE.Vector3();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -339,6 +340,7 @@ const CSS = `
 #lg.bar .lgAsk{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 144px)}
 .lgCamOn{position:absolute;z-index:4;top:calc(max(10px,env(safe-area-inset-top)) + 118px);left:max(12px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-radius:20px;font-weight:800;font-size:13.5px;max-width:calc(100vw - 24px);box-sizing:border-box}
 .lgCamOn[hidden]{display:none}
+.lgCamOn.lgExOn{padding:5px 6px 5px 12px}.lgCamOn.lgExOn b{font-size:20px;line-height:1}.lgCamOn.lgEx2{top:calc(max(10px,env(safe-area-inset-top)) + 176px)}
 .lgCamOn video{width:46px;height:46px;border-radius:50%;object-fit:cover;transform:scaleX(-1);background:#000;flex:none;box-shadow:0 0 0 2px rgba(248,113,113,.8)}
 .lgCamOn i{width:9px;height:9px;border-radius:50%;background:#ef4444;flex:none;animation:lgRec 1.2s ease-in-out infinite}
 @keyframes lgRec{50%{opacity:.35}}
@@ -432,9 +434,14 @@ class Lounge {
     this.$('#lgAskY').onclick = () => { const k = this._ask; this.askOff(); if (k === 'hug') this.setHug(true); else if (k === 'hold') this.setHold(true); };
     const emo = this.$('#lgEmoT');
     emo.innerHTML = `<button data-g="wave">${icon('hand')}<span>لوّح</span></button><button data-g="heart">${pic('heart')}<span>قلب</span></button><button data-g="hug">${pic('hug')}<span>ضمّة</span></button><button data-g="hold">${pic('hold')}<span>امسك يدي</span></button>`
-      + `<button data-g="look">${pic('face')}<span>شكلي</span></button>` + (Gyro.ok() ? `<button data-g="gyro">${pic('gyro')}<span>راسي بالجوال</span></button>` : '') + `<button data-g="x">${icon('close')}<span>إغلاق</span></button>`;
-    emo.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g !== 'hug' && g !== 'hold' && g !== 'gyro') this.emoTray(false); if (g === 'look') this.lookPanel(); else if (g === 'gyro') this.toggleGyro(); else if (g !== 'x') this.doGest(g); };
+      + `<button data-g="look">${pic('face')}<span>شكلي</span></button><button data-g="expr">${pic('smile')}<span>تعابيري</span></button>` + (Gyro.ok() ? `<button data-g="gyro">${pic('gyro')}<span>راسي بالجوال</span></button>` : '') + `<button data-g="x">${icon('close')}<span>إغلاق</span></button>`;
+    emo.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g !== 'hug' && g !== 'hold' && g !== 'gyro' && g !== 'expr') this.emoTray(false); if (g === 'look') this.lookPanel(); else if (g === 'gyro') this.toggleGyro(); else if (g === 'expr') this.toggleExpr(); else if (g !== 'x') this.doGest(g); };
     this.face = new FaceCam(r, icon('close'), () => this.faceOff());
+    /* «تعابيري»: علامة حمرا طول ما الكاميرا تقرا ملامحك، وتطفيها بضغطة */
+    this.expr = new ExprCam(() => this.exprOff(true));
+    const xe = this.exEl = document.createElement('div'); xe.className = 'lgCamOn lgGl lgExOn'; xe.hidden = true;
+    xe.innerHTML = '<b aria-hidden="true">🎭</b><i></i><span>الكاميرا تقرا تعابيرك — بجهازك بس</span><button type="button" aria-label="وقّف التعابير">' + icon('close') + '</button>';
+    r.appendChild(xe); xe.querySelector('button').onclick = () => this.exprOff(false);
     this.web = new WebView(this);
     this.$('#lgScr').onclick = () => this.screenSheet();
     this.$('#lgCin').onclick = () => this.setCinema(!this.cinT);
@@ -458,7 +465,7 @@ class Lounge {
   get sheetOn() { return this.$('#lgSheet').classList.contains('on'); }
   tray(on) { this.$('#lgTray').hidden = !on; this.$('#lgAdd').classList.toggle('on', !!on); if (on) { this.refreshTray(); this.emoTray(false); } }
   emoTray(on) { const t = this.$('#lgEmoT'); if (!t) return; t.hidden = !on; this.$('#lgEmo').classList.toggle('on', !!on); if (on) { this.$('#lgTray').hidden = true; this.$('#lgAdd').classList.remove('on'); this.emoUI(); } }
-  emoUI() { const t = this.$('#lgEmoT'); if (!t) return; const on = { hug: this.myHug > performance.now(), hold: this.myHold, gyro: this.gyro.on }; t.querySelectorAll('button[data-g]').forEach((b) => b.classList.toggle('on', !!on[b.dataset.g])); }
+  emoUI() { const t = this.$('#lgEmoT'); if (!t) return; const on = { hug: this.myHug > performance.now(), hold: this.myHold, gyro: this.gyro.on, expr: this.expr && this.expr.on }; t.querySelectorAll('button[data-g]').forEach((b) => b.classList.toggle('on', !!on[b.dataset.g])); }
   /* لوحة جانبية ما تقفل الحركة: تقدر تمشي وتلف وتجلس وهي مفتوحة (وبالجوال الطولي تطلع من تحت) */
   panel(kind, title, html, esc) { this.$('#lgPT').innerHTML = title; this.$('#lgPB').innerHTML = html; this.$('#lgPanel').classList.add('on'); this._panel = kind; this._panelEsc = esc || null; this.tray(false); this.emoTray(false); this.select(null); }
   closePanel() { const P = this.$('#lgPanel'); if (!P) return; const a = document.activeElement; if (a && P.contains(a)) a.blur(); P.classList.remove('on'); const f = this._panelEsc; this._panel = null; this._panelEsc = null; if (f) f(); }
@@ -715,6 +722,29 @@ class Lounge {
   }
   ask(kind) { this._ask = kind; this.$('#lgAskT').textContent = (this.other ? this.other.name : 'شريكك') + (kind === 'hug' ? ' يبي يضمّك' : ' يبي يمسك يدك'); this.$('#lgAskY').innerHTML = pic(kind) + '<span>' + (kind === 'hug' ? 'ضمّة' : 'امسك') + '</span>'; this.$('#lgAsk').hidden = false; }
   askOff(kind) { if (!kind || this._ask === kind) { this.$('#lgAsk').hidden = true; this._ask = null; } }
+  /* «تعابيري»: الكاميرا تقرا ملامحك وتحرّك وجه شخصيتك. ما تروح أي صورة — بس ١٢ رقم لحركة الوجه */
+  async toggleExpr() {
+    if (this.expr.on || this._exBusy) { this.exprOff(false); return; }
+    if (!this.S.exprOk) {
+      this.emoTray(false);
+      this.panel('expr', pic('smile') + '<span>تعابيري</span>', `<p>الكاميرا الأمامية تقرا ملامح وجهك — رمشتك، ابتسامتك، فمك، حواجبك، نظرتك، وحركة راسك — وشخصيتك تسويها معك على طول.</p><p class="lgNote">الصورة ما تطلع من جهازك أبداً: لا تنرسل ولا تنحفظ. اللي يروح لشريكك أرقام صغيرة لحركة الوجه بس. تطلع علامة حمرا طول ما الكاميرا شغّالة، وتطفيها بضغطة.</p><button class="lgBtn pri" id="lgExGo">${pic('smile')} شغّل تعابيري</button>`);
+      this.$('#lgExGo').onclick = () => { this.S.exprOk = 1; this.persist(); this.closePanel(); this.toggleExpr(); };
+      return;
+    }
+    this._exBusy = true; this._exWant = true; this.toast('⏳ نجهّز قارئ التعابير…', 2400);
+    let r; try { r = await this.expr.start(this.face.on ? this.face.track : null); } finally { this._exBusy = false; }
+    if (r !== 'ok') { this._exWant = false; this.toast(r === 'denied' ? 'ما سمحت بالكاميرا — تقدر تسمح لها من إعدادات المتصفح' : r === 'lib' ? 'ما قدرنا نشغّل قارئ التعابير على هذا المتصفح' : 'ما لقينا كاميرا تشتغل بهالجهاز'); this.exprUI(); return; }
+    if (!this.alive || !this._exWant) { this.expr.stop(); this.exprUI(); return; }
+    this.exprUI(); this.toast('🎭 شخصيتك تسوي تعابيرك الحين — طالع الكاميرا', 3200);
+    clearTimeout(this._exNo); this._exNo = setTimeout(() => { if (this.expr.on && !this.expr.runs) return; if (this.expr.on && !this.expr.face) this.toast('ما شفنا وجهك — خلّ الكاميرا تطالعك والإضاءة على وجهك', 3600); }, 4500);
+  }
+  /* auto: الكاميرا وقفت لحالها (مثلاً «وجهي» أخذها) — نرجع نشغّلها من نفس الكاميرا */
+  exprOff(auto) {
+    const was = this.expr.on; this.expr.stop(); clearTimeout(this._exNo);
+    if (auto && this._exWant && this.face.on && this.alive) { this.expr.start(this.face.track).then((r) => { if (r !== 'ok') { this._exWant = false; this.toast('وقفت التعابير'); } this.exprUI(); }); return; }
+    this._exWant = false; this.exprUI(); if (was && !auto) this.toast('وقفت التعابير', 1600);
+  }
+  exprUI() { const on = this.expr.on; this.exEl.hidden = !on; this.exEl.classList.toggle('lgEx2', !!(on && this.face.on)); this.emoUI(); }
   async toggleGyro() {
     if (this.gyro.on) { this.gyro.stop(); this.toast('رجعت الحركة باللمس', 1800); }
     else if (await this.gyro.start()) this.toast('حرّك جوالك عشان تطالع حولك — راسك يتحرك معك', 3200); else this.toast('الجهاز ما سمح بحساس الحركة');
@@ -735,7 +765,7 @@ class Lounge {
     this.faceSend(this.face.track); this.send({ t: 'fv', on: 1 }); this.faceUI(); this.toast('شريكك يشوف وجهك الحين — ما ينحفظ ولا يتسجل', 3000);
   }
   faceOff() { const was = this.face.on || this.faceCall; this.face.stop(); this.faceSend(null); if (was) this.send({ t: 'fv', on: 0 }); this.faceUI(); }
-  faceUI() { const b = this.$('#lgFace'); const on = this.face.on; b.innerHTML = pic(on ? 'camoff' : 'cam'); b.classList.toggle('rec', on); b.setAttribute('aria-label', on ? 'وقّف الكاميرا' : 'وجهي الحقيقي (الكاميرا)'); }
+  faceUI() { if (this.exEl) this.exEl.classList.toggle('lgEx2', !!(this.expr.on && this.face.on)); const b = this.$('#lgFace'); const on = this.face.on; b.innerHTML = pic(on ? 'camoff' : 'cam'); b.classList.toggle('rec', on); b.setAttribute('aria-label', on ? 'وقّف الكاميرا' : 'وجهي الحقيقي (الكاميرا)'); }
   /* مكان الفيديو محجوز بالمكالمة من أولها (مسار فاضي)، فنبدّله بالكاميرا بدون إعادة تفاوض؛ ولو ما انحجز (جهاز قديم) نفتح مكالمة صغيرة للوجه بس */
   videoTx() { const pc = this.vcall && this.vcall.peerConnection; if (!pc || !pc.getTransceivers) return null; return pc.getTransceivers().find((t) => t.mid != null && t.receiver && t.receiver.track && t.receiver.track.kind === 'video' && /send/.test(t.currentDirection || '')) || null; }
   faceSend(track) {
@@ -1153,6 +1183,7 @@ class Lounge {
         /* كل رقم نتأكد منه ونحدّه (مكان، اتجاه، راس، وقت المرسل)، والوقت يدخل مخزن التنعيم */
         const q = Number(d.q), ts = Number.isFinite(q) && q >= 0 && q < 1e13 ? q : NaN;
         o.buf.push(ts, { x: num(d.x, -ROOM_R, ROOM_R), z: num(d.z, -ROOM_R, ROOM_R), y: num(d.y, -7, 7), v: num(d.v, 0, 5), ha: d.ha == null ? null : num(d.ha, -7, 7), hp: d.hp == null ? null : num(d.hp, -1.6, 1.6) }, performance.now());
+        if (d.e != null) { const e = cleanExpr(d.e); if (e) { o.netE = e; o.netEAt = performance.now(); } }
         o.netS = Array.isArray(d.s) && typeof d.s[0] === 'string' && this.objs.get(d.s[0]) ? [d.s[0], d.s[1] ? 1 : 0] : null; o.netF = !!d.f;
         break;
       }
@@ -1385,6 +1416,7 @@ class Lounge {
       o.sit = o.netS && this.objs.get(o.netS[0]) ? o.netS : null; o.floor = !o.sit && !!o.netF;
     }
     const [cm, co] = this.presence(dt);
+    const nowE = performance.now(); this.me.expr = this.expr.fresh() ? this.expr.v : null; if (o) o.expr = o.netE && nowE - o.netEAt < 700 ? o.netE : null;
     this.me.animate(dt, cm); if (o) o.animate(dt, co);
     this.me.contact(dt, cm); if (o) o.contact(dt, co);
     for (const av of [this.me, o]) if (av && av.gest && av.gest.k === 'heart' && !av.gest.fx && av.gest.t > 0.75) { av.gest.fx = true; av.h.chest.getWorldPosition(_hp); _hp.x += Math.sin(av.yaw) * 0.3; _hp.z += Math.cos(av.yaw) * 0.3; _hp.y += 0.2; this.hearts.burst(_hp); }
@@ -1423,7 +1455,7 @@ class Lounge {
     const wall = performance.now() / 1000, wdt = Math.max(0, Math.min(1, wall - (this._wall || wall))); this._wall = wall;
     if (this.on) {
       /* ١٥ مرة بالثانية: مكاني واتجاهي ونظرة راسي + وقتي (عشان التنعيم عند الثاني) */
-      if ((this.sendT -= wdt) <= 0) { this.sendT = 1 / 15; const lk = m.look; this.send({ t: 'p', x: r2(m.pos.x), z: r2(m.pos.z), y: r2(wrapA(m.yaw)), v: r2(m.spd), s: m.sit || 0, f: m.floor ? 1 : 0, ha: lk ? r2(lk.y) : null, hp: lk ? r2(lk.p) : null, q: Math.round(performance.now()) }); }
+      if ((this.sendT -= wdt) <= 0) { this.sendT = 1 / 15; const lk = m.look; this.send({ t: 'p', x: r2(m.pos.x), z: r2(m.pos.z), y: r2(wrapA(m.yaw)), v: r2(m.spd), s: m.sit || 0, f: m.floor ? 1 : 0, ha: lk ? r2(lk.y) : null, hp: lk ? r2(lk.p) : null, q: Math.round(performance.now()), ...(this.expr.fresh() ? { e: packExpr(this.expr.v) } : {}) }); }
       if ((this.pingT -= wdt) <= 0) { this.pingT = 3; this.send({ t: 'pi', a: performance.now() }); }
       if (this.role === 'host' && this.media && (this.syncT -= wdt) <= 0) { this.syncT = 2; const st = this.vState(); if (st) this.send({ t: 'vs', ...st }); }
     }
@@ -1478,7 +1510,7 @@ class Lounge {
     this.send({ t: 'bye' }); this.alive = false; cancelAnimationFrame(this.raf); clearTimeout(this._rt); clearTimeout(this._svT);
     if (this.role === 'host') { this.S.objs = [...this.objs.values()].map((r) => r.o); this.persist(); }
     const st = (s) => s && s.getTracks().forEach((t) => t.stop());
-    st(this.mic); if (this.shareOut) st(this.shareOut.st); this.face.stop(); this.gyro.stop(); this.holo.hideNow();
+    st(this.mic); if (this.shareOut) st(this.shareOut.st); this.face.stop(); this.expr.stop(); this.gyro.stop(); this.holo.hideNow();
     for (const c of [this.faceCall, this.faceIn]) { try { c && c.close(); } catch (e) {} }
     for (const c of [this.vcall, this.shareCall, this.shareOut && this.shareOut.call]) { try { c && c.close(); } catch (e) {} }
     setTimeout(() => { try { this.conn && this.conn.close(); } catch (e) {} try { this.peer && this.peer.destroy(); } catch (e) {} }, 150);

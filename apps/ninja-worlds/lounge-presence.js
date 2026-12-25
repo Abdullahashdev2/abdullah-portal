@@ -155,6 +155,8 @@ export class Life {
     this.stepPh = 0; this.stepW = 0;
     this.nod = 0; this.nodV = 0; this.nodCool = 0; this.listenT = 2.5; this.lvPrev = 0; this.jaw = 0; this.brow = 0; this.talkW = 0; this.smile = 0;
     this.look = { y: y0, p: 0 }; this.lookW = 0; this.floorW = 0;
+    /* «تعابيري» من الكاميرا: قيم ناعمة + وزن يدخل ويطلع بهدوء */
+    this.ex = new Float32Array(12); this.exW = 0;
   }
   /* الوضعية الأساسية + الإضافات الحية، ترجع سرعة المزج */
   pose(p, dt, av) {
@@ -207,6 +209,9 @@ export class Life {
   /* بعد المزج: الراس والعيون والجفون والفم والحواجب */
   post(dt, av, ctx) {
     const h = av.h, F = av.face, t = this.t, lv = av.muted ? 0 : av.level, mate = ctx.mate;
+    const X = av.expr, E = this.ex; this.exW += ((X ? 1 : 0) - this.exW) * ease(X ? 6 : 2, dt);
+    if (X) for (let i = 0; i < 12; i++) E[i] += (X[i] - E[i]) * ease(i === 0 ? 40 : 16, dt);
+    const xw = this.exW;
     /* النظرة: هدف عالمي (yaw/pitch) نوصله بنعومة */
     if (av.look && Number.isFinite(av.look.y) && Number.isFinite(av.look.p)) { this.look.y = wrapA(this.look.y + wrapA(av.look.y - this.look.y) * ease(9, dt)); this.look.p += (av.look.p - this.look.p) * ease(9, dt); }
     if (!Number.isFinite(this.look.y) || !Number.isFinite(this.look.p)) { this.look.y = av.yaw; this.look.p = 0; }
@@ -221,13 +226,15 @@ export class Life {
     this.talkW += ((lv > 0.03 ? 1 : 0) - this.talkW) * ease(2, dt);
     const roll = Math.sin(t * 0.9) * 0.05 * this.talkW + Math.sin(t * 0.23) * 0.015;
     const g = av.gest, gk = g ? sstep(0, 0.3, g.t) * (1 - sstep(g.d - 0.4, g.d, g.t)) : 0;
-    this.smile += (Math.max(gk, av.hugW || 0, (av.holdW || 0) * 0.5) - this.smile) * ease(5, dt);
+    this.smile += (Math.max(gk, av.hugW || 0, (av.holdW || 0) * 0.5, E[2] * xw) - this.smile) * ease(xw > 0.3 ? 14 : 5, dt);
     h.neck.rotation.set(-pit * 0.35, rel * 0.38, 0);
     h.head.rotation.x += -pit * 0.6 + this.nod;
     h.head.rotation.y += rel * 0.5;
     h.head.rotation.z = roll + (g && g.k === 'wave' ? 0.1 * gk : 0) - 0.16 * (av.hugW || 0);
     h.spine.rotation.y += rel * 0.12;
     if (av.hugW > 0.01) { h.head.rotation.y -= 0.55 * av.hugW; h.neck.rotation.y -= 0.2 * av.hugW; }
+    /* راسك الحقيقي: لفّة ورفعة وميلان (الرقبة تاخذ جزء عشان تطلع طبيعية) */
+    if (xw > 0.01) { h.neck.rotation.y += E[7] * 0.25 * xw; h.head.rotation.y += E[7] * 0.75 * xw; h.neck.rotation.x -= E[8] * 0.2 * xw; h.head.rotation.x -= E[8] * 0.7 * xw; h.head.rotation.z = lerp(h.head.rotation.z, E[9] * 0.85, xw); }
     h.body.position.x = this.ws * 0.03 * this.idleW;
     /* القدم مسطحة على الأرض لما يجلس على الأرض */
     if (this.floorW > 0.01) { const c = h.cur; h.ftL.rotation.x = lerp(h.ftL.rotation.x, c.thLx - c.knL, this.floorW); h.ftR.rotation.x = lerp(h.ftR.rotation.x, c.thRx - c.knR, this.floorW); }
@@ -246,6 +253,8 @@ export class Life {
       } else this.lockT = 0;
     }
     if (g && g.k === 'heart') { ty = 0; tp = -0.05; }
+    /* نظرتك الحقيقية فوق النظرة لشريكك (لما تطالع الشاشة يبقى يطالعه، ولما تشيح عيونك تشيح) */
+    ty += E[5] * 0.42 * xw; tp += E[6] * 0.3 * xw;
     ty = clamp(ty, -0.42, 0.42); tp = clamp(tp, -0.3, 0.3);
     if (this.blinkPh < 0 && Math.abs(ty - this.eye.y) > 0.32 && this.blinkT > 0.4) this.blinkPh = 0;
     this.eye.y += (ty - this.eye.y) * ease(locked ? 22 : 26, dt); this.eye.p += (tp - this.eye.p) * ease(22, dt);
@@ -254,13 +263,16 @@ export class Life {
     if (this.blinkPh < 0 && (this.blinkT -= dt) <= 0) { this.blinkPh = 0; this.blinkT = 1.8 + Math.random() * 3.8; this.dbl = Math.random() < 0.15; }
     let bl = 0;
     if (this.blinkPh >= 0) { const ph = (this.blinkPh += dt); bl = ph < 0.06 ? ph / 0.06 : ph < 0.09 ? 1 : ph < 0.19 ? 1 - (ph - 0.09) / 0.1 : 0; if (ph >= 0.19) { if (this.dbl) { this.dbl = false; this.blinkPh = 0; } else this.blinkPh = -1; } }
-    const open = -0.2 - this.eye.p * 0.6 + this.smile * 0.16;
+    /* الرمش الحقيقي يحل محل الرمش التلقائي */
+    if (xw > 0.5) { this.blinkPh = -1; this.blinkT = Math.max(this.blinkT, 0.8); }
+    bl = lerp(bl, E[0], xw);
+    const open = -0.2 - this.eye.p * 0.6 + this.smile * 0.16 + E[11] * 0.38 * xw;
     F.lids.rotation.x = lerp(open, 1.48, bl);
     /* الفم من مستوى الصوت (يفتح بسرعة ويسكّر أبطأ) */
-    const jt = clamp((lv - 0.012) * 9, 0, 1); this.jaw += (jt - this.jaw) * ease(jt > this.jaw ? 30 : 14, dt);
-    const S = F.mouthS; F.mouth.scale.set(S.x * (1 - this.jaw * 0.12 + this.smile * 0.18), S.y * (1 + this.jaw * 2.6), S.z * (1 + this.jaw * 0.3)); F.mouth.position.y = F.mouthY - this.jaw * 0.005 + this.smile * 0.002;
+    const jv = clamp((lv - 0.012) * 9, 0, 1), jt = lerp(jv, Math.max(E[1], jv * 0.25), xw); this.jaw += (jt - this.jaw) * ease(jt > this.jaw ? 30 : 14, dt);
+    const S = F.mouthS, pk = E[10] * xw; F.mouth.scale.set(S.x * (1 - this.jaw * 0.12 + this.smile * 0.18) * (1 - pk * 0.35), S.y * (1 + this.jaw * 2.6), S.z * (1 + this.jaw * 0.3 + pk * 0.4)); F.mouth.position.y = F.mouthY - this.jaw * 0.005 + this.smile * 0.002;
     this.brow = Math.max(0, this.brow - dt * 1.2);
-    F.brows.position.y = F.browY + this.brow * 0.005 + this.smile * 0.004 + (locked ? 0.0015 : 0);
+    F.brows.position.y = F.browY + this.brow * 0.005 * (1 - xw) + this.smile * 0.004 + (locked ? 0.0015 : 0) + (E[3] * 0.009 - E[4] * 0.006) * xw;
   }
   /* اللمس: الكفوف توصل لمكانها فعلاً (قلب، ضمّة، مسك يد، يدين على الركب) */
   contact(dt, av, ctx) {

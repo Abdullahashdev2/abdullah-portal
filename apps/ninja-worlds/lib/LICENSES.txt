@@ -24,3 +24,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 qrcode-generator 1.4.4 — MIT License
 Copyright (c) 2009 Kazuhiko Arase — licensed under the MIT license (full notice at the top of qrcode.js)
+
+MediaPipe Tasks Vision 1.5.0 (@mediapipe/tasks-vision) — Apache License 2.0
+Copyright 2023 The MediaPipe Authors. Files in lib/mediapipe/ (vision_bundle.mjs, wasm/*), unchanged from npm.
+Face Landmarker model (face_landmarker.task, float16 v1) — Apache License 2.0, from the MediaPipe model collection.
+Full licence: lib/mediapipe/LICENSE.txt — notices: lib/mediapipe/NOTICE.txt
