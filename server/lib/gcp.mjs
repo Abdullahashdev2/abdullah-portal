@@ -40,7 +40,10 @@ export async function verifyUser(idToken, fetchFn = fetch) {
   const r = await fetchFn(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }) });
   if (!r.ok) return null;
   const d = await r.json(); const u = d.users && d.users[0];
-  return u ? { uid: u.localId, email: (u.email || '').toLowerCase(), verified: u.emailVerified === true } : null;
+  if (!u) return null;
+  /* وقت الدخول (auth_time) من التذكرة نفسها — Google تأكدت منها فوق. نحتاجه للأشياء الحساسة (حذف الحساب) */
+  let authTime = 0; try { const p = JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url').toString('utf8')); authTime = (Number(p.auth_time) || 0) * 1000; } catch (e) { authTime = 0; }
+  return { uid: u.localId, email: (u.email || '').toLowerCase(), verified: u.emailVerified === true, authTime };
 }
 
 /* 🗑️ حذف حساب الدخول نفسه (Firebase Auth) بحساب الخدمة */
@@ -94,8 +97,9 @@ export function firestore(sa, fetchFn = fetch) {
       if (!r.ok && r.status !== 404) throw new Error('firestore delete ' + r.status); return true;
     },
     // مسارات الوثائق اللي حقلها field == value بمجموعة (collection) — مثل requests اللي uid حقها = فلان
-    async where(collection, field, value, limit = 300) {
-      const q = { structuredQuery: { from: [{ collectionId: collection }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: toFs(value) } }, limit } };
+    // op اختياري (LESS_THAN …) و raw = قيمة Firestore جاهزة (مثل { timestampValue })
+    async where(collection, field, value, limit = 300, op = 'EQUAL', raw = null) {
+      const q = { structuredQuery: { from: [{ collectionId: collection }], where: { fieldFilter: { field: { fieldPath: field }, op, value: raw || toFs(value) } }, limit } };
       const r = await fetchFn(base.slice(0, -1) + ':runQuery', { method: 'POST', headers: await H(), body: JSON.stringify(q) });
       if (!r.ok) throw new Error('firestore query ' + r.status);
       return (await r.json()).filter((x) => x.document).map((x) => ({ path: x.document.name.split('/documents/')[1], data: docObj(x.document) }));

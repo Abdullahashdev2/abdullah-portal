@@ -10,6 +10,8 @@
   "workers_dev": true,
   "preview_urls": false,
   "keep_vars": true,
+  // 🧹 daily cleanup at 03:17 Riyadh (00:17 UTC): unfinished requests older than a year + old quota counters (privacy.html promise)
+  "triggers": { "crons": ["17 0 * * *"] },
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
@@ -20,6 +22,7 @@
   "env": {
     "dev": {
       "name": "abdullah-portal-dev",
+      "triggers": { "crons": [] },
       "workers_dev": true,
       "preview_urls": false,
       "assets": {

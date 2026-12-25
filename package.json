@@ -3,6 +3,6 @@
   "private": true,
   "description": "Family game portal — static site + a tiny Cloudflare Worker that guards /docs",
   "devDependencies": {
-    "wrangler": "4.169.1"
+    "wrangler": "4.177.0"
   }
 }

@@ -48,10 +48,10 @@ if (cmd === 'list') {
   mkdirSync('private-worlds', { recursive: true }); const f = fileOf(r);
   if (existsSync(f) && extra !== '--force') { console.error('⚠️ الملف موجود: ' + f + ' (أضف --force للكتابة فوقه)'); process.exit(1); }
   writeFileSync(f, JSON.stringify(D, null, 2)); console.log((errs.length ? '⚠️ ' + errs[0] : '✅') + ' ' + f + ' — عدّله، بعدين: node tools/requests.mjs publish ' + short(r.id));
-  await patch('requests/' + r.id, { status: 'building' }); console.log('🛠️ حالة الطلب: نبنيه');
+  await patch('requests/' + r.id, { status: 'building', updatedAt: Date.now() }); console.log('🛠️ حالة الطلب: نبنيه');
 } else if (cmd === 'status') {
   if (!['new', 'review', 'building', 'closed'].includes(extra)) { console.error('الحالة لازم: new / review / building / closed'); process.exit(1); }
-  const r = await find(idArg); await patch('requests/' + r.id, { status: extra }); console.log('✅ ' + short(r.id) + ' ← ' + extra);
+  const r = await find(idArg); await patch('requests/' + r.id, { status: extra, updatedAt: Date.now() }); console.log('✅ ' + short(r.id) + ' ← ' + extra);
 } else if (cmd === 'publish') {
   const r = await find(idArg); const f = fileOf(r);
   const D = JSON.parse(existsSync(f) ? readFileSync(f, 'utf8') : r.draft); const errs = checkWorld(D);
@@ -62,6 +62,6 @@ if (cmd === 'list') {
   const er = await fetch(base + 'entitlements/' + r.uid, { headers: await H() }); const ent = er.ok ? obj(await er.json()) : {};
   const items = Array.from(new Set([...(ent.items || []), 'ninja-worlds/' + w]));
   await patch('entitlements/' + r.uid, { items }, false);
-  await patch('requests/' + r.id, { status: 'ready', world: w });
+  await patch('requests/' + r.id, { status: 'ready', world: w, updatedAt: Date.now() });
   console.log(`✅ ${w} انرفع (${existsSync(f) ? f : 'المسودة كما هي'}) — صاحب الطلب يشوف «🎮 العب عالمك» في صفحة «اطلب عالمك»`);
 } else { console.error('أمر غير معروف: ' + cmd); process.exit(1); }

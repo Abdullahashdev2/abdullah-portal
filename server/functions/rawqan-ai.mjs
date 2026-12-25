@@ -7,6 +7,7 @@
    - لو ما اشتغل لأي سبب، التطبيق يرجع لعقله اللي على الجوال (rawqan/brain.js)
    ===================================================================== */
 import { verifyUser } from '../lib/gcp.mjs';
+import { aiQuota } from '../lib/quota.mjs'; /* حصة يومية لكل حساب (S-004) */
 
 const MODELS = [process.env.GEMINI_TEXT_MODEL, 'gemini-2.5-flash', 'gemini-2.0-flash'].filter(Boolean);
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -63,6 +64,8 @@ export default async (req) => {
   const user = await verifyUser(body.idToken).catch(() => null);
   if (!user) return json(401, { error: 'سجّل دخول' });
   if (tooMany(user.uid)) return json(429, { error: 'طلبات كثيرة، جرّب بعد شوي' });
+  const q = await aiQuota(user, 'text');
+  if (!q.ok) return json(429, { error: 'quota' });
   const hour = Math.max(0, Math.min(23, body.hour | 0));
   for (const model of MODELS) {
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);

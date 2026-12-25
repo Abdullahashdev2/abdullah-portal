@@ -11,13 +11,16 @@
    /api/redeem و /api/ali-ai و /api/delete-me (🗑️ احذف حسابي) و /api/rawqan-ai (✨ ذكاء روقان) و /api/cloud-browser (🌐 المتصفح السحابي) → نفس دوال السيرفر بـ server/functions (كانت لـNetlify، الحين تشتغل هنا).
    أسرارها بلوحة Cloudflare: FIREBASE_SERVICE_ACCOUNT و GEMINI_API_KEY و HYPERBEAM_API_KEY (واختياري ALLOWED_EMAILS).
 
-   /docs/__owner → يرد {owner:true|false} عشان البوابة تعرف تظهر زر «خارطة الطريق» أو لا */
+   /docs/__owner → يرد {owner:true|false} عشان البوابة تعرف تظهر زر «خارطة الطريق» أو لا
+
+   🧹 scheduled() → تنظيف يومي (Cloudflare Cron بـ wrangler.jsonc): الطلبات اللي ما كملت بعد سنة + عدّادات الحصة القديمة */
 
 import redeem from "./server/functions/redeem.mjs";
 import aliAi from "./server/functions/ali-ai.mjs";
 import deleteMe from "./server/functions/delete-me.mjs";
 import rawqanAi from "./server/functions/rawqan-ai.mjs";
 import cloudBrowser from "./server/functions/cloud-browser.mjs";
+import { runCleanup } from "./server/functions/cleanup.mjs";
 
 const API = { "/api/redeem": redeem, "/api/ali-ai": aliAi, "/api/delete-me": deleteMe, "/api/rawqan-ai": rawqanAi, "/api/cloud-browser": cloudBrowser };
 const PROJECT = "abdullah-apps-dev2";
@@ -96,5 +99,8 @@ export default {
       return out;
     }
     return env.ASSETS.fetch(req);
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runCleanup().catch((e) => console.error("cleanup", String((e && e.message) || e).slice(0, 200))));
   },
 };

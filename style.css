@@ -310,6 +310,7 @@ kbd { font: 700 11px var(--display); background: var(--glass2); border: 1px soli
 .seg button.active { background: #fff; color: #0b0b12; }
 .text-input { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line2); background: rgba(0, 0, 0, .3); color: #fff; outline: 0; font: inherit; user-select: text; }
 .text-input:focus { border-color: var(--b2); }
+.text-input[hidden] { display: none; }
 .primary { display: block; width: 100%; margin-top: 18px; padding: 13px; border: 0; border-radius: 15px; background: #fff; color: #0b0b12; font: 800 15.5px var(--display); }
 .primary.small { width: auto; display: inline-block; padding: 8px 16px; margin-top: 10px; font-size: 13.5px; }
 .ghost-wide { display: block; width: 100%; margin-top: 18px; padding: 12px; border-radius: 15px; border: 1px solid var(--line2); background: var(--glass); font: 700 14px var(--display); }
@@ -518,3 +519,4 @@ body.launching .toast { display: none !important; }
 /* رجوع من روقان: البوابة تطلع من نفس اللون الغامق بهدوء */
 body.back-calm::after { content: ""; position: fixed; inset: 0; z-index: 95; background: #05061a; pointer-events: none; animation: backCalm 1.3s cubic-bezier(.2, .8, .2, 1) forwards; }
 @keyframes backCalm { to { opacity: 0; } }
+#delPass { margin-top: 8px; }

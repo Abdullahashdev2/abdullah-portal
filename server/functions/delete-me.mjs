@@ -5,9 +5,11 @@
    - هنا نحذف اللي المتصفح ما يقدر عليه: طلبات «اطلب عالمك»، العوالم الخاصة، الصلاحيات، وحساب الدخول نفسه
    - ما نحذف إلا بيانات صاحب الرمز (uid من رمز Firebase المتحقق منه)
    - سجلات الدفع (عند مزوّد الدفع) ما تنحذف من هنا — النظام يلزمنا نحتفظ فيها (مذكور بسياسة الخصوصية)
+   - S-013: لازم يكون داخل من قريب (آخر ١٠ دقايق) — لو أحد أخذ جهاز مفتوح من أيام ما يقدر يحذف الحساب
    ===================================================================== */
 import { serviceAccount, firestore, verifyUser, deleteAuthUser } from '../lib/gcp.mjs';
 
+export const RECENT_MS = 10 * 60000;
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
 /* المنطق نفسه بدون شبكة — عشان نختبره بـ db وهمي */
@@ -30,6 +32,7 @@ export default async (req) => {
   if (body.confirm !== 'احذف') return json(400, { error: 'لازم تأكيد الحذف' });
   const user = await verifyUser(body.idToken);
   if (!user) return json(401, { error: 'سجّل دخول من جديد' });
+  if (!(user.authTime > 0) || Date.now() - user.authTime > RECENT_MS) return json(401, { error: 'عشان نتأكد إنه أنت: أكّد دخولك من جديد وبعدها احذف', recent: true });
   const done = await wipe(firestore(sa), user.uid);
   const auth = await deleteAuthUser(sa, user.uid);
   return json(200, { ok: true, ...done, auth });

@@ -20,7 +20,12 @@ let fail = 0; const ok = (name, cond, info = '') => { console.log((cond ? '✅ '
 // 2) Google وهمي
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
 process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ project_id: 'demo', client_email: 'svc@demo.iam', private_key: privateKey });
-const store = new Map(); let clock = 1; const USERS = { tokA: 'uidA', tokB: 'uidB' }; let sigOk = false; const scopes = new Set(), authDeleted = [];
+const store = new Map(); let clock = 1;
+/* رموز وهمية بشكل JWT فيها وقت الدخول (auth_time) — tokOld داخل من ساعة */
+const fakeTok = (name, ago) => name + '.' + Buffer.from(JSON.stringify({ auth_time: Math.floor((Date.now() - ago) / 1000) })).toString('base64url') + '.sig';
+const tokA = fakeTok('a', 1000), tokB = fakeTok('b', 1000), tokOld = fakeTok('a', 3600e3);
+const tokC = fakeTok('c', 1000);
+const USERS = { [tokA]: 'uidA', [tokB]: 'uidB', [tokOld]: 'uidA', [tokC]: 'uidC' }; let sigOk = false; const scopes = new Set(), authDeleted = [];
 globalThis.fetch = async (url, o = {}) => {
   const J = (st, b) => new Response(JSON.stringify(b), { status: st });
   if (url.startsWith('https://oauth2.googleapis.com/token')) {
@@ -56,14 +61,25 @@ putCode('NW-CCCCC-DDDDD', { grants: ['item:ninja-worlds/c_ahmad'], maxUses: 5, u
 putCode('NW-EEEEE-FFFFF', { grants: ['plus:7'], maxUses: 1, uses: 0, active: true });
 
 let r = await call(null, 'NW-AAAAA-BBBBB'); ok('بدون دخول = 401', r.status === 401);
-r = await call('tokA', 'NW-ZZZZZ-ZZZZZ'); ok('كود غلط = 404', r.status === 404, r.error);
-r = await call('tokA', 'nw aaaaa bbbbb'); ok('كود صح (بحروف صغيرة ومسافات) يتفعّل', r.status === 200 && r.ent.plusUntil > Date.now(), JSON.stringify(r)); ok('توقيع حساب الخدمة صحيح', sigOk);
-r = await call('tokB', 'NW-AAAAA-BBBBB'); ok('نفس الكود لشخص ثاني = مرفوض', r.status === 409, r.error);
-r = await call('tokA', 'NW-CCCCC-DDDDD'); ok('كود عالم خاص', r.status === 200 && r.ent.items.includes('ninja-worlds/c_ahmad') && r.ent.plusUntil > 0);
-r = await call('tokA', 'NW-CCCCC-DDDDD'); ok('نفس الشخص ما يعيد نفس الكود', r.status === 409, r.error);
+r = await call(tokA, 'NW-ZZZZZ-ZZZZZ'); ok('كود غلط = 404', r.status === 404, r.error);
+r = await call(tokA, 'nw aaaaa bbbbb'); ok('كود صح (بحروف صغيرة ومسافات) يتفعّل', r.status === 200 && r.ent.plusUntil > Date.now(), JSON.stringify(r)); ok('توقيع حساب الخدمة صحيح', sigOk);
+r = await call(tokB, 'NW-AAAAA-BBBBB'); ok('نفس الكود لشخص ثاني = مرفوض', r.status === 409, r.error);
+r = await call(tokA, 'NW-CCCCC-DDDDD'); ok('كود عالم خاص', r.status === 200 && r.ent.items.includes('ninja-worlds/c_ahmad') && r.ent.plusUntil > 0);
+r = await call(tokA, 'NW-CCCCC-DDDDD'); ok('نفس الشخص ما يعيد نفس الكود', r.status === 409, r.error);
 const ent = fromFs({ mapValue: { fields: store.get('entitlements/uidA').fields } }); ok('الصلاحيات انكتبت بالسيرفر', ent.items.length === 1 && ent.redeemed.length === 2);
-const [x, y] = await Promise.all([call('tokA', 'NW-EEEEE-FFFFF'), call('tokB', 'NW-EEEEE-FFFFF')]);
+const [x, y] = await Promise.all([call(tokA, 'NW-EEEEE-FFFFF'), call(tokB, 'NW-EEEEE-FFFFF')]);
 ok('سباق: شخصين بنفس اللحظة → واحد بس ينجح', [x, y].filter((q) => q.status === 200).length === 1, x.status + '/' + y.status);
+/* S-009: نفس الحساب يفعّل كودين مختلفين بنفس اللحظة → الاثنين ينحفظون (ما يمسح واحد الثاني) */
+putCode('NW-GGGGG-HHHHH', { grants: ['item:ninja-worlds/c_g'], maxUses: 1, uses: 0, active: true });
+putCode('NW-JJJJJ-KKKKK', { grants: ['item:ninja-worlds/c_j'], maxUses: 1, uses: 0, active: true });
+{ const [g, j] = await Promise.all([call(tokC, 'NW-GGGGG-HHHHH'), call(tokC, 'NW-JJJJJ-KKKKK')]);
+  const e = fromFs({ mapValue: { fields: store.get('entitlements/uidC').fields } });
+  ok('سباق: كودين لنفس الحساب بنفس اللحظة → الاثنين محفوظين', g.status === 200 && j.status === 200 && e.items.includes('ninja-worlds/c_g') && e.items.includes('ninja-worlds/c_j') && e.redeemed.length === 2, g.status + '/' + j.status + ' ' + JSON.stringify(e.items)); }
+/* ونفس الكود (متعدد الاستخدام) مرتين بنفس اللحظة لنفس الحساب → مرة وحدة، والاستخدام الثاني يرجع للكود */
+putCode('NW-LLLLL-MMMMM', { grants: ['plus:7'], maxUses: 5, uses: 0, active: true });
+{ const [a, b] = await Promise.all([call(tokC, 'NW-LLLLL-MMMMM'), call(tokC, 'NW-LLLLL-MMMMM')]);
+  const c = fromFs({ mapValue: { fields: store.get('codes/' + sha256(normCode('NW-LLLLL-MMMMM'))).fields } });
+  ok('سباق: نفس الكود مرتين لنفس الحساب → ينجح مرة والعدّاد ما يضيع', [a, b].filter((q) => q.status === 200).length === 1 && c.uses === 1, a.status + '/' + b.status + ' uses=' + c.uses); }
 // 3) 🗑️ احذف حسابي: يحذف طلباتي وعوالمي الخاصة وصلاحياتي وحساب الدخول — وما يلمس بيانات غيري
 { const put = (k, d) => store.set(k, { fields: toFs(d).mapValue.fields, updateTime: 't0' });
   put('requests/r1', { uid: 'uidA', forName: 'سارة' }); put('requests/r2', { uid: 'uidA', forName: 'علي' }); put('requests/r3', { uid: 'uidB', forName: 'خالد' });
@@ -71,17 +87,19 @@ ok('سباق: شخصين بنفس اللحظة → واحد بس ينجح', [x, 
   const { default: delMe } = await import('../server/functions/delete-me.mjs');
   const del = async (body, method = 'POST') => { const r = await delMe(new Request('http://x/api/delete-me', method === 'POST' ? { method, body: JSON.stringify(body) } : { method })); return { status: r.status, ...(await r.json()) }; };
   ok('حذف: GET = 405', (await del(null, 'GET')).status === 405);
-  ok('حذف: بدون تأكيد = 400', (await del({ idToken: 'tokA' })).status === 400);
+  ok('حذف: بدون تأكيد = 400', (await del({ idToken: tokA })).status === 400);
   ok('حذف: رمز غلط = 401', (await del({ idToken: 'xx', confirm: 'احذف' })).status === 401);
+  const old = await del({ idToken: tokOld, confirm: 'احذف' });
+  ok('حذف: دخول قديم (ساعة) = 401 ويطلب تأكيد الدخول', old.status === 401 && old.recent === true, JSON.stringify(old));
   ok('حذف: ما انحذف شي قبل التأكيد', store.has('requests/r1') && authDeleted.length === 0);
-  const r = await del({ idToken: 'tokA', confirm: 'احذف' });
+  const r = await del({ idToken: tokA, confirm: 'احذف' });
   ok('حذف: ينجح', r.status === 200 && r.ok && r.requests === 2 && r.worlds === 1 && r.entitlements === 1 && r.auth === true, JSON.stringify(r));
   ok('حذف: طلباتي وعالمي الخاص وصلاحياتي راحت', !store.has('requests/r1') && !store.has('requests/r2') && !store.has('worlds/c_a') && !store.has('entitlements/uidA'));
   ok('حذف: بيانات غيري باقية', store.has('requests/r3') && store.has('worlds/c_b') && store.has('entitlements/uidB'));
   ok('حذف: العالم العام ما ينحذف حتى لو فيه uid', store.has('worlds/w_free'));
   ok('حذف: حساب الدخول نفسه انحذف (uidA بس)', authDeleted.join() === 'uidA');
   ok('حذف: رمز الحسابات بنطاق identitytoolkit منفصل', scopes.has('https://www.googleapis.com/auth/identitytoolkit') && scopes.has('https://www.googleapis.com/auth/datastore'));
-  const again = await del({ idToken: 'tokA', confirm: 'احذف' }); ok('حذف مرتين ما يخرب', again.status === 200 && again.requests === 0, JSON.stringify(again)); }
-delete process.env.FIREBASE_SERVICE_ACCOUNT; r = await call('tokA', 'NW-AAAAA-BBBBB'); ok('بدون إعداد السيرفر = 503 برسالة واضحة', r.status === 503, r.error);
+  const again = await del({ idToken: tokA, confirm: 'احذف' }); ok('حذف مرتين ما يخرب', again.status === 200 && again.requests === 0, JSON.stringify(again)); }
+delete process.env.FIREBASE_SERVICE_ACCOUNT; r = await call(tokA, 'NW-AAAAA-BBBBB'); ok('بدون إعداد السيرفر = 503 برسالة واضحة', r.status === 503, r.error);
 { const { default: delMe } = await import('../server/functions/delete-me.mjs'); const q = await delMe(new Request('http://x/api/delete-me', { method: 'POST', body: '{}' })); ok('حذف بدون إعداد السيرفر = 503', q.status === 503); }
 console.log(fail ? `\n❌ ${fail} فشل` : '\n✅ كل فحوصات الأقفال نجحت'); process.exit(fail ? 1 : 0);

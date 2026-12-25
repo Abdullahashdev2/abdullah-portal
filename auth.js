@@ -203,9 +203,32 @@ async function init() {
   let byeMsg = null;
   const delIn = $("#delConfirm"), delBtn = $("#delBtn"), delMsg = (t, ok) => { const m = $("#delMsg"); m.textContent = t || ""; m.className = "auth-msg" + (ok ? " ok" : ""); };
   if (delIn) delIn.oninput = () => { delBtn.disabled = delIn.value.trim() !== "احذف"; };
+  /* S-013: الحذف يحتاج دخول حديث — لو آخر دخول أقدم من ٥ دقايق نأكد إنه أنت (Google أو كلمة المرور) قبل ما نحذف أي شي */
+  const delPass = $("#delPass"), hasPass = (u) => u.providerData.some((p) => p.providerId === "password");
+  const delOpen = $("#delAcc"); if (delOpen) delOpen.addEventListener("toggle", () => { const u = auth.currentUser; if (delPass && u) delPass.hidden = !hasPass(u); });
+  async function freshLogin(u) {
+    const t = await u.getIdTokenResult();
+    if (Date.now() - Date.parse(t.authTime) < 5 * 60000) return true;
+    if (hasPass(u)) {
+      const pw = delPass ? delPass.value : "";
+      if (!pw) { if (delPass) { delPass.hidden = false; delPass.focus(); } delMsg("اكتب كلمة المرور عشان نتأكد إنه أنت"); return false; }
+      await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, pw));
+    } else {
+      const prov = new A.GoogleAuthProvider(); prov.setCustomParameters({ prompt: "select_account" });
+      await A.reauthenticateWithPopup(u, prov);
+    }
+    await u.getIdToken(true); return true;
+  }
   if (delBtn) delBtn.onclick = async () => {
     const u = auth.currentUser; if (!u || delIn.value.trim() !== "احذف") return;
-    delBtn.disabled = true; delMsg("⏳ نحذف…");
+    delBtn.disabled = true; delMsg("⏳ نتأكد إنه أنت…");
+    try { if (!(await freshLogin(u))) { delBtn.disabled = false; return; } }
+    catch (e) {
+      const why = { "auth/wrong-password": "كلمة المرور غلط", "auth/invalid-credential": "كلمة المرور غلط", "auth/user-mismatch": "اخترت حساب ثاني — اختر نفس حسابك", "auth/popup-closed-by-user": "ما تأكد الدخول — جرّب مرة ثانية", "auth/too-many-requests": "محاولات كثيرة — انتظر شوي" }[e.code];
+      delMsg(why || "ما قدرنا نتأكد إنه أنت — جرّب مرة ثانية"); delBtn.disabled = false; return;
+    }
+    if (delPass) delPass.value = "";
+    delMsg("⏳ نحذف…");
     window.PortalSave.cloud = null; /* نوقف الحفظ بالسحابة عشان ما يرجع شي أثناء الحذف */
     let partial = false;
     try {
