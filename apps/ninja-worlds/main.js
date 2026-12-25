@@ -27,6 +27,7 @@ import { remote, openTV, closeTV, sendTV, sendLayout, attachPortal } from './tv.
 import { joyDown, joyMove, joyUp, openEditor, initControlSheet, editing, G as VIS } from './controls.js';
 import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadRealHero, attachWorld, aimBone } from './skin.js';
 import { gfxComp, gfxGrade, gfxAtmo, gfxTick } from './gfx-plus.js'; /* ✨ ١٧٫٢ نقلة الجرافيكس */
+import { FM, initSmooth } from './smooth.js'; /* 📊 ١٨٫٣ قياس السلاسة (طافي = بدون أي كلفة) */
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
@@ -922,7 +923,7 @@ $('#pHQ').onclick = () => dropdown($('#pHQ'), [['ultra', '⚡ فائق: أعلى
 $('#pUpg').onclick = () => { renderShop(); $('#upgList').classList.toggle('on'); };
 /* ⏸ ١٧.١: قائمة الاستراحة بتبويبات ومربعات بأيقوناتنا. الأزرار نفسها (ونصوصها تتغير من الكود)، ونزيّنها:
    الإيموجي يصير أيقونة، و«الاسم: القيمة» يصير عنوان وتحته القيمة */
-const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help', pVault: 'shield', pVR: 'vr' };
+const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help', pVault: 'shield', pVR: 'vr', pSmooth: 'pulse' };
 const EMO = /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\s]+/u;
 function pzDeco(b) {
   if (!b || !PZ_IC[b.id] || b.querySelector(':scope > .pi')) return;
@@ -1749,6 +1750,7 @@ setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { const
 function frame(now, xrf) {
   if (!xrf) rafId = requestAnimationFrame(frame); /* 🥽 xrf = إطار النظارة (حلقتها تنادينا بدل rAF) */
   if (window.__loungeOn) { last = now; return; } /* مساحة خاصة مفتوحة فوق اللعبة: نوقف اللعبة تحتها */
+  const fm = FM.on; if (fm) FM.begin(now, loading || !started);
   // ⏱️ الوقت الحقيقي بين فريمين (بالثواني). لازم «last = now» تنفّذ كل فريم وإلا صار كل فريم = ٠٫١ث واللعبة تسرع (فريمات÷١٠)
   // ما نسمح بوقت سالب (كان يطيّر الكاميرا بعيد)، وأقصى خطوة ٠٫١ث (لو التبويب تأخر ما تقفز الدنيا)
   let dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
@@ -1761,6 +1763,7 @@ function frame(now, xrf) {
     // title: slow orbit around the plaza
     tNow += dt; cam.yaw += dt * 0.08; level.update(dt, player);
   }
+  if (fm) FM.lap('sim');
   menuPoll(dt); player.animate(dt); animateNpc(dt);
   if (skin && skin.active) { skin.headS = VIS.head; skin.bodyS = VIS.body; skin.update(dt, player); }
   else if (hero && player) { // 📏 حجم البطل للشخصيات المرسومة — يرجع طبيعي وقت التعلّق والتسلّق والسحب
@@ -1785,16 +1788,21 @@ function frame(now, xrf) {
   if (VR.on) VR.post(dt);
   sun.position.copy(player.pos).addScaledVector(lightDir, 60); sun.target.position.copy(player.pos);
   sky.position.copy(camera.position);
+  if (fm) FM.lap('anim');
   if (LITE && lock30 && !xrf) { skipFrame = !skipFrame; if (skipFrame) return; }
   // underwater look
   const cw = G.waterAt(camera.position), uw = !!(cw && camera.position.y < cw.y1);
   scene.fog = uw ? waterFog : normalFog; $('#uw').classList.toggle('on', uw); if (sfx.ctx && uw !== sfx._uw) { sfx._uw = uw; sfx.amb(uw ? 'dive' : ambFor()); }
   if (G.crowd.on) G.crowd.render(tNow, camera);
   weather.update(dt, camera, cam.roof);
+  if (fm) FM.lap('weather');
   updateDrawDist(dt);
   gfxTick(dt, { lite: LITE, q: qLevel, post, hemi, sun, hero: hero && hero.root, renderer }); /* ✨ تدريج + حافة نور البطل */
+  if (fm) FM.lap('gfx');
   renderFrame();
+  if (fm) FM.lap('render');
   if (STREAM && now - streamLast >= 1000 / streamFps - 4) { streamLast = now; streamDraw(); }
+  if (fm) FM.end();
 }
 rafId = requestAnimationFrame(frame);
 if (/[?&]lounge(=|&|$)/.test(location.search)) import('./lounge.js').then((m) => m.openLounge()).catch(() => {});
@@ -1809,5 +1817,7 @@ window.__G = { get post() { return post; }, showDone: () => showDone(), skyC, re
   // run the simulation deterministically for `sec` seconds (or until fn() is true); returns true if fn fired
   sim: (sec, fn) => { for (let t = 0; t < sec; t += 1 / 60) { simulate(1 / 60); player.animate(1 / 60); if (skin && skin.active) skin.update(1 / 60, player); handIK(); if (fn && fn()) return true; } return !fn; }, press: (k) => { vin[k]++; }, start: () => $('#startBtn').click(), setCamYaw: (y) => { cam.yaw = y; cam.lastManual = tNow + 999; },
 };
+initSmooth({ renderer, scene, get post() { return post; }, skyScene: () => skyC.sc, get level() { return level; }, get player() { return player; }, get enemies() { return enemies; }, get cars() { return cars; }, get crowd() { return G.crowd; }, world: () => worldId,
+  quality: () => ({ mode: String(qMode), name: LITE ? 'TV ' + LITE_W[liteLvl] + 'p' : QL[qLevel].name, dyn: qMode === 'ultra' ? dynS : null, lite: LITE }) });
 /* 🥽 الواقع الافتراضي: الزر بالإعدادات يطلع لو الجهاز يدعم (أو ?vr=1 للتجربة) */
 import('./vr.js').then((m) => { VR.ctx = { THREE, renderer, scene, camera, cam, sun, vin, get scarf() { return scarf; }, LOW, say: (t) => say(t), togglePause: (v) => togglePause(v), closeGuide: () => closeGuide(), resize: () => resize(), setVirt: (v) => { __virt = v; }, frame: (t, f) => frame(t, f), stopRaf: () => cancelAnimationFrame(rafId), startRaf: () => { cancelAnimationFrame(rafId); last = performance.now(); rafId = requestAnimationFrame(frame); }, get paused() { return paused; }, get started() { return started; }, get guideOn() { return guideOn; }, get player() { return player; }, get hero() { return hero; }, get skin() { return skin; }, get level() { return level; }, menu: { active: () => activeMenu(), buttons: (m) => menuButtons(m), nav: (d) => menuNav(d), select: () => menuSelect(), back: () => menuBack() } }; m.initVR(VR, VR.ctx); window.__G.vr = VR; }).catch((e) => console.warn('vr', e));
