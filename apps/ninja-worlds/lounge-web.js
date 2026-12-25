@@ -96,7 +96,7 @@ export class WebView {
   constructor(L) {
     this.L = L; this.el = null; this.url = ''; this.full = false;
     const bar = this.bar = document.createElement('div'); bar.className = 'lgWeb lgGl'; bar.id = 'lgWeb'; bar.hidden = true;
-    bar.innerHTML = `<div class="lgWHint" id="lgWHint" hidden><span>ما ظهر شي؟ بعض المواقع ترفض تنفتح داخل الشاشة</span><button id="lgWTab">${wic('tab')}افتحه بتبويب</button><button id="lgWShr" hidden>${wic('screen')}شاركه على الشاشة</button></div>
+    bar.innerHTML = `<div class="lgWHint" id="lgWHint" hidden><span>ما ظهر شي؟ بعض المواقع ترفض تنفتح داخل الشاشة</span><button id="lgWTab">${wic('tab')}افتحه بتبويب</button><button id="lgWShr" hidden>${wic('screen')}شاركه على الشاشة</button><button id="lgWCb">${icon('globe')}افتحه بالمتصفح السحابي</button></div>
       <div class="lgWRow"><button id="lgWBk" aria-label="رجوع" title="رجوع">${wic('bk')}</button><button id="lgWFw" aria-label="تقدّم" title="تقدّم">${wic('fw')}</button><button id="lgWRe" aria-label="تحديث" title="تحديث">${wic('re')}</button><button id="lgWHm" aria-label="الصفحة الأولى" title="الصفحة الأولى">${wic('home')}</button>
       <div class="lgWDom" id="lgWDom"></div>
       <button id="lgWFoc"></button><button id="lgWFull" aria-label="ملء الشاشة" title="ملء الشاشة">${wic('full')}</button><button class="dng" id="lgWOff" aria-label="أطفيها" title="أطفيها">${icon('close')}</button></div>`;
@@ -107,6 +107,7 @@ export class WebView {
     $('#lgWFull').onclick = () => this.setFull(!this.full); x.onclick = () => this.setFull(false);
     $('#lgWFoc').onclick = () => { if (this.inPage) this.focusRoom(); else this.focusPage(); };
     $('#lgWOff').onclick = () => L.stopAll(true);
+    $('#lgWCb').onclick = () => { const u = this.url; this.hint(false); if (L.cloud && u) L.cloud.start(u); };
     $('#lgWTab').onclick = () => { if (this.url) window.open(this.url, '_blank', 'noopener,noreferrer'); this.hint(false); };
     const canShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && matchMedia('(pointer:fine)').matches;
     $('#lgWShr').hidden = !canShare; $('#lgWShr').onclick = () => { this.hint(false); L.toast('اختر التبويب اللي فيه الموقع، وفعّل صوت التبويب', 4200); L.startShare(); };
