@@ -156,14 +156,16 @@ function qInfo() {
   const R = ctx && ctx.renderer; if (!R) return {}; const c = R.domElement, q = ctx.quality ? ctx.quality() : {};
   return { w: c.width, h: c.height, mp: (c.width * c.height) / 1e6, pr: R.getPixelRatio(), ...q };
 }
+/* العرض×الارتفاع وسط نص عربي ينقلب (٩١٥×٤١٢ بدل ٤١٢×٩١٥) → نعزله يسار-يمين */
+const LR = (t) => '\u2066' + t + '\u2069';
 function report() {
   const s10 = stats(WIN), sAll = stats(1e12), q = qInfo(), dur = Math.round((NOW() - since) / 1000);
   const top = causes(0).slice(0, 5).map(([k, v]) => k + ' ×' + v.n + ' (~' + Math.round(v.ms / v.n) + 'ms)').join(' · ') || '—';
   const worst = spikes.slice().sort((a, b) => b.gap - a.gap).slice(0, 5).map((s) => Math.round(s.gap) + 'ms ' + s.cause + (s.detail ? ' [' + s.detail + ']' : '') + (s.ev ? ' {' + evNames(s.ev).join(',') + '}' : '') + (s.world ? ' @' + s.world : '')).join('\n  ') || '—';
   return ['عالم العوالم — قياس السلاسة',
     'مدة القياس: ' + dur + 'ث · العالم: ' + (ctx && ctx.world ? ctx.world() : '?'),
-    'الشاشة: ' + innerWidth + '×' + innerHeight + ' · dpr ' + (+devicePixelRatio.toFixed(2)) + ' · لمس: ' + (matchMedia('(pointer: coarse)').matches ? 'نعم' : 'لا'),
-    'الجودة: ' + (q.mode || '?') + ' · ' + (q.name || '') + ' · دقة الرسم ' + q.w + '×' + q.h + ' (' + (q.mp || 0).toFixed(2) + 'MP) · pr ' + (q.pr || 0).toFixed(2) + (q.dyn != null ? ' · dyn ' + Math.round(q.dyn * 100) + '%' : '') + (q.lite ? ' · TV' : '') + (q.ctl != null ? ' · قرارات الجودة ' + q.ctl : '') + (q.pend ? ' · ثقيل مؤجّل' : ''),
+    'الشاشة: ' + LR(innerWidth + '×' + innerHeight) + ' · dpr ' + (+devicePixelRatio.toFixed(2)) + ' · لمس: ' + (matchMedia('(pointer: coarse)').matches ? 'نعم' : 'لا'),
+    'الجودة: ' + (q.mode || '?') + ' · ' + (q.name || '') + ' · دقة الرسم ' + LR(q.w + '×' + q.h) + ' (' + (q.mp || 0).toFixed(2) + 'MP) · pr ' + (q.pr || 0).toFixed(2) + (q.dyn != null ? ' · dyn ' + Math.round(q.dyn * 100) + '%' : '') + (q.lite ? ' · TV' : '') + (q.ctl != null ? ' · قرارات الجودة ' + q.ctl : '') + (q.pend ? ' · ثقيل مؤجّل' : ''),
     'آخر ١٠ث: ' + s10.fps.toFixed(1) + ' إطار · أقل ١٪: ' + s10.low1.toFixed(1) + ' · أسوأ فريم ' + Math.round(s10.worst) + 'ms · تعليقات ' + s10.hitch,
     'كل القياس: ' + sAll.n + ' فريم · ' + sAll.fps.toFixed(1) + ' إطار · أقل ١٪: ' + sAll.low1.toFixed(1) + ' · تعليقات (>' + HITCH + 'ms) ' + totalHitch + ' · مهام طويلة ' + longs.length,
     'تغييرات الدقة: ' + resChanges + (lastResAt ? ' (آخر وحدة قبل ' + Math.round((NOW() - lastResAt) / 1000) + 'ث)' : '') + ' · مرات الحفظ: ' + saves,
@@ -176,7 +178,7 @@ let box = null, txt = null, cv = null, g2 = null, uiT = 0;
 function css() {
   if (document.getElementById('fmCss')) return;
   const s = document.createElement('style'); s.id = 'fmCss';
-  s.textContent = '#fmBox{position:fixed;z-index:29;top:calc(62px + env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));width:min(250px,calc(100vw - 20px));padding:8px 10px 9px;border-radius:14px;background:rgba(6,9,24,.8);border:1px solid rgba(255,255,255,.14);color:#e2e8f0;font:600 12px/1.45 system-ui,sans-serif;pointer-events:none;direction:rtl;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(0,0,0,.35)}'
+  s.textContent = '@media (max-aspect-ratio:1/1){#fmBox{top:calc(124px + env(safe-area-inset-top))!important}}#fmBox{position:fixed;z-index:29;top:calc(62px + env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));width:min(250px,calc(100vw - 20px));padding:8px 10px 9px;border-radius:14px;background:rgba(6,9,24,.8);border:1px solid rgba(255,255,255,.14);color:#e2e8f0;font:600 12px/1.45 system-ui,sans-serif;pointer-events:none;direction:rtl;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(0,0,0,.35)}'
     + '#fmBox .fmH{display:flex;align-items:center;gap:6px;margin-bottom:4px}#fmBox .fmH b{flex:1;font-size:12.5px;color:#fde68a;display:flex;align-items:center;gap:5px}#fmBox .fmH .ic{width:16px;height:16px}'
     + '#fmBox button{pointer-events:auto;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;border-radius:9px;font:700 11.5px system-ui,sans-serif;padding:5px 8px;min-height:30px;cursor:pointer}#fmBox button:active{transform:scale(.96)}#fmBox button .ic{width:14px;height:14px;vertical-align:-3px}'
     + '#fmBox canvas{display:block;width:100%;height:34px;margin:2px 0 4px;border-radius:6px;background:rgba(255,255,255,.04)}#fmBox .fmT{white-space:pre-line;direction:rtl;unicode-bidi:plaintext}#fmBox .fmT i{font-style:normal;color:#94a3b8}#fmBox .bad{color:#fca5a5}#fmBox .ok{color:#86efac}';
@@ -200,7 +202,7 @@ function draw() {
   const lines = [
     fmt(s.fps) + ' إطار · أقل ١٪ ' + fmt(s.low1) + ' · أسوأ ' + Math.round(s.worst) + 'ms',
     'تعليقات آخر ١٠ث: ' + s.hitch + ' · من البداية: ' + totalHitch,
-    'الجودة: ' + (q.name || q.mode || '') + ' · ' + q.w + '×' + q.h + ' (' + (q.mp || 0).toFixed(1) + 'MP)',
+    'الجودة: ' + (q.name || q.mode || '') + ' · ' + LR(q.w + '×' + q.h) + ' (' + (q.mp || 0).toFixed(1) + 'MP)',
     'السبب الأكثر: ' + (top ? (AR[top[0]] || top[0]) + ' ×' + top[1].n : '—'),
   ];
   const t = lines.join('\n'); if (txt.textContent !== t) txt.textContent = t;

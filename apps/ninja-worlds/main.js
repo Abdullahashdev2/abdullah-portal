@@ -27,7 +27,7 @@ import { remote, openTV, closeTV, sendTV, sendLayout, attachPortal } from './tv.
 import { joyDown, joyMove, joyUp, openEditor, initControlSheet, editing, G as VIS } from './controls.js';
 import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadRealHero, attachWorld, aimBone } from './skin.js';
 import { gfxComp, gfxGrade, gfxAtmo, gfxTick, gfxRim } from './gfx-plus.js'; /* ✨ ١٧٫٢ نقلة الجرافيكس */
-import { warmFull, warmLight, newRoots, lockLights, holdLights, pollWarm, watchAdds, takeDirty } from './warm.js'; /* ⚡ ١٨٫٣ تجهيز الرسم قبل ما تحتاجه */
+import { warmFull, warmLight, newRoots, lockLights, holdLights, pollWarm, watchAdds, takeAdded } from './warm.js'; /* ⚡ ١٨٫٣ تجهيز الرسم قبل ما تحتاجه */
 import { FM, initSmooth } from './smooth.js'; /* 📊 ١٨٫٣ قياس السلاسة (طافي = بدون أي كلفة) */
 import { makeCtl, frameStats } from './quality-ctl.js'; /* ⚡ ١٨٫٣ الدقة المتغيّرة بهدوء */
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
@@ -138,7 +138,7 @@ let warmT = 0;
 /* ⚡ (15.7) بالجوال: الأشياء الصغيرة (حصى، ورد، أعشاب، قطع زينة أصغر من ~٣٥سم) ما ترمي ظل — ظلّها ما يبين، بس كانت تنرسم مرة ثانية بخريطة الظل */
 function trimCasters(roots) { if (qLevel < 2 || !level) return; const sc = new THREE.Vector3(); for (const R of roots || [level.group]) R.traverse((o) => { if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.userData.bigShadow) return; const g = o.geometry; if (!g) return; if (!g.boundingSphere) g.computeBoundingSphere(); o.getWorldScale(sc); if (g.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) < 0.35) o.castShadow = false; }); }
 watchAdds(THREE);
-function warmNow() { try { const roots = newRoots(scene); if (!roots.length) return; trimCasters(roots); if (hero) gfxRim(hero.root, renderer, 9); warmLight(renderer, scene, camera, post && !VR.on ? post.rt : null, roots, started && !loading); lockLights(scene, false); } catch (e) {} }
+function warmNow(r) { try { const roots = r || newRoots(scene); if (!roots.length) return; trimCasters(roots); if (hero) gfxRim(hero.root, renderer, 9); warmLight(renderer, scene, camera, post && !VR.on ? post.rt : null, roots, started && !loading); lockLights(scene, false); } catch (e) {} }
 function warmSoon() { clearTimeout(warmT); warmT = setTimeout(() => { warmNow(); /* ⚠️ مو compileAsync: يفحص بمؤقّت مواد ممكن تنحذف لو تغيّر العالم ← غلط isReady • ⚡ ١٨٫٣ نجهّز النسخة اللي فعلاً تنرسم (مع التوهّج = على صورة) */ }, 80); }
 /* ⚡ ١٨٫٣ تجهيز كامل ورا شاشة التحميل: الشيدرات الصحيحة + ٦ نظرات مخفية حولك + ظل العالم كله مرة + رفع الصور، ونثبّت عدد الأنوار */
 function warmAll() { if (!level) return null; const sk = skyPrep(); try { const r = warmFull({ renderer, scene, camera, target: post && !VR.on ? post.rt : null, sun, lightDir, center: player && player.pos, waterFog: level.waters && level.waters.length ? waterFog : null, rim: () => { if (hero) gfxRim(hero.root, renderer, 9); }, xr: VR.on }); lockLights(scene, true); window.__nwWarm = r; return r; } finally { skyDone(sk); } }
@@ -482,7 +482,7 @@ function loadWorld(id, from) {
   cam.yaw = cfg.spawn.yaw; cam.pitch = 0.32; cam.target.copy(player.pos).add(new V(0, 1.5, 0)); cam.dist = cam.want;
   scarf.init = false; startTime = performance.now(); worldFalls = 0;
   level.useLights = QL[qLevel].lights; level.group.traverse((o) => { if (o.isPointLight) o.visible = QL[qLevel].lights; });
-  level.warm = warmNow; heavyNow = false; /* ⚡ ١٨٫٣ موديل وصل = نجهّزه فوراً قبل أول فريم يرسمه (الجديد بس) */
+  level.warm = () => warmNow(); heavyNow = false; /* ⚡ ١٨٫٣ موديل وصل = نجهّزه فوراً قبل أول فريم يرسمه (الجديد بس) */
   if (qHeavyPending && !LITE) applyQuality(qLevel); /* ⚡ تغيير الظلال المؤجَّل يصير هنا مع شاشة التحميل */
   level.buildGrid(); level.keys = {}; liteify(level.group); if (cfg.ship || cfg.batch) { try { level.batch(cfg.batchCell || 24); } catch (e) { console.warn('batch failed', e); } } freezeStatic(level.group); buildDrawDist(); tuneEnv(); banner(cfg.name, cfg.sub); hudUpdate(); stealth.setup(level, cfg); stormT = 4;
   if (started) sfx.music(cfg.music);
@@ -1837,7 +1837,7 @@ function frame(now, xrf) {
   if (fm) FM.lap('weather');
   updateDrawDist(dt);
   gfxTick(dt, { lite: LITE, q: qLevel, post, hemi, sun, hero: hero && hero.root, renderer }); /* ✨ تدريج + حافة نور البطل */
-  if (takeDirty()) warmNow(); /* ⚡ ١٨٫٣ شي جديد انضاف (مؤثر/عدو/موديل): نجهّزه قبل ما ينرسم */
+  { const ad = takeAdded(scene); if (!ad || ad.length) warmNow(ad); } /* ⚡ ١٨٫٣ شي جديد انضاف (مؤثر/عدو/موديل): نجهّزه قبل ما ينرسم */
   pollWarm(renderer); holdLights(); /* 💡 عدد الأنوار ثابت = ما فيه إعادة بناء شيدرات لو نور اختفى */
   if (fm) FM.lap('gfx');
   renderFrame();

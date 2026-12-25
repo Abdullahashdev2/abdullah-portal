@@ -37,13 +37,20 @@ export function warmFull(o) {
     if (o.waterFog && scene.fog !== o.waterFog) { const f = scene.fog; scene.fog = o.waterFog; try { R.compile(scene, cam); } finally { scene.fog = f; } } /* 🌊 نسخة تحت الماء */
     const tex = uploadTextures(R, scene);
     if (!o.xr) six(o, tg);
-    markSeen(scene);
+    markSeen(scene); added.length = 0; over = false;
     R.setRenderTarget(rt0);
     return { ms: performance.now() - t0, tex, progs: (R.info.programs ? R.info.programs.length : 0) - progs };
   } catch (e) { try { R.setRenderTarget(rt0); } catch (er) {} return { ms: performance.now() - t0, err: String(e) }; }
 }
 /* ٦ نظرات صغيرة (١٦×١٦ بكسل) من مكانك: كل شي حولك يتجهّز ويترفع (أشكال، صور، شيدرات)،
-   وأول نظرة خريطة الظل تغطي ±٣٢٠م = كل اللي يرمي ظل بالعالم يتجهّز شيدر ظله */
+   وأول نظرة خريطة الظل تغطي ±٣٢٠م = كل اللي يرمي ظل بالعالم يتجهّز شيدر ظله — حتى المخفي الحين (شجر/صخر حقيقي يطلع لما تقرب)
+   نظهره لهالنظرة بس (إلا الأنوار وأي شي فيه نور: عدد الأنوار لازم يبقى نفسه) */
+function showHidden(scene) {
+  const lit = new Set(), tog = [];
+  scene.traverse((o) => { if (o.isLight) for (let p = o; p; p = p.parent) lit.add(p); });
+  scene.traverse((o) => { if (o.isLight || lit.has(o)) return; if (o.visible === false) { tog.push(o, 0); o.visible = true; } if (o.castShadow && o.frustumCulled && (o.isMesh || o.isPoints || o.isLine)) { tog.push(o, 1); o.frustumCulled = false; } });
+  return () => { for (let i = 0; i < tog.length; i += 2) { if (tog[i + 1]) tog[i].frustumCulled = true; else tog[i].visible = false; } };
+}
 function six(o, tg) {
   const R = o.renderer, scene = o.scene, cam = o.camera, S = o.sun, sm = R.shadowMap;
   const sc = S && S.castShadow && sm.enabled ? S.shadow.camera : null;
@@ -58,7 +65,7 @@ function six(o, tg) {
     for (let i = 0; i < LOOKS.length; i++) {
       _e.set(LOOKS[i][1], LOOKS[i][0], 0); cam.quaternion.setFromEuler(_e); cam.updateMatrixWorld(true);
       if (i === 1) sm.autoUpdate = false; /* الظل مرة وحدة بس */
-      R.render(scene, cam);
+      if (i === 0 && sc) { const back = showHidden(scene); try { R.render(scene, cam); } finally { back(); } } else R.render(scene, cam);
     }
   } finally {
     sm.autoUpdate = keep.au; sm.needsUpdate = true;
@@ -79,7 +86,7 @@ export function newRoots(scene) {
 /* تجهيز خفيف وقت اللعب (موديل وصل من النت، أعداء طلعوا، البطل لبس شكل جديد): الأشياء الجديدة بس، بنفس النسخة اللي تنرسم + نرفع صورها.
    hide = وقت اللعب: لو الجهاز يجهّز الشيدرات بالخلفية (KHR_parallel_shader_compile) نخلي الشي الجديد ما ينرسم لين يجهز
    (جزء من ثانية) بدل ما توقف اللعبة تنتظره. الجهاز اللي ما يدعمها: نفس قبل (يتجهّز فوراً) */
-const pend = [];
+const pend = [], peek = []; let tick = 0;
 export const wstat = { calls: 0, roots: 0, ms: 0, hidden: 0 }; /* للفحص */
 export function warmLight(R, scene, cam, target, roots, hide) {
   roots = roots || newRoots(scene); if (!roots.length) return 0;
@@ -90,6 +97,9 @@ export function warmLight(R, scene, cam, target, roots, hide) {
     const part = { traverse: (cb) => { for (const r of roots) r.traverse(cb); }, traverseVisible: () => {} };
     let mats = null; try { mats = R.compile(part, cam, scene); } catch (e) { mats = R.compile(scene, cam); }
     for (const r of roots) { uploadTextures(R, r); markSeen(r); }
+    /* النسخ الجماعية الفاضية المخفية (الشجر/الصخر الحقيقي قبل ما تقرب): نظهرها فريم واحد وهي فاضية (ما ينرسم منها شي)
+       عشان شيدر ظلها يتجهّز الحين مع وصول الموديل، مو بعدين وسط اللعب لما تقرب منها */
+    for (const r of roots) r.traverse((o) => { if (o.isInstancedMesh && o.count === 0 && o.visible === false && o.castShadow) { o.visible = true; peek.push([o, o.frustumCulled, tick]); o.frustumCulled = false; } });
     if (hide && mats && mats.size) {
       const wait = new Set(); for (const m of mats) { const pr = R.properties.get(m).currentProgram; if (pr && pr.isReady && !pr.isReady()) wait.add(m); }
       if (wait.size) {
@@ -102,6 +112,8 @@ export function warmLight(R, scene, cam, target, roots, hide) {
 }
 /* كل فريم (رخيص لو ما فيه شي ينتظر): الشي اللي جهز شيدره يرجع ينرسم. أقصى انتظار ٣ ثواني */
 export function pollWarm(R) {
+  tick++; /* نرجّعها بعد ما ينرسم فريم كامل على الأقل */
+  for (let i = peek.length - 1; i >= 0; i--) { const [o, fc, t] = peek[i]; if (t > tick - 2) continue; o.frustumCulled = fc; if (o.count === 0) o.visible = false; peek.splice(i, 1); }
   if (!pend.length) return 0; const now = performance.now();
   for (let i = pend.length - 1; i >= 0; i--) {
     const P = pend[i]; let ok = now - P.t > 3000;
@@ -110,13 +122,24 @@ export function pollWarm(R) {
   }
   return pend.length;
 }
-/* أي شي ينضاف للمشهد (مؤثر، عدو، موديل) نعرف عنه قبل ما ينرسم: علم بسيط بكل add، والفحص بس لما العلم مرفوع */
-let dirty = false;
+/* أي شي ينضاف للمشهد (مؤثر، عدو، موديل) نعرف عنه قبل ما ينرسم: نسجّل اللي انضاف بس (بدون ما نمشي على المشهد كله كل فريم) */
+const added = []; let over = false;
 export function watchAdds(T) {
   const P = T.Object3D.prototype; if (P.add.nwWatch) return; const A = P.add;
-  const f = function () { dirty = true; return A.apply(this, arguments); }; f.nwWatch = true; P.add = f;
+  const f = function () { if (added.length < 4000) for (let i = 0; i < arguments.length; i++) added.push(arguments[i]); else over = true; return A.apply(this, arguments); };
+  f.nwWatch = true; P.add = f;
 }
-export function takeDirty() { const d = dirty; dirty = false; return d; }
+/* الجديد اللي صار بالمشهد من آخر فريم: [] = ما فيه شي، null = كثير (نفحص المشهد كله) */
+export function takeAdded(scene) {
+  if (over) { over = false; added.length = 0; return null; }
+  if (!added.length) return added; const out = new Set();
+  for (let i = added.length - 1; i >= 0; i--) {
+    const o = added[i]; if (seen.get(o) === (o.material || null)) continue;
+    let top = o, p = o.parent; for (; p && p !== scene; p = p.parent) if (seen.get(p) !== (p.material || null)) top = p; /* أعلى فرع جديد بس */
+    if (p) out.add(top);
+  }
+  added.length = 0; return [...out];
+}
 
 /* 💡 تثبيت عدد الأنوار: three.js يبني شيدر لكل عدد أنوار. لو نور انطفى بإخفاء (أو شي فوقه اختفى) كل المواد تتعاد مرة وحدة.
    نحسب الأنوار الظاهرة وقت التحميل، وكل فريم: لو نقص واحد نشغّل «نور فاضي» (شدته صفر، بعيد) بداله — العدد ما يتغيّر، والشكل نفسه */
