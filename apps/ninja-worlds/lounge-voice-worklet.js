@@ -161,7 +161,8 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
       const inp = inputs[0] && inputs[0][0], out = outputs[0] && outputs[0][0]; if (!out) return true;
       const n = out.length;
       if (!inp) { out.fill(0); return true; }
-      if (!this.on) { out.set(inp); return true; }
+      /* وهو طافي يطلع سكوت، مو صوتك الأصلي: هالمسار يروح لشريكك، فما يمر منه الصوت الخام أبداً (حتى لحظة) */
+      if (!this.on) { out.fill(0); return true; }
       this.vs.run(inp, out, n);
       /* مستوى الخارج (للاختبار ولمؤشر المايك) كل ربع ثانية تقريباً */
       let s = 0; for (let i = 0; i < n; i++) s += out[i] * out[i]; this.lv = Math.max(this.lv * 0.9, Math.sqrt(s / n));

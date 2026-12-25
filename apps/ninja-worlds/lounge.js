@@ -46,6 +46,10 @@ function peerOpts() {
   return { debug: 0 };
 }
 const SKEY = 'nw_lounge';
+/* كلمة سر تثبيت الصوت: الأرقام العربية والإنجليزية سوا، وتنحفظ بصمتها بس (PBKDF2) */
+const normPw = (s) => String(s || '').normalize('NFC').replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
+const lkHash = async (pw, salt) => { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(normPw(pw)), 'PBKDF2', false, ['deriveBits']); return DM.b64u(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, k, 256))); };
+const lkOk = (l) => !!(l && typeof l === 'object' && VOX_K.includes(l.k) && l.k !== 'off' && typeof l.s === 'string' && typeof l.h === 'string' && l.s.length <= 64 && l.h.length <= 128);
 const loadS = () => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } };
 const COLS = ['#fbbf24', '#7dd3fc', '#f472b6', '#a78bfa', '#34d399', '#fb7185'];
 
@@ -333,6 +337,9 @@ const CSS = `
 .lgRngL{display:flex;justify-content:space-between;font-size:12px;color:#8190aa;margin:-2px 2px 4px}
 @media (max-height:460px){.lgVxP{display:none}.lgPanel .lgSt button{min-height:34px;font-size:13.5px;padding:0 10px}.lgPanel .lgVxR .lgBtn{min-height:42px;margin:4px 0}}
 .lgVxR .lgBtn{padding:0 6px;font-size:15px;gap:6px}.lgVxR .lgBtn[disabled]{opacity:.45}.lgVxR .lgBtn.on{background:linear-gradient(135deg,#fef3c7,#fbbf24);color:#1a1205;border-color:transparent}
+.lgVxLk{margin:2px 0 8px;padding:10px 12px;border-radius:14px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.38);color:#fde68a;font-size:14px;font-weight:700;line-height:1.55;text-align:right}
+.lgVxLF{display:grid;gap:6px;margin:4px 0}.lgVxLF input{height:44px}.lgVxLF .lgBtn[disabled]{opacity:.45}.lgPanel .lgVxLN{margin-top:2px}
+.lgSt button[disabled]{opacity:.38;cursor:not-allowed}.lgRng[disabled]{opacity:.4}
 .lgVxQR{margin:6px 0 2px;text-align:center}#lg .lgVxQR canvas{position:static;inset:auto;z-index:auto;display:block;width:min(240px,64vw);height:auto;margin:4px auto 2px;border-radius:14px;image-rendering:pixelated;box-shadow:0 0 0 4px rgba(255,255,255,.12)}
 .lgLab{font-size:13px;color:#94a3b8;font-weight:800;margin:10px 0 2px;text-align:right}
 .lgSt{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:4px 0}
@@ -372,7 +379,7 @@ const CSS = `
 @media (orientation:portrait) and (max-width:760px){.lgPanel{top:auto;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));width:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px);max-height:46vh;transform:translateY(18px)}#lg.bar .lgPanel{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 142px);max-height:40vh}.lgDock button{min-width:66px;font-size:13px}.lgCamOn span{display:none}}
 @media (max-width:420px){.lgDock button{min-width:60px}.lgTop{gap:6px}.lgB{width:44px;height:44px}.lgChip{padding:0 10px;font-size:14px}}
 @media (max-height:460px){.lgPanel{top:calc(max(8px,env(safe-area-inset-top)) + 60px);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 76px);max-height:none;width:min(340px,40vw)}#lg.bar .lgPanel{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 134px)}.lgAsk{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 72px)}.lgCamOn{top:calc(max(8px,env(safe-area-inset-top)) + 62px)}.lgCamOn span{display:none}}
-@media (min-width:1600px) and (min-height:900px){.lgPanel{width:480px;padding:18px 22px}.lgPHd h3{font-size:26px}.lgPanel p{font-size:20px}.lgPanel .lgNote{font-size:17px}.lgPanel input{height:62px;font-size:21px}.lgPanel .lgBtn{min-height:62px;font-size:21px}.lgSt button{font-size:19px;min-height:52px}.lgLab{font-size:17px}.lgAsk,.lgCamOn{font-size:20px}.lgAsk button{height:54px;font-size:19px}.lgX{width:54px;height:54px}}
+@media (min-width:1600px) and (min-height:900px){.lgVxLk{font-size:19px}.lgPanel{width:480px;padding:18px 22px}.lgPHd h3{font-size:26px}.lgPanel p{font-size:20px}.lgPanel .lgNote{font-size:17px}.lgPanel input{height:62px;font-size:21px}.lgPanel .lgBtn{min-height:62px;font-size:21px}.lgSt button{font-size:19px;min-height:52px}.lgLab{font-size:17px}.lgAsk,.lgCamOn{font-size:20px}.lgAsk button{height:54px;font-size:19px}.lgX{width:54px;height:54px}}
 @media (prefers-reduced-motion:reduce){#lg *{transition:opacity .12s!important;animation:none!important}}
 @media (min-width:1600px) and (min-height:900px){.lgChip,.lgToast{font-size:22px}.lgDock button,.lgTray button,.lgSel button{font-size:20px;min-height:76px}.lgCard{width:min(620px,100%)}.lgCard p{font-size:22px}.lgCard .lgNote{font-size:19px}.lgCard h2{font-size:36px}.lgBtn{font-size:22px;min-height:72px}.lgCard input{font-size:22px;height:64px}#lg .ic{width:30px;height:30px}.lgB{width:60px;height:60px}.lgChip{height:60px}.lgBar span{font-size:20px}}
 @media (max-height:460px){.lgDock button{height:54px;min-width:70px}.lgTray,.lgBar{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 72px)}.lgTray button{height:60px}.lgCard{padding:16px}}
@@ -434,7 +441,8 @@ class Lounge {
     this.sitTr = null; this.standHold = 0; this.myHug = 0; this.oHug = 0; this.hugT = 0; this.myHold = false; this.oHold = false; this.oFace = false; this.turnT = 0;
     this.pad = new Pad(); this.gyro = new Gyro(); this._smp = {};
     /* مغيّر الصوت مقفول: يفتحه رمز المطور، أو تصريح موقّع من صاحب اللعبة (devmode.js) */
-    this.vxOK = false; this.isOwn = false; this.oDid = ''; this.oVp = false;
+    this.vxOK = false; this.isOwn = false; this.oDid = ''; this.oVp = false; this._vlkN = 0;
+    if (this.S.vlk && !lkOk(this.S.vlk)) delete this.S.vlk;
     this.dom(); this.three(); this.bind();
     this.loadLayout(this.S.objs || []);
     this.venue.amb.on = this.S.amb !== false; this.venue.set(this.venueK); this.placeUI();
@@ -480,7 +488,7 @@ class Lounge {
     this.$('#lgExit').onclick = () => this.close();
     this.$('#lgInv').onclick = () => this.inviteSheet();
     this.$('#lgMic').onclick = () => this.toggleMic();
-    this.$('#lgVox').onclick = () => { if (this.vxOK) this.voxPanel(); };
+    this.$('#lgVox').onclick = () => { if (this.vxOK || this.S.vlk) this.voxPanel(); };
     this.$('#lgSp').onclick = () => this.setSpatial(!this.spatial);
     this.$('#lgPP').onclick = () => this.mediaCtl('toggle');
     this.$('#lgRew').onclick = () => this.media && this.mediaCtl('seek', this.media.time - 10);
@@ -821,7 +829,8 @@ class Lounge {
     }
   }
   callStream() {
-    const vt = this.voxK !== 'off' && this.vfx && this.vfx.track(), a = vt ? [vt] : this.micStream().getAudioTracks(); if (this._blankV === undefined) this._blankV = blankVideoTrack();
+    /* الصوت اللي يروح لشريكك: لو فيه صوت متغيّر أو تثبيت، إما المتغيّر أو سكوت — المايك الخام ما يطلع أبداً */
+    const t = this.sendAudio() || this.micStream().getAudioTracks()[0], a = t ? [t] : []; if (this._blankV === undefined) this._blankV = blankVideoTrack();
     const v = (this.face.on && this.face.track) || this._blankV; return new MediaStream(v ? [...a, v] : a);
   }
   remoteFace() {
@@ -968,7 +977,14 @@ class Lounge {
     if (this.ac) { this.vfx = new VoiceFx(this.ac); this.ac.onstatechange = () => this.voxWatch(); }
     /* مغيّر الصوت: نرجّع آخر اختيار قبل الاتصال، عشان ما يطلع صوتك العادي ولا لحظة */
     await this.vxReady;
-    if (this.vxOK && VOX_K.includes(this.S.vox) && this.S.vox !== 'off' && (await this.setVox(this.S.vox, true))) this.toast('🎙️ مغيّر الصوت شغّال: ' + voxName(this.voxK) + ' — تغيّره أو تطفيه من زر 🎙️ فوق', 4200);
+    const L = this.S.vlk, want = L ? L.k : this.S.vox;
+    if (this.vxOK && VOX_K.includes(want) && want !== 'off' && (await this.setVox(want, true, true))) this.toast(L ? '🔒 صوتك مثبّت على «' + voxName(want) + '»' : '🎙️ مغيّر الصوت شغّال: ' + voxName(this.voxK) + ' — تغيّره أو تطفيه من زر 🎙️ فوق', 4200);
+    else if (this.vxOK && want !== 'off' && VOX_K.includes(want)) {
+      /* الصوت المتغيّر ما اشتغل: نخلي المايك ساكت بدل ما يطلع صوتك الأصلي وأنت تحسبه متغيّر */
+      if (!L) this._voxWant = want; this.voxSender();
+      if (this.mic) this.toast(L ? '🔒 صوتك مثبّت، بس مغيّر الصوت ما اشتغل — المايك ساكت عشان صوتك الأصلي ما يطلع' : '🎙️ مغيّر الصوت ما اشتغل — المايك ساكت عشان صوتك الأصلي ما يطلع. من زر 🎙️ تختار «صوتي» لو تبي', 6500);
+    }
+    this._started = true;
     try { await loadScript('lib/peerjs.min.js', () => window.Peer); } catch (e) { this.stat('err', 'ما قدرنا نحمّل الاتصال — تأكد من النت'); }
   }
   async getMic() {
@@ -988,29 +1004,48 @@ class Lounge {
   async toggleMic() {
     if (!this.mic) {
       if (!this.ac) return;
-      if (await this.getMic()) { if (this.voxK !== 'off' && this.vfx) await this.vfx.init(this.mic); this.voxSender(); this.toast('المايك شغّال — شريكك يسمعك الحين'); }
+      if (await this.getMic()) { if (this.voxK !== 'off' && this.vfx) await this.vfx.init(this.mic); await this.voxEnsure(); this.voxSender(); this.toast('المايك شغّال — شريكك يسمعك الحين'); }
       this.send({ t: 'mu', on: this.mic ? (this.muted ? 1 : 0) : 1 }); return;
     }
-    this.muted = !this.muted; this.mic.getAudioTracks().forEach((t) => (t.enabled = !this.muted)); this.micUI();
+    this.muted = !this.muted; this.mic.getAudioTracks().forEach((t) => (t.enabled = !this.muted)); this.rawT(); this.micUI();
     this.send({ t: 'mu', on: this.muted ? 1 : 0 }); this.toast(this.muted ? 'سكّتت المايك' : 'المايك شغّال', 1600);
   }
   /* ================= مغيّر الصوت ================= */
   audioTx() { const pc = this.vcall && this.vcall.peerConnection; if (!pc || !pc.getTransceivers) return null; return pc.getTransceivers().find((q) => q.sender && q.receiver && q.receiver.track && q.receiver.track.kind === 'audio') || null; }
-  sendAudio() { return (this.voxK !== 'off' && this.vfx && this.vfx.track()) || (this.mic && this.mic.getAudioTracks()[0]) || null; }
+  /* حماية الصوت: لو فيه صوت متغيّر أو تثبيت أو صوت ينتظر يشتغل، صوتك الأصلي ما يطلع أبداً */
+  voxGuard() { return this.voxK !== 'off' || !!this.S.vlk || !!this._voxPend || !!this._voxWant; }
+  /* صوتك العادي يروح لشريكك من نسخة من المايك، مو المايك نفسه. النسخة تنطفي (سكوت) أول ما تشتغل الحماية،
+     فحتى لو تبديل المسار تأخّر أو فشل، اللي يوصل سكوت مو صوتك الأصلي. المغيّر ياخذ من المايك نفسه */
+  rawT() {
+    const m = this.mic && this.mic.getAudioTracks()[0]; if (!m) return null;
+    if (!this._rawT || this._rawSrc !== m || this._rawT.readyState === 'ended') { try { this._rawT && this._rawT.stop(); } catch (e) {} this._rawT = m.clone(); this._rawSrc = m; try { this._rawT.contentHint = 'speech'; } catch (e) {} }
+    this._rawT.enabled = !this.muted && !this._hearing && !this.voxGuard(); return this._rawT;
+  }
+  sendAudio() {
+    const raw = this.rawT();
+    if (!this.voxGuard()) return raw;
+    const t = this.voxK !== 'off' && this.vfx && this.vfx.on && this.vfx.track(); return t && t.readyState === 'live' ? t : raw;
+  }
   voxSender() { const t = this.sendAudio(), tx = this.audioTx(); if (tx && t && tx.sender.track !== t) tx.sender.replaceTrack(t).catch(() => {}); }
   /* لو المتصفح وقّف الصوت (خلفية/مكالمة)، المسار المتغيّر يسكت — ما نرجع للصوت العادي من وراك، ونطلب ضغطة */
   voxWatch() { if (this.voxK !== 'off' && this.ac && this.ac.state !== 'running' && this.alive) this.toast('مغيّر الصوت وقف مؤقتاً (شريكك ما يسمعك) — اضغط على الشاشة يرجع', 4200); }
-  async setVox(k, quiet) {
+  async setVox(k, quiet, sys) {
     if (!VOX_K.includes(k)) k = 'off';
+    const L = this.S.vlk;
+    if (L && !sys && k !== L.k) { if (!quiet) this.toast('🔒 صوتك مثبّت على «' + voxName(L.k) + '» — فك التثبيت بكلمة السر أول'); return false; }
     if (k !== 'off' && !this.vxOK) return false;
-    const v = k === 'my' ? myVox(this.S.voxS, this.S.voxF) : VOX.find((x) => x.k === k);
+    if (k !== 'off') { this._voxPend = k; this.rawT(); }
+    try { return await this.setVox2(k, quiet, L); } finally { this._voxPend = null; this.voxSender(); }
+  }
+  async setVox2(k, quiet, L) {
+    const v = k === 'my' ? (L && L.k === 'my' ? myVox(L.vs, L.vf) : myVox(this.S.voxS, this.S.voxF)) : VOX.find((x) => x.k === k);
     if (k !== 'off') {
       if (!this.mic) { if (!quiet) this.toast('شغّل المايك أول، بعدين اختار الصوت'); return false; }
       if (!this.vfx || !this.vfx.ok) { if (!quiet) this.toast('متصفحك ما يدعم مغيّر الصوت — جرّب نسخة أحدث من كروم أو سفاري'); return false; }
       if (!(await this.vfx.init(this.mic))) { if (!quiet) this.toast('ما قدرنا نشغّل مغيّر الصوت — جرّب مرة ثانية'); return false; }
     }
     if (this.vfx) this.vfx.set(k !== 'off', v.p, v.f);
-    this.voxK = k; this.S.vox = k; this.persist();
+    this.voxK = k; this.S.vox = k; this._voxWant = null; this.persist();
     /* مغيّر الصوت ما ينرسل للشريك أبداً: لا علامة جنب الاسم ولا رسالة */
     this.voxSender(); this.$('#lgVox').classList.toggle('on', k !== 'off');
     return true;
@@ -1029,14 +1064,19 @@ class Lounge {
     let own = false, pass = false; try { own = await DM.isOwner(); pass = await DM.hasPass(); } catch (e) {}
     const was = this.vxOK; this.isOwn = own; this.vxOK = (own && DM.getFlag('vx') !== false) || pass;
     if (!this.alive) return false;
-    this.$('#lgVox').hidden = !this.vxOK;
+    /* لو الصوت مثبّت، الزر يبقى عشان تقدر تفك التثبيت حتى لو الميزة انقفلت */
+    this.$('#lgVox').hidden = !this.vxOK && !this.S.vlk;
     if (!this.vxOK) {
-      if (this.voxK !== 'off') await this.setVox('off', true);
+      if (this.voxK !== 'off') await this.setVox('off', true, true);
+      if (this.S.vlk && this._started) this.toast('🔒 مغيّر الصوت انقفل وصوتك مثبّت — المايك ساكت عشان صوتك الأصلي ما يطلع', 6500);
       if (this.vfx && this.vfx.mon) this.vfx.monitor(false);
-      if (this._panel === 'vox') this.closePanel();
+      if (this._panel === 'vox') { if (this.S.vlk) this.voxPanel(); else this.closePanel(); }
     }
+    else { await this.voxEnsure(); if (this._panel === 'vox' && !was) this.voxPanel(); }
     return this.vxOK && !was;
   }
+  /* لو الصوت مثبّت ومو شغّال (مثلاً المايك جا متأخر)، نشغّله */
+  async voxEnsure() { const w = (this.S.vlk && this.S.vlk.k) || this._voxWant; if (!w || !this.vxOK || !this.mic || this.voxK === w) return; await this.setVox(w, true, true); }
   async idSend() { let vp = 0; try { vp = (await DM.hasPass()) ? 1 : 0; } catch (e) {} this.send({ t: 'id', d: DM.deviceId(), vp }); }
   vxPartUI() {
     const g = this.$('#lgVxG'), n = this.$('#lgVxGN'); if (!g || !n || this._panel !== 'vox') return;
@@ -1076,15 +1116,26 @@ class Lounge {
   }
   vxShare() { const u = this._vxUrl; if (!u || !navigator.share) return; navigator.share({ url: u }).catch(() => {}); }
   voxPanel() {
-    const S = this.S, semi = Math.round(Math.max(-12, Math.min(12, Number(S.voxS) || 0))), form = Math.round(Math.max(-25, Math.min(25, Number(S.voxF) || 0)));
+    const S = this.S, lk = S.vlk || null, mine = lk && lk.k === 'my', semi = Math.round(Math.max(-12, Math.min(12, Number(mine ? lk.vs : S.voxS) || 0))), form = Math.round(Math.max(-25, Math.min(25, Number(mine ? lk.vf : S.voxF) || 0))), dis = lk ? ' disabled' : '';
+    const pin = lk
+      ? `<div class="lgLab">تثبيت الصوت</div><form class="lgVxLF" id="lgVlF"><input type="password" id="lgVlU" placeholder="كلمة السر" autocomplete="off" maxlength="64" aria-label="كلمة سر التثبيت"><button class="lgBtn" id="lgVlOff">🔓 <span>فك التثبيت</span></button></form><p class="lgNote">${this.isOwn ? 'نسيتها؟ رمز المطور يفكّها بعد.' : 'لو نسيتها ما ينفك إلا بمسح بيانات الموقع من المتصفح.'}</p>`
+      : `<div class="lgLab">ثبّت الصوت</div><p class="lgNote lgVxLN">تختار كلمة سر بنفسك، وبعدها هالصوت ما يتغيّر ولا ينشال (حتى بالغلط) إلا بها.</p><form class="lgVxLF" id="lgVlF"><input type="password" id="lgVlP1" placeholder="كلمة سر جديدة (٤ أحرف أو أكثر)" autocomplete="new-password" maxlength="64" aria-label="كلمة سر جديدة"><input type="password" id="lgVlP2" placeholder="اكتبها مرة ثانية" autocomplete="new-password" maxlength="64" aria-label="تأكيد كلمة السر"><button class="lgBtn" id="lgVlGo">🔒 <span id="lgVlGoT"></span></button></form>`;
+    if (!this.vxOK) {
+      /* الميزة انقفلت والصوت مثبّت: المايك ساكت. هنا بس تقدر تفك التثبيت وترجع لصوتك الأصلي */
+      this.panel('vox', icon('vox') + '<span>مغيّر الصوت</span>', `<div class="lgVxLk">🔒 صوتك مثبّت على «${voxName(lk ? lk.k : 'off')}»، بس مغيّر الصوت انقفل عندك. عشان كذا المايك ساكت وصوتك الأصلي ما يطلع.</div><p class="lgNote">لو تبي تتكلم بصوتك الأصلي، فك التثبيت بكلمة السر.</p>${pin}`);
+      this.$('#lgVlF').onsubmit = (e) => { e.preventDefault(); this.vlkOff(); }; return;
+    }
     const has = !!(this.vfx && this.vfx.clip), mon = !!(this.vfx && this.vfx.mon);
-    this.panel('vox', icon('vox') + '<span>مغيّر الصوت</span>', `<p class="lgVxP">نفس كلامك ونبرتك ونَفَسك، بس بطبقة وشكل صوت ثاني. شريكك يسمعه على طول.</p><div class="lgSt" id="lgVxL">${VOX.map((v) => `<button data-k="${v.k}">${v.ic} ${v.nm}</button>`).join('')}</div><div class="lgLab">جرّب لحالك</div><div class="lgRow lgVxR"><button class="lgBtn" id="lgVxRec">🔴 <span>${has ? 'سجّل ثانية' : 'سجّل جملة'}</span></button><button class="lgBtn" id="lgVxPl"${has ? '' : ' disabled'}>${icon('play')} <span>اسمعها</span></button><button class="lgBtn${mon ? ' on' : ''}" id="lgVxMo">🎧 <span>مباشر</span></button></div><p class="lgNote" id="lgVxH">${has ? 'اضغط أي صوت فوق وتسمع جملتك فيه.' : 'سجّل جملة وحدة (٤ ثواني)، وبعدها اضغط أي صوت وتسمعها فيه — بدون شريكك.'} «مباشر» تسمع نفسك وأنت تتكلم، بالسماعة بس.</p><div id="lgVxMy" hidden><div class="lgLab">طبقة الصوت <b id="lgVxSv"></b></div><input class="lgRng" type="range" id="lgVxS" min="-12" max="12" step="1" value="${semi}"><div class="lgRngL"><span>أوطى</span><span>أعلى</span></div><div class="lgLab">شكل الحنجرة <b id="lgVxFv"></b></div><input class="lgRng" type="range" id="lgVxF" min="-25" max="25" step="1" value="${form}"><div class="lgRngL"><span>أكبر</span><span>أصغر</span></div></div><p class="lgNote">التسجيل يبقى بجهازك بس وينمسح لما تطلع. مع شريكك يزيد تأخير بسيط (تقريباً ٥٠ ملي ثانية).</p>${this.isOwn ? `<div class="lgLab">شريكك</div><div class="lgRow lgVxR"><button class="lgBtn" id="lgVxG">🎁 فعّله عند شريكي</button><button class="lgBtn" id="lgVxQ">📷 <span>باركود</span></button></div><p class="lgNote" id="lgVxGN"></p><div class="lgVxQR" id="lgVxQR" hidden><canvas id="lgVxQC" width="8" height="8" aria-label="باركود التفعيل"></canvas><div class="lgRow lgVxR"><button class="lgBtn" id="lgVxQL">${icon('link')} <span>انسخ الرابط</span></button>${navigator.share ? `<button class="lgBtn" id="lgVxQS">↗ <span>شارك</span></button>` : ''}</div><p class="lgNote">اللي يصوّره بكاميرا جواله يفتح مساحتك وينفتح عنده مغيّر الصوت. يشتغل ٤٨ ساعة — أرسله لشريكك بس.</p></div>` : ''}`);
-    const paint = () => { this.$('#lgVxL').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === this.voxK)); this.$('#lgVxMy').hidden = this.voxK !== 'my'; };
+    this.panel('vox', icon('vox') + '<span>مغيّر الصوت</span>', `<p class="lgVxP">نفس كلامك ونبرتك ونَفَسك، بس بطبقة وشكل صوت ثاني. شريكك يسمعه على طول.</p>${lk ? `<div class="lgVxLk" id="lgVxLk">🔒 صوتك مثبّت على «${voxName(lk.k)}». ما يتغيّر ولا ينشال إلا بكلمة السر.</div>` : ''}<div class="lgSt" id="lgVxL">${VOX.map((v) => `<button data-k="${v.k}"${dis}>${v.ic} ${v.nm}</button>`).join('')}</div><div class="lgLab">جرّب لحالك</div><div class="lgRow lgVxR"><button class="lgBtn" id="lgVxRec">🔴 <span>${has ? 'سجّل ثانية' : 'سجّل جملة'}</span></button><button class="lgBtn" id="lgVxPl"${has ? '' : ' disabled'}>${icon('play')} <span>اسمعها</span></button><button class="lgBtn${mon ? ' on' : ''}" id="lgVxMo">🎧 <span>مباشر</span></button></div><p class="lgNote" id="lgVxH">${has ? 'اضغط أي صوت فوق وتسمع جملتك فيه.' : 'سجّل جملة وحدة (٤ ثواني)، وبعدها اضغط أي صوت وتسمعها فيه — بدون شريكك.'} «مباشر» تسمع نفسك وأنت تتكلم، بالسماعة بس.</p><div id="lgVxMy" hidden><div class="lgLab">طبقة الصوت <b id="lgVxSv"></b></div><input class="lgRng" type="range" id="lgVxS" min="-12" max="12" step="1" value="${semi}"${dis}><div class="lgRngL"><span>أوطى</span><span>أعلى</span></div><div class="lgLab">شكل الحنجرة <b id="lgVxFv"></b></div><input class="lgRng" type="range" id="lgVxF" min="-25" max="25" step="1" value="${form}"${dis}><div class="lgRngL"><span>أكبر</span><span>أصغر</span></div></div><p class="lgNote">التسجيل يبقى بجهازك بس وينمسح لما تطلع. مع شريكك يزيد تأخير بسيط (تقريباً ٥٠ ملي ثانية).</p>${pin}${this.isOwn ? `<div class="lgLab">شريكك</div><div class="lgRow lgVxR"><button class="lgBtn" id="lgVxG">🎁 فعّله عند شريكي</button><button class="lgBtn" id="lgVxQ">📷 <span>باركود</span></button></div><p class="lgNote" id="lgVxGN"></p><div class="lgVxQR" id="lgVxQR" hidden><canvas id="lgVxQC" width="8" height="8" aria-label="باركود التفعيل"></canvas><div class="lgRow lgVxR"><button class="lgBtn" id="lgVxQL">${icon('link')} <span>انسخ الرابط</span></button>${navigator.share ? `<button class="lgBtn" id="lgVxQS">↗ <span>شارك</span></button>` : ''}</div><p class="lgNote">اللي يصوّره بكاميرا جواله يفتح مساحتك وينفتح عنده مغيّر الصوت. يشتغل ٤٨ ساعة — أرسله لشريكك بس.</p></div>` : ''}`);
+    const paint = () => {
+      this.$('#lgVxL').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === this.voxK)); this.$('#lgVxMy').hidden = this.voxK !== 'my';
+      const g = this.$('#lgVlGo'), gt = this.$('#lgVlGoT'); if (g && gt) { g.disabled = this.voxK === 'off'; gt.textContent = this.voxK === 'off' ? 'اختار صوت فوق أول' : 'ثبّت «' + voxName(this.voxK) + '»'; }
+    };
     const lab = () => { const a = +this.$('#lgVxS').value, b = +this.$('#lgVxF').value; this.$('#lgVxSv').textContent = (a > 0 ? '+' : '') + a; this.$('#lgVxFv').textContent = (b > 0 ? '+' : '') + b + '٪'; };
     paint(); lab();
     this.$('#lgVxL').onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; if (await this.setVox(b.dataset.k)) { paint(); if (this.vfx && this.vfx.clip) this.voxHear(); } };
     let slT = 0;
-    const slide = () => { lab(); S.voxS = +this.$('#lgVxS').value; S.voxF = +this.$('#lgVxF').value; this.persist(); if (this.voxK === 'my' && this.vfx) { const v = myVox(S.voxS, S.voxF); this.vfx.set(true, v.p, v.f); } };
+    const slide = () => { if (this.S.vlk) return; lab(); S.voxS = +this.$('#lgVxS').value; S.voxF = +this.$('#lgVxF').value; this.persist(); if (this.voxK === 'my' && this.vfx) { const v = myVox(S.voxS, S.voxF); this.vfx.set(true, v.p, v.f); } };
     this.$('#lgVxS').oninput = slide; this.$('#lgVxF').oninput = slide;
     /* لما توقف تحريك المؤشر نسمّعك الجملة بالإعداد الجديد */
     const after = () => { clearTimeout(slT); slT = setTimeout(() => { if (this.vfx && this.vfx.clip && this._panel === 'vox') this.voxHear(); }, 350); };
@@ -1092,7 +1143,36 @@ class Lounge {
     this.$('#lgVxRec').onclick = () => this.voxRec();
     this.$('#lgVxPl').onclick = () => this.voxHear();
     this.$('#lgVxMo').onclick = () => this.voxMon();
+    /* Enter داخل الخانة يرسل الفورم (زر المساحة يمسك الكيبورد قبل الخانة) */
+    this.$('#lgVlF').onsubmit = (e) => { e.preventDefault(); if (this.S.vlk) this.vlkOff(); else this.vlkOn(); };
     if (this.isOwn) { this.$('#lgVxG').onclick = () => this.vxGrant(); this.$('#lgVxQ').onclick = () => this.vxQR(); this.$('#lgVxQL').onclick = () => this.vxCopy(); const sh = this.$('#lgVxQS'); if (sh) sh.onclick = () => this.vxShare(); this.vxPartUI(); }
+  }
+  /* ===== تثبيت الصوت بكلمة سر يختارها صاحب الجهاز ===== */
+  async vlkOn() {
+    const a = this.$('#lgVlP1'), b = this.$('#lgVlP2'); if (!a || !b || this.S.vlk || this._vlkBusy) return;
+    const k = this.voxK; if (k === 'off') { this.toast('اختار الصوت اللي تبيه فوق أول'); return; }
+    const semi = Number(this.S.voxS) || 0, form = Number(this.S.voxF) || 0;
+    if (k === 'my' && Math.abs(semi) < 1 && Math.abs(form) < 4) { this.toast('«على كيفي» الحين قريب من صوتك الأصلي — حرّك المؤشرات أكثر قبل ما تثبّت', 4200); return; }
+    const p1 = a.value, p2 = b.value;
+    if ([...normPw(p1)].length < 4) { this.toast('كلمة السر لازم ٤ أحرف أو أكثر'); return; }
+    if (normPw(p1) !== normPw(p2)) { b.value = ''; this.toast('الكلمتين مو نفس بعض — اكتبها مرة ثانية'); return; }
+    this._vlkBusy = true; let h = null; const salt = crypto.getRandomValues(new Uint8Array(16)); try { h = await lkHash(p1, salt); } catch (e) {} this._vlkBusy = false;
+    if (!h) { this.toast('ما قدرنا نثبّت على هذا المتصفح'); return; }
+    this.S.vlk = { k, vs: semi, vf: form, s: DM.b64u(salt), h }; this.S.vox = k; this.persist(); this.voxSender();
+    this.toast('🔒 ثبّتنا صوتك على «' + voxName(k) + '» — ما يتغيّر ولا ينشال إلا بكلمة السر', 4600); this.voxPanel();
+  }
+  async vlkOff() {
+    const L = this.S.vlk, i = this.$('#lgVlU'); if (!L || !i || this._vlkBusy) return;
+    if (Date.now() < (this._vlkWait || 0)) { this.toast('⏳ محاولات كثير — انتظر شوي وجرّب'); return; }
+    const pw = i.value; if (!pw) { this.toast('اكتب كلمة السر'); return; }
+    this._vlkBusy = true; let ok = false;
+    try { ok = (await lkHash(pw, DM.unb64u(L.s))) === L.h; } catch (e) {}
+    if (!ok && this.isOwn) { try { ok = await DM.unlock(pw); } catch (e) {} }
+    this._vlkBusy = false; i.value = '';
+    if (!ok) { if (++this._vlkN >= 5) { this._vlkN = 0; this._vlkWait = Date.now() + 30000; } this.toast('❌ كلمة السر غلط'); return; }
+    this._vlkN = 0; delete this.S.vlk; this.persist(); this.voxSender();
+    if (!this.vxOK) { this.$('#lgVox').hidden = true; this.closePanel(); this.toast('🔓 فكّينا التثبيت — صوتك الحين الأصلي', 4600); return; }
+    this.toast(this.voxK === 'off' ? '🔓 فكّينا التثبيت — صوتك الحين الأصلي' : '🔓 فكّينا التثبيت — صوتك باقي «' + voxName(this.voxK) + '» لين تغيّره', 4600); this.voxPanel();
   }
   /* نسجّل جملة بصوتك العادي (٤ ثواني) */
   async voxRec() {
@@ -1115,9 +1195,8 @@ class Lounge {
     const r = await fx.renderClip(k !== 'off', v.p, v.f); if (n !== this._vxN) return;
     if (!r) { if (sp) sp.textContent = 'اسمعها'; this.toast('ما قدرنا نجهّز التجربة على هذا المتصفح'); return; }
     if (sp) sp.textContent = '🔊 ' + voxName(k);
-    const tr = this.mic ? this.mic.getAudioTracks() : []; tr.forEach((t) => (t.enabled = false));
-    await fx.play(r);
-    if (n === this._vxN) { tr.forEach((t) => (t.enabled = !this.muted)); if (sp) sp.textContent = 'اسمعها'; }
+    const tr = this.mic ? this.mic.getAudioTracks() : []; tr.forEach((t) => (t.enabled = false)); this._hearing = true; this.rawT();
+    try { await fx.play(r); } finally { if (n === this._vxN) { tr.forEach((t) => (t.enabled = !this.muted)); this._hearing = false; this.rawT(); if (sp) sp.textContent = 'اسمعها'; } }
   }
   async voxMon() {
     const fx = this.vfx, b = this.$('#lgVxMo'); if (!fx) return;
@@ -1652,7 +1731,7 @@ class Lounge {
     this.send({ t: 'bye' }); this.alive = false; cancelAnimationFrame(this.raf); clearTimeout(this._rt); clearTimeout(this._svT);
     if (this.role === 'host') { this.S.objs = [...this.objs.values()].map((r) => r.o); this.persist(); }
     const st = (s) => s && s.getTracks().forEach((t) => t.stop());
-    st(this.mic); if (this.shareOut) st(this.shareOut.st); this.face.stop(); this.expr.stop(); this.gyro.stop(); this.holo.hideNow(); clearTimeout(this._plT); this.venue.dispose();
+    st(this.mic); try { this._rawT && this._rawT.stop(); } catch (e) {} this._rawT = null; if (this.shareOut) st(this.shareOut.st); this.face.stop(); this.expr.stop(); this.gyro.stop(); this.holo.hideNow(); clearTimeout(this._plT); this.venue.dispose();
     for (const c of [this.faceCall, this.faceIn]) { try { c && c.close(); } catch (e) {} }
     for (const c of [this.vcall, this.shareCall, this.shareOut && this.shareOut.call]) { try { c && c.close(); } catch (e) {} }
     setTimeout(() => { try { this.conn && this.conn.close(); } catch (e) {} try { this.peer && this.peer.destroy(); } catch (e) {} }, 150);

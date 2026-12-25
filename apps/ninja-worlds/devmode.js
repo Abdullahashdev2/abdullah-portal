@@ -6,6 +6,7 @@ const B = {"it":600000,"salt":"shbDlsfk210DyF_YvVohTg","iv":"OG8zVy4IIqLKmtPy","
 const enc = new TextEncoder();
 const ub = (s) => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - (s.length % 4)) % 4); return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); };
 const b64 = (u) => { let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+export const b64u = b64, unb64u = ub;
 const SB = () => (globalThis.crypto && crypto.subtle) || null;
 const EC = { name: 'ECDSA', namedCurve: 'P-256' }, SIG = { name: 'ECDSA', hash: 'SHA-256' };
 const LS = {
