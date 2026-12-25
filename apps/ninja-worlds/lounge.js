@@ -188,7 +188,7 @@ class Avatar {
     if (m && m.trim) { m.trim.color.set(col); m.trim.emissive.set(col); m.trim.emissiveIntensity = 0.45; }
     this.ring.material.color.set(col); this.spk.material.color.set(col);
     if (this.tag) { this.tag.material.map.dispose(); this.tag.removeFromParent(); }
-    this.tag = textSprite((name || '…') + (this.vfx && this.vfx !== 'off' ? ' 🎙️' : ''), { size: 54, color: '#ffffff', glow: col, scale: 0.34 }); this.tag.position.y = 2.22; this.root.add(this.tag);
+    this.tag = textSprite(name || '…', { size: 54, color: '#ffffff', glow: col, scale: 0.34 }); this.tag.position.y = 2.22; this.root.add(this.tag);
   }
   setStyle(look) { applyLook(this.face, look); }
   gesture(k) { if (GEST[k]) this.gest = { k, t: 0, d: GEST[k] }; }
@@ -1010,15 +1010,10 @@ class Lounge {
       if (!(await this.vfx.init(this.mic))) { if (!quiet) this.toast('ما قدرنا نشغّل مغيّر الصوت — جرّب مرة ثانية'); return false; }
     }
     if (this.vfx) this.vfx.set(k !== 'off', v.p, v.f);
-    const was = this.voxK; this.voxK = k; this.S.vox = k; this.persist();
+    this.voxK = k; this.S.vox = k; this.persist();
+    /* مغيّر الصوت ما ينرسل للشريك أبداً: لا علامة جنب الاسم ولا رسالة */
     this.voxSender(); this.$('#lgVox').classList.toggle('on', k !== 'off');
-    if (was !== k) this.send({ t: 'vfx', k });
     return true;
-  }
-  otherVox(k, quiet) {
-    const o = this.other; if (!o) return; k = VOX_K.includes(k) ? k : 'off'; if ((o.vfx || 'off') === k) return;
-    o.vfx = k; o.setLook(o.name, o.col);
-    if (!quiet || k !== 'off') this.toast(k === 'off' ? o.name + ' رجع لصوته العادي' : '🎙️ ' + o.name + ' يتكلم بمغيّر الصوت: ' + voxName(k), 3600);
   }
   /* ================= قفل مغيّر الصوت =================
      يبان بس لصاحب اللعبة (رمز المطور) أو للجهاز اللي عنده تصريح موقّع منه. التصريح يوصل بضغطة وهو معك، أو برابط/باركود (#vp=، ما يوصل للسيرفر) */
@@ -1083,7 +1078,7 @@ class Lounge {
   voxPanel() {
     const S = this.S, semi = Math.round(Math.max(-12, Math.min(12, Number(S.voxS) || 0))), form = Math.round(Math.max(-25, Math.min(25, Number(S.voxF) || 0)));
     const has = !!(this.vfx && this.vfx.clip), mon = !!(this.vfx && this.vfx.mon);
-    this.panel('vox', icon('vox') + '<span>مغيّر الصوت</span>', `<p class="lgVxP">نفس كلامك ونبرتك ونَفَسك، بس بطبقة وشكل صوت ثاني. شريكك يسمعه على طول، ويطلع له إن صوتك متغيّر.</p><div class="lgSt" id="lgVxL">${VOX.map((v) => `<button data-k="${v.k}">${v.ic} ${v.nm}</button>`).join('')}</div><div class="lgLab">جرّب لحالك</div><div class="lgRow lgVxR"><button class="lgBtn" id="lgVxRec">🔴 <span>${has ? 'سجّل ثانية' : 'سجّل جملة'}</span></button><button class="lgBtn" id="lgVxPl"${has ? '' : ' disabled'}>${icon('play')} <span>اسمعها</span></button><button class="lgBtn${mon ? ' on' : ''}" id="lgVxMo">🎧 <span>مباشر</span></button></div><p class="lgNote" id="lgVxH">${has ? 'اضغط أي صوت فوق وتسمع جملتك فيه.' : 'سجّل جملة وحدة (٤ ثواني)، وبعدها اضغط أي صوت وتسمعها فيه — بدون شريكك.'} «مباشر» تسمع نفسك وأنت تتكلم، بالسماعة بس.</p><div id="lgVxMy" hidden><div class="lgLab">طبقة الصوت <b id="lgVxSv"></b></div><input class="lgRng" type="range" id="lgVxS" min="-12" max="12" step="1" value="${semi}"><div class="lgRngL"><span>أوطى</span><span>أعلى</span></div><div class="lgLab">شكل الحنجرة <b id="lgVxFv"></b></div><input class="lgRng" type="range" id="lgVxF" min="-25" max="25" step="1" value="${form}"><div class="lgRngL"><span>أكبر</span><span>أصغر</span></div></div><p class="lgNote">التسجيل يبقى بجهازك بس وينمسح لما تطلع. مع شريكك يزيد تأخير بسيط (تقريباً ٥٠ ملي ثانية).</p>${this.isOwn ? `<div class="lgLab">شريكك</div><div class="lgRow lgVxR"><button class="lgBtn" id="lgVxG">🎁 فعّله عند شريكي</button><button class="lgBtn" id="lgVxQ">📷 <span>باركود</span></button></div><p class="lgNote" id="lgVxGN"></p><div class="lgVxQR" id="lgVxQR" hidden><canvas id="lgVxQC" width="8" height="8" aria-label="باركود التفعيل"></canvas><div class="lgRow lgVxR"><button class="lgBtn" id="lgVxQL">${icon('link')} <span>انسخ الرابط</span></button>${navigator.share ? `<button class="lgBtn" id="lgVxQS">↗ <span>شارك</span></button>` : ''}</div><p class="lgNote">اللي يصوّره بكاميرا جواله يفتح مساحتك وينفتح عنده مغيّر الصوت. يشتغل ٤٨ ساعة — أرسله لشريكك بس.</p></div>` : ''}`);
+    this.panel('vox', icon('vox') + '<span>مغيّر الصوت</span>', `<p class="lgVxP">نفس كلامك ونبرتك ونَفَسك، بس بطبقة وشكل صوت ثاني. شريكك يسمعه على طول.</p><div class="lgSt" id="lgVxL">${VOX.map((v) => `<button data-k="${v.k}">${v.ic} ${v.nm}</button>`).join('')}</div><div class="lgLab">جرّب لحالك</div><div class="lgRow lgVxR"><button class="lgBtn" id="lgVxRec">🔴 <span>${has ? 'سجّل ثانية' : 'سجّل جملة'}</span></button><button class="lgBtn" id="lgVxPl"${has ? '' : ' disabled'}>${icon('play')} <span>اسمعها</span></button><button class="lgBtn${mon ? ' on' : ''}" id="lgVxMo">🎧 <span>مباشر</span></button></div><p class="lgNote" id="lgVxH">${has ? 'اضغط أي صوت فوق وتسمع جملتك فيه.' : 'سجّل جملة وحدة (٤ ثواني)، وبعدها اضغط أي صوت وتسمعها فيه — بدون شريكك.'} «مباشر» تسمع نفسك وأنت تتكلم، بالسماعة بس.</p><div id="lgVxMy" hidden><div class="lgLab">طبقة الصوت <b id="lgVxSv"></b></div><input class="lgRng" type="range" id="lgVxS" min="-12" max="12" step="1" value="${semi}"><div class="lgRngL"><span>أوطى</span><span>أعلى</span></div><div class="lgLab">شكل الحنجرة <b id="lgVxFv"></b></div><input class="lgRng" type="range" id="lgVxF" min="-25" max="25" step="1" value="${form}"><div class="lgRngL"><span>أكبر</span><span>أصغر</span></div></div><p class="lgNote">التسجيل يبقى بجهازك بس وينمسح لما تطلع. مع شريكك يزيد تأخير بسيط (تقريباً ٥٠ ملي ثانية).</p>${this.isOwn ? `<div class="lgLab">شريكك</div><div class="lgRow lgVxR"><button class="lgBtn" id="lgVxG">🎁 فعّله عند شريكي</button><button class="lgBtn" id="lgVxQ">📷 <span>باركود</span></button></div><p class="lgNote" id="lgVxGN"></p><div class="lgVxQR" id="lgVxQR" hidden><canvas id="lgVxQC" width="8" height="8" aria-label="باركود التفعيل"></canvas><div class="lgRow lgVxR"><button class="lgBtn" id="lgVxQL">${icon('link')} <span>انسخ الرابط</span></button>${navigator.share ? `<button class="lgBtn" id="lgVxQS">↗ <span>شارك</span></button>` : ''}</div><p class="lgNote">اللي يصوّره بكاميرا جواله يفتح مساحتك وينفتح عنده مغيّر الصوت. يشتغل ٤٨ ساعة — أرسله لشريكك بس.</p></div>` : ''}`);
     const paint = () => { this.$('#lgVxL').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === this.voxK)); this.$('#lgVxMy').hidden = this.voxK !== 'my'; };
     const lab = () => { const a = +this.$('#lgVxS').value, b = +this.$('#lgVxF').value; this.$('#lgVxSv').textContent = (a > 0 ? '+' : '') + a; this.$('#lgVxFv').textContent = (b > 0 ? '+' : '') + b + '٪'; };
     paint(); lab();
@@ -1191,7 +1186,7 @@ class Lounge {
   accept() {
     const p = this.pending; if (!p) return; this.pending = null; this.conn = p.cn; this.accepted = true; this.closeSheet();
     this.spawnOther(p.name, p.col, p.lk);
-    p.cn.send({ t: 'ok', name: this.name, col: this.col, lk: this.lookObj(), objs: [...this.objs.values()].map((r) => r.o), src: this.src, web: this.web.on ? this.web.url : 0, cb: this.cloud.hello(), vs: this.vState(), cin: this.cinT, pl: this.venueK, mu: this.me.muted ? 1 : 0, vx: this.voxK, share: this.shareOut ? 1 : 0 });
+    p.cn.send({ t: 'ok', name: this.name, col: this.col, lk: this.lookObj(), objs: [...this.objs.values()].map((r) => r.o), src: this.src, web: this.web.on ? this.web.url : 0, cb: this.cloud.hello(), vs: this.vState(), cin: this.cinT, pl: this.venueK, mu: this.me.muted ? 1 : 0, share: this.shareOut ? 1 : 0 });
     this.stat('ok', 'معك: ' + p.name); this.toast(p.name + ' دخل مساحتك'); this.idSend();
     if (this.shareOut) setTimeout(() => this.callShare(), 600);
   }
@@ -1270,12 +1265,12 @@ class Lounge {
       case 'ok': {
         if (this.role !== 'guest' || cn !== this._knock) return;
         this.conn = cn; this.accepted = true; this.tries = 0; clearTimeout(this._rt);
-        this.spawnOther(cleanName(d.name) || 'صاحب المساحة', cleanCol(d.col), cleanLook(d.lk)); this.other.muted = !!d.mu; this.otherVox(d.vx, true);
+        this.spawnOther(cleanName(d.name) || 'صاحب المساحة', cleanCol(d.col), cleanLook(d.lk)); this.other.muted = !!d.mu;
         /* الضيف يطلع جنب صاحب المساحة مو فوقه، ووجهه له */
         if (!this.me.sit && Math.hypot(this.me.pos.x + 0.8, this.me.pos.z - 3) < 0.05) { this.me.pos.set(0.8, 0, 3); this.me.yaw = -Math.PI + 0.5; }
         this.loadLayout(d.objs); if (PLACE_K.includes(d.pl) && d.pl !== this.venueK) this.setPlace(d.pl, true, true); this.stat('ok', 'أنت في مساحة ' + this.other.name); this.toast('دخلت مساحة ' + this.other.name);
         this.stopAll(false); if (d.src) this.setSource(d.src, true); else if (typeof d.web === 'string') this.openWeb(d.web, true); else if (d.cb) this.cloud.net({ e: d.cb }); if (d.vs) this.onVS(d.vs);
-        this.setCinema(!!d.cin, true); this.callVoice(); this.send({ t: 'mu', on: this.me.muted ? 1 : 0 }); this.send({ t: 'vfx', k: this.voxK }); this.idSend();
+        this.setCinema(!!d.cin, true); this.callVoice(); this.send({ t: 'mu', on: this.me.muted ? 1 : 0 }); this.idSend();
         return;
       }
       case 'no': if (cn === this._knock) { this.stat('err', 'صاحب المساحة ما سمح'); try { this.peer.destroy(); } catch (e) {} } return;
@@ -1320,7 +1315,6 @@ class Lounge {
       case 'obj': this.addObj(d.o, true); break;
       case 'del': if (typeof d.id === 'string') this.delObj(d.id, true); break;
       case 'mu': if (this.other) this.other.muted = !!d.on; break;
-      case 'vfx': if (fromPeer) this.otherVox(d.k, false); break;
       case 'src': this.stopAll(false); if (d.s) this.setSource(d.s, true); break;
       case 'stop': this.stopAll(false); break;
       case 'vs': if (this.role === 'guest') this.onVS(d); break;
