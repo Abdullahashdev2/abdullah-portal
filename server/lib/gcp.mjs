@@ -40,7 +40,7 @@ export async function verifyUser(idToken, fetchFn = fetch) {
   const r = await fetchFn(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }) });
   if (!r.ok) return null;
   const d = await r.json(); const u = d.users && d.users[0];
-  return u ? { uid: u.localId, email: (u.email || '').toLowerCase() } : null;
+  return u ? { uid: u.localId, email: (u.email || '').toLowerCase(), verified: u.emailVerified === true } : null;
 }
 
 /* 🗑️ حذف حساب الدخول نفسه (Firebase Auth) بحساب الخدمة */

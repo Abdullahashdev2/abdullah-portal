@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8"><title>cloud-browser client test</title>
+<!-- 🌐 اختبار «المتصفح السحابي» بدون الخدمة الحقيقية: مكتبة وهمية ترسل فريمات وتسجّل كل لمسة وزر -->
+<script type="importmap">{"imports":{"three":"../../apps/saeq-albatal/lib/three.module.min.js"}}</script>
+<body><script type="module">
+import * as THREE from 'three';
+import { CloudScreen, uvToPage, webAddress, embedOk, searchOrUrl, HOME } from '../../apps/ninja-worlds/cloud-screen.js';
+const log = [], ev = [], tabsUp = []; let opts0 = null;
+const sdk = { getRegionInfo: async () => ({ region: 'AS' }), default: async (box, url, opts) => { opts0 = opts; const cv = new OffscreenCanvas(1280, 720), g = cv.getContext('2d');
+  let k = 0; const iv = setInterval(async () => { g.fillStyle = k++ % 2 ? '#f00' : '#00f'; g.fillRect(0, 0, 1280, 720); opts.frameCb(await createImageBitmap(cv)); }, 50);
+  return { sendEvent: (e) => ev.push(e), resize: async () => true, destroy: () => clearInterval(iv), set volume(v) { log.push('vol' + v); }, tabs: { onUpdated: { addListener: (f) => { window.__tu = f; } }, onActivated: { addListener() {} }, onCreated: { addListener: (f) => { window.__tc = f; } }, onRemoved: { addListener() {} }, remove: async (id) => { window.__tabs = window.__tabs.filter((t) => t.id !== id); }, update: async (u) => { tabsUp.push(u); return {}; }, goBack: async () => log.push('back'), goForward: async () => log.push('fwd'), reload: async () => log.push('reload'), query: async (q) => (q && q.active ? [window.__tabs.at(-1)] : window.__tabs) } }; } };
+window.__tabs = [{ id: 1, url: 'https://a.com/' }];
+const calls = []; const fetchM = async (u, i) => { const b = JSON.parse(i.body); calls.push(b); if (b.action === 'start') return new Response(JSON.stringify({ id: '85a208c0-8fc1-4b27-bcbc-941f6208480b', embed: 'https://abcdefghijklmnopqrstuvwxy.hyperbeam.com/x?token=t', admin: 'adm', profile: '85a208c0-8fc1-4b27-bcbc-941f6208480b' })); return new Response('{"ok":true}'); };
+const T = [], ok = (c, m) => T.push([!!c, m]);
+const cs = new CloudScreen({ sdk, fetch: fetchM, token: async () => 'tok', toast: () => {}, onState: (s) => log.push('st:' + s) });
+localStorage.removeItem('nw_cb_profile');
+ok(await cs.start({ url: 'example.com' }) && cs.state === 'live', 'owner start → live');
+ok(calls[0].region === 'AS' && calls[0].url === 'https://example.com/' && calls[0].idToken === 'tok', 'start sends token, nearest region, clean url');
+ok(opts0 && opts0.adminToken === 'adm' && opts0.delegateKeyboard === false, 'admin token passed, keyboard not grabbed');
+await new Promise((r) => setTimeout(r, 400)); ok(cs.frames >= 3 && cs.tex.image && cs.tex.image.width === 1280, 'frames reach the texture');
+ok(localStorage.getItem('nw_cb_profile') === '85a208c0-8fc1-4b27-bcbc-941f6208480b', 'profile saved for next time');
+cs.pointer('down', { x: 0.2, y: 0.3 }); cs.pointer('move', { x: 0.25, y: 0.3 }); cs.pointer('up', { x: 0.25, y: 0.3 });
+ok(ev.splice(0).map((e) => e.type).join() === 'mousedown,mousemove,mouseup', 'mouse: down/move/up');
+cs.pointer('down', { x: 0.5, y: 0.5 }, 0, true); cs.pointer('up', { x: 0.5, y: 0.5 }, 0, true);
+ok(ev.splice(0).map((e) => e.type).join() === 'mousemove,mousedown,mouseup', 'touch tap → click');
+cs.pointer('down', { x: 0.5, y: 0.6 }, 0, true); cs.pointer('move', { x: 0.5, y: 0.5 }, 0, true); cs.pointer('move', { x: 0.5, y: 0.4 }, 0, true); cs.pointer('up', { x: 0.5, y: 0.4 }, 0, true);
+const sc = ev.splice(0); ok(sc.filter((e) => e.type === 'wheel').length >= 1 && sc.every((e) => e.type !== 'wheel' || e.deltaY > 0) && !sc.some((e) => e.type === 'mousedown'), 'touch drag up → scroll down, no click');
+cs.typeText('hi'); ok(ev.splice(0).map((e) => e.type + e.key).join() === 'keydownh,keyuph,keydowni,keyupi', 'typing');
+cs.cursorMove(1, 0, 0.5); cs.cursorClick(); const cm = ev.splice(0); ok(cs.cur.x > 0.6 && cm.slice(-2).map((e) => e.type).join() === 'mousedown,mouseup', 'remote cursor moves by dt and clicks');
+ok(await cs.open('wikipedia.org') && tabsUp[0].url === 'https://wikipedia.org/', 'address bar opens a site');
+await cs.open('javascript:alert(1)'); ok(tabsUp[1].url.startsWith(HOME + 'search?q='), 'script links become a harmless search');
+ok(searchOrUrl('قطط لطيفة') === HOME + 'search?q=' + encodeURIComponent('قطط لطيفة') && searchOrUrl('example.com/a') === 'https://example.com/a' && searchOrUrl('ftp://x.com') === null && searchOrUrl('') === null, 'words → search, address → site');
+await new Promise((r) => setTimeout(r, 20)); window.__tu(1, { url: 'https://b.com/p' }, { url: 'https://b.com/p' }); const u1 = cs.url; window.__tu(1, { url: 'javascript:x' }, { url: 'javascript:x' });
+ok(u1 === 'https://b.com/p' && cs.url === 'https://b.com/p', 'current address tracked, non-web ignored');
+let tn = 0; cs.o.onTabs = (n) => { tn = n; }; window.__tabs.push({ id: 2, url: 'https://c.com/' }); window.__tc(); await new Promise((r) => setTimeout(r, 20));
+const tn2 = tn; await cs.closeTab(); ok(tn2 === 2 && tn === 1 && window.__tabs.length === 1 && window.__tabs[0].id === 1, 'new tab counted, close-tab returns to the first');
+cs.back(); cs.forward(); cs.reload(); await new Promise((r) => setTimeout(r, 10)); ok(log.filter((x) => /back|fwd|reload/.test(x)).join() === 'back,fwd,reload', 'back/forward/reload');
+ok(JSON.stringify(uvToPage({ x: 0.5, y: 0.05 }, { x: 1, y: 0.8 })) === 'null' && uvToPage({ x: 0.1, y: 0.9 }, { x: 1, y: 1 }).y < 0.11, 'uv → page (letterbox aware, y flipped)');
+ok(webAddress('a b') === null && webAddress('ftp://x.com') === null && webAddress('https://u:p@x.com') === null, 'bad addresses refused');
+ok(embedOk('https://abcdefghijklmnopqrstuvwxy.hyperbeam.com/x') && !embedOk('https://evil.com/x') && !embedOk('https://x.hyperbeam.com.evil.io/') && !embedOk('http://a.hyperbeam.com/'), 'only https *.hyperbeam.com join links');
+const g = new CloudScreen({ sdk }); ok(!(await g.join('https://evil.com/x')), 'guest refuses foreign link'); ok(await g.join('https://abcdefghijklmnopqrstuvwxy.hyperbeam.com/x?token=t') && !g.owner, 'guest joins, not owner');
+const n0 = calls.length; g.stop(); await new Promise((r) => setTimeout(r, 30)); ok(calls.length === n0, 'guest stop never calls the server');
+cs.stop(); await new Promise((r) => setTimeout(r, 50)); ok(calls.at(-1).action === 'stop' && calls.at(-1).id === '85a208c0-8fc1-4b27-bcbc-941f6208480b' && cs.state === 'off' && cs.hb === null, 'owner stop ends the paid session');
+
+/* رسم حقيقي: فوق أحمر وتحت أزرق → لازم يطلع صح (مو مقلوب)، وبعدين فوق أخضر → النسخ فوق الخامة يشتغل */
+const cv = document.createElement('canvas'); cv.width = 160; cv.height = 90; document.body.appendChild(cv);
+const R = new THREE.WebGLRenderer({ canvas: cv, preserveDrawingBuffer: true }); R.outputColorSpace = THREE.SRGBColorSpace;
+const scn = new THREE.Scene(), cam = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0, 2); cam.position.z = 1;
+const mat = new THREE.MeshBasicMaterial({ toneMapped: false }); scn.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat));
+let top = '#ff0000'; const fcv = new OffscreenCanvas(320, 180), fg = fcv.getContext('2d');
+const sdk2 = { getRegionInfo: async () => ({ region: 'EU' }), default: async (box, url, opts) => { const iv = setInterval(async () => { fg.fillStyle = top; fg.fillRect(0, 0, 320, 90); fg.fillStyle = '#0000ff'; fg.fillRect(0, 90, 320, 90); opts.frameCb(await createImageBitmap(fcv)); }, 40); return { sendEvent() {}, resize: async () => {}, destroy: () => clearInterval(iv), tabs: {} }; } };
+const vis = new CloudScreen({ sdk: sdk2, renderer: R, onTexture: (t) => { mat.map = t; mat.needsUpdate = true; } });
+await vis.join('https://abcdefghijklmnopqrstuvwxy.hyperbeam.com/x?token=t');
+const px = (x, y) => { const g = R.getContext(), a = new Uint8Array(4); g.readPixels(x, y, 1, 1, g.RGBA, g.UNSIGNED_BYTE, a); return a; };
+const draw = async (ms) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { R.render(scn, cam); await new Promise((r) => requestAnimationFrame(r)); } };
+await draw(500); let up = px(80, 80), dn = px(80, 10);
+ok(up[0] > 200 && up[2] < 60 && dn[2] > 200 && dn[0] < 60, 'image upright on screen (top red, bottom blue): ' + [...up].slice(0, 3) + ' / ' + [...dn].slice(0, 3));
+ok(vis._up === true, 'after first frames, updates copy over the same texture');
+top = '#00ff00'; await draw(400); up = px(80, 80);
+ok(up[1] > 200 && up[0] < 60, 'new frames keep showing (copy path): ' + [...up].slice(0, 3));
+ok(R.info.memory.textures <= 2, 'no texture pile-up: ' + R.info.memory.textures);
+vis.stop();
+window.__T = T;
+</script>

@@ -1,0 +1,211 @@
+/* =====================================================================
+   🌐 «المتصفح السحابي»: متصفح حقيقي يشتغل على سيرفر وينرسم على أي شاشة ثلاثية الأبعاد
+   - صاحب الحساب يفتحه (السيرفر /api/cloud-browser يتأكد منه ويخبي المفتاح)، والثاني ينضم بنفس الرابط
+   - الصورة توصل فريمات → نحطها بخامة three.js على الشاشة (تنحني مع الشاشة وتنوّر الغرفة)
+   - التحكم: لمس/فأرة على الشاشة نفسها (نقرة، سحب = تمرير)، كيبورد (حتى كيبورد الجوال)،
+     ومؤشر وهمي للريموت ويد التحكم (أسهم تحرّك المؤشر، OK = نقرة)
+   - يطفى لحاله لو ما أحد استخدمه (السيرفر يحدد المهلة)، ونطفيه إحنا لما تطلع من الصفحة
+   ===================================================================== */
+import * as THREE from 'three';
+
+const API = '/api/cloud-browser';
+const FB = { apiKey: 'AIzaSyDji29RllwH-IjsXMGRAIFlwekD-tJdRNU', authDomain: 'abdullah-apps-dev2.firebaseapp.com', projectId: 'abdullah-apps-dev2', appId: '1:649786113734:web:a0ba215f0a71cf260c21c7' };
+const PROFILE_KEY = 'nw_cb_profile';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const _P0 = new THREE.Vector2(0, 0);
+
+/* رابط الانضمام لازم يكون https ومن نطاق الخدمة بس (نفس فحص السيرفر) — أي شي ثاني من الشريك نرفضه */
+export function embedOk(e) {
+  if (typeof e !== 'string' || e.length > 1024) return false;
+  try { const u = new URL(e); return u.protocol === 'https:' && !u.username && !u.password && (u.hostname === 'hyperbeam.com' || u.hostname.endsWith('.hyperbeam.com')); } catch (x) { return false; }
+}
+/* عنوان تكتبه: نضيف https:// لو ناقص، ونمنع أي شي غير http/https */
+export function webAddress(s) {
+  s = String(s || '').trim(); if (!s || s.length > 2048 || /\s/.test(s)) return null;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s;
+  let u; try { u = new URL(s); } catch (e) { return null; }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password || !u.hostname.includes('.')) return null;
+  return u.href;
+}
+/* اللي تكتبه بشريط العنوان: عنوان → يفتحه، كلمات → بحث (المتصفح السحابي متصفح كامل، فالبحث يشتغل فيه) */
+export const HOME = 'https://www.google.com/';
+export function searchOrUrl(s) {
+  s = String(s || '').trim().slice(0, 400); if (!s) return null;
+  if (!/\s/.test(s) && (/^[a-z][a-z0-9+.-]*:\/\//i.test(s) || /^[^\s/]+\.[a-z\u0600-\u06ff]{2,}(:\d+)?(\/|$)/i.test(s))) return webAddress(s);
+  return HOME + 'search?q=' + encodeURIComponent(s);
+}
+export function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
+/* نقطة على الشاشة (uv من الـraycast) → مكانها داخل الصفحة 0..1، مع حساب الأشرطة السودا (uFit) */
+export function uvToPage(uv, fit) {
+  const fx = (uv.x - 0.5) / (fit ? fit.x : 1) + 0.5, fy = (uv.y - 0.5) / (fit ? fit.y : 1) + 0.5;
+  if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return null;
+  return { x: fx, y: 1 - fy };
+}
+
+/* تذكرة الدخول: من البوابة لو اللعبة داخلها، وإلا نفتح Firebase بنفس إعدادات البوابة (نفس الجلسة المحفوظة) */
+let fbP = null;
+export async function ownerToken() {
+  for (const w of [window, window.parent]) { try { if (w && w.PortalAuth && w.PortalAuth.getIdToken) { const t = await w.PortalAuth.getIdToken(); if (t) return t; } } catch (e) {} }
+  if (!fbP) fbP = (async () => {
+    const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    const [{ initializeApp, getApps }, A] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js')]);
+    let cfg = FB; try { if (window.parent && window.parent.PORTAL && window.parent.PORTAL.firebase && window.parent.PORTAL.firebase.apiKey) cfg = window.parent.PORTAL.firebase; } catch (e) {}
+    const a = A.getAuth(getApps().length ? getApps()[0] : initializeApp(cfg));
+    await new Promise((r) => { const u = A.onAuthStateChanged(a, () => { u(); r(); }); setTimeout(r, 4000); });
+    return a;
+  })().catch(() => null);
+  const a = await fbP; try { return a && a.currentUser ? await a.currentUser.getIdToken() : null; } catch (e) { return null; }
+}
+
+export class CloudScreen {
+  /* opts: renderer, toast(msg), onState(state), sdk (للاختبار: بديل عن مكتبة الخدمة), fetch (للاختبار) */
+  constructor(opts = {}) {
+    this.o = opts; this.hb = null; this.state = 'off'; this.owner = false; this.id = null; this.embed = null; this.admin = null; this.t0 = 0; this.tok = null;
+    this.tex = new THREE.Texture(); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.generateMipmaps = false; this.tex.minFilter = THREE.LinearFilter; this.tex.magFilter = THREE.LinearFilter;
+    this.w = 16; this.h = 9; this.frames = 0; this._prevBmp = null; this.vid = null;
+    this.cur = { x: 0.5, y: 0.5, on: false, vx: 0, vy: 0 }; this.down = null; this.lastMove = 0;
+    this.box = document.createElement('div'); this.box.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:720px;overflow:hidden;pointer-events:none;opacity:0';
+    this.url = ''; this.peer = null;
+    /* طلعت من الصفحة فعلاً (مو مجرد تبديل تطبيق) → نطفي الجلسة المدفوعة */
+    this._bye = (e) => { if (!e || !e.persisted) this.stop(true, true); }; addEventListener('pagehide', this._bye);
+  }
+  get on() { return this.state === 'live' || this.state === 'connecting'; }
+  /* آخر فريم وصل (لقراءة لون الصورة) */
+  get latest() { return this.vid || this._prevBmp || this.tex.image || null; }
+  get minutes() { return this.t0 ? Math.floor((performance.now() - this.t0) / 60000) : 0; }
+  set(s, why) { this.state = s; if (this.o.onState) this.o.onState(s, why); }
+  toast(m, ms) { if (this.o.toast) this.o.toast(m, ms); }
+
+  async api(body) {
+    const f = this.o.fetch || fetch;
+    const r = await f(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(d.error || 'خطأ ' + r.status); e.code = d.code; throw e; } return d;
+  }
+  /* صاحب الحساب: يفتح جلسة جديدة (ويرجع رابط الانضمام عشان نرسله للشريك) */
+  async start({ url } = {}) {
+    if (this.on) return this.embed;
+    this.set('connecting'); this.owner = true;
+    try {
+      this.tok = await (this.o.token || ownerToken)();
+      if (!this.tok) throw Object.assign(new Error('سجّل دخولك بحسابك بالبوابة أول، بعدها افتح المتصفح السحابي'), { code: 'login' });
+      let region = 'EU'; try { const g = await this.region(); if (g) region = g; } catch (e) {}
+      let profile = ''; try { profile = localStorage.getItem(PROFILE_KEY) || ''; } catch (e) {}
+      const d = await this.api({ idToken: this.tok, action: 'start', region, url: url ? searchOrUrl(url) : undefined, profile });
+      /* طفّيته وهو يجهّز؟ نقفل الجلسة اللي انفتحت للتو عشان ما تنحسب */
+      if (this.state !== 'connecting') { if (d && d.id) this.api({ idToken: this.tok, action: 'stop', id: d.id }).catch(() => {}); return null; }
+      if (!embedOk(d.embed)) throw new Error('رد غريب من السيرفر');
+      this.id = d.id; this.admin = d.admin || null; try { if (d.profile) localStorage.setItem(PROFILE_KEY, d.profile); } catch (e) {}
+      await this.join(d.embed, this.admin, true); return d.embed;
+    } catch (e) { this.set('off', e.code || 'error'); this.toast(e.message || 'ما قدرنا نفتح المتصفح السحابي', 4200); this.owner = false; return null; }
+  }
+  async region() { const m = await this.sdkMod(); return m.getRegionInfo ? (await m.getRegionInfo()).region : null; }
+  async sdkMod() { if (this.o.sdk) return this.o.sdk; return import('./vendor/hb-web.js'); }
+  /* أي واحد معه الرابط (صاحب الحساب أو شريكه): يتصل ويبدأ يستقبل الصورة والصوت */
+  async join(embed, admin, mine) {
+    if (!embedOk(embed)) return false;
+    if (this.hb && this.embed === embed) return true;
+    this.destroyClient(); this.embed = embed; if (!mine) this.owner = false; this.set('connecting');
+    document.body.appendChild(this.box);
+    try {
+      const m = await this.sdkMod(), H = m.default || m.Hyperbeam;
+      const opts = { delegateKeyboard: false, timeout: 25000, frameCb: (f) => this.frame(f), audioTrackCb: (t) => this.audio(t),
+        onCloseWarning: (e) => this.toast(e && e.type === 'absolute' ? 'المتصفح السحابي بيطفى بعد دقيقة (وصل أقصى وقت للجلسة)' : 'المتصفح السحابي بيطفى بعد دقيقة لأن ما أحد يستخدمه — المسه عشان يكمّل', 5000),
+        onDisconnect: (e) => { const t = e && e.type; this.destroyClient(); this.set('off', t); this.toast(t === 'inactive' ? 'طفّينا المتصفح السحابي لأن ما أحد استخدمه' : t === 'absolute' ? 'خلص وقت جلسة المتصفح السحابي' : t === 'kicked' || t === 'request' ? 'انطفى المتصفح السحابي' : 'انقطع المتصفح السحابي', 3800); },
+        onConnectionStateChange: (e) => { if (e && e.state === 'reconnecting') this.toast('المتصفح السحابي يعيد الاتصال…', 2000); },
+        /* مؤشر شريكك: نرسمه بلونه على الشاشة (أرقام بس، ونفحصها) */
+        onCursor: (e) => { if (e && Number.isFinite(e.x) && Number.isFinite(e.y)) this.peer = { x: clamp(e.x, 0, 1), y: clamp(e.y, 0, 1), t: performance.now() }; } };
+      if (admin) opts.adminToken = admin;
+      this.hb = await H(this.box, embed, opts);
+      if (this.admin) try { await this.hb.resize(1280, 720); } catch (e) {}
+      this.t0 = performance.now(); this.set('live');
+      /* العنوان الحالي (للشريط): من أحداث التبويبات، ونفحصه قبل ما نعرضه */
+      try { const up = (id, info, tab) => { const u = (tab && tab.url) || (info && info.url); if (typeof u === 'string' && /^https?:/i.test(u)) { this.url = u.slice(0, 2048); if (this.o.onUrl) this.o.onUrl(this.url); } }; this.hb.tabs.onUpdated.addListener(up); this.hb.tabs.onActivated.addListener(async () => { const u = await this.currentUrl(); if (u) up(0, { url: u }); }); } catch (e) {}
+      /* تبويبات جديدة (روابط تفتح بتبويب ثاني): نعدّها عشان يطلع زر «اقفل التبويب» — المتصفح بدون شريط تبويبات */
+      try { const cnt = () => this.countTabs(); this.hb.tabs.onCreated.addListener(cnt); this.hb.tabs.onRemoved.addListener(cnt); } catch (e) {}
+      this.currentUrl().then((u) => { if (u && /^https?:/i.test(u)) { this.url = u; if (this.o.onUrl) this.o.onUrl(u); } });
+      /* تذكرة الدخول تنتهي كل ساعة: نجددها عشان «أطفيها» يوصل السيرفر حتى بعد ساعات */
+      clearInterval(this._tokIv); if (this.owner) this._tokIv = setInterval(async () => { try { this.tok = (await (this.o.token || ownerToken)()) || this.tok; } catch (e) {} }, 40 * 60e3);
+      return true;
+    } catch (e) { this.destroyClient(); this.set('off', 'error'); this.toast('ما قدرنا نتصل بالمتصفح السحابي — جرّب مرة ثانية', 3600); return false; }
+  }
+  /* فريم جديد: فيديو → خامة فيديو مرة وحدة، أو صورة (ImageBitmap) → نرفعها ونقفل اللي قبلها عشان الذاكرة */
+  frame(f) {
+    this.frames++;
+    if (typeof HTMLVideoElement !== 'undefined' && f instanceof HTMLVideoElement) {
+      if (this.vid !== f) { this.vid = f; if (this.tex && !(this.tex instanceof THREE.VideoTexture)) this.tex.dispose(); this.tex = new THREE.VideoTexture(f); this.tex.colorSpace = THREE.SRGBColorSpace; this.w = f.videoWidth || 16; this.h = f.videoHeight || 9; if (this.o.onTexture) this.o.onTexture(this.tex); }
+      return;
+    }
+    /* ImageBitmap يتجاهل flipY بكروت الشاشة، فنقلب الصورة بإحداثيات الخامة (مثل مثال الخدمة الرسمي) */
+    const old = this._prevBmp, R = this.o.renderer, sized = f && f.width && (f.width !== this.w || f.height !== this.h);
+    if (sized) { this.w = f.width; this.h = f.height; if (this.o.onSize) this.o.onSize(this.w, this.h); }
+    /* نفس المقاس ومرفوعة من قبل → ننسخ فوقها (texSubImage2D) بدل ما نحجز خامة جديدة كل فريم */
+    if (R && this._up && !sized && this.tex.image) { try { if (!this._src) this._src = new THREE.Texture(); this._src.image = f; R.copyTextureToTexture(_P0, this._src, this.tex); } catch (e) { this._up = false; } }
+    /* مقاس جديد: نحرر الخامة القديمة من كرت الشاشة (المساحة المحجوزة ثابتة المقاس) وتنحجز من جديد */
+    if (sized && this.frames > 1) { this.tex.dispose(); this._up = false; }
+    if (!(R && this._up && !sized)) { this.tex.image = f; this.tex.flipY = false; this.tex.repeat.set(1, -1); this.tex.offset.set(0, 1); this.tex.needsUpdate = true; this._up = !!R && this.frames > 1; }
+    /* نقفل الفريم اللي قبله بعد ما يكون انرفع (يحرر الذاكرة فوراً بدل ما ننتظر المنظّف) */
+    this._prevBmp = f; if (old && old !== f && old !== this.tex.image && old.close) requestAnimationFrame(() => { try { old.close(); } catch (e) {} });
+    if (this.frames === 1 && this.o.onTexture) this.o.onTexture(this.tex);
+  }
+  audio(track) {
+    if (!this.au) { this.au = new Audio(); this.au.autoplay = true; this.au.playsInline = true; }
+    this.au.srcObject = new MediaStream([track]); this.au.play().catch(() => this.toast('اضغط على الشاشة عشان يطلع صوت المتصفح', 2600));
+  }
+  set volume(v) { v = clamp(v, 0, 1); if (this.hb) try { this.hb.volume = v; } catch (e) {} if (this.au) this.au.volume = v; }
+
+  /* ---------- التحكم ---------- */
+  send(e) { if (this.hb && this.state === 'live') try { this.hb.sendEvent(e); } catch (x) {} }
+  /* لمس/فأرة على نقطة من الصفحة (0..1). السحب باللمس يصير تمرير مثل الجوال */
+  pointer(type, p, button = 0, touch = false) {
+    if (!p) return; const now = performance.now();
+    if (type === 'down') { this.wakeAudio(); this.down = { x: p.x, y: p.y, t: now, touch, scrolled: false, lx: p.x, ly: p.y }; if (!touch) this.send({ type: 'mousedown', x: p.x, y: p.y, button }); else this.send({ type: 'mousemove', x: p.x, y: p.y }); return; }
+    if (type === 'move') {
+      const d = this.down;
+      if (d && d.touch) { const dy = (d.ly - p.y) * this.h * 1.6, dx = (d.lx - p.x) * this.w * 1.6; if (d.scrolled || Math.hypot(p.x - d.x, p.y - d.y) > 0.012) { d.scrolled = true; if (Math.abs(dy) + Math.abs(dx) > 1) this.send({ type: 'wheel', deltaX: dx, deltaY: dy }); } d.lx = p.x; d.ly = p.y; return; }
+      if (now - this.lastMove < 16) return; this.lastMove = now; this.send({ type: 'mousemove', x: p.x, y: p.y }); return;
+    }
+    if (type === 'up') {
+      const d = this.down; this.down = null;
+      if (d && d.touch) { if (!d.scrolled) { this.send({ type: 'mousedown', x: d.x, y: d.y, button: 0 }); this.send({ type: 'mouseup', x: d.x, y: d.y, button: 0 }); } return; }
+      this.send({ type: 'mouseup', x: p.x, y: p.y, button });
+    }
+  }
+  wheel(dy, dx = 0) { this.send({ type: 'wheel', deltaX: dx, deltaY: dy }); }
+  key(type, key, ctrl = false, meta = false) { if (typeof key !== 'string' || !key || key.length > 24) return; this.send({ type: type === 'up' ? 'keyup' : 'keydown', key, ctrlKey: !!ctrl, metaKey: !!meta }); }
+  tap(key) { this.key('down', key); this.key('up', key); }
+  typeText(s) { for (const ch of String(s || '').slice(0, 500)) this.tap(ch); }
+  /* مؤشر الريموت/يد التحكم: يتحرك بسرعة ثابتة بالثانية (dt) ويتسارع لو ضغطت طويل */
+  cursorMove(ax, ay, dt) {
+    const c = this.cur; c.on = true; const sp = 0.32 + Math.min(0.9, (c.hold = (ax || ay) ? (c.hold || 0) + dt : 0) * 0.6);
+    c.x = clamp(c.x + ax * sp * dt, 0, 1); c.y = clamp(c.y + ay * sp * dt * (this.w / this.h), 0, 1);
+    if (ax || ay) this.pointer('move', { x: c.x, y: c.y });
+  }
+  cursorClick() { const c = this.cur; c.on = true; this.send({ type: 'mousedown', x: c.x, y: c.y, button: 0 }); this.send({ type: 'mouseup', x: c.x, y: c.y, button: 0 }); }
+  /* ---------- التنقّل ---------- */
+  async open(s) { const u = searchOrUrl(s); if (!u || !this.hb) return false; try { await this.hb.tabs.update({ url: u }); return true; } catch (e) { return false; } }
+  back() { if (this.hb) this.hb.tabs.goBack().catch(() => {}); }
+  forward() { if (this.hb) this.hb.tabs.goForward().catch(() => {}); }
+  reload() { if (this.hb) this.hb.tabs.reload().catch(() => {}); }
+  async currentUrl() { try { const t = await this.hb.tabs.query({ active: true }); return (t && t[0] && t[0].url) || ''; } catch (e) { return ''; } }
+
+  home() { return this.open(HOME); }
+  async countTabs() { let n = 1; try { const t = await this.hb.tabs.query({}); n = Array.isArray(t) ? t.length : 1; } catch (e) {} this.tabs = n; if (this.o.onTabs) this.o.onTabs(n); return n; }
+  async closeTab() { if (!this.hb) return; try { const t = await this.hb.tabs.query({ active: true }); const all = await this.hb.tabs.query({}); if (t && t[0] && all && all.length > 1) await this.hb.tabs.remove(t[0].id); } catch (e) {} this.countTabs(); }
+  /* صوت المتصفح ينحجب أحياناً لين تلمس الصفحة (حماية المتصفحات من الصوت التلقائي) */
+  wakeAudio() { if (this.au && this.au.paused && this.au.srcObject) this.au.play().catch(() => {}); }
+  destroyClient() {
+    clearInterval(this._tokIv); this.peer = null; this.url = '';
+    if (this.hb) try { this.hb.destroy(); } catch (e) {}
+    this.hb = null; if (this.box.parentNode) this.box.remove(); if (this.au) { try { this.au.pause(); this.au.srcObject = null; } catch (e) {} }
+    if (this._prevBmp && this._prevBmp.close) try { this._prevBmp.close(); } catch (e) {} this._prevBmp = null; this.vid = null; this.frames = 0; this.t0 = 0;
+  }
+  /* نطفيه: الشريك يقطع عنده بس، وصاحب الحساب يطفي الجلسة بالسيرفر عشان يوقف العدّاد */
+  stop(tellServer = true, leaving = false) {
+    const id = this.id, owner = this.owner, tok = this.tok; this.destroyClient(); this.id = null; this.embed = null; this.admin = null; this.owner = false; if (this.state !== 'off') this.set('off', 'request');
+    if (!tellServer || !owner || !id || !tok) return;
+    const body = JSON.stringify({ idToken: tok, action: 'stop', id });
+    if (leaving && navigator.sendBeacon) { try { navigator.sendBeacon(API, new Blob([body], { type: 'application/json' })); return; } catch (e) {} }
+    (async () => { try { await this.api({ idToken: (await (this.o.token || ownerToken)()) || tok, action: 'stop', id }); } catch (e) {} })();
+  }
+  dispose() { this.stop(true); removeEventListener('pagehide', this._bye); this.tex.dispose(); }
+}
