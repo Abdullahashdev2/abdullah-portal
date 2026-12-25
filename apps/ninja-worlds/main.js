@@ -31,6 +31,8 @@ import { remote, openTV, closeTV, sendTV, sendLayout, attachPortal } from './tv.
 import { joyDown, joyMove, joyUp, openEditor, initControlSheet, editing, G as VIS } from './controls.js';
 import { Skin, saveSkinFile, loadSkinFile, clearSkinFile, loadRealHero, attachWorld, aimBone } from './skin.js';
 import { gfxComp, gfxGrade, gfxAtmo, gfxTick } from './gfx-plus.js'; /* ✨ ١٧٫٢ نقلة الجرافيكس */
+import { freeWorld, trackEnemies } from './gpu-free.js'; /* 🧹 تنظيف ذاكرة كرت الشاشة بين العوالم */
+import { skinRigid } from './rig-fuse.js'; /* ⚡ قطع الشخصية بنفس المادة = قطعة وحدة (نفس الشكل والحركة) */
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
@@ -85,11 +87,11 @@ const STREAM_MODE = new URLSearchParams(location.search).has('stream');
 const STORY_MODE = new URLSearchParams(location.search).has('story'); /* 📖 «احكي قصتك» */
 let LITE = TVUA && !STREAM_MODE; try { const v = localStorage.getItem('nw_tv'); if (v != null && !STREAM_MODE) LITE = v === '1'; } catch (e) {}
 const LITE_W = [960, 800, 680, 560, 440]; let liteLvl = 1, lock30 = false, skipFrame = false;
-const liteCache = new Map();
+const liteCache = new WeakMap(); /* 🧹 G-05: مواد العالم القديم ما تنحبس هنا بعد ما تطلع منه */
 function liteMat(m) {
   if (!m || !m.isMeshStandardMaterial) return m; let l = liteCache.get(m); if (l) return l;
   l = new THREE.MeshLambertMaterial({ color: m.color, map: m.map, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, transparent: m.transparent, opacity: m.opacity, side: m.side, flatShading: m.flatShading, depthWrite: m.depthWrite, vertexColors: m.vertexColors });
-  liteCache.set(m, l); return l;
+  if (m.userData.own) l.userData.own = true; liteCache.set(m, l); return l;
 }
 function liteify(root) {
   if (!LITE) return;
@@ -381,7 +383,7 @@ hero = buildHero('ninja'); scene.add(hero.root); applyChar(hero, SAVE.char); dre
 const blob = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(0.55, 'rgba(0,0,0,.25)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.userData.dyn = true; scene.add(m); return m; })();
 let blobY = 0;
-player = new Player(G, hero); enemies = new Enemies(G); cars = new Cars(G); G.crowd = new Crowd(G, scene); G.charge = new BattleCombat(G); G.bases = new Bases(G, scene); G.officers = new Officers(G, scene); G.other = new OtherSide(G, scene);
+player = new Player(G, hero); enemies = new Enemies(G); cars = new Cars(G); G.crowd = new Crowd(G, scene); G.charge = new BattleCombat(G); G.bases = new Bases(G, scene); G.officers = new Officers(G, scene); G.other = new OtherSide(G, scene); trackEnemies(enemies);
 skin = null; scarf = new Scarf(scene, 0xdc2626); trail = new Trail(scene, 0x9be7ff);
 
 /* ---------------- worlds ---------------- */
@@ -421,7 +423,7 @@ function applyGrade(id) {
 let checkpoint = null, cfg = null, radioPaused = false;
 function loadWorld(id, from) {
   if (!allowed(id)) { from = id; id = 'hub'; } /* 🔒 رجوع محفوظ لعالم صار مقفل → الساحة */
-  if (level) level.dispose(); enemies.clear(); G.crowd.clear(); $('#battleHud').classList.remove('on'); if (cars) cars.clear(); if (player) player.driving = null; sparks.clear(); dust.clear(); motes.clear();
+  if (level) { freeWorld(level, { enemies, cars, npc, G, stealth }); level.dispose(); } enemies.clear(); G.crowd.clear(); $('#battleHud').classList.remove('on'); if (cars) cars.clear(); if (player) player.driving = null; sparks.clear(); dust.clear(); motes.clear();
   if (npc) { npc.root.removeFromParent(); npc = null; }
   level = new Level(scene); worldId = id; if (camera.far !== (LITE ? 260 : 6000)) { camera.far = LITE ? 260 : 6000; camera.updateProjectionMatrix(); } /* مدى السفينة القصير ما ينتقل لغيرها */ SAVE._from = from; SAVE._lite = LITE || LOW; $('#timer').classList.remove('on');
   level.player = player; level.snap = (cb) => { const old = renderer.getPixelRatio(), pr = Math.max(old, Math.min(devicePixelRatio, 2, Math.sqrt(4.2e6 / (innerWidth * innerHeight)))); if (pr > old + 0.01) { renderer.setPixelRatio(pr); resize(); } try { renderFrame(); cb(renderer.domElement); } finally { if (pr > old + 0.01) { renderer.setPixelRatio(old); resize(); } } }; /* 📷 وضع التصوير: نرسم إطار بدقة أعلى ونلقطه فوراً، ونرجّع الدقة */ level.cam = cam; level.say = (t) => say(t); level.persist = () => persist(); level.coins = (n, at) => addCoins(n, at); level.guide = (g) => guide(g); level.sfx = (n) => sfx[n] && sfx[n](); level.tone = (f, d = 0.5, w = 0, v = 0.18) => sfx.tone(f, f * 0.995, d, 'sine', v, w); level.sweep = (f0, f1, d, v = 0.15) => sfx.tone(f0, f1, d, 'sine', v); level.go = (to) => { if (!loading) goWorld(to, worldId); }; level.shake = (a) => G.shake(a); level.spawnGroup = spawnGroup; level.spawned = {}; level.snd = sfx; level.setCP = (x, y, z, yaw = 0) => { checkpoint = { pos: new V(x, y, z), yaw }; }; level.setSat = (s) => { GRADE = { ...GRADE, sat: s }; SAT_NOW = s; applySat(); }; SAT_NOW = null; applySat();
@@ -440,7 +442,7 @@ function loadWorld(id, from) {
   $('#rageBar').classList.toggle('on', !!level.battle); document.body.classList.toggle('battle', !!level.battle);
   for (const it of level.items) it.origin = it.home.clone();
   effCfg = weather.eff(cfg); applyAtmo(effCfg); applyGrade(cfg.id); nativeWx(); G.other.setup(level, SAVE); document.body.classList.remove('otherside');
-  if (level.npcDef) { const d = level.npcDef; npc = buildHero('calm'); npc.root.position.set(d.x, d.y, d.z); npc.root.rotation.y = d.yaw; scene.add(npc.root); npc.line = 0; }
+  if (level.npcDef) { const d = level.npcDef; npc = buildHero('calm'); skinRigid(npc.root); npc.root.position.set(d.x, d.y, d.z); npc.root.rotation.y = d.yaw; scene.add(npc.root); npc.line = 0; }
   checkpoint = level.checkpoints[0] ? { pos: level.checkpoints[0].pos, yaw: level.checkpoints[0].yaw } : null;
   document.body.classList.toggle('valleymode', !!cfg.valley); // 🌸 زر الانبطاح بالوادي (التخبّي)
   computeUpg(); if (cfg.battle) player.maxHp += 3; player.spawn(cfg.spawn.pos, cfg.spawn.yaw); player.hp = player.maxHp; breath = maxBreath(); normalFog = scene.fog; player.carry = null; player.riding = null;

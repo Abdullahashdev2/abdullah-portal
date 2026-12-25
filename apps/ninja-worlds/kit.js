@@ -5,6 +5,7 @@ import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.j
 import { finishKitNature } from './kit-nature.js';
 import { PORTAL_VS, PORTAL_FS, gfxMountainGeo, gfxMountainMat } from './gfx-plus.js';
 import { waterMat } from './gfx-hq.js';
+import { freeTree } from './gpu-free.js';
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
 const V = THREE.Vector3;
 
@@ -75,7 +76,7 @@ export class Level {
   segBoxes(a, b) { return this.near(Math.min(a.x, b.x) - 0.5, Math.min(a.z, b.z) - 0.5, Math.max(a.x, b.x) + 0.5, Math.max(a.z, b.z) + 0.5); }
   /* دمج القطع الثابتة (نفس نوع الخامة + نفس المنطقة) في قطعة وحدة — يقلّل أوامر الرسم من آلاف لعشرات.
      الأمان: نأخذ بس القطع المباشرة تحت المرحلة (وأبناءها من القطع)، ونتجنّب أي شي يتحرك/يختفي/خامته خاصة. */
-  batch(cell = 24) {
+  batch(cell = 24, min = 50) {
     const OK = (m) => m && (m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) && !m.isShaderMaterial;
     const cand = [];
     const walk = (o) => {
@@ -87,7 +88,7 @@ export class Level {
       }
     };
     walk(this.group);
-    if (cand.length < 50) return 0;
+    if (cand.length < min) return 0;
     this.group.updateMatrixWorld(true);
     const groups = new Map(), _v = new THREE.Vector3();
     for (const o of cand) {
@@ -129,8 +130,8 @@ export class Level {
     return merged;
   }
   dispose() {
-    this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) if (m && m.userData && m.userData.own) m.dispose(); }); /* بعض القطع لها أكثر من مادة (مصفوفة) */
-    (this.detached || []).forEach((d) => d.traverse((o) => { if (o.geometry) o.geometry.dispose(); }));
+    /* 🧹 G-05: الأشكال + المواد الخاصة (own) + صور هالعالم + عظام الشخصيات — المشترك يبقى (gpu-free.js) */
+    const seen = freeTree(this.group); (this.detached || []).forEach((d) => freeTree(d, seen));
     this.group.removeFromParent(); this.dead = true; (this.onDispose || []).forEach((f) => { try { f(); } catch (e) {} });
   }
 }
@@ -720,8 +721,10 @@ export function makeKit(L) {
   K.cage = ({ x, y, z, r = 1.2, h = 2.6 }) => { // قفص قضبان (يصد الحركة) ينزل في الأرض لما ينحل اللغز
     const b = K.wall({ x, y: y + h, z, w: r * 2, h, d: r * 2, ledge: false }); b.mesh.material = own(new THREE.MeshBasicMaterial({ visible: false })); b.mesh.castShadow = false;
     const g = new THREE.Group(); g.position.set(x, y, z); L.add(g); g.userData.dyn = true; const m = mat('metal');
-    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, bar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, h, 6), m); bar.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); g.add(bar); }
-    const top = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 6, 28), m); top.rotation.x = Math.PI / 2; top.position.y = h; g.add(top);
+    /* ⚡ ١٤ قضيب + الحلقة = قطعة وحدة (نفس المادة، القفص ينزل كله مع بعض) — ١٥ رسمة صارت ١ */
+    const parts = []; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, bg = new THREE.CylinderGeometry(0.045, 0.045, h, 6); bg.translate(Math.cos(a) * r, h / 2, Math.sin(a) * r); parts.push(bg); }
+    const tg = new THREE.TorusGeometry(r, 0.07, 6, 28); tg.rotateX(Math.PI / 2); tg.translate(0, h, 0); parts.push(tg);
+    g.add(new THREE.Mesh(mergeGeometries(parts, false), m)); parts.forEach((q) => q.dispose());
     let sink = -1; L.anim.push((dt) => { if (sink >= 0 && sink < 1) { sink = Math.min(1, sink + dt * 0.6); g.position.y = y - sink * (h + 0.1); if (sink >= 1) g.visible = false; } });
     return { open(instant) { b.active = false; if (instant) { sink = 1; g.position.y = y - h - 0.1; g.visible = false; } else sink = 0; } };
   };

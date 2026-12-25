@@ -63,7 +63,7 @@ export function surface(kind) {
   }
   const tex = (data, srgb) => {
     const c = document.createElement('canvas'); c.width = c.height = S; c.getContext('2d').putImageData(new ImageData(data, S, S), 0, 0);
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true; /* 🧹 مشتركة بكل العوالم: تبقى */ return t;
   };
   return (texCache[kind] = { map: tex(col, true), normalMap: tex(nrm, false) });
 }
@@ -83,7 +83,7 @@ const spriteCache = {};
 function canvasTex(key, w, h, draw) {
   if (spriteCache[key]) return spriteCache[key];
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (spriteCache[key] = t);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true; return (spriteCache[key] = t);
 }
 export const glowTex = () => canvasTex('glow', 128, 128, (g, w) => {
   const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);

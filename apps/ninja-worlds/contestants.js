@@ -338,9 +338,11 @@ export function addContestants(K, L, ctx) {
     const q = textSprite('❓', { size: 60, scale: 0.55, glow: '#000' }), ex = textSprite('❗', { size: 60, scale: 0.6, glow: '#000' }); q.position.y = ex.position.y = 2.55; q.visible = ex.visible = false; wrap.add(q); wrap.add(ex);
     wrap.userData.nobatch = true; root.add(wrap);
     const r = { wrap, q, ex, meshes, sh: true, mixer: new THREE.AnimationMixer(model), cur: null, name: '', tag, tagAlly: null }; rigs.set(c.id, r);
-    if (rigs.size > NEAR + 6) { const P0 = P(); let far = null, fd = -1; for (const [id, q] of rigs) { if (q.wrap.visible) continue; const o = byId(id), d = P0 ? dist(o, P0.pos.x, P0.pos.z) : 0; if (d > fd) { fd = d; far = id; } } if (far != null) { rigs.get(far).wrap.removeFromParent(); rigs.delete(far); } }
+    if (rigs.size > NEAR + 6) { const P0 = P(); let far = null, fd = -1; for (const [id, q] of rigs) { if (q.wrap.visible) continue; const o = byId(id), d = P0 ? dist(o, P0.pos.x, P0.pos.z) : 0; if (d > fd) { fd = d; far = id; } } if (far != null) { const fr = rigs.get(far); fr.wrap.removeFromParent(); dropRig(fr); rigs.delete(far); } }
     return r;
   }
+  /* 🧹 G-05: البعيد اللي ينشال: عظامه وأسماؤه (صور) تنمسح — الشكل مشترك مع باقي النسخ فيبقى */
+  function dropRig(r) { r.mixer.stopAllAction(); r.wrap.traverse((o) => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); if (o.isSprite && o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
   const ONCE = { Death01: 1, Hit_Chest: 1, PickUp_Table: 0 };
   function pose(c, r, dt) {
     let name = 'Idle_Loop', ts = 1;
