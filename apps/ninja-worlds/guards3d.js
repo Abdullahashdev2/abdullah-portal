@@ -21,29 +21,42 @@ const H = 1.78; // طول الحارس
 const KIT = {}; let CLIPS = null;
 
 // دمج قطع الحارس (راس + لبس + شعر) في SkinnedMesh واحد بمجموعات حسب الخامة
+// ⚡ (G-05/الأداء) كل قطعة من الموديل مصدّرة بوضعية ربط خاصة فيها (مقياس/إزاحة لكل عظمة) — قبل كان الدمج يفشل
+// ويبقى الحارس ~١٤ رسمة (+١٤ للظل). الحين: كل «عظمة + مصفوفتها العكسية» خانة بالهيكل المدموج (نفس العظمة ممكن
+// تتكرر بخانات)، فكل قطعة تتحرك بالضبط مثل قبل. والخامات المتطابقة (نفس الصورة واللون) تصير خامة وحدة = ~٦ رسمات.
+const near = (a, b, e = 1e-4) => a.elements.every((v, i) => Math.abs(v - b.elements[i]) < e);
+const matKey = (m) => [m.type, m.map ? m.map.uuid : '', m.normalMap ? m.normalMap.uuid : '', m.color ? m.color.getHex() : '', m.emissive ? m.emissive.getHex() : '', m.emissiveIntensity,
+  m.roughness, m.metalness, m.transparent, m.opacity, m.alphaTest, m.side, m.vertexColors, m.depthWrite, m.name && /eye/i.test(m.name) ? 'eye' : ''].join('|');
 function mergeParts(scene) {
   const list = []; scene.traverse((o) => { if (o.isSkinnedMesh && o.visible) list.push(o); });
   if (list.length < 2) return;
-  const host = list[0], skel = host.skeleton, idx = {}; skel.bones.forEach((b, i) => (idx[b.name] = i));
-  const near = (a, b) => a.elements.every((v, i) => Math.abs(v - b.elements[i]) < 1e-4);
-  const byMat = new Map();
+  const host = list.find((m) => /superhero/i.test(m.name)) || list[0], hb = {}; host.skeleton.bones.forEach((b) => (hb[b.name] = b));
+  const bones = [], inv = [], slots = new Map();
+  const slotOf = (bone, iv) => { let a = slots.get(bone); if (!a) slots.set(bone, (a = [])); for (const s of a) if (near(inv[s], iv)) return s; bones.push(bone); inv.push(iv.clone()); a.push(bones.length - 1); return bones.length - 1; };
+  host.skeleton.bones.forEach((b, i) => slotOf(b, host.skeleton.boneInverses[i]));
+  const byMat = new Map(), mats = new Map();
   for (const m of list) {
-    if (!near(m.bindMatrix, host.bindMatrix)) return; // هيكل مختلف = ما ندمج (نخليه مثل ما هو)
-    for (let i = 0; i < m.skeleton.bones.length; i++) { const j = idx[m.skeleton.bones[i].name]; if (j === undefined || !near(m.skeleton.boneInverses[i], skel.boneInverses[j])) return; }
-    const src = m.geometry, g = new THREE.BufferGeometry();
-    for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['skinIndex', 4], ['skinWeight', 4]]) {
-      const a = src.attributes[k]; if (!a) return; const arr = new Float32Array(a.count * n);
-      for (let i = 0; i < a.count; i++) { arr[i * n] = a.getX(i); if (n > 1) arr[i * n + 1] = a.getY(i); if (n > 2) arr[i * n + 2] = a.getZ(i); if (n > 3) arr[i * n + 3] = a.getW(i); }
-      if (k === 'skinIndex') for (let i = 0; i < arr.length; i++) arr[i] = idx[m.skeleton.bones[arr[i]].name];
+    if (!near(m.bindMatrix, host.bindMatrix) || Array.isArray(m.material) || !m.geometry.index) return; // ما نقدر ندمج = نخليه مثل ما هو
+    const src = m.geometry, g = new THREE.BufferGeometry(), sk = m.skeleton;
+    for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 4], ['skinIndex', 4], ['skinWeight', 4]]) {
+      const a = src.attributes[k]; if (!a && k !== 'uv' && k !== 'color') return; const arr = new Float32Array(src.attributes.position.count * n); /* الشعر بدون صورة = بدون uv: أصفار. بدون لون رؤوس = أبيض */
+      if (!a && k === 'color') arr.fill(1);
+      if (a) for (let i = 0; i < a.count; i++) { arr[i * n] = a.getX(i); if (n > 1) arr[i * n + 1] = a.getY(i); if (n > 2) arr[i * n + 2] = a.getZ(i); if (n > 3) arr[i * n + 3] = a.itemSize > 3 ? a.getW(i) : 1; }
       g.setAttribute(k, new THREE.BufferAttribute(arr, n));
     }
-    if (src.index) g.setIndex(Array.from(src.index.array)); else return;
-    const mats = Array.isArray(m.material) ? null : m.material; if (!mats) return;
-    if (!byMat.has(mats)) byMat.set(mats, []); byMat.get(mats).push(g);
+    const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array;
+    for (let i = 0; i < si.length; i++) {
+      if (!(sw[i] > 0)) { si[i] = 0; continue; }
+      const b = sk.bones[si[i]], hbn = b && hb[b.name]; if (!hbn) return; // عظمة مو موجودة بالهيكل الأساسي
+      si[i] = slotOf(hbn, sk.boneInverses[si[i]]);
+    }
+    g.setIndex(Array.from(src.index.array));
+    const key = matKey(m.material); if (!mats.has(key)) { mats.set(key, m.material); byMat.set(key, []); } byMat.get(key).push(g);
   }
-  const mats = [...byMat.keys()], geos = mats.map((k) => mergeGeometries(byMat.get(k), false));
-  if (geos.some((g) => !g)) return; const merged = mergeGeometries(geos, true); if (!merged) return;
-  const sm = new THREE.SkinnedMesh(merged, mats); sm.name = 'guard'; host.parent.add(sm); sm.bind(skel, host.bindMatrix);
+  const keys = [...mats.keys()], geos = keys.map((k) => mergeGeometries(byMat.get(k), false));
+  for (const k of keys) byMat.get(k).forEach((g) => g.dispose());
+  if (geos.some((g) => !g)) return; const merged = mergeGeometries(geos, true); geos.forEach((g) => g.dispose()); if (!merged) return;
+  const sm = new THREE.SkinnedMesh(merged, keys.map((k) => mats.get(k))); sm.name = 'guard'; sm.frustumCulled = host.frustumCulled; /* نفس القص مثل القطع الأصلية */ host.parent.add(sm); sm.bind(new THREE.Skeleton(bones, inv), host.bindMatrix);
   for (const m of list) m.removeFromParent();
 }
 

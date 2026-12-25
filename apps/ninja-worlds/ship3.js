@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { textSprite, glowSprite, glowTex, mat } from './fx.js';
 import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
+import { instDoors } from './door-inst.js'; /* ⚡ أبواب الممرات برسمتين */
 
 const V = THREE.Vector3;
 const own = (m) => { m.userData.own = true; return m; };
@@ -450,6 +451,8 @@ function blockInterior(L) {
     bb.setFromObject(o); if (bb.isEmpty() || !inBlock(bb.min.x, bb.max.x, bb.min.z, bb.max.z, bb.min.y) || bb.max.y > 17) continue; move.push([o, bb.min.y > 11.5]);
   }
   for (const [o, top] of move) (top ? T : G).add(o); L.add(G); L.add(T);
+  /* ⚡ ٨٨→~٢٠ رسمة داخل المبنى بنفس الشكل: الخزائن تندمج (نفس دمج السفينة بس داخل المبنى)، والأبواب الـ١٨ برسمتين */
+  for (const P of [G, T]) { L.batch.call({ group: P, detached: (L.detached = L.detached || []) }, 80, 2); instDoors(L.doors, P); }
   let a = true, b = true; /* G: الأدوار الثلاثة (من داخلها بس)، T: غرفة الجسر فوق */
   L.anim.push(() => { const P = L.player && L.player.pos; if (!P) return; const near = Math.abs(P.x) < 17 && P.z > 110 && P.z < 160 && P.y > -1.5, va = near && P.y < 11.4, vb = near; if (va !== a) { a = va; G.visible = va; } if (vb !== b) { b = vb; T.visible = vb; } });
   L.blockInside = move.length; return move.length;
