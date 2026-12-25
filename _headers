@@ -5,7 +5,7 @@
   Referrer-Policy: no-referrer
   Strict-Transport-Security: max-age=31536000
   Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'
-  Permissions-Policy: geolocation=(), payment=(), usb=(), serial=(), bluetooth=()
+  Permissions-Policy: geolocation=(self), payment=(), usb=(), serial=(), bluetooth=()
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-cache
 
