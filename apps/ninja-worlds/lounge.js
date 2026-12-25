@@ -8,8 +8,11 @@ import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.j
 import { buildHero, blendPose, BASE } from './hero.js';
 import { textSprite, glowSprite } from './fx.js';
 import { icon } from './icons.js';
+import { TV_W, TV_H, TV_Y, ScreenFx, bezelGeo, BEZEL_MAT, screenGeo } from './lounge-screen.js';
+import { dressAvatar, applyLook, cleanLook, Life, NetBuf, Hearts, Gyro, Pad, holdPoint, cleanGest, GEST, pic, STYLES, STYLE_N, HAIR, SKIN } from './lounge-presence.js';
+import { FaceCam, FaceHolo, blankVideoTrack, tuneFaceSender } from './lounge-face.js';
 
-const V3 = THREE.Vector3;
+const V3 = THREE.Vector3, _hp = new THREE.Vector3();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v, a, b, d = 0) => { v = Number(v); return Number.isFinite(v) ? clamp(v, a, b) : d; };
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -49,10 +52,10 @@ export function opusHQ(sdp) {
   if (re.test(sdp)) return sdp.replace(re, (l, p) => 'a=fmtp:' + pt + ' ' + mk(p));
   return sdp.replace(new RegExp('(a=rtpmap:' + pt + ' opus/48000[^\\r\\n]*)(\\r?\\n)'), (l, a, nl) => a + nl + 'a=fmtp:' + pt + ' ' + mk('') + nl);
 }
-function tuneSenders(pc) {
+function tuneSenders(pc, audioOnly) {
   if (!pc || !pc.getSenders) return;
   for (const s of pc.getSenders()) {
-    if (!s.track || !s.getParameters) continue;
+    if (!s.track || !s.getParameters || (audioOnly && s.track.kind !== 'audio')) continue;
     try {
       const p = s.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
       const e = p.encodings[0];
@@ -96,7 +99,6 @@ function P(geo, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1
 }
 const merged = (parts) => { const g = mergeGeometries(parts); g.computeVertexNormals(); g.computeBoundingSphere(); return g; };
 const Box = (w, h, d) => new THREE.BoxGeometry(w, h, d), Cyl = (a, b, h, s = 16, open) => new THREE.CylinderGeometry(a, b, h, s, 1, !!open);
-const TV_W = 4.7, TV_H = 2.64, TV_Y = 1.75;
 const SEAT_Y = 0.46;
 const BUILD = {
   lamp: () => merged([P(Cyl(0.2, 0.25, 0.05, 20), '#1b1b21', 0, 0.025), P(Cyl(0.018, 0.018, 1.5, 8), '#2b2b33', 0, 0.8), P(Cyl(0.17, 0.3, 0.34, 20, true), '#efe3cc', 0, 1.62), P(Cyl(0.03, 0.03, 0.06, 8), '#2b2b33', 0, 1.5)]),
@@ -111,7 +113,8 @@ const BUILD = {
     for (const x of [-1.0, 1.0]) p.push(P(Box(0.22, 0.06, 0.88), '#4a5263', x, 0.7, 0));
     return merged(p);
   },
-  tv: () => merged([P(Box(TV_W + 0.16, TV_H + 0.16, 0.08), '#0d0e12', 0, TV_Y, 0), P(Box(0.08, 0.5, 0.06), '#1c1d23', -1.6, 0.25, -0.02), P(Box(0.08, 0.5, 0.06), '#1c1d23', 1.6, 0.25, -0.02), P(Box(3.6, 0.04, 0.42), '#1c1d23', 0, 0.02, 0), P(Box(TV_W * 0.4, 0.05, 0.1), '#22232b', 0, TV_Y - TV_H / 2 - 0.09, 0.02)]),
+  /* الشاشة المنحنية: الإطار والظهر والقاعدة (lounge-screen.js) */
+  tv: () => bezelGeo(),
   plant: (v) => {
     const pot = v === 1 ? '#e7e2d8' : '#a75d43', g1 = '#2f6b3f', g2 = '#3f8a4f', g3 = '#245a33', p = [P(Cyl(0.26, 0.19, 0.42, 14), pot, 0, 0.21), P(Cyl(0.24, 0.24, 0.02, 14), '#2a1d14', 0, 0.41)];
     if (v === 0) { const L = [[0, 0.75, 0, 0.34, g2], [0.18, 0.62, 0.08, 0.26, g1], [-0.16, 0.66, -0.06, 0.27, g3], [0.04, 0.98, -0.05, 0.24, g1], [-0.08, 0.6, 0.18, 0.2, g2]]; for (const [x, y, z, r, c] of L) p.push(P(new THREE.IcosahedronGeometry(r, 0), c, x, y, z, x * 3, z * 4, 0)); }
@@ -159,10 +162,13 @@ const steamTex = () => canvasTex(64, 64, (g) => { const r = g.createRadialGradie
 
 /* ---------- الشخصيات ---------- */
 class Avatar {
-  constructor(L, name, col) {
+  constructor(L, name, col, look) {
     const h = this.h = buildHero('ninja'); this.root = h.root; this.L = L;
     if (h.sword) h.sword.visible = false; if (h.sheath) h.sheath.visible = false;
-    this.pos = new V3(); this.yaw = Math.PI; this.spd = 0; this.phase = 0; this.t = Math.random() * 9; this.sit = null; this.level = 0; this.muted = false;
+    /* وجه إنسان حي بدل العصابة، وتسريحة/غطاء راس على ذوقه (lounge-presence.js) */
+    this.pos = new V3(); this.yaw = Math.PI; this.spd = 0; this.phase = 0; this.t = Math.random() * 9; this.sit = null; this.floor = false; this.level = 0; this.muted = false;
+    this.face = dressAvatar(h); applyLook(this.face, look); this.life = new Life(this);
+    this.look = null; this.gest = null; this.hugW = 0; this.holdW = 0;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.012; L.scene.add(this.ring);
     this.spk = new THREE.Sprite(new THREE.SpriteMaterial({ map: L.tex.ring, color: col, transparent: true, depthWrite: false, opacity: 0 })); this.spk.position.y = 2.55; this.spk.scale.setScalar(0.3); this.root.add(this.spk);
@@ -176,28 +182,20 @@ class Avatar {
     if (this.tag) { this.tag.material.map.dispose(); this.tag.removeFromParent(); }
     this.tag = textSprite(name || '…', { size: 54, color: '#ffffff', glow: col, scale: 0.34 }); this.tag.position.y = 2.22; this.root.add(this.tag);
   }
-  animate(dt) {
+  setStyle(look) { applyLook(this.face, look); }
+  gesture(k) { if (GEST[k]) this.gest = { k, t: 0, d: GEST[k] }; }
+  animate(dt, ctx) {
     const p = { ...BASE }; this.t += dt;
-    if (this.sit) {
-      const br = Math.sin(this.t * 1.6) * 0.015;
-      Object.assign(p, { hipY: -0.33, thLx: 1.32, thRx: 1.32, knL: 1.27, knR: 1.27, thLz: 0.07, thRz: 0.07, spineX: -0.16 + br, chestX: 0.05, headX: 0.1, headY: Math.sin(this.t * 0.3) * 0.08, shLx: 0.18, shRx: 0.18, elL: 0.9, elR: 0.9, shLz: 0.2, shRz: 0.2 });
-      blendPose(this.h, p, dt, 8);
-    } else if (this.spd > 0.06) {
-      const A = clamp(this.spd / 4.2, 0.24, 0.8), ph = (this.phase += dt * this.spd * 6.283 / (1.3 + this.spd * 0.3));
-      p.thLx = Math.sin(ph) * A; p.thRx = -Math.sin(ph) * A;
-      p.knL = 0.12 + A * 1.2 * Math.max(0, Math.cos(ph)); p.knR = 0.12 + A * 1.2 * Math.max(0, -Math.cos(ph));
-      p.shLx = -Math.sin(ph) * 0.7 * A; p.shRx = Math.sin(ph) * 0.7 * A; p.elL = p.elR = 0.25 + 0.5 * A; p.shLz = p.shRz = 0.1;
-      p.spineX = 0.04 + 0.15 * A; p.hipY = -0.03 * A + Math.abs(Math.cos(ph)) * 0.04 * A; p.spineY = Math.sin(ph) * 0.1 * A; p.hipYaw = -Math.sin(ph) * 0.08 * A;
-      blendPose(this.h, p, dt, 12);
-    } else {
-      Object.assign(p, { chestX: Math.sin(this.t * 1.8) * 0.025, hipY: Math.sin(this.t * 1.8) * 0.008 - 0.02, knL: 0.08, knR: 0.08, thLx: 0.03, thRx: 0.03, shLx: 0.05, shRx: 0.05, shLz: 0.1, shRz: 0.1, elL: 0.22, elR: 0.22, headY: Math.sin(this.t * 0.4) * 0.22, headX: 0.04 });
-      blendPose(this.h, p, dt, 7);
-    }
+    if (this.gest && (this.gest.t += dt) >= this.gest.d) this.gest = null;
+    const r = this.life.pose(p, dt, this);
+    blendPose(this.h, p, dt, r.rate, r.fast);
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
-    this.ring.position.set(this.pos.x, 0.012, this.pos.z); this.ring.visible = !this.sit;
+    this.life.post(dt, this, ctx);
+    this.ring.position.set(this.pos.x, 0.012, this.pos.z); this.ring.visible = !this.sit && !this.floor;
     const lv = this.muted ? 0 : this.level; this.spk.material.opacity += ((lv > 0.04 ? 0.95 : 0) - this.spk.material.opacity) * ease(12, dt);
     this.spk.scale.setScalar(0.26 + Math.min(0.3, lv * 1.6)); this.mute.visible = this.muted;
   }
+  contact(dt, ctx) { this.life.contact(dt, this, ctx); }
   dispose() { this.root.removeFromParent(); this.ring.removeFromParent(); }
 }
 
@@ -310,6 +308,40 @@ const CSS = `
 .lgOv{position:absolute;z-index:1;left:0;top:0;width:960px;height:540px;transform-origin:0 0;display:none;background:#000;overflow:hidden}
 .lgOv>*,.lgOv iframe,.lgOv video{width:100%!important;height:100%!important;border:0;display:block;object-fit:contain}
 #lg button:focus-visible,#lg input:focus-visible{outline:3px solid #fbbf24;outline-offset:2px}
+.lgPanel{position:absolute;z-index:4;top:calc(max(10px,env(safe-area-inset-top)) + 62px);right:max(12px,env(safe-area-inset-right));width:min(380px,calc(100vw - 24px));max-height:calc(100% - 190px);overflow:auto;box-sizing:border-box;padding:12px 16px 12px;border-radius:24px;background:linear-gradient(180deg,rgba(26,30,52,.9),rgba(12,14,26,.93));border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 50px rgba(0,0,0,.5);touch-action:pan-y;user-select:text;-webkit-user-select:text;opacity:0;transform:translateX(18px);visibility:hidden;pointer-events:none;transition:opacity .22s,transform .22s,visibility 0s .22s}
+.lgPanel.on{opacity:1;transform:none;visibility:visible;pointer-events:auto;transition:opacity .22s,transform .22s}
+.lgPHd{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.lgPHd h3{margin:0;flex:1;display:flex;align-items:center;gap:8px;font-size:19px;font-weight:900}
+.lgPHd h3 .ic{color:#fde68a}
+.lgX{width:42px;height:42px;flex:none;border-radius:13px;border:0;background:rgba(255,255,255,.07);color:#e2e8f0;display:grid;place-items:center;cursor:pointer;padding:0}
+.lgPanel p{color:#a3b0c6;font-size:14.5px;line-height:1.6;margin:4px 0 8px}
+.lgPanel .lgNote{font-size:12.5px;color:#8190aa;line-height:1.6;margin-top:8px}
+.lgPanel input{width:100%;box-sizing:border-box;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(2,6,23,.6);color:#fff;font:inherit;font-size:16px;padding:0 12px;outline:none;min-width:0}
+.lgPanel input:focus{border-color:#fbbf24}
+.lgPanel .lgBtn{min-height:48px;font-size:16px;margin:6px 0}
+.lgIn{display:flex;gap:8px;align-items:center}.lgIn input{flex:1}.lgIn .lgBtn{width:auto;flex:none;padding:0 16px;margin:0}
+.lgLab{font-size:13px;color:#94a3b8;font-weight:800;margin:10px 0 2px;text-align:right}
+.lgSt{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:4px 0}
+.lgSt button{min-height:40px;padding:0 14px;border-radius:13px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font-weight:800;font-size:14.5px;cursor:pointer}
+.lgSt button.on{background:linear-gradient(135deg,#fef3c7,#fbbf24);color:#1a1205;border-color:transparent}
+.lgAsk{position:absolute;z-index:4;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:7px 8px 7px 14px;border-radius:20px;font-weight:800;font-size:15px;max-width:calc(100vw - 24px);box-sizing:border-box}
+.lgAsk[hidden]{display:none}.lgAsk span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lgAsk button{display:flex;align-items:center;gap:6px;height:42px;padding:0 14px;border-radius:14px;border:0;font-weight:900;font-size:15px;cursor:pointer;background:rgba(255,255,255,.08);color:#e2e8f0;flex:none}
+.lgAsk button.pri{background:linear-gradient(135deg,#fecdd3,#fb7185);color:#2a0710}
+#lg .lgAsk .ic{width:22px;height:22px}
+#lg.bar .lgAsk{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 144px)}
+.lgCamOn{position:absolute;z-index:4;top:calc(max(10px,env(safe-area-inset-top)) + 118px);left:max(12px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-radius:20px;font-weight:800;font-size:13.5px;max-width:calc(100vw - 24px);box-sizing:border-box}
+.lgCamOn[hidden]{display:none}
+.lgCamOn video{width:46px;height:46px;border-radius:50%;object-fit:cover;transform:scaleX(-1);background:#000;flex:none;box-shadow:0 0 0 2px rgba(248,113,113,.8)}
+.lgCamOn i{width:9px;height:9px;border-radius:50%;background:#ef4444;flex:none;animation:lgRec 1.2s ease-in-out infinite}
+@keyframes lgRec{50%{opacity:.35}}
+.lgCamOn button{width:40px;height:40px;border-radius:12px;border:0;background:rgba(248,113,113,.18);color:#fecaca;display:grid;place-items:center;cursor:pointer;padding:0;flex:none}
+.lgB.rec{color:#fecaca;background:rgba(239,68,68,.28);border-color:rgba(248,113,113,.5)}
+#lg.bar .lgPanel{max-height:calc(100% - 250px)}
+@media (orientation:portrait) and (max-width:760px){.lgPanel{top:auto;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));width:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px);max-height:46vh;transform:translateY(18px)}#lg.bar .lgPanel{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 142px);max-height:40vh}.lgDock button{min-width:66px;font-size:13px}.lgCamOn span{display:none}}
+@media (max-width:420px){.lgDock button{min-width:60px}.lgTop{gap:6px}.lgB{width:44px;height:44px}.lgChip{padding:0 10px;font-size:14px}}
+@media (max-height:460px){.lgPanel{top:calc(max(8px,env(safe-area-inset-top)) + 60px);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 76px);max-height:none;width:min(340px,40vw)}#lg.bar .lgPanel{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 134px)}.lgAsk{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 72px)}.lgCamOn{top:calc(max(8px,env(safe-area-inset-top)) + 62px)}.lgCamOn span{display:none}}
+@media (min-width:1600px) and (min-height:900px){.lgPanel{width:480px;padding:18px 22px}.lgPHd h3{font-size:26px}.lgPanel p{font-size:20px}.lgPanel .lgNote{font-size:17px}.lgPanel input{height:62px;font-size:21px}.lgPanel .lgBtn{min-height:62px;font-size:21px}.lgSt button{font-size:19px;min-height:52px}.lgLab{font-size:17px}.lgAsk,.lgCamOn{font-size:20px}.lgAsk button{height:54px;font-size:19px}.lgX{width:54px;height:54px}}
 @media (prefers-reduced-motion:reduce){#lg *{transition:opacity .12s!important;animation:none!important}}
 @media (min-width:1600px) and (min-height:900px){.lgChip,.lgToast{font-size:22px}.lgDock button,.lgTray button,.lgSel button{font-size:20px;min-height:76px}.lgCard{width:min(620px,100%)}.lgCard p{font-size:22px}.lgCard .lgNote{font-size:19px}.lgCard h2{font-size:36px}.lgBtn{font-size:22px;min-height:72px}.lgCard input{font-size:22px;height:64px}#lg .ic{width:30px;height:30px}.lgB{width:60px;height:60px}.lgChip{height:60px}.lgBar span{font-size:20px}}
 @media (max-height:460px){.lgDock button{height:54px;min-width:70px}.lgTray,.lgBar{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 72px)}.lgTray button{height:60px}.lgCard{padding:16px}}
@@ -321,6 +353,7 @@ const HTML = () => `
   <button class="lgB lgGl" id="lgExit" aria-label="رجوع للعبة">${icon('back')}</button>
   <div class="lgChip lgGl" id="lgStat"><i></i><span>مساحتنا</span></div>
   <button class="lgB lgGl" id="lgInv" aria-label="ادعُ شريكك" hidden>${icon('link')}</button>
+  <button class="lgB lgGl" id="lgFace" aria-label="وجهي الحقيقي (الكاميرا)">${pic('cam')}</button>
   <button class="lgB lgGl" id="lgMic" aria-label="المايك">${icon('mic')}</button>
   <button class="lgB lgGl" id="lgSp" aria-label="صوت مجسّم">${icon('headset')}</button>
 </div>
@@ -333,13 +366,18 @@ const HTML = () => `
   <button id="lgStop" aria-label="أطفي الشاشة">${icon('close')}</button>
 </div>
 <div class="lgTray lgGl" id="lgTray" hidden></div>
+<div class="lgTray lgGl" id="lgEmoT" hidden></div>
+<div class="lgAsk lgGl" id="lgAsk" hidden><span id="lgAskT"></span><button class="pri" id="lgAskY"></button><button id="lgAskN">مو الحين</button></div>
 <div class="lgSel lgGl" id="lgSel" hidden></div>
 <div class="lgDock lgGl">
   <button id="lgAdd">${icon('plus')}<span>أضف</span></button>
   <button id="lgScr">${icon('tv')}<span>الشاشة</span></button>
+  <button id="lgSit">${pic('sit')}<span>اجلس</span></button>
+  <button id="lgEmo">${pic('smile')}<span>تعبير</span></button>
   <button id="lgCin">${icon('cinema')}<span>سينما</span></button>
 </div>
 <div class="lgToast lgGl" id="lgToast"></div>
+<div class="lgPanel" id="lgPanel" role="dialog" aria-modal="false"><div class="lgPHd"><h3 id="lgPT"></h3><button class="lgX" id="lgPX" aria-label="إغلاق">${icon('close')}</button></div><div id="lgPB"></div></div>
 <div class="lgSheet" id="lgSheet"><div class="lgCard" id="lgCard"></div></div>`;
 const fmt = (t) => { t = Math.max(0, t | 0); const h = (t / 3600) | 0, m = ((t % 3600) / 60) | 0, s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 const ERR = { 'peer-unavailable': 'ما لقينا المساحة — يمكن صاحبها مو فاتحها الحين', network: 'فيه مشكلة بالنت — نحاول مرة ثانية', 'server-error': 'خادم الربط ما رد — جرّب بعد شوي', 'socket-error': 'خادم الربط ما رد — جرّب بعد شوي', 'socket-closed': 'انقطع خادم الربط', 'browser-incompatible': 'المتصفح هذا ما يدعم الاتصال المباشر', 'unavailable-id': 'المساحة مفتوحة من جهاز ثاني' };
@@ -357,6 +395,9 @@ class Lounge {
     this.muted = false; this.spatial = false; this.cinT = 0; this.cin = 0; this.place = null; this.sel = null; this.keys = {};
     this.media = null; this.src = null; this.shareOut = null; this.shareIn = null; this.rtt = 0.12; this.syncT = 0; this.pingT = 0; this.sendT = 0; this.suppress = 0; this.seekHold = 0; this.t = 0;
     this.orbit = { yaw: 0, pitch: 0.42, dist: 7.5 }; this.tgt = new V3(0, 1.1, 3);
+    /* الحضور: نظرة، إيماءات، ضمّة/مسك يد (لازم الاثنين يوافقون)، يد تحكم، جيروسكوب، وكاميرا الوجه */
+    this.sitTr = null; this.standHold = 0; this.myHug = 0; this.oHug = 0; this.hugT = 0; this.myHold = false; this.oHold = false; this.oFace = false; this.turnT = 0;
+    this.pad = new Pad(); this.gyro = new Gyro(); this._smp = {};
     this.dom(); this.three(); this.bind();
     this.loadLayout(this.S.objs || []);
     this.startSheet(roomFrom(new URLSearchParams(location.search).get('lounge') || ''));
@@ -375,6 +416,17 @@ class Lounge {
     tray.innerHTML = Object.entries(KINDS).map(([k, d]) => `<button data-k="${k}">${icon(d.ic)}<span>${d.n}</span></button>`).join('') + `<button data-k="x">${icon('close')}<span>إغلاق</span></button>`;
     tray.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.tray(false); if (b.dataset.k !== 'x') this.startPlace(b.dataset.k); };
     this.$('#lgAdd').onclick = () => { this.cancelPlace(); this.tray(this.$('#lgTray').hidden); };
+    this.$('#lgSit').onclick = () => this.toggleSit();
+    this.$('#lgEmo').onclick = () => { this.cancelPlace(); this.emoTray(this.$('#lgEmoT').hidden); };
+    this.$('#lgFace').onclick = () => this.toggleFace();
+    this.$('#lgPX').onclick = () => this.closePanel();
+    this.$('#lgAskN').onclick = () => this.askOff();
+    this.$('#lgAskY').onclick = () => { const k = this._ask; this.askOff(); if (k === 'hug') this.setHug(true); else if (k === 'hold') this.setHold(true); };
+    const emo = this.$('#lgEmoT');
+    emo.innerHTML = `<button data-g="wave">${icon('hand')}<span>لوّح</span></button><button data-g="heart">${pic('heart')}<span>قلب</span></button><button data-g="hug">${pic('hug')}<span>ضمّة</span></button><button data-g="hold">${pic('hold')}<span>امسك يدي</span></button>`
+      + `<button data-g="look">${pic('face')}<span>شكلي</span></button>` + (Gyro.ok() ? `<button data-g="gyro">${pic('gyro')}<span>راسي بالجوال</span></button>` : '') + `<button data-g="x">${icon('close')}<span>إغلاق</span></button>`;
+    emo.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g !== 'hug' && g !== 'hold' && g !== 'gyro') this.emoTray(false); if (g === 'look') this.lookPanel(); else if (g === 'gyro') this.toggleGyro(); else if (g !== 'x') this.doGest(g); };
+    this.face = new FaceCam(r, icon('close'), () => this.faceOff());
     this.$('#lgScr').onclick = () => this.screenSheet();
     this.$('#lgCin').onclick = () => this.setCinema(!this.cinT);
     this.$('#lgExit').onclick = () => this.close();
@@ -394,7 +446,13 @@ class Lounge {
   sheet(html) { this.$('#lgCard').innerHTML = html; this.$('#lgSheet').classList.add('on'); this.tray(false); this.select(null); }
   closeSheet() { this.$('#lgSheet').classList.remove('on'); }
   get sheetOn() { return this.$('#lgSheet').classList.contains('on'); }
-  tray(on) { this.$('#lgTray').hidden = !on; this.$('#lgAdd').classList.toggle('on', !!on); if (on) this.refreshTray(); }
+  tray(on) { this.$('#lgTray').hidden = !on; this.$('#lgAdd').classList.toggle('on', !!on); if (on) { this.refreshTray(); this.emoTray(false); } }
+  emoTray(on) { const t = this.$('#lgEmoT'); if (!t) return; t.hidden = !on; this.$('#lgEmo').classList.toggle('on', !!on); if (on) { this.$('#lgTray').hidden = true; this.$('#lgAdd').classList.remove('on'); this.emoUI(); } }
+  emoUI() { const t = this.$('#lgEmoT'); if (!t) return; const on = { hug: this.myHug > performance.now(), hold: this.myHold, gyro: this.gyro.on }; t.querySelectorAll('button[data-g]').forEach((b) => b.classList.toggle('on', !!on[b.dataset.g])); }
+  /* لوحة جانبية ما تقفل الحركة: تقدر تمشي وتلف وتجلس وهي مفتوحة (وبالجوال الطولي تطلع من تحت) */
+  panel(kind, title, html, esc) { this.$('#lgPT').innerHTML = title; this.$('#lgPB').innerHTML = html; this.$('#lgPanel').classList.add('on'); this._panel = kind; this._panelEsc = esc || null; this.tray(false); this.emoTray(false); this.select(null); }
+  closePanel() { const P = this.$('#lgPanel'); if (!P) return; const a = document.activeElement; if (a && P.contains(a)) a.blur(); P.classList.remove('on'); const f = this._panelEsc; this._panel = null; this._panelEsc = null; if (f) f(); }
+  get panelOn() { return this.$('#lgPanel').classList.contains('on'); }
   refreshTray() {
     const nl = this.lightCount();
     this.$('#lgTray').querySelectorAll('button[data-k]').forEach((b) => { const d = KINDS[b.dataset.k]; if (!d) return; b.disabled = b.dataset.k !== 'tv' && ((d.light && nl >= MAX_LIGHTS) || this.count(b.dataset.k) >= d.max || this.objs.size >= MAX_OBJS); });
@@ -407,7 +465,7 @@ class Lounge {
     const S = this.scene = new THREE.Scene(); S.background = new THREE.Color(0x030305); S.fog = new THREE.FogExp2(0x030305, 0.05);
     this.cam = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
     this.hemi = new THREE.HemisphereLight(0x8a98c0, 0x060608, 0.85); S.add(this.hemi);
-    this.tex = { ring: ringTex(), mute: muteTex(), steam: steamTex(), idle: idleTex() };
+    this.tex = { ring: ringTex(), mute: muteTex(), steam: steamTex(), idle: idleTex() }; this.scrFx = new ScreenFx();
     const floor = this.floor = new THREE.Mesh(new THREE.CircleGeometry(60, 64), new THREE.MeshStandardMaterial({ color: 0x0c0c12, roughness: 0.48, metalness: 0.3, map: floorTex() }));
     floor.rotation.x = -Math.PI / 2; S.add(floor);
     this.lights = []; for (let i = 0; i < MAX_LIGHTS; i++) { const l = new THREE.PointLight(0xfff1dc, 0, 22, 2); l.userData.free = true; S.add(l); this.lights.push(l); }
@@ -416,8 +474,8 @@ class Lounge {
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.motes = new THREE.Points(pg, new THREE.PointsMaterial({ map: this.tex.steam, color: 0xc7d2fe, size: 0.09, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); S.add(this.motes);
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new V3(0, 1, 0), 0);
-    this.me = new Avatar(this, this.name, this.col); this.me.pos.set(-0.8, 0, 3);
-    this.other = null;
+    this.me = new Avatar(this, this.name, this.col, this.lookObj()); this.me.pos.set(-0.8, 0, 3);
+    this.other = null; this.hearts = new Hearts(S); this.holo = new FaceHolo(S);
   }
   resize() {
     const w = this.root.clientWidth || innerWidth, h = this.root.clientHeight || innerHeight;
@@ -434,12 +492,11 @@ class Lounge {
     return { id: o.id, k: o.k, x: r2(num(o.x, -ROOM_R, ROOM_R)), z: r2(num(o.z, -ROOM_R, ROOM_R)), r: r2(num(o.r, -7, 7)), v: num(o.v, 0, 2) | 0 };
   }
   makeGroup(o, ghost) {
-    const g = new THREE.Group(), body = new THREE.Mesh(geoOf(o.k, o.v), ghost ? GHOST : MAT); g.add(body); const ex = {};
+    const g = new THREE.Group(), body = new THREE.Mesh(geoOf(o.k, o.v), ghost ? GHOST : o.k === 'tv' ? BEZEL_MAT : MAT); g.add(body); const ex = {};
     if (o.k === 'lamp') { ex.bulb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff4dd, toneMapped: false, fog: false })); ex.bulb.position.y = 1.55; g.add(ex.bulb); if (!ghost) { ex.halo = glowSprite(0xffe2b0, 1.5, 0.5); ex.halo.position.y = 1.58; g.add(ex.halo); } }
     if (o.k === 'orb') { ex.orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 2), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false })); ex.orb.position.y = 1.9; g.add(ex.orb); if (!ghost) { ex.halo = glowSprite(0xe8eeff, 2.6, 0.55); ex.orb.add(ex.halo); } }
     if (o.k === 'tv') {
-      ex.scr = new THREE.Mesh(new THREE.PlaneGeometry(TV_W, TV_H), ghost ? GHOST : new THREE.MeshBasicMaterial({ map: this.tex.idle, toneMapped: false, fog: false }));
-      ex.scr.position.set(0, TV_Y, 0.045); g.add(ex.scr);
+      ex.scr = ghost ? new THREE.Mesh(screenGeo(16, 1), GHOST) : this.scrFx.surface(this.tex.idle); g.add(ex.scr);
       if (!ghost) { ex.bias = glowSprite(0x6d7cff, 1, 0.28); ex.bias.scale.set(TV_W * 1.7, TV_H * 1.9, 1); ex.bias.position.set(0, TV_Y, -0.12); ex.bias.material.fog = false; g.add(ex.bias); }
     }
     if (o.k === 'table' && !ghost) { ex.steam = []; for (const [x, z] of [[-0.17, 0.08], [0.19, -0.06]]) for (let i = 0; i < 2; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex.steam, transparent: true, depthWrite: false, opacity: 0 })); s.userData = { x, z, ph: i * 0.5 + Math.random() * 0.2 }; s.scale.setScalar(0.12); g.add(s); ex.steam.push(s); } }
@@ -521,28 +578,206 @@ class Lounge {
     if (idx == null) { const a = this.seatOf(id, 0), b = this.seatOf(id, 1); idx = oth && oth[0] === id ? 1 - oth[1] : (Math.hypot(a.x - this.me.pos.x, a.z - this.me.pos.z) <= Math.hypot(b.x - this.me.pos.x, b.z - this.me.pos.z) ? 0 : 1); }
     if (oth && oth[0] === id && oth[1] === idx) idx = 1 - idx;
     const s = this.seatOf(id, idx); if (!s) return;
-    this.stand(); this.walk = { x: s.fx, z: s.fz, sit: [id, idx] };
+    this.stand(true); this.walk = { x: s.fx, z: s.fz, sit: [id, idx] };
   }
-  stand() { const m = this.me; if (!m.sit) return; const s = this.seatOf(m.sit[0], m.sit[1]); m.sit = null; if (s) { m.pos.set(s.fx, 0, s.fz); } }
-  sitNow(id, idx) { const s = this.seatOf(id, idx); if (!s) return; this.me.sit = [id, idx]; this.me.pos.set(s.x, 0, s.z); this.me.yaw = s.yaw; this.me.spd = 0; this.walk = null; }
+  /* القيام: من الكنبة يتقدم خطوة لقدّام بنعومة (مو قفزة)، ومن الأرض يقوم بمكانه */
+  stand(quick) {
+    const m = this.me; if (m.floor) { m.floor = false; this.standHold = quick ? 0 : 0.35; }
+    if (!m.sit) return; const s = this.seatOf(m.sit[0], m.sit[1]); m.sit = null;
+    if (s) { if (quick) m.pos.set(s.fx, 0, s.fz); else this.sitTr = { ax: m.pos.x, az: m.pos.z, bx: s.fx, bz: s.fz, t: 0, d: 0.55, yaw: null }; }
+  }
+  /* الجلوس: يلف ويرجع لورا على الكنبة بنعومة (٠٫٧ ث)، أو مباشرة إذا كان بعيد (السينما) */
+  sitNow(id, idx, snap) {
+    const s = this.seatOf(id, idx), m = this.me; if (!s) return;
+    m.sit = [id, idx]; m.floor = false; m.spd = 0; this.walk = null;
+    if (snap || Math.hypot(m.pos.x - s.x, m.pos.z - s.z) > 2.5) { m.pos.set(s.x, 0, s.z); m.yaw = s.yaw; this.sitTr = null; }
+    else this.sitTr = { ax: m.pos.x, az: m.pos.z, bx: s.x, bz: s.z, t: 0, d: 0.7, yaw: s.yaw };
+  }
+  freeSeat(maxD) {
+    let best = null, bd = maxD; const oth = this.other && this.other.sit, m = this.me;
+    for (const r of this.objs.values()) if (r.o.k === 'sofa') for (const i of [0, 1]) { if (oth && oth[0] === r.o.id && oth[1] === i) continue; const s = this.seatOf(r.o.id, i), d = Math.hypot(s.fx - m.pos.x, s.fz - m.pos.z); if (d < bd) { bd = d; best = [r.o.id, i]; } }
+    return best;
+  }
+  /* زر «اجلس / قوم»: أقرب مكان فاضي بالكنبة، وإذا ما فيه كنبة قريبة يجلس على الأرض */
+  toggleSit() {
+    const m = this.me; this.select(null);
+    if (m.sit || m.floor || (this.walk && this.walk.sit)) { if (this.walk && this.walk.sit) this.walk = null; this.stand(); return; }
+    if (this.myHug) this.setHug(false);
+    const seat = this.freeSeat(7);
+    if (seat) this.goSit(seat[0], seat[1]); else { this.walk = null; m.floor = true; m.spd = 0; }
+  }
+  sitUI() {
+    const b = this.$('#lgSit'), up = !!(this.me.sit || this.me.floor || (this.walk && this.walk.sit));
+    if (up === this._sitUp) return; this._sitUp = up;
+    b.innerHTML = pic(up ? 'stand' : 'sit') + '<span>' + (up ? 'قوم' : 'اجلس') + '</span>'; b.classList.toggle('on', up);
+  }
   moveMe(dt) {
-    const m = this.me, K = this.keys; let dx = 0, dz = 0;
-    const kx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), kz = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
-    let want = 0;
-    if ((kx || kz) && !this.cinT) {
-      if (m.sit) this.stand(); this.walk = null;
+    const m = this.me, K = this.keys, o = this.other, pad = this.padS; let dx = 0, dz = 0;
+    let kx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), kz = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), mag = kx || kz ? 1 : 0, run = K.ShiftLeft || K.ShiftRight;
+    if (pad && Math.hypot(pad.mx, pad.my) > 0.05) { kx = pad.mx; kz = -pad.my; mag = Math.min(1, Math.hypot(kx, kz)); run = mag > 0.92; }
+    let want = 0, face = null;
+    this.standHold = Math.max(0, this.standHold - dt);
+    if (this.sitTr) {
+      const T = this.sitTr; T.t = Math.min(1, T.t + dt / T.d); const k = T.t * T.t * (3 - 2 * T.t);
+      m.pos.x = T.ax + (T.bx - T.ax) * k; m.pos.z = T.az + (T.bz - T.az) * k; if (T.yaw != null) m.yaw += wrapA(T.yaw - m.yaw) * ease(10, dt);
+      m.spd = 0; if (T.t >= 1) this.sitTr = null; return;
+    }
+    const hugOn = this.hugOn;
+    if (mag && !this.cinT) {
+      if (m.sit || m.floor) { this.stand(); return; }
+      if (this.standHold > 0) return;
+      this.walk = null; if (this.myHug) this.setHug(false);
       const y = this.orbit.yaw; dx = -Math.sin(y) * kz + Math.cos(y) * kx; dz = -Math.cos(y) * kz - Math.sin(y) * kx;
-      const l = Math.hypot(dx, dz); dx /= l; dz /= l; want = K.ShiftLeft || K.ShiftRight ? 3.4 : 1.5;
+      const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; want = run ? 3.4 : 0.4 + 1.1 * mag;
+    } else if (hugOn && o && !m.sit && !m.floor) {
+      /* الضمّة: كل واحد يمشي لنص المسافة ويوقف مقابل الثاني */
+      const ux = m.pos.x - o.pos.x, uz = m.pos.z - o.pos.z, ul = Math.hypot(ux, uz) || 1, tx = o.pos.x + (ux / ul) * 0.36, tz = o.pos.z + (uz / ul) * 0.36, ex = tx - m.pos.x, ez = tz - m.pos.z, d = Math.hypot(ex, ez);
+      if (d > 0.03) { dx = ex / d; dz = ez / d; want = Math.min(1.3, d * 2.5); }
+      face = Math.atan2(o.pos.x - m.pos.x, o.pos.z - m.pos.z);
     } else if (this.walk && !m.sit) {
       const ex = this.walk.x - m.pos.x, ez = this.walk.z - m.pos.z, d = Math.hypot(ex, ez);
       if (d < 0.06) { const w = this.walk; this.walk = null; if (w.sit) this.sitNow(w.sit[0], w.sit[1]); }
       else { dx = ex / d; dz = ez / d; want = Math.min(d > 5 ? 3.2 : 1.5, d * 3 + 0.2); }
+    } else if (this.holdOn && o && !m.sit && !m.floor && !o.sit && !o.floor && o.spd > 0.25) {
+      /* ماسكين يد: إذا مشى الثاني نمشي جنبه (نفس الجهة) بدون ما تضغط شي */
+      const lx = Math.cos(o.yaw), lz = -Math.sin(o.yaw), side = this.holdSide || 1, tx = o.pos.x + lx * side * 0.62, tz = o.pos.z + lz * side * 0.62, ex = tx - m.pos.x, ez = tz - m.pos.z, d = Math.hypot(ex, ez);
+      if (d > 0.04) { dx = ex / d; dz = ez / d; want = Math.min(3.4, Math.max(o.spd * 0.95, d * 3)); }
     }
     m.spd += (want - m.spd) * ease(want > m.spd ? 6 : 10, dt);
-    if (m.spd > 0.02 && (dx || dz)) { m.pos.x = clamp(m.pos.x + dx * m.spd * dt, -ROOM_R, ROOM_R); m.pos.z = clamp(m.pos.z + dz * m.spd * dt, -ROOM_R, ROOM_R); m.yaw += wrapA(Math.atan2(dx, dz) - m.yaw) * ease(10, dt); }
-    else if (!want) m.spd = m.spd < 0.03 ? 0 : m.spd;
+    if (m.spd > 0.02 && (dx || dz)) { m.pos.x = clamp(m.pos.x + dx * m.spd * dt, -ROOM_R, ROOM_R); m.pos.z = clamp(m.pos.z + dz * m.spd * dt, -ROOM_R, ROOM_R); m.yaw += wrapA((face != null && m.spd < 0.5 ? face : Math.atan2(dx, dz)) - m.yaw) * ease(10, dt); this.turnT = 0; }
+    else {
+      if (!want) m.spd = m.spd < 0.03 ? 0 : m.spd;
+      if (face != null) m.yaw += wrapA(face - m.yaw) * ease(6, dt);
+      else if (!m.sit && !m.floor && m.look) {
+        /* واقف ويطالع بعيد لجنب: بعد لحظة يلف جسمه بخطوات صغيرة */
+        const rel = wrapA(m.look.y - m.yaw);
+        if (Math.abs(rel) > 1.0) this.turnT += dt; else if (Math.abs(rel) < 0.35) this.turnT = 0;
+        if (this.turnT > 0.6) m.yaw += wrapA(m.look.y - Math.sign(rel) * 0.3 - m.yaw) * ease(3.2, dt);
+      }
+    }
   }
-
+  /* ================= الحضور ================= */
+  lookObj() { return cleanLook(this.S.look); }
+  setMyLook(o) { this.S.look = cleanLook({ ...this.S.look, ...o }); this.persist(); this.me.setStyle(this.S.look); this.send({ t: 'lk', ...this.S.look, col: this.col, nm: this.name }); }
+  lookHTML(pre) {
+    const sw = (id, list, lab) => `<div class="lgLab">${lab}</div><div class="lgCols" id="${pre}${id}">${list.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="${lab}"></button>`).join('')}</div>`;
+    return `<div class="lgLab">الشكل</div><div class="lgSt" id="${pre}St">${STYLES.map((x) => `<button data-s="${x}">${STYLE_N[x]}</button>`).join('')}</div>` + sw('Hc', HAIR, 'لون الشعر أو الغطاء') + sw('Sk', SKIN, 'لون البشرة');
+  }
+  lookWire(pre) {
+    const $ = (s) => this.$('#' + pre + s);
+    const paint = () => { const L = this.lookObj(); $('St').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === L.st)); $('Hc').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.hc)); $('Sk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.sk)); };
+    const on = (id, key, attr) => { $(id).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.setMyLook({ [key]: b.dataset[attr] }); paint(); }; };
+    on('St', 'st', 's'); on('Hc', 'hc', 'c'); on('Sk', 'sk', 'c'); paint();
+  }
+  lookPanel() {
+    this.panel('look', pic('face') + '<span>شكلي</span>', `<input id="lgPNm" maxlength="16" placeholder="اسمك" autocomplete="off"><div class="lgLab">لونك</div><div class="lgCols" id="lgPCol">${COLS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="لون"></button>`).join('')}</div>${this.lookHTML('lgP')}<p class="lgNote">شريكك يشوف التغيير على طول.</p>`);
+    const nm = this.$('#lgPNm'); nm.value = this.name === 'أنا' ? '' : this.name;
+    const paint = () => this.$('#lgPCol').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === this.col)); paint();
+    const keep = () => { this.name = cleanName(nm.value) || 'أنا'; this.S.name = this.name; this.S.col = this.col; this.persist(); this.me.setLook(this.name, this.col); this.send({ t: 'lk', ...this.lookObj(), col: this.col, nm: this.name }); };
+    nm.onchange = keep; this.$('#lgPCol').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.col = cleanCol(b.dataset.c); paint(); keep(); };
+    this.lookWire('lgP');
+  }
+  /* إيماءة: تلويح/قلب فوري، والضمّة ومسك اليد طلب لازم الثاني يوافق عليه */
+  doGest(k) {
+    if (k === 'wave' || k === 'heart') { if (this.me.gest) return; this.me.gesture(k); this.send({ t: 'g', k }); return; }
+    if (k === 'hug') this.setHug(!(this.myHug > performance.now()));
+    if (k === 'hold') this.setHold(!this.myHold);
+  }
+  get hugOn() { const n = performance.now(), o = this.other; return !!(o && this.myHug > n && this.oHug > n && Math.hypot(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z) < 3.4); }
+  get holdOn() {
+    const o = this.other, m = this.me; if (!o || !this.myHold || !this.oHold) return false;
+    if (m.sit && o.sit) return m.sit[0] === o.sit[0];
+    return !m.sit && !o.sit && !m.floor && !o.floor && Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z) < 1.25;
+  }
+  setHug(on) {
+    if (on && !this.on) { this.toast('الضمّة تحتاج شريكك يكون معك'); return; }
+    const was = this.myHug > performance.now(); this.myHug = on ? performance.now() + 12000 : 0; this.hugT = 0; this.askOff('hug');
+    if (on) { if (this.me.sit || this.me.floor) this.stand(true); this.walk = null; if (!(this.oHug > performance.now())) this.toast('طلبت ضمّة — ننتظر ' + (this.other ? this.other.name : 'شريكك') + ' يوافق'); }
+    if (on || was) this.send({ t: 'g', k: 'hug', on: on ? 1 : 0 }); this.emoUI();
+  }
+  setHold(on) {
+    if (on && !this.on) { this.toast('مسك اليد يحتاج شريكك يكون معك'); return; }
+    const was = this.myHold; this.myHold = !!on; this.askOff('hold');
+    if (on && !this.oHold) this.toast('طلبت تمسك يده — ننتظر ' + (this.other ? this.other.name : 'شريكك') + ' يوافق');
+    if (on !== was) this.send({ t: 'g', k: 'hold', on: on ? 1 : 0 }); this.emoUI();
+  }
+  ask(kind) { this._ask = kind; this.$('#lgAskT').textContent = (this.other ? this.other.name : 'شريكك') + (kind === 'hug' ? ' يبي يضمّك' : ' يبي يمسك يدك'); this.$('#lgAskY').innerHTML = pic(kind) + '<span>' + (kind === 'hug' ? 'ضمّة' : 'امسك') + '</span>'; this.$('#lgAsk').hidden = false; }
+  askOff(kind) { if (!kind || this._ask === kind) { this.$('#lgAsk').hidden = true; this._ask = null; } }
+  async toggleGyro() {
+    if (this.gyro.on) { this.gyro.stop(); this.toast('رجعت الحركة باللمس', 1800); }
+    else if (await this.gyro.start()) this.toast('حرّك جوالك عشان تطالع حولك — راسك يتحرك معك', 3200); else this.toast('الجهاز ما سمح بحساس الحركة');
+    this.emoUI();
+  }
+  /* «وجهي الحقيقي»: مطفي دايماً، تشغّله أنت بس، ويروح لشريكك مباشرة (ما ينحفظ ولا يتسجل) */
+  async toggleFace() {
+    if (this.face.on) { this.faceOff(); return; }
+    if (!this.on) { this.toast('شغّل «وجهي» لما يكون شريكك معك'); return; }
+    if (!this.S.faceOk) {
+      this.panel('face', pic('cam') + '<span>وجهي الحقيقي</span>', `<p>شريكك يشوف وجهك الحقيقي من الكاميرا الأمامية، كصورة دافية تتحرك مع راسك.</p><p class="lgNote">الصورة تروح مباشرة من جهازك لجهازه بس — ما تنحفظ، ما تتسجل، وما تنرفع لأي مكان. تطلع علامة حمرا طول ما الكاميرا شغّالة، وتطفيها بضغطة.</p><button class="lgBtn pri" id="lgFaceGo">${pic('cam')} شغّل الكاميرا</button>`);
+      this.$('#lgFaceGo').onclick = () => { this.S.faceOk = 1; this.persist(); this.closePanel(); this.toggleFace(); };
+      return;
+    }
+    const r = await this.face.start();
+    if (r !== 'ok') { this.toast(r === 'denied' ? 'ما سمحت بالكاميرا — تقدر تسمح لها من إعدادات المتصفح' : 'ما لقينا كاميرا تشتغل بهالجهاز'); return; }
+    if (!this.on) { this.face.stop(); return; }
+    this.faceSend(this.face.track); this.send({ t: 'fv', on: 1 }); this.faceUI(); this.toast('شريكك يشوف وجهك الحين — ما ينحفظ ولا يتسجل', 3000);
+  }
+  faceOff() { const was = this.face.on || this.faceCall; this.face.stop(); this.faceSend(null); if (was) this.send({ t: 'fv', on: 0 }); this.faceUI(); }
+  faceUI() { const b = this.$('#lgFace'); const on = this.face.on; b.innerHTML = pic(on ? 'camoff' : 'cam'); b.classList.toggle('rec', on); b.setAttribute('aria-label', on ? 'وقّف الكاميرا' : 'وجهي الحقيقي (الكاميرا)'); }
+  /* مكان الفيديو محجوز بالمكالمة من أولها (مسار فاضي)، فنبدّله بالكاميرا بدون إعادة تفاوض؛ ولو ما انحجز (جهاز قديم) نفتح مكالمة صغيرة للوجه بس */
+  videoTx() { const pc = this.vcall && this.vcall.peerConnection; if (!pc || !pc.getTransceivers) return null; return pc.getTransceivers().find((t) => t.mid != null && t.receiver && t.receiver.track && t.receiver.track.kind === 'video' && /send/.test(t.currentDirection || '')) || null; }
+  faceSend(track) {
+    const tx = this.videoTx();
+    if (tx) { tx.sender.replaceTrack(track || null).catch(() => {}); if (track) tuneFaceSender(tx.sender, track); }
+    if (this.faceCall) { try { this.faceCall.close(); } catch (e) {} this.faceCall = null; }
+    if (!tx && track && this.on && this.peer) {
+      const c = this.faceCall = this.peer.call(this.conn.peer, new MediaStream([track]), { metadata: { k: 'face' } });
+      if (c) setTimeout(() => { const pc = c.peerConnection; if (this.faceCall === c && pc) tuneFaceSender(pc.getSenders().find((x) => x.track && x.track.kind === 'video'), track); }, 1500);
+    }
+  }
+  callStream() {
+    const a = this.micStream().getAudioTracks(); if (this._blankV === undefined) this._blankV = blankVideoTrack();
+    const v = (this.face.on && this.face.track) || this._blankV; return new MediaStream(v ? [...a, v] : a);
+  }
+  remoteFace() {
+    if (!this.oFace) { this.holo.hide(); return; }
+    const t = this.rStream && this.rStream.getVideoTracks()[0]; if (t && !this.faceIn) this.holo.show(t);
+  }
+  /* نظرتي: وين تطالع الكاميرا (أو الجوال/النظارة)، مع ميل ناعم لعيون شريكك إذا كان قريب أو يتكلم */
+  myLook() {
+    const m = this.me, o = this.other, hy = (a) => (a.sit ? 1.22 : a.floor ? 0.86 : 1.66);
+    let y = this.orbit.yaw + Math.PI, p = clamp(-(this.orbit.pitch - 0.38) * 0.55, -0.4, 0.3);
+    const tv = this.cin > 0.5 && this.findK('tv'); if (tv) { y = Math.atan2(tv.o.x - m.pos.x, tv.o.z - m.pos.z); p = 0.06; }
+    if (Math.abs(wrapA(y - m.yaw)) > 1.95) { y = m.yaw; p = 0; }
+    if (o) {
+      const dx = o.pos.x - m.pos.x, dz = o.pos.z - m.pos.z, d = Math.hypot(dx, dz), dl = wrapA(Math.atan2(dx, dz) - y);
+      const near = clamp((3.2 - d) / 1.8, 0, 1) * 0.55 * Math.max(0, 1 - Math.abs(dl) / 1.3), talk = o.level > 0.035 && !o.muted && d < 9 ? 0.6 * Math.max(0, 1 - Math.abs(dl) / 1.95) : 0, w = Math.max(near, talk);
+      if (w > 0) { y += dl * w; p += (Math.atan2(hy(o) - hy(m), Math.max(0.5, d)) - p) * w; }
+    }
+    if (!m.look) m.look = { y, p }; m.look.y = wrapA(y); m.look.p = p;
+  }
+  /* ضمّة ومسك يد: الوزن يزيد بنعومة لما يتحقق الشرط عند الاثنين */
+  presence(dt) {
+    const m = this.me, o = this.other, now = performance.now();
+    if (this.myHug && this.myHug < now) this.setHug(false);
+    let hugW = 0, holdW = 0, ctxM = { mate: o, mateTalk: !!(o && o.level > 0.035 && !o.muted) }, ctxO = { mate: m, mateTalk: m.level > 0.035 && !m.muted };
+    if (o) {
+      const d = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z);
+      if (this.hugOn && d < 0.6) { hugW = 1; this.hugT += dt; if (this.hugT > 4.6) this.setHug(false); }
+      if (this.holdOn) {
+        holdW = 1;
+        if (!this.holdSide) { const lx = Math.cos(o.yaw), lz = -Math.sin(o.yaw); this.holdSide = (m.pos.x - o.pos.x) * lx + (m.pos.z - o.pos.z) * lz > 0 ? 1 : -1; }
+        let sofa = null; if (m.sit && o.sit) { const a = this.seatOf(m.sit[0], 0), b = this.seatOf(m.sit[0], 1), r = this.objs.get(m.sit[0]); if (a && b && r) sofa = new V3((a.x + b.x) / 2 + Math.sin(r.o.r) * 0.16, SEAT_Y + 0.2, (a.z + b.z) / 2 + Math.cos(r.o.r) * 0.16); }
+        const H = holdPoint(m, o, sofa), dir = new V3(o.pos.x - m.pos.x, 0, o.pos.z - m.pos.z).normalize().multiplyScalar(0.026);
+        this._hold = [H.p.clone().sub(dir), H.sa, H.p.clone().add(dir), H.sb];
+      } else this.holdSide = 0;
+      /* بعد ما يتركون: نفس النقطة لين ترجع اليد بنعومة */
+      if (this._hold && (holdW || m.holdW > 0.01)) { const Hd = this._hold; ctxM.holdPt = Hd[0]; ctxM.holdSide = Hd[1]; ctxO.holdPt = Hd[2]; ctxO.holdSide = Hd[3]; }
+    }
+    m.hugW += (hugW - m.hugW) * ease(hugW ? 5 : 7, dt); m.holdW += (holdW - m.holdW) * ease(holdW ? 6 : 8, dt);
+    if (o) { o.hugW += (hugW - o.hugW) * ease(hugW ? 5 : 7, dt); o.holdW += (holdW - o.holdW) * ease(holdW ? 6 : 8, dt); }
+    return [ctxM, ctxO];
+  }
   /* ================= الإدخال ================= */
   bind() {
     const cv = this.cv, pts = new Map(); let down = null, pinch = 0;
@@ -563,14 +798,25 @@ class Lounge {
       if (!this.alive) return; e.stopImmediatePropagation();
       const typing = e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
       if (e.type === 'keyup') { this.keys[e.code] = false; return; }
-      if (typing) { if (e.key === 'Enter') { const b = this.$('#lgCard .lgBtn.pri'); if (b && this.sheetOn) b.click(); } return; }
+      if (typing) {
+        const inPanel = this.$('#lgPanel').contains(e.target);
+        if (e.key === 'Enter') { const b = inPanel ? this.$('#lgPB .lgBtn.pri') : this.$('#lgCard .lgBtn.pri'); if (b && (inPanel || this.sheetOn)) b.click(); }
+        if (e.key === 'Escape' && inPanel) e.target.blur();
+        return;
+      }
       this.keys[e.code] = true;
-      if (e.key === 'Escape') { if (this.sheetOn && this._sheetEsc) this._sheetEsc(); else if (this.place) this.cancelPlace(); else if (!this.$('#lgTray').hidden) this.tray(false); else if (this.sel) this.select(null); else if (this.cinT) this.setCinema(false); }
+      if (e.key === 'Escape') this.back();
+      if (!e.repeat && !this.sheetOn) { if (e.code === 'KeyC') this.toggleSit(); if (e.code === 'Digit1') this.doGest('wave'); if (e.code === 'Digit2') this.doGest('heart'); if (e.code === 'Digit3') this.doGest('hug'); if (e.code === 'Digit4') this.doGest('hold'); }
       if (e.code === 'KeyQ') this.orbit.yaw += 0.3; if (e.code === 'KeyE') this.orbit.yaw -= 0.3;
       if (e.code === 'KeyM') this.toggleMic();
     };
     addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.onKey, true);
     this.onBlur = () => { this.keys = {}; }; addEventListener('blur', this.onBlur);
+  }
+  back() {
+    if (this.sheetOn) { if (this._sheetEsc) this._sheetEsc(); }
+    else if (this.place) this.cancelPlace(); else if (!this.$('#lgTray').hidden) this.tray(false); else if (!this.$('#lgEmoT').hidden) this.emoTray(false);
+    else if (this.panelOn) this.closePanel(); else if (!this.$('#lgAsk').hidden) this.askOff(); else if (this.sel) this.select(null); else if (this.cinT) this.setCinema(false);
   }
   floorAt(x, y) { const r = this.cv.getBoundingClientRect(); this.ray.setFromCamera({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }, this.cam); const p = new V3(); return this.ray.ray.intersectPlane(this.plane, p) ? p : null; }
   pickObj(x, y) {
@@ -580,14 +826,14 @@ class Lounge {
     return null;
   }
   tap(x, y) {
-    this.tray(false);
+    this.tray(false); this.emoTray(false);
     const p = this.floorAt(x, y);
     if (this.place) { if (p) this.commitPlace(p); return; }
     if (this.cinT) return;
     const id = this.pickObj(x, y);
     if (id) { this.select(this.sel === id ? null : id); return; }
     this.select(null);
-    if (p) { if (this.me.sit) this.stand(); this.walk = { x: clamp(p.x, -ROOM_R, ROOM_R), z: clamp(p.z, -ROOM_R, ROOM_R) }; this.tapFx(p); }
+    if (p) { if (this.me.sit || this.me.floor) this.stand(true); if (this.myHug) this.setHug(false); this.sitTr = null; this.walk = { x: clamp(p.x, -ROOM_R, ROOM_R), z: clamp(p.z, -ROOM_R, ROOM_R) }; this.tapFx(p); }
   }
   tapFx(p) {
     if (!this.mark) { this.mark = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 32), new THREE.MeshBasicMaterial({ color: 0xfef3c7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.mark.rotation.x = -Math.PI / 2; this.scene.add(this.mark); }
@@ -601,12 +847,13 @@ class Lounge {
       <p>مكان خاص لك وللي تحب: تتكلمون بصوت واضح، تزيّنون المكان على ذوقكم، وتشوفون فيلم مع بعض — مهما كانت المسافة بينكم.</p>
       <input id="lgName" maxlength="16" placeholder="اسمك" autocomplete="off">
       <div class="lgCols" id="lgCols">${COLS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="لون"></button>`).join('')}</div>
+      ${this.lookHTML('lgS')}
       ${rid ? `<button class="lgBtn pri" id="lgGo">${icon('users')} ادخل المساحة</button>` : `<button class="lgBtn pri" id="lgHost">${icon('home')} افتح مساحتي</button>
       <div class="lgOr">أو عندك دعوة من أحد؟</div><input id="lgJoinIn" placeholder="الصق رابط الدعوة هنا" dir="ltr" autocomplete="off"><button class="lgBtn" id="lgJoin">${icon('link')} ادخل عنده</button>`}
       <p class="lgNote">بنطلب المايك عشان تسمعون بعض (تقدر تسكّته متى ما بغيت). الصوت والصورة يروحون مباشرة بين جهازينكم ومشفّرين، وخادم الربط بس يعرّف الجهازين على بعض. رابط المساحة طويل وسرّي، وصاحب المساحة يسمح أو يرفض.</p>
       <button class="lgBtn gh" id="lgBack">رجوع للعبة</button>`);
     const $ = (s) => this.$(s), nm = $('#lgName'); nm.value = this.name === 'أنا' ? '' : this.name;
-    const paint = () => $('#lgCols').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === this.col)); paint();
+    const paint = () => $('#lgCols').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === this.col)); paint(); this.lookWire('lgS');
     $('#lgCols').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.col = cleanCol(b.dataset.c); paint(); this.me.setLook(this.name, this.col); };
     const keep = () => { this.name = cleanName(nm.value) || 'أنا'; this.S.name = this.name; this.S.col = this.col; this.persist(); this.me.setLook(this.name, this.col); };
     $('#lgBack').onclick = () => this.close();
@@ -640,7 +887,7 @@ class Lounge {
   async toggleMic() {
     if (!this.mic) {
       if (!this.ac) return;
-      if (await this.getMic()) { const t = this.mic.getAudioTracks()[0], pc = this.vcall && this.vcall.peerConnection; if (pc && t) { const s = pc.getSenders().find((x) => !x.track || x.track.kind === 'audio'); if (s) s.replaceTrack(t).catch(() => {}); } this.toast('المايك شغّال — شريكك يسمعك الحين'); }
+      if (await this.getMic()) { const t = this.mic.getAudioTracks()[0], pc = this.vcall && this.vcall.peerConnection; if (pc && t && pc.getTransceivers) { const x = pc.getTransceivers().find((q) => q.receiver && q.receiver.track && q.receiver.track.kind === 'audio'); if (x) x.sender.replaceTrack(t).catch(() => {}); } this.toast('المايك شغّال — شريكك يسمعك الحين'); }
       this.send({ t: 'mu', on: this.mic ? (this.muted ? 1 : 0) : 1 }); return;
     }
     this.muted = !this.muted; this.mic.getAudioTracks().forEach((t) => (t.enabled = !this.muted)); this.micUI();
@@ -697,21 +944,24 @@ class Lounge {
   knock() {
     if (!this.peer || this.peer.disconnected) return this.retry(3000);
     const cn = this.peer.connect(PRE + this.room, { reliable: true }); this._knock = cn;
-    cn.on('open', () => { cn.send({ t: 'hi', name: this.name, col: this.col }); this.stat('wait', 'ننتظر صاحب المساحة يسمح لك…'); });
+    cn.on('open', () => { cn.send({ t: 'hi', name: this.name, col: this.col, lk: this.lookObj() }); this.stat('wait', 'ننتظر صاحب المساحة يسمح لك…'); });
     cn.on('data', (d) => this.onData(d, cn));
     cn.on('close', () => { if (cn === this.conn) this.lost(); });
   }
   accept() {
     const p = this.pending; if (!p) return; this.pending = null; this.conn = p.cn; this.accepted = true; this.closeSheet();
-    this.spawnOther(p.name, p.col);
-    p.cn.send({ t: 'ok', name: this.name, col: this.col, objs: [...this.objs.values()].map((r) => r.o), src: this.src, vs: this.vState(), cin: this.cinT, mu: this.me.muted ? 1 : 0, share: this.shareOut ? 1 : 0 });
+    this.spawnOther(p.name, p.col, p.lk);
+    p.cn.send({ t: 'ok', name: this.name, col: this.col, lk: this.lookObj(), objs: [...this.objs.values()].map((r) => r.o), src: this.src, vs: this.vState(), cin: this.cinT, mu: this.me.muted ? 1 : 0, share: this.shareOut ? 1 : 0 });
     this.stat('ok', 'معك: ' + p.name); this.toast(p.name + ' دخل مساحتك');
     if (this.shareOut) setTimeout(() => this.callShare(), 600);
   }
   deny() { const p = this.pending; if (!p) return; this.pending = null; try { p.cn.send({ t: 'no' }); } catch (e) {} setTimeout(() => { try { p.cn.close(); } catch (e) {} }, 400); this.closeSheet(); }
-  spawnOther(name, col) { if (this.other) this.other.dispose(); this.other = new Avatar(this, name, col); this.other.pos.set(0.8, 0, 3); this.other.net = null; }
+  spawnOther(name, col, look) { if (this.other) this.other.dispose(); this.other = new Avatar(this, name, col, look); this.other.pos.set(0.8, 0, 3); this.other.buf = new NetBuf(120); this.other.netS = null; this.other.netF = false; this.oHug = 0; this.oHold = false; this.oFace = false; }
   lost() {
     const was = this.accepted; this.conn = null; this.accepted = false; this.endRemote();
+    /* الكاميرا ما تبقى شغّالة إذا طلع شريكك، والإيماءات ترجع لأولها */
+    this.faceOff(); this.holo.hideNow(); this.rStream = null; this.myHug = 0; this.oHug = 0; this.myHold = false; this.oHold = false; this.oFace = false; this.askOff(); this.emoUI();
+    if (this.faceIn) { try { this.faceIn.close(); } catch (e) {} this.faceIn = null; }
     if (this.vcall) { try { this.vcall.close(); } catch (e) {} this.vcall = null; }
     if (this.shareCall) { try { this.shareCall.close(); } catch (e) {} this.shareCall = null; }
     if (this.other) { this.other.dispose(); this.other = null; }
@@ -728,19 +978,27 @@ class Lounge {
       call.on('close', () => { if (this.shareCall === call) { this.shareCall = null; if (this.shareIn) this.endRemote(); } });
       return;
     }
+    if (k === 'face') {
+      if (this.faceIn) { try { this.faceIn.close(); } catch (e) {} }
+      this.faceIn = call; call.answer(undefined);
+      call.on('stream', (s) => { if (this.faceIn === call && s && this.oFace) this.holo.show(s.getVideoTracks()[0]); });
+      call.on('close', () => { if (this.faceIn === call) { this.faceIn = null; this.holo.hide(); } });
+      return;
+    }
     if (this.vcall) { try { this.vcall.close(); } catch (e) {} }
-    this.vcall = call; call.answer(this.micStream(), { sdpTransform: opusHQ }); this.voiceUp(call);
+    this.vcall = call; call.answer(this.callStream(), { sdpTransform: opusHQ }); this.voiceUp(call);
   }
   callVoice() {
     if (!this.on) return; if (this.vcall) { try { this.vcall.close(); } catch (e) {} }
-    const call = this.peer.call(this.conn.peer, this.micStream(), { metadata: { k: 'voice' }, sdpTransform: opusHQ }); if (!call) return;
+    const call = this.peer.call(this.conn.peer, this.callStream(), { metadata: { k: 'voice' }, sdpTransform: opusHQ }); if (!call) return;
     this.vcall = call; this.voiceUp(call);
   }
   voiceUp(call) {
-    call.on('stream', (s) => { if (this.vcall !== call) return; this.remoteAudio(s); tuneSenders(call.peerConnection); });
+    call.on('stream', (s) => { if (this.vcall !== call || !s) return; this.remoteAudio(s); tuneSenders(call.peerConnection, true); this.rStream = s; this.faceSend(this.face.on ? this.face.track : null); this.remoteFace(); });
     call.on('close', () => { if (this.vcall === call) this.vcall = null; });
   }
   remoteAudio(s) {
+    if (this.rAud && this.rAud.srcObject === s && this.rSrc) return;
     if (!this.rAud) { const a = this.rAud = document.createElement('audio'); a.autoplay = true; a.playsInline = true; a.style.display = 'none'; this.root.appendChild(a); }
     this.rAud.srcObject = s; this.rAud.muted = this.spatial; this.rAud.play().catch(() => this.toast('اضغط على الشاشة عشان تسمع صوت شريكك'));
     if (!this.ac) return;
@@ -763,7 +1021,7 @@ class Lounge {
       case 'hi': {
         if (this.role !== 'host') return;
         if (this.on || (this.pending && this.pending.cn !== cn)) { try { cn.send({ t: 'busy' }); } catch (e) {} setTimeout(() => { try { cn.close(); } catch (e) {} }, 400); return; }
-        const name = cleanName(d.name) || 'ضيف'; this.pending = { cn, name, col: cleanCol(d.col) };
+        const name = cleanName(d.name) || 'ضيف'; this.pending = { cn, name, col: cleanCol(d.col), lk: cleanLook(d.lk) };
         this._sheetEsc = () => this.deny();
         this.sheet(`<div class="lgLogo">${icon('users')}</div><h2 id="lgReqN"></h2><p>يبي يدخل مساحتك الحين. إذا تعرفه اسمح له.</p><div class="lgRow"><button class="lgBtn pri" id="lgYes">اسمح</button><button class="lgBtn" id="lgNo">لا</button></div>`);
         this.$('#lgReqN').textContent = '«' + name + '» يدق الباب'; this.$('#lgYes').onclick = () => this.accept(); this.$('#lgNo').onclick = () => this.deny();
@@ -772,7 +1030,9 @@ class Lounge {
       case 'ok': {
         if (this.role !== 'guest' || cn !== this._knock) return;
         this.conn = cn; this.accepted = true; this.tries = 0; clearTimeout(this._rt);
-        this.spawnOther(cleanName(d.name) || 'صاحب المساحة', cleanCol(d.col)); this.other.muted = !!d.mu;
+        this.spawnOther(cleanName(d.name) || 'صاحب المساحة', cleanCol(d.col), cleanLook(d.lk)); this.other.muted = !!d.mu;
+        /* الضيف يطلع جنب صاحب المساحة مو فوقه، ووجهه له */
+        if (!this.me.sit && Math.hypot(this.me.pos.x + 0.8, this.me.pos.z - 3) < 0.05) { this.me.pos.set(0.8, 0, 3); this.me.yaw = -Math.PI + 0.5; }
         this.loadLayout(d.objs); this.stat('ok', 'أنت في مساحة ' + this.other.name); this.toast('دخلت مساحة ' + this.other.name);
         this.stopAll(false); if (d.src) this.setSource(d.src, true); if (d.vs) this.onVS(d.vs);
         this.setCinema(!!d.cin, true); this.callVoice(); this.send({ t: 'mu', on: this.me.muted ? 1 : 0 });
@@ -785,7 +1045,24 @@ class Lounge {
     if (!fromPeer) return;
     switch (d.t) {
       case 'po': { const r = (performance.now() - num(d.a, 0, 1e12)) / 1000; if (r > 0 && r < 5) this.rtt = this.rtt * 0.7 + r * 0.3; break; }
-      case 'p': if (this.other) this.other.net = { x: num(d.x, -ROOM_R, ROOM_R), z: num(d.z, -ROOM_R, ROOM_R), y: num(d.y, -7, 7), v: num(d.v, 0, 5), s: Array.isArray(d.s) && this.objs.get(String(d.s[0])) ? [String(d.s[0]), d.s[1] ? 1 : 0] : null }; break;
+      case 'p': {
+        const o = this.other; if (!o) break;
+        /* كل رقم نتأكد منه ونحدّه (مكان، اتجاه، راس، وقت المرسل)، والوقت يدخل مخزن التنعيم */
+        const q = Number(d.q), ts = Number.isFinite(q) && q >= 0 && q < 1e13 ? q : NaN;
+        o.buf.push(ts, { x: num(d.x, -ROOM_R, ROOM_R), z: num(d.z, -ROOM_R, ROOM_R), y: num(d.y, -7, 7), v: num(d.v, 0, 5), ha: d.ha == null ? null : num(d.ha, -7, 7), hp: d.hp == null ? null : num(d.hp, -1.6, 1.6) }, performance.now());
+        o.netS = Array.isArray(d.s) && typeof d.s[0] === 'string' && this.objs.get(d.s[0]) ? [d.s[0], d.s[1] ? 1 : 0] : null; o.netF = !!d.f;
+        break;
+      }
+      case 'lk': if (this.other) { const o = this.other, nm = cleanName(d.nm) || o.name, col = cleanCol(d.col, o.col); o.setStyle(cleanLook(d)); if (nm !== o.name || col !== o.col) { o.setLook(nm, col); this.stat('ok', (this.role === 'host' ? 'معك: ' : 'أنت في مساحة ') + nm); } } break;
+      case 'g': {
+        const g = cleanGest(d), o = this.other; if (!g || !o) break;
+        const now = performance.now(), rk = '_g_' + g.k; if (this[rk] && now - this[rk] < 400) break; this[rk] = now;
+        if (g.k === 'wave' || g.k === 'heart') o.gesture(g.k);
+        else if (g.k === 'hug') { this.oHug = g.on ? now + 12000 : 0; if (g.on && !(this.myHug > now)) this.ask('hug'); if (!g.on) { this.askOff('hug'); if (this.myHug > now && this.hugT > 0.5) this.setHug(false); } }
+        else if (g.k === 'hold') { this.oHold = !!g.on; if (g.on && !this.myHold) this.ask('hold'); if (!g.on) this.askOff('hold'); }
+        break;
+      }
+      case 'fv': this.oFace = !!d.on; this.remoteFace(); break;
       case 'obj': this.addObj(d.o, true); break;
       case 'del': if (typeof d.id === 'string') this.delObj(d.id, true); break;
       case 'mu': if (this.other) this.other.muted = !!d.on; break;
@@ -800,20 +1077,21 @@ class Lounge {
   }
 
   /* ================= الشاشة: فيديو / يوتيوب / مشاركة ================= */
+  /* الشاشة: لوحة جانبية ما تقفل الحركة — تكتب الرابط وأنت تمشي أو جالس */
   screenSheet() {
-    this._sheetEsc = () => this.closeSheet();
-    const canShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
-    this.sheet(`<div class="lgLogo">${icon('tv')}</div><h2>الشاشة</h2>
-      <p>حط رابط فيديو مباشر (mp4 أو webm) أو رابط يوتيوب، ويشتغل عندكم الاثنين بنفس اللحظة.</p>
-      <input id="lgUrl" dir="ltr" placeholder="https://…" autocomplete="off"><button class="lgBtn pri" id="lgPlay">${icon('play')} اعرض على الشاشة</button>
-      <div class="lgOr">أو</div>
+    if (this.panelOn && this._panel === 'screen') { this.closePanel(); return; }
+    const canShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia), on = !!(this.media || this.shareIn || this.shareOut);
+    this.panel('screen', icon('tv') + '<span>الشاشة</span>', `<p>حط رابط فيديو مباشر (mp4 أو webm) أو رابط يوتيوب، ويشتغل عندكم الاثنين بنفس اللحظة.</p>
+      <div class="lgIn"><input id="lgUrl" dir="ltr" placeholder="https://…" autocomplete="off" inputmode="url"><button class="lgBtn pri" id="lgPlay">${icon('play')} اعرض</button></div>
       <button class="lgBtn" id="lgShr" ${canShare ? '' : 'disabled'}>${icon('screen')} ${this.shareOut ? 'وقّف مشاركة شاشتي' : 'شارك شاشتي أو تبويب'}</button>
-      <p class="lgNote">${canShare ? 'افتح أي موقع أنت مشترك فيه بحسابك وشارك التبويب، وشريكك يشوفه على الشاشة الكبيرة (فعّل «مشاركة صوت التبويب» عشان يسمع).' : 'مشاركة الشاشة تشتغل من متصفح الكمبيوتر (كروم أو إيدج).'} تنبيه صريح: مواقع الأفلام والاشتراكات المحمية غالباً تطلع شاشة سودا في المشاركة — هذي حماية منهم مو خلل عندنا. وحقوق المحتوى مسؤوليتكم.</p>
-      <button class="lgBtn gh" id="lgOff" ${this.media || this.shareIn || this.shareOut ? '' : 'hidden'}>أطفي الشاشة</button><button class="lgBtn gh" id="lgCl">إغلاق</button>`);
-    this.$('#lgPlay').onclick = () => { const s = parseMedia(this.$('#lgUrl').value); if (!s) { this.$('#lgUrl').style.borderColor = '#f87171'; return; } this.closeSheet(); this.stopAll(true); this.setSource(s); };
-    this.$('#lgShr').onclick = () => { this.closeSheet(); if (this.shareOut) this.stopShare(); else this.startShare(); };
-    this.$('#lgOff').onclick = () => { this.closeSheet(); this.stopAll(true); };
-    this.$('#lgCl').onclick = () => this.closeSheet();
+      <div class="lgRow"><button class="lgBtn" id="lgMvTv">${icon('move')} انقل الشاشة</button><button class="lgBtn" id="lgOff" ${on ? '' : 'disabled'}>${icon('close')} أطفيها</button></div>
+      <p class="lgNote">${canShare ? 'افتح أي موقع أنت مشترك فيه بحسابك وشارك التبويب، وشريكك يشوفه على الشاشة الكبيرة (فعّل «مشاركة صوت التبويب» عشان يسمع).' : 'مشاركة الشاشة تشتغل من متصفح الكمبيوتر (كروم أو إيدج).'} تنبيه صريح: مواقع الأفلام والاشتراكات المحمية غالباً تطلع شاشة سودا في المشاركة — هذي حماية منهم مو خلل عندنا. وحقوق المحتوى مسؤوليتكم.</p>`);
+    const url = this.$('#lgUrl'); url.oninput = () => { url.style.borderColor = ''; };
+    this.$('#lgPlay').onclick = () => { const s = parseMedia(url.value); if (!s) { url.style.borderColor = '#f87171'; return; } url.blur(); this.closePanel(); this.stopAll(true); this.setSource(s); };
+    this.$('#lgShr').onclick = () => { this.closePanel(); if (this.shareOut) this.stopShare(); else this.startShare(); };
+    this.$('#lgMvTv').onclick = () => { this.closePanel(); const tv = this.ensureTV(); if (tv) this.startPlace('tv', tv.o.id); };
+    this.$('#lgOff').onclick = () => { this.closePanel(); this.stopAll(true); };
+    if (matchMedia('(pointer:fine)').matches) setTimeout(() => { if (this._panel === 'screen') url.focus(); }, 60);
   }
   ensureTV() {
     let tv = this.findK('tv'); if (tv) return tv;
@@ -827,22 +1105,22 @@ class Lounge {
     if (!s) return;
     this.ensureTV(); this.src = s;
     this.media = s.k === 'yt' ? new YTMedia(this, s.id, s.st) : new FileMedia(this, s.u);
-    this.$('#lgBar').hidden = false; this.setPP();
+    this.$('#lgBar').hidden = false; this.root.classList.add('bar'); this.setPP();
     if (!fromNet) { this.send({ t: 'src', s }); this.media.play(); this.suppress = performance.now() + 1200; this.syncT = 0.5; }
   }
-  stopMedia() { if (this.media) { this.media.destroy(); this.media = null; } this.src = null; this.clearScreen(); this.$('#lgBar').hidden = true; }
+  stopMedia() { if (this.media) { this.media.destroy(); this.media = null; } this.src = null; this.clearScreen(); this.$('#lgBar').hidden = true; this.root.classList.remove('bar'); }
   stopAll(tell) { const had = this.media || this.shareOut || this.shareIn; this.stopMedia(); if (this.shareOut) this.stopShare(true); if (this.shareIn) this.endRemote(); if (tell && had) this.send({ t: 'stop' }); }
   showVideo(v) { this.vEl = v; this.attachTex(); this.fitScreen(v.videoWidth, v.videoHeight); }
   attachTex() {
     const tv = this.findK('tv'); if (!tv || !this.vEl) return;
     if (!this.vTex || this.vTex.image !== this.vEl) { if (this.vTex) this.vTex.dispose(); this.vTex = new THREE.VideoTexture(this.vEl); this.vTex.colorSpace = THREE.SRGBColorSpace; }
-    const m = tv.ex.scr.material; m.map = this.vTex; m.color.set(0xffffff); m.needsUpdate = true;
+    this.scrFx.content(tv.ex.scr, this.vTex, this.vEl.videoWidth, this.vEl.videoHeight);
   }
-  fitScreen(w, h) { const tv = this.findK('tv'); if (!tv) return; const a = w && h ? w / h : 16 / 9, A = TV_W / TV_H; tv.ex.scr.scale.set(a >= A ? 1 : a / A, a >= A ? A / a : 1, 1); }
-  overlay(el) { this.ov.innerHTML = ''; this.ov.appendChild(el); this.ovOn = true; const tv = this.findK('tv'); if (tv) { const m = tv.ex.scr.material; m.map = null; m.color.set(0x000000); m.needsUpdate = true; tv.ex.scr.scale.set(1, 1, 1); } }
+  fitScreen(w, h) { const tv = this.findK('tv'); if (tv) this.scrFx.fit(tv.ex.scr, w, h); }
+  overlay(el) { this.ov.innerHTML = ''; this.ov.appendChild(el); this.ovOn = true; const tv = this.findK('tv'); if (tv) this.scrFx.blackOut(tv.ex.scr); }
   clearScreen() {
     this.ov.innerHTML = ''; this.ov.style.display = 'none'; this.ovOn = false; this.vEl = null; if (this.vTex) { this.vTex.dispose(); this.vTex = null; }
-    const tv = this.findK('tv'); if (tv) { const m = tv.ex.scr.material; m.map = this.tex.idle; m.color.set(0xffffff); m.needsUpdate = true; tv.ex.scr.scale.set(1, 1, 1); }
+    const tv = this.findK('tv'); if (tv) this.scrFx.idle(tv.ex.scr, this.tex.idle);
   }
   setPP() { const m = this.media; this.$('#lgPP').innerHTML = icon(m && !m.paused ? 'pause' : 'play'); }
   vState() { const m = this.media; return m ? { p: m.paused ? 0 : 1, tm: r2(m.time) } : null; }
@@ -899,7 +1177,7 @@ class Lounge {
       const tv = this.ensureTV(); let best = null, bd = 1e9;
       for (const r of this.objs.values()) if (r.o.k === 'sofa') { const d = Math.hypot(r.o.x - tv.o.x, r.o.z - tv.o.z); if (d < bd) { bd = d; best = r; } }
       if (!best && !fromNet) { const c = Math.cos(tv.o.r), s = Math.sin(tv.o.r), x = tv.o.x + s * 6, z = tv.o.z + c * 6; this.addObj({ id: this.newId(), k: 'sofa', x, z, r: wrapA(tv.o.r + Math.PI) }); best = this.findK('sofa'); }
-      if (best) { const i = this.role === 'guest' ? 1 : 0; const oth = this.other && this.other.sit; this.stand(); this.sitNow(best.o.id, oth && oth[0] === best.o.id && oth[1] === i ? 1 - i : i); }
+      if (best) { const i = this.role === 'guest' ? 1 : 0; const oth = this.other && this.other.sit; const ms = this.me.sit, idx = oth && oth[0] === best.o.id && oth[1] === i ? 1 - i : i; if (!(ms && ms[0] === best.o.id)) { this.stand(true); this.sitNow(best.o.id, idx); } }
     } else if (this.me.sit) this.stand();
     if (!fromNet) this.send({ t: 'cin', on: on ? 1 : 0 });
   }
@@ -910,15 +1188,39 @@ class Lounge {
     const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now; this.t += dt;
     this.resize(); this.tick(dt); this.R.render(this.scene, this.cam); this.post();
   };
-  tick(dt) {
-    this.moveMe(dt); this.me.animate(dt);
-    const o = this.other;
-    if (o && o.net) {
-      const n = o.net;
-      if (n.s) { const s = this.seatOf(n.s[0], n.s[1]); if (s) { o.sit = n.s; o.pos.set(s.x, 0, s.z); o.yaw = s.yaw; o.spd = 0; } }
-      else { o.sit = null; o.pos.x += (n.x - o.pos.x) * ease(10, dt); o.pos.z += (n.z - o.pos.z) * ease(10, dt); o.yaw += wrapA(n.y - o.yaw) * ease(10, dt); o.spd += (n.v - o.spd) * ease(8, dt); }
+  /* يد التحكم + «راسي بالجوال» */
+  input(dt) {
+    const pad = this.padS = this.pad.read();
+    if (pad) {
+      if (!this._padHi) { this._padHi = true; this.toast('يد التحكم شغّالة: A اجلس/قوم، X لوّح، Y قلب، RB ضمّة، LB امسك يدي، B رجوع', 5000); }
+      if (!this.cinT) { this.orbit.yaw -= pad.lx * 2.4 * dt; this.orbit.pitch = clamp(this.orbit.pitch + pad.ly * 1.3 * dt, 0.08, 1.25); }
+      if (pad.zoom) this.orbit.dist = clamp(this.orbit.dist * (1 + pad.zoom * dt * 1.4), 2.5, 16);
+      const h = pad.hit;
+      if (this.sheetOn) { if (h[0]) { const b = this.$('#lgCard .lgBtn.pri'); if (b) b.click(); } if (h[1]) this.back(); }
+      else if (this._ask && (h[0] || h[1])) { if (h[0]) this.$('#lgAskY').click(); else this.askOff(); }
+      else { if (h[0]) this.toggleSit(); if (h[1]) this.back(); if (h[2]) this.doGest('wave'); if (h[3]) this.doGest('heart'); if (h[4]) this.doGest('hold'); if (h[5]) this.doGest('hug'); if (h[8]) this.setCinema(!this.cinT); if (h[9]) this.screenSheet(); }
     }
-    if (o) o.animate(dt);
+    if (this.gyro.on) { const d = this.gyro.take(dt); if (!this.cinT) { this.orbit.yaw += d.y; this.orbit.pitch = clamp(this.orbit.pitch - d.p * 0.8, 0.08, 1.25); } }
+  }
+  tick(dt) {
+    this.input(dt); this.myLook(); this.moveMe(dt); this.me.yaw = wrapA(this.me.yaw);
+    const o = this.other;
+    if (o && o.buf) {
+      /* الشخص الثاني من مخزن التنعيم (متأخر ١٢٠ ملي ثانية) + تنعيم بسيط فوقه — ما يرجف ولا ينط */
+      const sm = o.buf.sample(performance.now(), this._smp);
+      if (sm) {
+        if (!o._init) { o._init = true; o.pos.set(sm.x, 0, sm.z); o.yaw = sm.y; }
+        const k = ease(22, dt); o.pos.x += (sm.x - o.pos.x) * k; o.pos.z += (sm.z - o.pos.z) * k; o.yaw = wrapA(o.yaw + wrapA(sm.y - o.yaw) * ease(18, dt));
+        o.spd += (Math.min(5, Number.isFinite(sm.v) ? sm.v : Math.hypot(sm.vx, sm.vz)) - o.spd) * ease(8, dt);
+        if (sm.ha == null) o.look = null; else { o.look = o.look || {}; o.look.y = sm.ha; o.look.p = sm.hp || 0; }
+      }
+      o.sit = o.netS && this.objs.get(o.netS[0]) ? o.netS : null; o.floor = !o.sit && !!o.netF;
+    }
+    const [cm, co] = this.presence(dt);
+    this.me.animate(dt, cm); if (o) o.animate(dt, co);
+    this.me.contact(dt, cm); if (o) o.contact(dt, co);
+    for (const av of [this.me, o]) if (av && av.gest && av.gest.k === 'heart' && !av.gest.fx && av.gest.t > 0.75) { av.gest.fx = true; av.h.chest.getWorldPosition(_hp); _hp.x += Math.sin(av.yaw) * 0.3; _hp.z += Math.cos(av.yaw) * 0.3; _hp.y += 0.2; this.hearts.burst(_hp); }
+    this.hearts.update(dt); this.sitUI();
     { const tagOn = this.cin < 0.5; for (const av of [this.me, o]) if (av) { av.tag.visible = tagOn; if (!tagOn) av.spk.material.opacity = Math.min(av.spk.material.opacity, 0.35); } }
     if (this.mark && this.mark.visible) { const t = (this.mark.userData.t += dt); this.mark.scale.setScalar(1 + t * 2.5); this.mark.material.opacity = Math.max(0, 1 - t * 1.6); if (t > 0.7 || !this.walk) this.mark.visible = false; }
     /* السينما: نطفي الأنوار شوي شوي، والشاشة تكبر */
@@ -930,12 +1232,12 @@ class Lounge {
       if (r.o.k === 'orb') { const y = 1.9 + Math.sin(this.t * 1.1 + r.seed) * 0.12; ex.orb.position.y = y; if (r.light) { r.light.position.set(r.o.x, y, r.o.z); r.light.intensity = 60 * dim; } }
       else if (r.o.k === 'lamp' && r.light) { r.light.position.set(r.o.x, 1.5, r.o.z); r.light.intensity = 38 * dim; ex.bulb.material.color.setScalar(0.35 + 0.65 * dim); }
       else if (r.o.k === 'table' && ex.steam) for (const s of ex.steam) { const u = s.userData; u.ph = (u.ph + dt * 0.45) % 1; s.position.set(u.x + Math.sin(u.ph * 6 + u.x * 9) * 0.02, 0.56 + u.ph * 0.32, u.z); s.material.opacity = Math.sin(u.ph * Math.PI) * 0.28; s.scale.setScalar(0.08 + u.ph * 0.12); }
-      else if (r.o.k === 'tv') { const sc = 1 + 0.9 * ci; r.g.scale.setScalar(sc); if (ex.bias) ex.bias.material.opacity = (playing ? 0.34 : 0.2) * (0.6 + 0.4 * ci); }
+      else if (r.o.k === 'tv') { const sc = 1 + 0.9 * ci; r.g.scale.setScalar(sc); this.scrFx.update(dt, ex.scr, this.vEl, this.ovOn); if (ex.bias) { ex.bias.material.color.copy(this.scrFx.col); ex.bias.material.opacity = (playing ? 0.18 + 0.3 * this.scrFx.lum : 0.16) * (0.6 + 0.4 * ci); } }
     }
-    if (tv) { const c = Math.cos(tv.o.r), s = Math.sin(tv.o.r), sc = 1 + 0.9 * ci; this.scrLight.position.set(tv.o.x + s * 2.2 * sc, TV_Y * sc, tv.o.z + c * 2.2 * sc); this.scrLight.intensity = (playing ? 14 : 5) * (0.5 + 0.5 * ci) * sc; } else this.scrLight.intensity = 0;
+    if (tv) { const c = Math.cos(tv.o.r), s = Math.sin(tv.o.r), sc = 1 + 0.9 * ci; this.scrLight.position.set(tv.o.x + s * 2.2 * sc, TV_Y * sc, tv.o.z + c * 2.2 * sc); this.scrLight.color.copy(this.scrFx.col); this.scrLight.intensity = (playing ? 5 + 20 * this.scrFx.lum : 4) * (0.5 + 0.5 * ci) * sc; } else this.scrLight.intensity = 0;
     this.motes.rotation.y += dt * 0.012;
     /* الكاميرا */
-    const cam = this.cam, m = this.me, tg = this.tgt; tg.x += (m.pos.x - tg.x) * ease(6, dt); tg.y += ((m.sit ? 0.95 : 1.15) - tg.y) * ease(6, dt); tg.z += (m.pos.z - tg.z) * ease(6, dt);
+    const cam = this.cam, m = this.me, tg = this.tgt; tg.x += (m.pos.x - tg.x) * ease(6, dt); tg.y += ((m.sit ? 0.95 : m.floor ? 0.72 : 1.15) - tg.y) * ease(6, dt); tg.z += (m.pos.z - tg.z) * ease(6, dt);
     const O = this.orbit, cp = Math.cos(O.pitch), want = new V3(tg.x + Math.sin(O.yaw) * cp * O.dist, tg.y + Math.sin(O.pitch) * O.dist, tg.z + Math.cos(O.yaw) * cp * O.dist), look = tg.clone();
     if (ci > 0.002 && tv) {
       const sc = 1 + 0.9 * ci, C = new V3(tv.o.x, TV_Y * sc, tv.o.z), ux = Math.sin(tv.o.r), uz = Math.cos(tv.o.r);
@@ -947,11 +1249,12 @@ class Lounge {
       want.lerp(cpos, ci); look.lerp(C, ci);
     }
     if (!this._camInit) { this._camInit = true; cam.position.copy(want); } else cam.position.lerp(want, ease(8, dt));
-    cam.lookAt(look); cam.updateMatrixWorld();
+    cam.lookAt(look); cam.updateMatrixWorld(); this.holo.update(dt, this.oFace ? this.other : null, cam);
     /* الشبكة: مواعيد الإرسال بالوقت الحقيقي (ساعة الجهاز)، مو بوقت اللعبة المحدود بـ٠٫١ث للفريم */
     const wall = performance.now() / 1000, wdt = Math.max(0, Math.min(1, wall - (this._wall || wall))); this._wall = wall;
     if (this.on) {
-      if ((this.sendT -= wdt) <= 0) { this.sendT = 0.1; this.send({ t: 'p', x: r2(m.pos.x), z: r2(m.pos.z), y: r2(m.yaw), v: r2(m.spd), s: m.sit || 0 }); }
+      /* ١٥ مرة بالثانية: مكاني واتجاهي ونظرة راسي + وقتي (عشان التنعيم عند الثاني) */
+      if ((this.sendT -= wdt) <= 0) { this.sendT = 1 / 15; const lk = m.look; this.send({ t: 'p', x: r2(m.pos.x), z: r2(m.pos.z), y: r2(wrapA(m.yaw)), v: r2(m.spd), s: m.sit || 0, f: m.floor ? 1 : 0, ha: lk ? r2(lk.y) : null, hp: lk ? r2(lk.p) : null, q: Math.round(performance.now()) }); }
       if ((this.pingT -= wdt) <= 0) { this.pingT = 3; this.send({ t: 'pi', a: performance.now() }); }
       if (this.role === 'host' && this.media && (this.syncT -= wdt) <= 0) { this.syncT = 2; const st = this.vState(); if (st) this.send({ t: 'vs', ...st }); }
     }
@@ -974,8 +1277,8 @@ class Lounge {
     const proj = (p) => { v.copy(p).applyMatrix4(cam.matrixWorldInverse); if (v.z > -0.15) return null; v.copy(p).project(cam); return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]; };
     const tv = this.findK('tv');
     if (this.ovOn && tv) {
-      const s = tv.ex.scr; s.updateMatrixWorld(); const q = [];
-      for (const [x, y] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { const p = proj(new V3((x * TV_W) / 2, (y * TV_H) / 2, 0.01).applyMatrix4(s.matrixWorld)); if (!p) { q.length = 0; break; } q.push(p); }
+      const cs = this.scrFx.corners(tv.ex.scr, cam.position, this._cq || (this._cq = [])), q = [];
+      for (const c of cs) { const p = proj(c); if (!p) { q.length = 0; break; } q.push(p); }
       const css = q.length === 4 ? quadCSS(960, 540, q) : null;
       if (css) { this.ov.style.transform = css; this.ov.style.display = 'block'; } else this.ov.style.display = 'none';
     } else if (this.ov.style.display !== 'none') this.ov.style.display = 'none';
@@ -986,19 +1289,18 @@ class Lounge {
   /* ================= الدعوة ================= */
   inviteSheet() {
     if (this.role !== 'host' || !this.room) return;
-    this._sheetEsc = () => this.closeSheet();
     const url = this.link();
-    this.sheet(`<h2>ادعُ شريكك</h2><p>أرسل له هذا الرابط، يفتحه من جواله أو كمبيوتره ويدخل عندك. صوّر الرمز إذا كان جنبك.</p>
+    this.panel('invite', icon('link') + '<span>ادعُ شريكك</span>', `<p>أرسل له هذا الرابط، يفتحه من جواله أو كمبيوتره ويدخل عندك. صوّر الرمز إذا كان جنبك.</p>
       <div class="lgQR" id="lgQR"></div><div class="lgLink" id="lgLinkT"></div>
       <div class="lgRow"><button class="lgBtn pri" id="lgCopy">${icon('link')} انسخ الرابط</button>${navigator.share ? '<button class="lgBtn" id="lgShare">أرسل</button>' : ''}</div>
       <p class="lgNote">الرابط سرّي — أي أحد معه يقدر يدق الباب، وأنت اللي تسمح أو ترفض. تبي تلغي الرابط القديم؟ سوّ رابط جديد.</p>
-      <button class="lgBtn gh" id="lgNew" ${this.on ? 'hidden' : ''}>رابط جديد</button><button class="lgBtn gh" id="lgDone">تم</button>`);
+      <div class="lgRow"><button class="lgBtn gh" id="lgNew" ${this.on ? 'hidden' : ''}>رابط جديد</button><button class="lgBtn gh" id="lgDone">تم</button></div>`);
     this.$('#lgLinkT').textContent = url;
     loadScript('lib/qrcode.js', () => window.qrcode).then(() => { try { const qr = window.qrcode(0, 'M'); qr.addData(url); qr.make(); const el = this.$('#lgQR'); if (el) el.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (e) {} }).catch(() => {});
     this.$('#lgCopy').onclick = async () => { try { await navigator.clipboard.writeText(url); this.toast('انسخ الرابط — أرسله لشريكك'); } catch (e) { const r = document.createRange(); r.selectNodeContents(this.$('#lgLinkT')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); this.toast('حدّدنا الرابط — انسخه'); } };
     const sh = this.$('#lgShare'); if (sh) sh.onclick = () => navigator.share({ title: 'مساحتنا', url }).catch(() => {});
-    this.$('#lgNew').onclick = () => { try { this.peer && this.peer.destroy(); } catch (e) {} this.peer = null; this._invShown = false; this.closeSheet(); this.host(true); };
-    this.$('#lgDone').onclick = () => this.closeSheet();
+    this.$('#lgNew').onclick = () => { try { this.peer && this.peer.destroy(); } catch (e) {} this.peer = null; this._invShown = false; this.closePanel(); this.host(true); };
+    this.$('#lgDone').onclick = () => this.closePanel();
   }
 
   /* ================= الخروج ================= */
@@ -1007,7 +1309,8 @@ class Lounge {
     this.send({ t: 'bye' }); this.alive = false; cancelAnimationFrame(this.raf); clearTimeout(this._rt); clearTimeout(this._svT);
     if (this.role === 'host') { this.S.objs = [...this.objs.values()].map((r) => r.o); this.persist(); }
     const st = (s) => s && s.getTracks().forEach((t) => t.stop());
-    st(this.mic); if (this.shareOut) st(this.shareOut.st);
+    st(this.mic); if (this.shareOut) st(this.shareOut.st); this.face.stop(); this.gyro.stop(); this.holo.hideNow();
+    for (const c of [this.faceCall, this.faceIn]) { try { c && c.close(); } catch (e) {} }
     for (const c of [this.vcall, this.shareCall, this.shareOut && this.shareOut.call]) { try { c && c.close(); } catch (e) {} }
     setTimeout(() => { try { this.conn && this.conn.close(); } catch (e) {} try { this.peer && this.peer.destroy(); } catch (e) {} }, 150);
     if (this.media) this.media.destroy();
