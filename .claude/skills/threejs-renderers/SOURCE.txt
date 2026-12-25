@@ -1,0 +1,1 @@
+Vendored from https://github.com/full-stack-skills/threejs-skills (Apache-2.0), file skills/threejs-renderers/SKILL.md, fetched 2026-12-25. Licence: see LICENSE in this folder.

@@ -1,0 +1,1 @@
+Vendored from https://github.com/CloudAI-X/threejs-skills (MIT), file skills/threejs-labels/SKILL.md, fetched 2026-12-25. Licence: see LICENSE in this folder.

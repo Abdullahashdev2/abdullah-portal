@@ -15,6 +15,7 @@ So every important development task is mirrored on his live screen. It is his pe
 ## Data model (artifact db)
 - `live/now`: `{updated (ISO), headline, phase, glow (#hex)}` — the big line in the middle ("٥ دفعات اندمجت، و٤ شغّالين").
 - `agents/<key>`: one doc per work item (an agent, or your own lead work): `{order, icon (emoji), name, step (what it is doing NOW, simple Gulf Arabic), status: working|done|merged|paused, files, shot (/_blob/... url), shotCap, shotAt (ms), since (ms start), updated}`.
+- `shots/sNN`: gallery history `{url (/_blob/...), icon, cap, ts (ms)}` — add one for EVERY image you upload, so the owner can swipe through all of them and open any one full-screen (pinch/double-tap zoom). The page also shows each agent's current `shot`.
 - `feed/eNN`: event log docs `{ts (ms), t (local time label, Saudi time UTC+3, Arabic digits e.g. "٨:٥٣"), text}`; the page shows the newest 16.
 - Every op on an existing doc needs `ifVersion`. Track versions in a scratch file (e.g. `ver.json`) instead of reading each time; on a version error, `db_get` and retry.
 

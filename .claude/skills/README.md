@@ -27,6 +27,9 @@ Claude Code loads every `<name>/SKILL.md` here automatically; the `description` 
 | `threejs-shaders` | CloudAI-X/threejs-skills · MIT | write GLSL / ShaderMaterial / onBeforeCompile patches. |
 | `threejs-postprocessing` | CloudAI-X/threejs-skills · MIT | add or change screen effects (bloom, grading). |
 | `threejs-webxr` | CloudAI-X/threejs-skills · MIT | need three.js WebXR API detail (controllers, hands, rigs). |
+| `threejs-labels` | CloudAI-X/threejs-skills · MIT | put DOM/HTML (labels, a web page or an iframe) on or inside the 3D scene, CSS2D/CSS3D overlays, clicks through them. |
+| `threejs-renderers` | full-stack-skills/threejs-skills · Apache-2.0 | tune the renderer itself: pixel ratio, colour space, render targets, CSS2D/CSS3D overlay renderers. |
+| `webrtc` | claude-dev-suite/claude-dev-suite · MIT | work on peer-to-peer calls, data channels, screen sharing, STUN/TURN. |
 
 The CloudAI-X skills target three.js r188; this repo runs **r160** — each has a project note at the top. When a vendored skill and one of our skills disagree, **our skill wins**.
 
