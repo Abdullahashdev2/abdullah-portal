@@ -1,5 +1,5 @@
 Microsoft Rocketbox Avatar Library — https://github.com/microsoft/Microsoft-Rocketbox
-Avatars: Male_Adult_21 (m21.glb), Female_Adult_10 (f10.glb).
+Avatars: Male_Adult_07 (m07.glb), Male_Adult_21 (m21.glb), Female_Adult_10 (f10.glb), and f12.glb = Female_Adult_11 body with the head and hair of Female_Party_02 (neckline and skin tones matched).
 Files were converted for the web: split per material, 33 selected face blendshapes kept on the head, WebP textures (1024 colour, 512 normal), quantized meshopt meshes.
 
 MIT License

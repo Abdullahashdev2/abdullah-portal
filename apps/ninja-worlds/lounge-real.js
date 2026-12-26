@@ -8,7 +8,7 @@ import { MeshoptDecoder } from '../saeq-albatal/lib/libs/meshopt_decoder.module.
 import { clone as skClone } from '../saeq-albatal/lib/utils/SkeletonUtils.js';
 import { applyPose, BASE } from './hero.js';
 
-export const REAL = { m21: 'رجل بثوب وشماغ', f10: 'امرأة بعباية' };
+export const REAL = { m07: 'رجل أنيق', f12: 'امرأة أنيقة', m21: 'ثوب وشماغ', f10: 'عباية' };
 export const REAL_K = Object.keys(REAL);
 const REAL_V = 2;
 const GLB = {};
@@ -56,7 +56,11 @@ function ik2(A, B, palm, t, back, w) {
 export class RealBody {
   constructor(tpl, h, F) {
     this.h = h; this.F = F; this.obj = skClone(tpl); this.obj.name = 'real';
-    this.bones = {}; this.obj.traverse((o) => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; if (o.morphTargetDictionary) this.head = o; } });
+    this.bones = {}; this.obj.traverse((o) => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; if (o.morphTargetDictionary) this.head = o;
+      /* قطعة الصدر (لما الوجه من شخصية والجسم من ثانية): ورا الرقبة شوي عشان ما تتداخل معها */
+      /* الشعر: حواف أنعم مع التنعيم (MSAA) */
+      if (/_lash$/.test(o.name) && o.material.alphaTest > 0) o.material.alphaToCoverage = true;
+      if (/_chest$/.test(o.name)) { o.material.polygonOffset = true; o.material.polygonOffsetFactor = 2; o.material.polygonOffsetUnits = 2; } } });
     this.src = { ...h, eyeL: F.eyes[0], eyeR: F.eyes[1] };
     this.map = MAP.filter(([a, b]) => this.src[a] && this.bones[b]).map(([a, b]) => ({ s: this.src[a], b: this.bones[b], qs: new THREE.Quaternion(), qt: new THREE.Quaternion() }));
     this.pel = this.bones.Bip01_Pelvis;
