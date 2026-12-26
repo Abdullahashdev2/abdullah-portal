@@ -24,6 +24,7 @@ const IC = {
   camoff: '<rect x="8" y="18" width="34" height="28" rx="6"/><path d="M42 28l14-8v24l-14-8"/><path d="M10 10l44 44"/>',
   gyro: '<rect x="22" y="10" width="20" height="40" rx="5"/><path d="M29 44h6" /><path d="M12 22c-4 6-4 14 0 20M52 22c4 6 4 14 0 20" opacity=".7"/>',
   smile: '<circle cx="32" cy="32" r="22"/><path d="M22 37c5 6 15 6 20 0"/><path d="M24 25v3M40 25v3"/>',
+  laugh: '<circle cx="32" cy="32" r="22"/><path d="M21 26c2-3 6-3 8 0M35 26c2-3 6-3 8 0"/><path d="M20 35h24c-2 9-7 13-12 13s-10-4-12-13z"/>',
   face: '<path d="M32 8c-10 0-17 8-17 19 0 13 8 25 17 25s17-12 17-25C49 16 42 8 32 8z"/><path d="M24 26v3M40 26v3M26 39c4 3 8 3 12 0"/>',
 };
 export const pic = (n) => '<svg class="ic" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[n] || '') + '</svg>';
@@ -84,7 +85,7 @@ export function dressAvatar(h) {
   const sclera = new THREE.Mesh(merge([part(new THREE.SphereGeometry(EYE.r, 18, 14), '#f6f2ec', EYE.x, EYE.y, EYE.z), part(new THREE.SphereGeometry(EYE.r, 18, 14), '#f6f2ec', -EYE.x, EYE.y, EYE.z)]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 }));
   head.add(sclera); F.sclera = sclera;
   const hl = []; for (const s of [1, -1]) { const d = new V3(-0.2, 0.26, 0.94).normalize().multiplyScalar(EYE.r + 0.0032); hl.push(part(new THREE.SphereGeometry(0.0026, 8, 6), '#ffffff', s * EYE.x + d.x, EYE.y + d.y, EYE.z + d.z)); }
-  const glint = new THREE.Mesh(merge(hl), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); head.add(glint);
+  const glint = new THREE.Mesh(merge(hl), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); head.add(glint); F.glint = glint;
   /* القزحية لكل عين لحالها (تدور حول مركز عينها) */
   const irisMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22 }), ig = irisGeo('#5b3a22');
   F.eyes = [1, -1].map((s) => { const piv = new THREE.Group(); piv.position.set(s * EYE.x, EYE.y, EYE.z); const m = new THREE.Mesh(ig, irisMat); piv.add(m); head.add(piv); return piv; });
@@ -99,6 +100,16 @@ export function dressAvatar(h) {
   brows.material.vertexColors = true; F.browY = 0.052; brows.position.set(0, F.browY, 0.1335); head.add(brows); F.brows = brows;
   const mouth = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), new THREE.MeshStandardMaterial({ color: '#6e2f2f', roughness: 0.55 }));
   F.mouthY = -0.071; mouth.position.set(0, F.mouthY, 0.1322); mouth.scale.set(0.02, 0.0052, 0.008); head.add(mouth); F.mouth = mouth; F.mouthS = mouth.scale.clone();
+  /* (اللمسة الإنسانية) خط الابتسامة: قوس لفوق ملزوق على انحناءة الوجه، وفم الضحكة: نص بيضة غامق (شكل D) وفوقه سنون */
+  const faceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
+  const AR = 0.62 * Math.PI, arcG = part(new THREE.TorusGeometry(0.026, 0.0029, 5, 22, AR), '#6e2f2f', 0, 0, 0, 0, 0, -Math.PI / 2 - AR / 2, 1, 0.6, 1);
+  { const q = arcG.attributes.position; for (let i = 0; i < q.count; i++) q.setZ(i, q.getZ(i) - 3.6 * q.getX(i) * q.getX(i)); arcG.computeVertexNormals(); }
+  const arc = new THREE.Mesh(arcG, faceMat); arc.position.set(0, F.mouthY + 0.0135, 0.1352); arc.visible = false; head.add(arc); F.arc = arc;
+  const grinG = merge([part(new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), '#4a1c1f', 0, 0, 0, 0, 0, 0, 0.026, 0.017, 0.006), part(new THREE.BoxGeometry(0.03, 0.0042, 0.0016), '#f4efe6', 0, -0.0026, 0.0056), part(new THREE.SphereGeometry(1, 10, 6), '#b0484e', 0, -0.0125, 0.0036, 0, 0, 0, 0.011, 0.0042, 0.0026)]);
+  /* عيون الضحكة «^^»: قوس صغير فوق كل جفن مسكّر */
+  const cr = (sx) => { const g = part(new THREE.TorusGeometry(0.0155, 0.0019, 4, 14, 0.7 * Math.PI), '#2a1c18', sx, 0, 0, 0, 0, Math.PI / 2 - 0.35 * Math.PI, 1, 0.8, 1); const q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setZ(i, q.getZ(i) - 19 * (q.getX(i) - sx) * (q.getX(i) - sx)); return g; };
+  const lash = new THREE.Mesh(merge([cr(EYE.x), cr(-EYE.x)]), faceMat); lash.position.set(0, EYE.y - 0.012, EYE.z + EYE.r + 0.0034); lash.visible = false; head.add(lash); F.lash = lash;
+  const grin = new THREE.Mesh(grinG, faceMat); grin.position.set(0, F.mouthY + 0.0045, 0.1318); grin.visible = false; head.add(grin); F.grin = grin;
   /* الشعر/الغطاء: قطعة وحدة نبدلها حسب الاختيار */
   F.hairMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: THREE.DoubleSide });
   F.hair = null; F.body = h; return F;
@@ -157,6 +168,8 @@ export class Life {
     this.look = { y: y0, p: 0 }; this.lookW = 0; this.floorW = 0;
     /* «تعابيري» من الكاميرا: قيم ناعمة + وزن يدخل ويطلع بهدوء */
     this.ex = new Float32Array(12); this.exW = 0;
+    /* (اللمسة الإنسانية) الضحكة وابتسامة الرد لما شريكك يضحك أو يلوّح لك */
+    this.joy = 0; this.lPh = 0;
   }
   /* الوضعية الأساسية + الإضافات الحية، ترجع سرعة المزج */
   pose(p, dt, av) {
@@ -204,6 +217,13 @@ export class Life {
     }
     if (g && g.k === 'heart') { const k = sstep(0, 0.25, g.t) * (1 - sstep(g.d - 0.4, g.d, g.t)); p.shLx = lerp(p.shLx, 1.1, k); p.shRx = lerp(p.shRx, 1.1, k); p.elL = lerp(p.elL, 1.5, k); p.elR = lerp(p.elR, 1.5, k); }
     if (av.hugW > 0.01) { const k = av.hugW; p.shLx = lerp(p.shLx, 1.2, k); p.shRx = lerp(p.shRx, 1.2, k); p.shLz = lerp(p.shLz, 0.45, k); p.shRz = lerp(p.shRz, 0.45, k); p.elL = lerp(p.elL, 0.9, k); p.elR = lerp(p.elR, 0.9, k); p.spineX += 0.08 * k; }
+    /* الضحكة بالجسم: الصدر والكتوف تهتز مع «ها-ها» (٤٫٦ بالثانية)، وانحناءة خفيفة لقدّام، واليد تروح للبطن لو الضحكة قوية */
+    const lw = av.laughW || 0;
+    if (lw > 0.01) {
+      this.lPh += dt * 4.6 * Math.PI * 2; const b = Math.sin(this.lPh), up = Math.max(0, b);
+      p.chestX += lw * (0.05 + 0.045 * b); p.spineX += lw * 0.07; p.shLz += lw * 0.05 * up; p.shRz += lw * 0.05 * up; p.hipY -= lw * 0.006 * up;
+      fast = Object.assign(fast || {}, { chestX: 26, shLz: 26, shRz: 26, hipY: 26 });
+    } else this.lPh = 0;
     return { rate, fast };
   }
   /* بعد المزج: الراس والعيون والجفون والفم والحواجب */
@@ -225,12 +245,17 @@ export class Life {
     const sdt = Math.min(dt, 0.05); for (let left = dt; left > 1e-6; left -= sdt) { const s = Math.min(sdt, left); this.nodV += (-70 * this.nod - 11 * this.nodV) * s; this.nod += this.nodV * s; }
     this.talkW += ((lv > 0.03 ? 1 : 0) - this.talkW) * ease(2, dt);
     const roll = Math.sin(t * 0.9) * 0.05 * this.talkW + Math.sin(t * 0.23) * 0.015;
-    const g = av.gest, gk = g ? sstep(0, 0.3, g.t) * (1 - sstep(g.d - 0.4, g.d, g.t)) : 0;
-    this.smile += (Math.max(gk, av.hugW || 0, (av.holdW || 0) * 0.5, E[2] * xw) - this.smile) * ease(xw > 0.3 ? 14 : 5, dt);
+    const g = av.gest, gk = g && g.k !== 'laugh' ? sstep(0, 0.3, g.t) * (1 - sstep(g.d - 0.4, g.d, g.t)) : 0, lw = av.laughW || 0;
+    /* ابتسامة الرد: شريكك يضحك (ضحكته تعدي) أو يلوّح لك أو يرسل قلب. تجي متأخرة شوي مثل الإنسان */
+    const mg = mate && mate.gest, mgk = mg && (mg.k === 'wave' || mg.k === 'heart') ? sstep(0.25, 0.7, mg.t) * (1 - sstep(mg.d - 0.3, mg.d + 0.6, mg.t)) : 0;
+    const jt = Math.max(mate ? (mate.laughW || 0) * 0.8 : 0, mgk * 0.65); this.joy += (jt - this.joy) * ease(jt > this.joy ? 3.2 : 1.4, dt);
+    this.smile += (Math.max(gk, av.hugW || 0, (av.holdW || 0) * 0.5, E[2] * xw, lw, this.joy) - this.smile) * ease(xw > 0.3 || lw > 0.3 ? 14 : 5, dt);
     h.neck.rotation.set(-pit * 0.35, rel * 0.38, 0);
     h.head.rotation.x += -pit * 0.6 + this.nod;
     h.head.rotation.y += rel * 0.5;
-    h.head.rotation.z = roll + (g && g.k === 'wave' ? 0.1 * gk : 0) - 0.16 * (av.hugW || 0);
+    h.head.rotation.z = roll + (g && g.k === 'wave' ? 0.1 * gk : 0) - 0.16 * (av.hugW || 0) + 0.06 * this.joy;
+    /* الراس يرجع لورا شوي مع الضحكة ويهتز معها */
+    if (lw > 0.01) h.head.rotation.x -= lw * (0.12 + 0.05 * Math.sin(this.lPh + 0.6));
     h.spine.rotation.y += rel * 0.12;
     if (av.hugW > 0.01) { h.head.rotation.y -= 0.55 * av.hugW; h.neck.rotation.y -= 0.2 * av.hugW; }
     /* راسك الحقيقي: لفّة ورفعة وميلان (الرقبة تاخذ جزء عشان تطلع طبيعية) */
@@ -266,13 +291,22 @@ export class Life {
     /* الرمش الحقيقي يحل محل الرمش التلقائي */
     if (xw > 0.5) { this.blinkPh = -1; this.blinkT = Math.max(this.blinkT, 0.8); }
     bl = lerp(bl, E[0], xw);
-    const open = -0.2 - this.eye.p * 0.6 + this.smile * 0.16 + E[11] * 0.38 * xw;
-    F.lids.rotation.x = lerp(open, 1.48, bl);
+    const open = Math.min(1.25, -0.2 - this.eye.p * 0.6 + this.smile * 0.22 + E[11] * 0.38 * xw + lw * 0.95 + this.joy * 0.18);
+    const lr = F.lids.rotation.x = lerp(open, 1.48, bl);
+    /* العين مسكّرة (رمشة أو ضحكة قوية «^^»): نخفي البؤبؤ واللمعة عشان ما يطلعون من ورا الجفن */
+    const shut = lr > 0.86; if (F.glint.visible === shut) { F.glint.visible = !shut; F.eyes[0].visible = F.eyes[1].visible = !shut; }
+    F.lash.visible = shut && lw > 0.3 && bl < 0.5;
     /* الفم من مستوى الصوت (يفتح بسرعة ويسكّر أبطأ) */
-    const jv = clamp((lv - 0.012) * 9, 0, 1), jt = lerp(jv, Math.max(E[1], jv * 0.25), xw); this.jaw += (jt - this.jaw) * ease(jt > this.jaw ? 30 : 14, dt);
-    const S = F.mouthS, pk = E[10] * xw; F.mouth.scale.set(S.x * (1 - this.jaw * 0.12 + this.smile * 0.18) * (1 - pk * 0.35), S.y * (1 + this.jaw * 2.6), S.z * (1 + this.jaw * 0.3 + pk * 0.4)); F.mouth.position.y = F.mouthY - this.jaw * 0.005 + this.smile * 0.002;
+    const jv = Math.max(clamp((lv - 0.012) * 9, 0, 1), lw * (0.42 + 0.3 * Math.max(0, Math.sin(this.lPh)))), jw = lerp(jv, Math.max(E[1], jv * 0.25), xw); this.jaw += (jw - this.jaw) * ease(jw > this.jaw ? 30 : 14, dt);
+    const S = F.mouthS, pk = E[10] * xw, sm = this.smile;
+    /* فم الضحكة (D) لما يضحك أو يبتسم وفمه مفتوح، وإلا الفم العادي + خط الابتسامة */
+    const gw = clamp(Math.max(lw * 1.4, (sm - 0.45) * 2 * clamp(this.jaw * 3, 0, 1)), 0, 1);
+    if (F.grin) { F.grin.visible = gw > 0.05; if (F.grin.visible) F.grin.scale.set(0.85 + 0.45 * gw + sm * 0.1, 0.3 + 0.95 * gw * (0.6 + this.jaw * 0.9), 1); }
+    const aw = sm * (1 - gw); F.mouth.visible = gw < 0.6 && !(aw > 0.4 && this.jaw < 0.15);
+    F.mouth.scale.set(S.x * (1 - this.jaw * 0.12 + sm * 0.28) * (1 - pk * 0.35), S.y * (1 + this.jaw * 2.6) * (1 - sm * 0.35), S.z * (1 + this.jaw * 0.3 + pk * 0.4)); F.mouth.position.y = F.mouthY - this.jaw * 0.005 + sm * 0.002;
+    if (F.arc) { F.arc.visible = aw > 0.06; if (F.arc.visible) F.arc.scale.set(0.8 + 0.35 * aw, 0.35 + 0.9 * aw, 1); }
     this.brow = Math.max(0, this.brow - dt * 1.2);
-    F.brows.position.y = F.browY + this.brow * 0.005 * (1 - xw) + this.smile * 0.004 + (locked ? 0.0015 : 0) + (E[3] * 0.009 - E[4] * 0.006) * xw;
+    F.brows.position.y = F.browY + this.brow * 0.005 * (1 - xw) + this.smile * 0.004 + (locked ? 0.0015 : 0) + (E[3] * 0.009 - E[4] * 0.006) * xw + lw * 0.004 + this.joy * 0.002;
   }
   /* اللمس: الكفوف توصل لمكانها فعلاً (قلب، ضمّة، مسك يد، يدين على الركب) */
   contact(dt, av, ctx) {
@@ -290,6 +324,12 @@ export class Life {
       armIK(h, 'L', tL, av.hugW); armIK(h, 'R', tR, av.hugW); used = Math.max(used, av.hugW);
     }
     if (av.holdW > 0.01 && ctx.holdPt) { armIK(h, ctx.holdSide, ctx.holdPt, av.holdW * (1 - used)); }
+    /* ضحكة قوية: يده على بطنه (الكف يوصل للبطن فعلاً)، إلا لو يده مشغولة بشي ثاني */
+    const lw = av.laughW || 0, side = av.holdW > 0.1 && ctx.holdSide === 'L' ? 'R' : 'L';
+    if (lw > 0.02 && !(g && (g.k === 'wave' || g.k === 'heart')) && av.hugW < 0.1) {
+      const k = sstep(0.15, 0.85, lw) * 0.9 * (1 - used);
+      if (k > 0.01) { h.chest.getWorldPosition(_v); _v.y -= 0.3; _v.addScaledVector(fwd, 0.165); _v.addScaledVector(left, side === 'L' ? 0.05 : -0.05); armIK(h, side, _v, k); }
+    }
     if (this.floorW > 0.01) {
       const w = this.floorW * (1 - used);
       if (w > 0.01) for (const [side, kn] of [['L', h.knL], ['R', h.knR]]) { if (av.holdW > 0.01 && ctx.holdSide === side) continue; kn.getWorldPosition(_v); _v.y += 0.07; _v.addScaledVector(fwd, -0.03); armIK(h, side, _v, w); }
@@ -405,10 +445,10 @@ export class Pad {
 }
 
 /* ---------- فحص رسائل الحضور من الطرف الثاني ---------- */
-export const GEST = { wave: 2.4, heart: 2.8 };
+export const GEST = { wave: 2.4, heart: 2.8, laugh: 2.2 };
 export function cleanGest(d) {
   if (!d || typeof d.k !== 'string') return null;
-  if (d.k === 'wave' || d.k === 'heart') return { k: d.k };
+  if (d.k === 'wave' || d.k === 'heart' || d.k === 'laugh') return { k: d.k };
   if (d.k === 'hug' || d.k === 'hold') return { k: d.k, on: d.on ? 1 : 0 };
   return null;
 }

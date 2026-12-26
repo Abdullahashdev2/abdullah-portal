@@ -17,6 +17,7 @@ import { VoiceFx, VOX, VOX_K, voxName, myVox } from './lounge-voice.js';
 import * as DM from './devmode.js';
 import { ExprCam, packExpr, cleanExpr } from './lounge-expr.js';
 import { Venue, PLACES, PLACE_K, CAR_ID, placeOf } from './lounge-places.js';
+import { LaughEar } from './lounge-laugh.js';
 
 const V3 = THREE.Vector3, _hp = new THREE.Vector3();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -178,7 +179,7 @@ class Avatar {
     /* وجه إنسان حي بدل العصابة، وتسريحة/غطاء راس على ذوقه (lounge-presence.js) */
     this.pos = new V3(); this.yaw = Math.PI; this.spd = 0; this.phase = 0; this.t = Math.random() * 9; this.sit = null; this.floor = false; this.level = 0; this.muted = false;
     this.face = dressAvatar(h); applyLook(this.face, look); this.life = new Life(this);
-    this.look = null; this.gest = null; this.hugW = 0; this.holdW = 0;
+    this.look = null; this.gest = null; this.hugW = 0; this.holdW = 0; this.laughIn = 0; this.laughW = 0;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.012; L.scene.add(this.ring);
     /* ظل ناعم تحت الشخص (يبان بالأماكن المنوّرة) */
@@ -199,6 +200,8 @@ class Avatar {
   animate(dt, ctx) {
     const p = { ...BASE }; this.t += dt;
     if (this.gest && (this.gest.t += dt) >= this.gest.d) this.gest = null;
+    /* الضحكة: من صوته (أو إشارة شريكك إنه يضحك) أو من زر «ضحكة» */
+    { const g = this.gest, gl = g && g.k === 'laugh' ? Math.min(1, g.t / 0.2) * Math.min(1, (g.d - g.t) / 0.5) : 0, lt = Math.max(this.laughIn || 0, gl); this.laughW += (lt - this.laughW) * ease(lt > this.laughW ? 10 : 3, dt); }
     const r = this.life.pose(p, dt, this);
     blendPose(this.h, p, dt, r.rate, r.fast);
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
@@ -492,7 +495,7 @@ class Lounge {
     this.$('#lgAskN').onclick = () => { if (this._ask === 'walk') this.send({ t: 'wkN' }); this.askOff(); };
     this.$('#lgAskY').onclick = () => { const k = this._ask, w = this._askW; this.askOff(); if (k === 'hug') this.setHug(true); else if (k === 'hold') this.setHold(true); else if (k === 'walk' && WALK_K.includes(w) && this.on) { this.send({ t: 'wkY', w }); this.walkStart('guest', w); } };
     const emo = this.$('#lgEmoT');
-    emo.innerHTML = `<button data-g="wave">${icon('hand')}<span>لوّح</span></button><button data-g="heart">${pic('heart')}<span>قلب</span></button><button data-g="hug">${pic('hug')}<span>ضمّة</span></button><button data-g="hold">${pic('hold')}<span>امسك يدي</span></button>`
+    emo.innerHTML = `<button data-g="wave">${icon('hand')}<span>لوّح</span></button><button data-g="heart">${pic('heart')}<span>قلب</span></button><button data-g="laugh">${pic('laugh')}<span>ضحكة</span></button><button data-g="hug">${pic('hug')}<span>ضمّة</span></button><button data-g="hold">${pic('hold')}<span>امسك يدي</span></button>`
       + `<button data-g="look">${pic('face')}<span>شكلي</span></button><button data-g="expr">${pic('smile')}<span>تعابيري</span></button>` + (Gyro.ok() ? `<button data-g="gyro">${pic('gyro')}<span>راسي بالجوال</span></button>` : '') + `<button data-g="x">${icon('close')}<span>إغلاق</span></button>`;
     emo.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g !== 'hug' && g !== 'hold' && g !== 'gyro' && g !== 'expr') this.emoTray(false); if (g === 'look') this.lookPanel(); else if (g === 'gyro') this.toggleGyro(); else if (g === 'expr') this.toggleExpr(); else if (g !== 'x') this.doGest(g); };
     this.face = new FaceCam(r, icon('close'), () => this.faceOff());
@@ -758,7 +761,9 @@ class Lounge {
     on('St', 'st', 's'); on('Hc', 'hc', 'c'); on('Sk', 'sk', 'c'); paint();
   }
   lookPanel() {
-    this.panel('look', pic('face') + '<span>شكلي</span>', `<input id="lgPNm" maxlength="16" placeholder="اسمك" autocomplete="off"><div class="lgLab">لونك</div><div class="lgCols" id="lgPCol">${COLS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="لون"></button>`).join('')}</div>${this.lookHTML('lgP')}<p class="lgNote">شريكك يشوف التغيير على طول.</p>`);
+    this.panel('look', pic('face') + '<span>شكلي</span>', `<input id="lgPNm" maxlength="16" placeholder="اسمك" autocomplete="off"><div class="lgLab">لونك</div><div class="lgCols" id="lgPCol">${COLS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="لون"></button>`).join('')}</div>${this.lookHTML('lgP')}<button class="lgBtn" id="lgPLf"></button><p class="lgNote">شريكك يشوف التغيير على طول. الضحكة يعرفها جهازك من إيقاع صوتك، ويوصل لشريكك بس إنك تضحك (بدون صوت).</p>`);
+    const lf = this.$('#lgPLf'), lfP = () => { lf.innerHTML = pic('laugh') + ' وجهي يضحك لما أضحك: ' + (this.S.laughAuto !== 0 ? 'شغّال' : 'طافي'); lf.classList.toggle('pri', this.S.laughAuto !== 0); }; lfP();
+    lf.onclick = () => { this.S.laughAuto = this.S.laughAuto !== 0 ? 0 : 1; this.persist(); lfP(); };
     const nm = this.$('#lgPNm'); nm.value = this.name === 'أنا' ? '' : this.name;
     const paint = () => this.$('#lgPCol').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === this.col)); paint();
     const keep = () => { this.name = cleanName(nm.value) || 'أنا'; this.S.name = this.name; this.S.col = this.col; this.persist(); this.me.setLook(this.name, this.col); this.send({ t: 'lk', ...this.lookObj(), col: this.col, nm: this.name }); };
@@ -767,7 +772,7 @@ class Lounge {
   }
   /* إيماءة: تلويح/قلب فوري، والضمّة ومسك اليد طلب لازم الثاني يوافق عليه */
   doGest(k) {
-    if (k === 'wave' || k === 'heart') { if (this.me.gest) return; this.me.gesture(k); this.send({ t: 'g', k }); return; }
+    if (k === 'wave' || k === 'heart' || k === 'laugh') { if (this.me.gest) return; this.me.gesture(k); this.send({ t: 'g', k }); return; }
     if (k === 'hug') this.setHug(!(this.myHug > performance.now()));
     if (k === 'hold') this.setHold(!this.myHold);
   }
@@ -857,14 +862,18 @@ class Lounge {
     const t = this.rStream && this.rStream.getVideoTracks()[0]; if (t && !this.faceIn) this.holo.show(t);
   }
   /* نظرتي: وين تطالع الكاميرا (أو الجوال/النظارة)، مع ميل ناعم لعيون شريكك إذا كان قريب أو يتكلم */
-  myLook() {
+  myLook(dt = 1 / 60) {
     const m = this.me, o = this.other, hy = (a) => (a.sit ? 1.22 : a.floor ? 0.86 : 1.66);
     let y = this.orbit.yaw + Math.PI, p = clamp(-(this.orbit.pitch - 0.38) * 0.55, -0.4, 0.3);
     const tv = this.cin > 0.5 && this.findK('tv'); if (tv) { y = Math.atan2(tv.o.x - m.pos.x, tv.o.z - m.pos.z); p = 0.06; }
     if (Math.abs(wrapA(y - m.yaw)) > 1.95) { y = m.yaw; p = 0; }
     if (o) {
       const dx = o.pos.x - m.pos.x, dz = o.pos.z - m.pos.z, d = Math.hypot(dx, dz), dl = wrapA(Math.atan2(dx, dz) - y);
-      const near = clamp((3.2 - d) / 1.8, 0, 1) * 0.55 * Math.max(0, 1 - Math.abs(dl) / 1.3), talk = o.level > 0.035 && !o.muted && d < 9 ? 0.6 * Math.max(0, 1 - Math.abs(dl) / 1.95) : 0, w = Math.max(near, talk);
+      const near = clamp((3.2 - d) / 1.8, 0, 1) * 0.55 * Math.max(0, 1 - Math.abs(dl) / 1.3), talk = o.level > 0.035 && !o.muted && d < 9 ? 0.6 * Math.max(0, 1 - Math.abs(dl) / 1.95) : 0;
+      /* (اللمسة الإنسانية) يضحك أو يلوّح لك أو يرسل قلب: تلتفت له أكثر (إلا لو كان وراك بعيد) */
+      const og = o.gest, cue = (o.laughW || 0) > 0.3 || (og && (og.k === 'wave' || og.k === 'heart' || og.k === 'laugh') && og.t < og.d - 0.3);
+      if (cue) this._cueT = 1.4; else this._cueT = Math.max(0, (this._cueT || 0) - dt);
+      const react = this._cueT > 0 && d < 9 ? 0.85 * Math.min(1, this._cueT / 0.4) * Math.max(0, 1 - Math.abs(dl) / 2.3) : 0, w = Math.max(near, talk, react);
       if (w > 0) { y += dl * w; p += (Math.atan2(hy(o) - hy(m), Math.max(0.5, d)) - p) * w; }
     }
     if (!m.look) m.look = { y, p }; m.look.y = wrapA(y); m.look.p = p;
@@ -927,7 +936,7 @@ class Lounge {
       this.keys[e.code] = true;
       if (e.key === 'Escape') this.back();
       if (e.key === 'Backspace' && this.web.full) { e.preventDefault(); this.web.setFull(false); }
-      if (!e.repeat && !this.sheetOn) { if (e.code === 'KeyC') this.toggleSit(); if (e.code === 'Digit1') this.doGest('wave'); if (e.code === 'Digit2') this.doGest('heart'); if (e.code === 'Digit3') this.doGest('hug'); if (e.code === 'Digit4') this.doGest('hold'); }
+      if (!e.repeat && !this.sheetOn) { if (e.code === 'KeyC') this.toggleSit(); if (e.code === 'Digit1') this.doGest('wave'); if (e.code === 'Digit2') this.doGest('heart'); if (e.code === 'Digit3') this.doGest('hug'); if (e.code === 'Digit4') this.doGest('hold'); if (e.code === 'Digit5') this.doGest('laugh'); }
       if (e.code === 'KeyQ') this.orbit.yaw += 0.3; if (e.code === 'KeyE') this.orbit.yaw -= 0.3;
       if (e.code === 'KeyM') this.toggleMic();
     };
@@ -1010,7 +1019,7 @@ class Lounge {
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false });
       this.mic = s; const t = s.getAudioTracks()[0]; if (t) { t.enabled = !this.muted; try { t.contentHint = 'speech'; } catch (e) {} }
-      if (this.ac) { this.lAn = this.ac.createAnalyser(); this.lAn.fftSize = 512; this.ac.createMediaStreamSource(s).connect(this.lAn); }
+      if (this.ac) { this.lAn = this.ac.createAnalyser(); this.lAn.fftSize = 512; this.ac.createMediaStreamSource(s).connect(this.lAn); (this.ear || (this.ear = new LaughEar())).attach(this.ac, s); }
       this.micUI(); return true;
     } catch (e) { this.mic = null; this.micUI(); this.toast('ما سمحت بالمايك — تسمع شريكك بس هو ما يسمعك. اضغط زر المايك عشان تسمح', 5200); return false; }
   }
@@ -1375,6 +1384,8 @@ class Lounge {
       case 'no': if (cn === this._knock) { this.stat('err', 'صاحب المساحة ما سمح'); try { this.peer.destroy(); } catch (e) {} } return;
       case 'busy': if (cn === this._knock) { this.stat('err', 'المساحة فيها شخصين الحين'); this.retry(15000); } return;
       case 'pi': if (fromPeer) this.send({ t: 'po', a: d.a }); return;
+      /* شريكك يضحك (جهازه عرف من إيقاع صوته): بس ١ أو ٠، وما يجي صوت */
+      case 'lf': { if (!fromPeer || !this.other) return; this._lfIn = performance.now(); this.other.laughIn = d.v === 1 ? 1 : 0; return; } /* ٠ أو ١ بس، فحتى لو جت كثير ما تضر (أقصى شي ابتسامة) */
       /* رقم جهاز الشريك (عشان التصريح يكون له هو بس)، وهل عنده تصريح */
       case 'id': if (fromPeer && typeof d.d === 'string' && /^[A-Za-z0-9_-]{22}$/.test(d.d)) { this.oDid = d.d; this.oVp = d.vp === 1; this.vxPartUI(); } return;
       /* تصريح أو إيقاف موقّع: الجهاز يتأكد من التوقيع بنفسه، فما يفرق مين أرسله */
@@ -1397,7 +1408,7 @@ class Lounge {
       case 'g': {
         const g = cleanGest(d), o = this.other; if (!g || !o) break;
         const now = performance.now(), rk = '_g_' + g.k; if (this[rk] && now - this[rk] < 400) break; this[rk] = now;
-        if (g.k === 'wave' || g.k === 'heart') o.gesture(g.k);
+        if (g.k === 'wave' || g.k === 'heart' || g.k === 'laugh') o.gesture(g.k);
         else if (g.k === 'hug') { this.oHug = g.on ? now + 12000 : 0; if (g.on && !(this.myHug > now)) this.ask('hug'); if (!g.on) { this.askOff('hug'); if (this.myHug > now && this.hugT > 0.5) this.setHug(false); } }
         else if (g.k === 'hold') { this.oHold = !!g.on; if (g.on && !this.myHold) this.ask('hold'); if (!g.on) this.askOff('hold'); }
         break;
@@ -1649,7 +1660,7 @@ class Lounge {
     if (this.gyro.on) { const d = this.gyro.take(dt); if (!this.cinT) { this.orbit.yaw += d.y; this.orbit.pitch = clamp(this.orbit.pitch - d.p * 0.8, 0.08, 1.25); } }
   }
   tick(dt) {
-    this.input(dt); this.myLook(); this.moveMe(dt); this.me.yaw = wrapA(this.me.yaw);
+    this.input(dt); this.myLook(dt); this.moveMe(dt); this.me.yaw = wrapA(this.me.yaw);
     const o = this.other;
     if (o && o.buf) {
       /* الشخص الثاني من مخزن التنعيم (متأخر ١٢٠ ملي ثانية) + تنعيم بسيط فوقه — ما يرجف ولا ينط */
@@ -1709,8 +1720,18 @@ class Lounge {
     this.seekHold = Math.max(0, this.seekHold - wdt);
     /* مستوى الصوت (مؤشر الكلام) */
     if ((this._lvT = (this._lvT || 0) - dt) <= 0) { this._lvT = 0.05; m.level = this.levelOf(this.lAn); if (o) o.level = this.levelOf(this.rAn); }
+    this.laughTick(wdt);
     if (this.ac && this.pan && this.spatial && o) this.place3D(o);
     if (this.media && !this.seeking) { const md = this.media, du = md.dur; this.$('#lgSeek').value = du ? Math.round((md.time / du) * 1000) : 0; const tl = fmt(md.time) + ' / ' + fmt(du); if (tl !== this._tl) { this._tl = tl; this.$('#lgTime').textContent = tl; } if (md.paused !== this._pp) { this._pp = md.paused; this.setPP(); } }
+  }
+  /* ضحكتي: أذن الضحكة على مايكي (قبل مغيّر الصوت، بس الحساب بالجهاز)، ونرسل لشريكك يضحك/ما يضحك + تذكير كل ثانية ونص */
+  laughTick(dt) {
+    const m = this.me, o = this.other, ok = this.S.laughAuto !== 0 && this.ear && this.mic && !m.muted;
+    const w = ok ? this.ear.tick() : 0; m.laughIn = w;
+    const on = this._lfOn ? w > 0.3 : w > 0.5; this._lfK = (this._lfK || 0) - dt;
+    if (on !== !!this._lfOn || (on && this._lfK <= 0)) { this._lfOn = on; this._lfK = 1.5; this.send({ t: 'lf', v: on ? 1 : 0 }); }
+    /* لو ضاعت رسالة «وقف»: ضحكته تخلص لحالها بعد ٤ ثواني بدون تذكير */
+    if (o && o.laughIn && performance.now() - (this._lfIn || 0) > 4000) o.laughIn = 0;
   }
   levelOf(an) { if (!an) return 0; const b = this._buf || (this._buf = new Float32Array(512)); an.getFloatTimeDomainData(b); let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i]; return Math.sqrt(s / b.length); }
   place3D(o) {
