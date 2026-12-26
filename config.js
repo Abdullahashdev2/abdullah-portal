@@ -61,6 +61,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "tv-lite-2",
+      date: "2026-12-26",
+      app: "ninja-worlds",
+      title: "🎮 عالم العوالم ٢٣: أخف على التلفزيون وبنفس الشكل",
+      items: [
+        "📺 بوضع التلفزيون: اللي ما يبين من بعيد ما ينرسم، فالعوالم أخف بكثير على كرت التلفزيون",
+        "🖼️ الصور الكبيرة تصغر بالتلفزيون، وعلامات الحراس صارت صورة وحدة (ذاكرة أقل حتى بالجوال)",
+        "⚡ وميض الضربة ولون الحارس لما يشك صاروا يبينون بوضع التلفزيون بعد",
+      ],
+    },
+    {
       id: "tv-edition",
       date: "2026-12-26",
       title: "📺 نسخة التلفزيون: «مدار» خفيف وسريع على الشاشة الكبيرة",
@@ -2052,7 +2063,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "22",
+      version: "23",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

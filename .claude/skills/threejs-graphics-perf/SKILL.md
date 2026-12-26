@@ -85,6 +85,15 @@ const r = await page.evaluate(() => { const R = __G.renderer; R.info.autoReset =
 - [ ] Screenshots at the same camera spot before/after (phone 412×915 and TV 1920×1080), opened and judged.
 - [ ] `node tools/ninja-swallow-check.js apps/ninja-worlds` ✅; world fuzz / `tools/world-check.mjs` if a world changed.
 
+## Lessons from 88 (TV lite 2: avg calls −5–25%, w7 textures 228 → 96)
+- LITE distance culling lives in `buildLiteCull()`/`updateLiteCull(dt)` (main.js): static small meshes whose projected size is under `LCUT[liteLvl][0]` px, and additive glow sprites beyond `LCUT[liteLvl][1]` m, leave camera layer 0 (`layers.disable(0)`), every 0.2 s with hysteresis. Use layers, never `.visible`: game logic owns `.visible`. Shards, items, checkpoints and portals are excluded on purpose (players look for them from far). A tired TV (`liteLvl` 3–4) culls harder.
+- Anything added during play (heroes, guards, GLB models) goes through `warmNow` → `liteify` in LITE. Before 88 it kept `MeshStandardMaterial` (15–35 per view).
+- `liteMat` copies are linked to the original: `color`/`emissive` are the same Color objects, and `opacity`, `emissiveIntensity`, `visible`, `transparent` and `version` are getters to the original. Game code that flashes `bodyM.emissive` keeps working in LITE. Test: set the original's emissive and look for it on the drawn mesh.
+- `textSprite(text, { share: true })` shares one 768×128 canvas texture for repeated labels (guard «!» «?» «Zzz»). Never give each of 90 guards its own canvas: `uploadTextures` uploads hidden ones too.
+- `liteTex` downsizes image/bitmap textures above 512 in LITE; canvases the game redraws are left alone.
+- Measure LITE with every world × 8 yaws and call `__G.liteCull(lvl)` before each frame (the cull runs on a timer, so a single `renderFrame()` after a yaw change would show stale layers).
+- Run-to-run noise in normal mode is real (hub 306 vs 365 between two runs of the same build): measure the old build again before blaming a change.
+
 ## Walkable shadows (w21)
 - A "solid shadow" is two things: a 4-vertex strip mesh (one shared canvas material, UV offset animated) for the look, and a pool of AABB tiles in `L.boxes` + `L.dyn` for the feet. Create the pool once at world build (before `buildGrid`), hide unused tiles with `active = false`, and move live ones with `path: () => b.tgt` so `Level.update` gives them a `delta` and the player is carried when a strip slides.
 - Rebuild tiles only when a strip's length or start changes by more than ~0.2–0.3 m, at most every 0.05 s; otherwise just move them. 150 tiles + 1 point light cost no extra draw calls beyond the visible strips (w21: 97–147 calls, TV 48–98).

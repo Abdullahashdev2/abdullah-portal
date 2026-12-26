@@ -75,7 +75,7 @@ export class Enemies {
     if (def.captain) { Object.assign(e, { captain: true, capHp: 6, capMax: 6, ammo: 3, reloadT: 0, cd: 1.5, alert: true, sus: 1 }); m.g.scale.setScalar(1.14); if (m.bodyM) m.bodyM.color.setHex(0x1e293b); }
     if (guard && this.g.level.cfg && this.g.level.cfg.ship) {
       Object.assign(e, { ship: true, archer: true, hp: 3, maxHp: 3, speed: 3.2 });
-      const ex = textSprite('!', { size: 110, color: '#ff4040', glow: '#ff0000', scale: 0.55 }), qu = textSprite('?', { size: 110, color: '#ffd23f', glow: '#ffaa00', scale: 0.55 }), zz = textSprite('Zzz', { size: 70, color: '#bfdbfe', glow: '#3b82f6', scale: 0.45 });
+      const ex = textSprite('!', { size: 110, color: '#ff4040', glow: '#ff0000', scale: 0.55, share: true }), qu = textSprite('?', { size: 110, color: '#ffd23f', glow: '#ffaa00', scale: 0.55, share: true }), zz = textSprite('Zzz', { size: 70, color: '#bfdbfe', glow: '#3b82f6', scale: 0.45, share: true });
       [ex, qu, zz].forEach((x) => { x.position.y = 2.45; x.visible = false; m.g.add(x); }); m.icons = { ex, qu, zz };
       const H = m.h, M2 = (c, r = 0.4, mt = 0.6) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: mt });
       if (def.heavy) { // 🛡️ مدرّع: خوذة + صدرية — ما ينخنق، والسهم ما يأثر إلا في الراس

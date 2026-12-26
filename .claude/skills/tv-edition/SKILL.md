@@ -55,6 +55,10 @@ A cheap smart TV is a weak phone with a big, sharp screen: little RAM, a slow GP
   - روقان: `TV_LINK` counts as a TV (video loops), no `backdrop-filter` (`.tvlink`), closing a scene or «مدار» goes to `/tv/`.
   - every other app: `apps/portal-sdk.js` adds remote navigation (arrows → nearest visible or scroll-reachable element, OK clicks non-buttons, Back → `/tv/`, a two-tone focus ring). An app with its own keys sets `window.PortalTVNav = () => false` (always, or only on its play screen, like رحّال while driving).
 
+## The game on TV (LITE)
+- Opened from `/tv` the game starts in LITE (`TV_LINK`). LITE renders 440–960 px wide and the TV scales it up; it swaps materials to Lambert, turns shadows, sky, env and post off, and (88) hides small far meshes and far glows through camera layers, scaled with the adaptive level. Budget and method: `threejs-graphics-perf` («Lessons from 88»).
+- Still over the TV budget after 88: w7 ship (244), w2 (194), hub (183) at the worst yaw, and w13's triangles (580k). Next steps there, not new effects.
+
 ## Verify before push
 
 1. Open `tvcheck.html` on the real TV (photo of the full screen): precision, codecs, 4K clip playback (dropped frames), روقان live fps, game fps.

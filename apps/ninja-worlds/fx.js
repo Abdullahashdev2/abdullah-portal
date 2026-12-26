@@ -112,11 +112,16 @@ export const runeTex = () => {
   });
   t.wrapS = THREE.RepeatWrapping; return t;
 };
-export function textSprite(text, { size = 46, color = '#fff', glow = '#38bdf8', scale = 2.4 } = {}) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 768; c.height = 128;
-  g.font = `900 ${size}px system-ui, "Segoe UI", Tahoma, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-  g.shadowColor = glow; g.shadowBlur = 18; g.fillStyle = color; g.fillText(text, 384, 64); g.shadowBlur = 0; g.fillText(text, 384, 64);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+/* share = صورة وحدة لكل اللافتات اللي نفس الكلام واللون (علامات «!» «؟» «Zzz» فوق كل حارس): ٩٠ حارس كانوا ياخذون ~٧٠ ميقا من ذاكرة كرت الشاشة */
+const textTex = new Map();
+export function textSprite(text, { size = 46, color = '#fff', glow = '#38bdf8', scale = 2.4, share = false } = {}) {
+  const key = share ? text + '|' + size + '|' + color + '|' + glow : null; let t = key && textTex.get(key);
+  if (!t) {
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 768; c.height = 128;
+    g.font = `900 ${size}px system-ui, "Segoe UI", Tahoma, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+    g.shadowColor = glow; g.shadowBlur = 18; g.fillStyle = color; g.fillText(text, 384, 64); g.shadowBlur = 0; g.fillText(text, 384, 64);
+    t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (key) { t.userData.shared = true; textTex.set(key, t); }
+  }
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
   s.scale.set(scale * 6, scale, 1); return s;
 }

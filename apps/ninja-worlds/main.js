@@ -95,15 +95,31 @@ const TV_LINK = !STREAM_MODE && window.parent === window && (new URLSearchParams
 if (TV_LINK) { try { LITE = localStorage.getItem('nw_tv') !== '0'; } catch (e) { LITE = true; } }
 window.PortalTVNav = () => false;
 const LITE_W = [960, 800, 680, 560, 440]; let liteLvl = 1, lock30 = false, skipFrame = false;
+/* 📺 (٨٨) «الصغير البعيد» (تحت buildLiteCull): [أقل بكسل يبين، أبعد توهّج بالمتر] لكل درجة من LITE_W. لو التلفزيون تعب ونزلت الدقة، نخفّف التفاصيل بعد (المعالج يرتاح مو بس كرت الشاشة) */
+const LCUT = [[7, 28], [7, 28], [10, 22], [14, 16], [18, 12]]; let liteList = [], liteT = 0, _lc = null;
 const liteCache = new WeakMap(); /* 🧹 G-05: مواد العالم القديم ما تنحبس هنا بعد ما تطلع منه */
 function liteMat(m) {
   if (!m || !m.isMeshStandardMaterial) return m; let l = liteCache.get(m); if (l) return l;
   l = new THREE.MeshLambertMaterial({ color: m.color, map: m.map, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, transparent: m.transparent, opacity: m.opacity, side: m.side, flatShading: m.flatShading, depthWrite: m.depthWrite, vertexColors: m.vertexColors });
-  if (m.userData.own) l.userData.own = true; liteCache.set(m, l); return l;
+  if (m.userData.own) l.userData.own = true; liteCache.set(m, l);
+  /* 📺 (٨٨) النسخة الخفيفة مربوطة بالأصل: لو اللعبة غيّرت لون/لمعة/شفافية المادة الأصلية (وميض الضربة، لون الحارس لما يشك) تبين بالتلفزيون بعد */
+  l.color = m.color; l.emissive = m.emissive;
+  for (const k of ['opacity', 'emissiveIntensity', 'visible', 'transparent']) Object.defineProperty(l, k, { get: () => m[k], set: (v) => { m[k] = v; }, configurable: true });
+  let lv = l.version - m.version; Object.defineProperty(l, 'version', { get: () => m.version + lv, set: (v) => { lv = v - m.version; }, configurable: true }); /* needsUpdate على الأصل = النسخة تتجدد بعد */
+  return l;
+}
+/* 📺 (٨٨) الصور الكبيرة (موديلات وصور، مو اللوحات اللي اللعبة ترسمها وقت اللعب) تصغر لـ٥١٢ بالتلفزيون: ذاكرة كرته صغيرة */
+const liteTexDone = new WeakSet();
+function liteTex(t) {
+  if (!t || liteTexDone.has(t) || !t.image || t.isVideoTexture || t.isDataTexture || t.isCompressedTexture || t.isRenderTargetTexture) return;
+  const im = t.image, w = im.width || 0, h = im.height || 0; if (!w || !h) return; liteTexDone.add(t);
+  const pic = (typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap) || (typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement);
+  if (!pic || Math.max(w, h) <= 512) return;
+  try { const k = 512 / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) {}
 }
 function liteify(root) {
   if (!LITE) return;
-  root.traverse((o) => { if (o.userData && o.userData.far) o.visible = false; if (o.isMesh && o.material) { o.material = Array.isArray(o.material) ? o.material.map(liteMat) : liteMat(o.material); o.castShadow = o.receiveShadow = false; } if (o.isPointLight) o.visible = false; });
+  root.traverse((o) => { if (o.userData && o.userData.far) o.visible = false; if (o.isMesh && o.material) { o.material = Array.isArray(o.material) ? o.material.map(liteMat) : liteMat(o.material); o.castShadow = o.receiveShadow = false; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) liteTex(m.map); } if (o.isPointLight) o.visible = false; });
 }
 /* ---------- adaptive quality: keeps ~60 fps at the sharpest settings the device can hold ---------- */
 const QL = [
@@ -139,7 +155,7 @@ function applyLite() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, LITE_W[liteLvl] / Math.max(320, innerWidth)));
   if (level) liteify(level.group); if (hero) liteify(hero.root); if (scarf) liteify(scarf.mesh); if (npc) liteify(npc.root);
   for (const e of (enemies && enemies.list) || []) { liteify(e.m.g); if (e.m.bodyM) e.m.bodyM = liteMat(e.m.bodyM); }
-  lockLights(scene, true); qLabel();
+  lockLights(scene, true); qLabel(); buildLiteCull();
 }
 /* ⚡ (15.6) التبديل التلقائي وقت اللعب ما يعيد بناء الشيدرات أبداً: كان يجمّد اللعبة ٤–٦ ثواني كل مرة (من شكوى عبدالله «تعليق»).
    وقت اللعب نغيّر بس الأشياء الخفيفة (الدقة، التوهّج، حجم خريطة الظل). وتشغيل/طفي الظلال ونوعها والأنوار ينتظر شاشة التحميل الجاية. */
@@ -149,7 +165,7 @@ let warmT = 0;
 /* ⚡ (15.7) بالجوال: الأشياء الصغيرة (حصى، ورد، أعشاب، قطع زينة أصغر من ~٣٥سم) ما ترمي ظل — ظلّها ما يبين، بس كانت تنرسم مرة ثانية بخريطة الظل */
 function trimCasters(roots) { if (qLevel < 2 || !level) return; const sc = new THREE.Vector3(); for (const R of roots || [level.group]) R.traverse((o) => { if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.userData.bigShadow) return; const g = o.geometry; if (!g) return; if (!g.boundingSphere) g.computeBoundingSphere(); o.getWorldScale(sc); if (g.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) < 0.35) o.castShadow = false; }); }
 watchAdds(THREE);
-function warmNow(r) { try { const roots = r || newRoots(scene); if (!roots.length) return; trimCasters(roots); if (hero) gfxRim(hero.root, renderer, 9); warmLight(renderer, scene, camera, post && !VR.on ? post.rt : null, roots, started && !loading); lockLights(scene, false); } catch (e) {} }
+function warmNow(r) { try { const roots = r || newRoots(scene); if (!roots.length) return; if (LITE) for (const o of roots) liteify(o); /* 📺 (٨٨) اللي يوصل متأخر (شخصيات، موديلات) خفيف بعد */ trimCasters(roots); if (hero) gfxRim(hero.root, renderer, 9); warmLight(renderer, scene, camera, post && !VR.on ? post.rt : null, roots, started && !loading); lockLights(scene, false); } catch (e) {} }
 function warmSoon() { clearTimeout(warmT); warmT = setTimeout(() => { warmNow(); /* ⚠️ مو compileAsync: يفحص بمؤقّت مواد ممكن تنحذف لو تغيّر العالم ← غلط isReady • ⚡ ١٨٫٣ نجهّز النسخة اللي فعلاً تنرسم (مع التوهّج = على صورة) */ }, 80); }
 /* ⚡ ١٨٫٣ تجهيز كامل ورا شاشة التحميل: الشيدرات الصحيحة + ٦ نظرات مخفية حولك + ظل العالم كله مرة + رفع الصور، ونثبّت عدد الأنوار */
 function warmAll() { if (!level) return null; const sk = skyPrep(); try { const r = warmFull({ renderer, scene, camera, target: post && !VR.on ? post.rt : null, sun, lightDir, center: player && player.pos, waterFog: level.waters && level.waters.length ? waterFog : null, rim: () => { if (hero) gfxRim(hero.root, renderer, 9); }, xr: VR.on }); lockLights(scene, true); window.__nwWarm = r; return r; } finally { skyDone(sk); } }
@@ -499,7 +515,7 @@ function loadWorld(id, from) {
   level.useLights = QL[qLevel].lights; level.group.traverse((o) => { if (o.isPointLight) o.visible = QL[qLevel].lights; });
   level.warm = () => warmNow(); heavyNow = false; /* ⚡ ١٨٫٣ موديل وصل = نجهّزه فوراً قبل أول فريم يرسمه (الجديد بس) */
   if (qHeavyPending && !LITE) applyQuality(qLevel); /* ⚡ تغيير الظلال المؤجَّل يصير هنا مع شاشة التحميل */
-  level.buildGrid(); level.keys = {}; liteify(level.group); if (cfg.ship || cfg.batch) { try { level.batch(cfg.batchCell || 24); } catch (e) { console.warn('batch failed', e); } } freezeStatic(level.group); buildDrawDist(); tuneEnv(); heroic.enter(cfg.id); banner(cfg.name, cfg.sub, id); hudUpdate(); stealth.setup(level, cfg); stormT = 4;
+  level.buildGrid(); level.keys = {}; liteify(level.group); if (cfg.ship || cfg.batch) { try { level.batch(LITE ? Math.max(48, cfg.batchCell || 24) : (cfg.batchCell || 24)); /* 📺 (٨٨) بالتلفزيون مربّعات دمج أكبر = أوامر رسم أقل */ } catch (e) { console.warn('batch failed', e); } } freezeStatic(level.group); buildDrawDist(); buildLiteCull(); tuneEnv(); heroic.enter(cfg.id); banner(cfg.name, cfg.sub, id); hudUpdate(); stealth.setup(level, cfg); stormT = 4;
   if (started) sfx.music(cfg.music);
   net.onWorldLoaded(id); lockLights(scene, true);
 }
@@ -520,6 +536,34 @@ function buildDrawDist() {
 function updateDrawDist(dt) {
   if (!drawList.length || (drawT -= dt) > 0) return; drawT = 0.25; const c = camera.position;
   for (const it of drawList) { const v = it.p.distanceToSquared(c) < it.R * it.R; if (it.o.visible !== v) it.o.visible = v; }
+}
+/* 📺 (٨٨) تلفزيون ٢: بالوضع الخفيف نشيل من الرسم القطع الصغيرة اللي صارت نقطة (أقل من ٧ بكسل بدقة التلفزيون)
+   والتوهّجات البعيدة (أبعد من ٢٨ م). كل أمر رسم على معالج التلفزيون الضعيف غالي، وهذي ما تبين أصلاً.
+   نشتغل بطبقة الرسم (layers) مو .visible، عشان ما نخرب منطق اللعبة اللي يظهّر ويخفي الأشياء. كل خُمس ثانية، ومع هامش عشان ما ترمش */
+function buildLiteCull() {
+  for (const it of liteList) it.o.layers.enable(0);
+  liteList = []; if (!LITE || !level) return;
+  const s = new V(), keep = new Set(); level.group.updateMatrixWorld(true);
+  /* الشظايا والأغراض ونقاط الحفظ والبوابات تبقى تبين من بعيد (اللاعب يدوّر عليها بعينه) */
+  for (const arr of [level.shards, level.items, level.checkpoints, level.portals]) for (const x of arr || []) for (const k in x) { const v = x[k]; if (v && v.isObject3D) v.traverse((o) => keep.add(o)); }
+  level.group.traverse((o) => {
+    if (!(o.isMesh || o.isSprite) || o.isInstancedMesh || o.isSkinnedMesh || o.userData.batched || o.userData.keepVis || !o.geometry || keep.has(o)) return;
+    const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingSphere) return;
+    o.getWorldScale(s); const r = g.boundingSphere.radius * Math.max(s.x, s.y, s.z);
+    const glow = !!(o.isSprite && o.material && o.material.blending === THREE.AdditiveBlending);
+    if (!glow && (r > 3 || !isFinite(r))) return;
+    liteList.push({ o, r, glow, c: g.boundingSphere.center.clone() });
+  });
+  liteT = 0;
+}
+function updateLiteCull(dt) {
+  if (!liteList.length || (liteT -= dt) > 0) return; liteT = 0.2;
+  if (!_lc) _lc = new V(); const cut = LCUT[Math.max(0, Math.min(LCUT.length - 1, liteLvl))], W = renderer.domElement.width || 800, f = W / (2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect), c = camera.position;
+  for (const it of liteList) {
+    const o = it.o; _lc.copy(it.c).applyMatrix4(o.matrixWorld); const d = Math.max(0.1, _lc.distanceTo(c)), on = (o.layers.mask & 1) === 1, px = 2 * it.r / d * f;
+    const show = it.glow ? d < (on ? cut[1] + 2 : cut[1]) : px > (on ? cut[0] : cut[0] + 2);
+    if (show !== on) { if (show) o.layers.enable(0); else o.layers.disable(0); }
+  }
 }
 /* 🌦️ نطبّق الطقس/الوقت على العالم الحالي (بدون إعادة تحميل) */
 function nativeWx() { const off = weather.custom && weather.wx !== 'auto'; if (level.snowMesh) level.snowMesh.visible = !off; if (level.rainMesh && off) level.rainMesh.visible = false; }
@@ -1909,7 +1953,7 @@ function frame(now, xrf) {
   if (G.crowd.on) G.crowd.render(tNow, camera);
   weather.update(dt, camera, cam.roof);
   if (fm) FM.lap('weather');
-  updateDrawDist(dt);
+  updateDrawDist(dt); if (LITE) updateLiteCull(dt);
   gfxTick(dt, { lite: LITE, q: qLevel, post, hemi, sun, hero: hero && hero.root, renderer, scene, camera, sky, skyC, blob, enemies, npc, level }); /* ✨ تدريج + حافة نور البطل + (١٨٫٣) ظل التلامس والماء والسما */
   { const ad = takeAdded(scene); if (!ad || ad.length) warmNow(ad); } /* ⚡ ١٨٫٣ شي جديد انضاف (مؤثر/عدو/موديل): نجهّزه قبل ما ينرسم */
   pollWarm(renderer); holdLights(); /* 💡 عدد الأنوار ثابت = ما فيه إعادة بناء شيدرات لو نور اختفى */
@@ -1928,7 +1972,7 @@ window.__G = { camera, get post() { return post; }, showDone: () => showDone(), 
   /* 👥 تشغيل اللعبة والذهاب لعالم مع صديق (من غير القائمة). يرجع لما يخلص التحميل */
   walkTo: (id) => { if (id && !WORLDS[id]) id = 'hub'; if (!started) { RESUME = null; $('#startBtn').click(); } else if (paused) togglePause(false); if (id && worldId !== id) setTimeout(() => goWorld(id, worldId), 60);
     return new Promise((res) => { const t0 = performance.now(), chk = () => { if (started && !loading && (!id || worldId === id)) res(true); else if (performance.now() - t0 > 25000) res(false); else setTimeout(chk, 150); }; setTimeout(chk, 120); }); }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
-  get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg, q: qLevel, dyn: dynS, mode: qMode }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
+  get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, liteCull: (lvl) => { if (lvl != null) liteLvl = lvl; liteT = 0; updateLiteCull(1); return liteList.length; }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg, q: qLevel, dyn: dynS, mode: qMode }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id, from = null) => loadWorld(id, from), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },
   manual: (v) => { manual = v; },
