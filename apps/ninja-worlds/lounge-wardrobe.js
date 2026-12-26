@@ -1,0 +1,283 @@
+// غرفة اللبس: مانيكان حي على منصة عرض. تختار الشخص بالاسم واللبس (أنيق، كاجوال، البيت والبجايم)،
+// تلفّه بإصبعك، تقرّب على وجهه، وتضغط عليه يتفاعل (يلوّح، يضحك، يلتفت). «البسه» ينقله لشخصيتك وشريكك يشوفه على طول.
+// يرسم بنفس رسّام المساحة (ما نفتح سياق رسم ثاني)، والمساحة تكمل شغلها (الصوت والاتصال) وهو مفتوح.
+import * as THREE from 'three';
+import { PEOPLE, OUTFITS, CATS, PEOPLE_K, OUTFITS_K, DEF_OUT, composeReal, loadMotion } from './lounge-real.js';
+
+const CSS = `
+.lgWd{position:absolute;inset:0;z-index:40;display:none}
+.lgWd.on{display:block}
+#lg.lgWdOpen>*:not(canvas):not(#lgWd):not(#lgToast){visibility:hidden}
+.lgWdS{position:absolute;inset:0;touch-action:none;cursor:grab}
+.lgWdS:active{cursor:grabbing}
+.lgWdTop{position:absolute;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none;z-index:2}
+.lgWdTop>*{pointer-events:auto}
+.lgWdT{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;height:48px;padding:0 16px;border-radius:16px}
+.lgWdT b{font-size:16px;font-weight:900;color:#fde68a}
+.lgWdT span{font-size:13.5px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lgWdH{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 58px);padding:7px 14px;border-radius:999px;font-size:13.5px;color:#e2e8f0;white-space:nowrap;pointer-events:none;transition:opacity .6s;z-index:2}
+.lgWdH.off{opacity:0}
+.lgWdP{position:absolute;z-index:2;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));max-height:46%;display:flex;flex-direction:column;border-radius:22px;padding:10px 12px;box-sizing:border-box}
+.lgWdTabs{display:flex;gap:6px;margin-bottom:8px;flex:none}
+.lgWdTabs button{flex:1;height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#e2e8f0;font-weight:900;font-size:15.5px;cursor:pointer}
+.lgWdTabs button.on{background:linear-gradient(135deg,#fef3c7,#fbbf24);color:#1a1205;border-color:transparent}
+.lgWdL{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:2px}
+.lgWdG{font-size:13px;font-weight:800;color:#94a3b8;margin:6px 2px 6px}
+.lgWdC{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.lgWdC button{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 12px;border-radius:15px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#f8fafc;cursor:pointer;text-align:right;min-width:0}
+.lgWdC button i{width:22px;height:22px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+.lgWdC button span{display:flex;flex-direction:column;min-width:0}
+.lgWdC button b{font-size:15.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lgWdC button small{font-size:12.5px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lgWdC button.on{border-color:#fbbf24;background:rgba(251,191,36,.16);box-shadow:0 0 0 2px rgba(251,191,36,.35) inset}
+.lgWdK{display:flex;gap:6px;margin:2px 0 8px;flex-wrap:wrap}
+.lgWdK button{height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font-weight:800;font-size:14px;cursor:pointer}
+.lgWdK button.on{background:#e2e8f0;color:#0f172a}
+.lgWdF{flex:none;display:flex;gap:8px;margin-top:8px}
+.lgWdF .lgBtn{margin:0;min-height:52px}
+.lgWdF .lgBtn.pri{flex:2}
+.lgWdF .lgBtn:not(.pri){flex:1}
+.lgWdW{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:999px;font-weight:800;font-size:15px;color:#fde68a;pointer-events:none;opacity:0;transition:opacity .3s;z-index:2}
+.lgWdW.on{opacity:1}
+@media (orientation:landscape) and (min-width:700px){.lgWdP{left:max(12px,env(safe-area-inset-left));right:auto;top:calc(max(10px,env(safe-area-inset-top)) + 58px);width:min(430px,46vw);max-height:none}}
+@media (orientation:landscape) and (max-height:460px){.lgWdTabs button{height:38px}.lgWdC button{min-height:46px}.lgWdF .lgBtn{min-height:44px}.lgWdH{display:none}.lgWdC{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1600px) and (min-height:900px){.lgWdP{width:520px}.lgWdT b{font-size:22px}.lgWdT span{font-size:18px}.lgWdTabs button{height:58px;font-size:20px}.lgWdC button{min-height:72px}.lgWdC button b{font-size:20px}.lgWdC button small{font-size:16px}.lgWdK button{height:50px;font-size:18px}.lgWdF .lgBtn{min-height:66px}.lgWdH{font-size:18px}}
+`;
+const X = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const ZOOM = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5"/></svg>';
+const ease = (k, dt) => 1 - Math.exp(-k * dt), clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+
+function grad(stops, w = 4, h = 256) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, h);
+  for (const [o, col] of stops) g.addColorStop(o, col); x.fillStyle = g; x.fillRect(0, 0, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function radial(inner, outer, s = 128) {
+  const c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d'), g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  g.addColorStop(0, inner); g.addColorStop(1, outer); x.fillStyle = g; x.fillRect(0, 0, s, s); return new THREE.CanvasTexture(c);
+}
+
+/* المانيكان: الشخص بلبسه، يتنفس ويتحرك بلقطات حقيقية، يرمش، ويلتفت شوي لك */
+class Manq {
+  constructor(c, C) {
+    this.c = c; this.obj = c.obj; this.bones = {}; this.head = null;
+    this.obj.traverse((o) => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) { o.frustumCulled = false; if (o.morphTargetDictionary) this.head = o; if (/_lash$/.test(o.name) && o.material.alphaTest > 0) o.material.alphaToCoverage = true; } });
+    this.root = this.obj.getObjectByName('Bip01'); this.obj.updateMatrixWorld(true);
+    const a = this.bones.Bip01_L_Foot, b = this.bones.Bip01_R_Foot; this.ank0 = a && b ? Math.min(a.getWorldPosition(_v).y, b.getWorldPosition(_v2).y) - this.obj.getWorldPosition(_v2).y : 0.08;
+    this.hd = this.bones.Bip01_Head; this.headY = this.hd ? this.hd.getWorldPosition(_v).y : 1.6;
+    this.t = 0; this.bl = 0; this.blT = 2; this.sm = 0.12; this.smT = 0.12; this.gy = 0; this.mix = null; this.left = 0; this.k = '';
+    if (C) this.motion(C);
+  }
+  motion(C) {
+    this.C = C; this.mix = new THREE.AnimationMixer(this.obj); this.acts = {};
+    const names = new Set(); for (const k in C) for (const t of C[k].tracks) names.add(t.name.split('.')[0]);
+    this.anim = [...names].map((n) => this.bones[n]).filter(Boolean); this.svQ = this.anim.map((b) => b.quaternion.clone()); this.svP = this.root.position.clone();
+    this.play(['idle2', 'idle3', 'idle4'][(Math.random() * 3) | 0], 0.01);
+  }
+  play(k, fade = 0.45, once = false) {
+    if (!this.mix || !this.C[k]) return; let a = this.acts[k]; if (!a) a = this.acts[k] = this.mix.clipAction(this.C[k]);
+    a.reset(); a.enabled = true; a.setEffectiveWeight(1); a.setEffectiveTimeScale(1);
+    if (once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(THREE.LoopRepeat, Infinity);
+    if (this.cur && this.cur !== a) a.crossFadeFrom(this.cur, fade, true); else a.fadeIn(fade);
+    a.play(); this.cur = a; this.k = k; this.left = once ? a.getClip().duration - 0.5 : 6 + Math.random() * 6; this.once = once;
+  }
+  /* لمسة: يلوّح أو يضحك أو يلتفت حوله أو يرتّب شعره، ويبتسم */
+  react() {
+    const opts = ['wave', 'laugh1', 'look', 'hair'].filter((k) => this.C && this.C[k] && k !== this.k);
+    if (opts.length) this.play(opts[(Math.random() * opts.length) | 0], 0.35, true);
+    this.smT = 0.85; this.smHold = 2.2;
+  }
+  update(dt, camPos) {
+    this.t += dt;
+    if (this.mix) {
+      for (let i = 0; i < this.anim.length; i++) this.anim[i].quaternion.copy(this.svQ[i]);
+      this.root.position.copy(this.svP);
+      if ((this.left -= dt) <= 0) this.play(['idle1', 'idle2', 'idle3', 'idle4', 'idle5'].filter((k) => k !== this.k)[(Math.random() * 4) | 0], this.once ? 0.5 : 0.9);
+      this.mix.update(dt);
+      for (let i = 0; i < this.anim.length; i++) this.svQ[i].copy(this.anim[i].quaternion);
+      this.svP.copy(this.root.position);
+      /* الرجلين على المنصة */
+      this.obj.updateMatrixWorld(true); const oy = this.obj.getWorldPosition(_v2).y;
+      const ya = this.bones.Bip01_L_Foot.getWorldPosition(_v).y - oy, yb = this.bones.Bip01_R_Foot.getWorldPosition(_v).y - oy;
+      this.gy += (clamp(this.ank0 - Math.min(ya, yb), -0.12, 0.12) - this.gy) * ease(8, dt);
+      this.root.parent.getWorldScale(_v); this.root.position.y += this.gy / Math.max(1e-6, _v.y);
+    }
+    /* يلتفت براسه شوي لك (لين ٣٥ درجة) */
+    if (this.hd && camPos) {
+      this.obj.updateMatrixWorld(true); this.hd.getWorldPosition(_v); _v2.copy(camPos).sub(_v); _v2.y = 0;
+      const fw = _v.set(0, 0, 1).applyQuaternion(this.obj.getWorldQuaternion(_q)); fw.y = 0;
+      let a = Math.atan2(fw.x * _v2.z - fw.z * _v2.x, fw.x * _v2.x + fw.z * _v2.z); a = -clamp(a, -1.2, 1.2) * 0.42;
+      this.hy = (this.hy || 0) + (a - (this.hy || 0)) * ease(3, dt);
+      /* لفّة حول المحور الرأسي للعالم، محوّلة لإحداثيات أب الراس (الرقبة مايلة) */
+      this.hd.parent.getWorldQuaternion(_q).invert(); _v.copy(UP).applyQuaternion(_q); _q.setFromAxisAngle(_v, this.hy); this.hd.quaternion.premultiply(_q); this.hd.updateMatrixWorld(true);
+    }
+    /* رمش وابتسامة */
+    if ((this.blT -= dt) <= 0) { this.blT = 2.4 + Math.random() * 3.2; this.blink = 0.16; }
+    if (this.blink > 0) { this.blink -= dt; this.bl = Math.sin(clamp(1 - this.blink / 0.16, 0, 1) * Math.PI); } else this.bl = 0;
+    if (this.smHold > 0) { this.smHold -= dt; if (this.smHold <= 0) this.smT = 0.12; }
+    this.sm += (this.smT - this.sm) * ease(4, dt);
+    const H = this.head; if (H) { const D = H.morphTargetDictionary, I = H.morphTargetInfluences, set = (n, v) => { if (D[n] !== undefined) I[D[n]] = clamp(v, 0, 1); };
+      set('AK_09_EyeBlinkLeft', this.bl); set('AK_10_EyeBlinkRight', this.bl); set('AU_12_LipCornerPuller', this.sm * 0.9); set('AU_06_CheekRaiser', this.sm * 0.6);
+      set('AK_44_MouthSmileLeft', this.sm * 0.3); set('AK_45_MouthSmileRight', this.sm * 0.3); set('AK_19_EyeSquintLeft', this.sm * 0.3); set('AK_20_EyeSquintRight', this.sm * 0.3); }
+  }
+  dispose() {
+    if (this.mix) { this.mix.stopAllAction(); this.mix.uncacheRoot(this.obj); }
+    this.obj.removeFromParent(); for (const m of this.c.mats) m.dispose(); for (const s of this.c.skels) s.dispose();
+  }
+}
+
+export class Wardrobe {
+  constructor(L) { this.L = L; this.on = false; this.tab = 'p'; this.cat = 'home'; }
+  /* الرسم يصير على نفس الكانفس؛ الواجهة فوقه */
+  open() {
+    const L = this.L; if (this.on) return;
+    if (!document.getElementById('lgWdCSS')) { const st = document.createElement('style'); st.id = 'lgWdCSS'; st.textContent = CSS; document.head.appendChild(st); }
+    const cur = L.lookObj(); this.sel = { pp: cur.pp || 'sultan', po: cur.po || DEF_OUT[PEOPLE[cur.pp || 'sultan'].g] };
+    this.cat = OUTFITS[this.sel.po] ? OUTFITS[this.sel.po].c : 'home';
+    let el = this.el = L.root.querySelector('#lgWd');
+    if (!el) {
+      el = this.el = document.createElement('div'); el.id = 'lgWd'; el.className = 'lgWd';
+      el.innerHTML = `<div class="lgWdS" id="lgWdS"></div>
+<div class="lgWdTop"><button class="lgB lgGl" id="lgWdX" aria-label="رجوع">${X}</button><div class="lgWdT lgGl"><b>غرفة اللبس</b><span id="lgWdNm"></span></div><button class="lgB lgGl" id="lgWdZ" aria-label="قرّب على الوجه">${ZOOM}</button></div>
+<div class="lgWdH lgGl" id="lgWdH">اسحب عشان تلفّه · اضغط عليه يتفاعل</div><div class="lgWdW lgGl" id="lgWdW">لحظة…</div>
+<div class="lgWdP lgGl" id="lgWdP"><div class="lgWdTabs" id="lgWdTb"><button data-t="p">الشخص</button><button data-t="o">اللبس</button></div><div class="lgWdL" id="lgWdL"></div>
+<div class="lgWdF"><button class="lgBtn pri" id="lgWdOk">البسه ✓</button><button class="lgBtn" id="lgWdNo">رجوع</button></div></div>`;
+      L.root.appendChild(el);
+      const $ = (s) => el.querySelector(s);
+      $('#lgWdX').onclick = () => this.close(); $('#lgWdNo').onclick = () => this.close(); $('#lgWdOk').onclick = () => this.apply();
+      $('#lgWdZ').onclick = () => { this.zT = this.zT > 0.5 ? 0 : 1; };
+      $('#lgWdTb').onclick = (e) => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.t; this.list(); } };
+      $('#lgWdL').onclick = (e) => this.pickFrom(e);
+      this.stage($('#lgWdS'));
+    }
+    this.$ = (s) => el.querySelector(s);
+    this.build(); el.classList.add('on'); L.root.classList.add('lgWdOpen'); this.on = true; this.tab = 'p'; this.list(); this.show();
+    this.$('#lgWdH').classList.remove('off'); clearTimeout(this._hT); this._hT = setTimeout(() => this.$('#lgWdH').classList.add('off'), 4500);
+    L.send({ t: 'wd', on: 1 });
+    requestAnimationFrame(() => { const b = this.$('#lgWdL .on') || this.$('#lgWdOk'); if (b) b.focus({ preventScroll: true }); });
+  }
+  /* المسرح: خلفية ستوديو، منصة عرض بحافة منوّرة، ظل ناعم، وإضاءة ثلاثية (رئيسية دافية، تعبئة، وحافة باردة من ورا) */
+  build() {
+    const R = this.L.R; this.exp0 = R.toneMappingExposure; R.toneMappingExposure = 1.0;
+    if (this.scene) return;
+    const S = this.scene = new THREE.Scene(); this.disp = [];
+    const bg = grad([[0, '#2a2433'], [0.55, '#17141d'], [1, '#08070a']]); S.background = bg; this.disp.push(bg);
+    S.add(new THREE.HemisphereLight(0xfff1e4, 0x2b2420, 0.7));
+    const key = new THREE.DirectionalLight(0xffe7cf, 2.3); key.position.set(-2.2, 3.4, 3.2); S.add(key);
+    const fill = new THREE.DirectionalLight(0xdfe8ff, 0.7); fill.position.set(2.8, 1.6, 2.2); S.add(fill);
+    const rim = new THREE.DirectionalLight(0xbfd4ff, 1.6); rim.position.set(1.2, 2.6, -3.2); S.add(rim);
+    /* انعكاس ستوديو (صناديق ضوء) عشان البشرة والساتان يلمعون بشكل طبيعي */
+    try {
+      const sc = new THREE.Scene(), bm = new THREE.MeshBasicMaterial({ color: 0x24202a, side: THREE.BackSide }), bx = new THREE.Mesh(new THREE.BoxGeometry(12, 8, 12), bm); sc.add(bx);
+      const pm = new THREE.MeshBasicMaterial({ color: 0xffffff }), pg = new THREE.PlaneGeometry(3, 2);
+      for (const [x, y, z, s, c] of [[-4, 2.5, 3, 1.4, 0xfff0e0], [4.5, 1.5, 2, 0.8, 0xe6eeff], [0, 3.9, 0, 1.2, 0xffffff], [2, 2, -5, 1, 0xcfe0ff]]) { const p = new THREE.Mesh(pg, pm.clone()); p.material.color.setHex(c).multiplyScalar(s * 2.2); p.position.set(x, y, z); p.lookAt(0, 1.2, 0); sc.add(p); }
+      const pmr = new THREE.PMREMGenerator(R); this.envRT = pmr.fromScene(sc, 0.03); pmr.dispose(); S.environment = this.envRT.texture;
+      sc.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    } catch (e) { this.envRT = null; }
+    const floorT = radial('rgba(90,80,100,0.55)', 'rgba(0,0,0,0)'); const floor = new THREE.Mesh(new THREE.CircleGeometry(4.5, 48), new THREE.MeshBasicMaterial({ map: floorT, transparent: true, depthWrite: false })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.001; S.add(floor);
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.7, 0.09, 72), new THREE.MeshStandardMaterial({ color: 0xece6dd, roughness: 0.28, metalness: 0.05 })); ped.position.y = 0.045; S.add(ped);
+    const edge = new THREE.Mesh(new THREE.TorusGeometry(0.665, 0.008, 8, 96), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); edge.rotation.x = Math.PI / 2; edge.position.y = 0.088; S.add(edge);
+    const shT = radial('rgba(0,0,0,0.55)', 'rgba(0,0,0,0)'); const sh = new THREE.Mesh(new THREE.CircleGeometry(0.5, 40), new THREE.MeshBasicMaterial({ map: shT, transparent: true, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.0905; S.add(sh);
+    /* حلقة ضوء تطلع من المنصة لما يتبدل اللبس */
+    const ring = this.ring = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); ring.position.y = 0.1; S.add(ring);
+    this.disp.push(floorT, shT, floor.geometry, floor.material, ped.geometry, ped.material, edge.geometry, edge.material, sh.geometry, sh.material, ring.geometry, ring.material);
+    this.stand = new THREE.Group(); this.stand.position.y = 0.09; S.add(this.stand);
+    this.cam = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
+    this.yaw = 0.42; this.vy = 0; this.auto = true; this.z = 0; this.zT = 0; this.ringT = 1;
+  }
+  /* لمس المسرح: سحب = لف، ضغطة = تفاعل، إصبعين = تقريب (والعجلة بالكمبيوتر) */
+  stage(st) {
+    const P = new Map(); let d0 = 0, z0 = 0, moved = 0, lx = 0, lt = 0;
+    st.addEventListener('pointerdown', (e) => { st.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; lx = e.clientX; lt = performance.now(); this.auto = false; this.vy = 0;
+      if (P.size === 2) { const [a, b] = [...P.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); z0 = this.zT; } });
+    st.addEventListener('pointermove', (e) => { if (!P.has(e.pointerId)) return; const p = P.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1]; P.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
+      if (P.size === 2) { const [a, b] = [...P.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d0 > 20) this.zT = clamp(z0 + (d - d0) / 260, 0, 1); return; }
+      const n = performance.now(), w = st.clientWidth || 400; this.yaw += (dx / w) * Math.PI * 1.6; const dtt = Math.max(1, n - lt) / 1000; this.vy = ((e.clientX - lx) / w) * Math.PI * 1.6 / dtt; lx = e.clientX; lt = n; });
+    const up = (e) => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); if (performance.now() - lt > 120) this.vy = 0; if (moved < 8 && this.mq) this.mq.react(); };
+    st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+    st.addEventListener('wheel', (e) => { e.preventDefault(); this.zT = clamp(this.zT - e.deltaY / 600, 0, 1); }, { passive: false });
+  }
+  list() {
+    const $ = this.$, sel = this.sel;
+    $('#lgWdTb').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === this.tab));
+    let h = '';
+    if (this.tab === 'p') {
+      for (const [g, lab] of [['m', 'رجال'], ['f', 'نساء']]) {
+        h += `<div class="lgWdG">${lab}</div><div class="lgWdC">` + PEOPLE_K.filter((k) => PEOPLE[k].g === g).map((k) => `<button data-p="${k}" class="${k === sel.pp ? 'on' : ''}"><i style="background:#${PEOPLE[k].t}"></i><span><b>${PEOPLE[k].n}</b><small>${PEOPLE[k].d}</small></span></button>`).join('') + '</div>';
+      }
+    } else {
+      const g = PEOPLE[sel.pp].g;
+      h += '<div class="lgWdK" id="lgWdK">' + Object.keys(CATS).map((c) => `<button data-c="${c}" class="${c === this.cat ? 'on' : ''}">${CATS[c]}</button>`).join('') + '</div><div class="lgWdC">';
+      h += OUTFITS_K.filter((k) => OUTFITS[k].g === g && OUTFITS[k].c === this.cat).map((k) => `<button data-o="${k}" class="${k === sel.po ? 'on' : ''}"><i style="background:${OUTFITS[k].s}"></i><span><b>${OUTFITS[k].n}</b><small>${CATS[OUTFITS[k].c]}</small></span></button>`).join('') + '</div>';
+    }
+    $('#lgWdL').innerHTML = h;
+    $('#lgWdNm').textContent = PEOPLE[sel.pp].n + ' · ' + OUTFITS[sel.po].n;
+  }
+  pickFrom(e) {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.c) { this.cat = b.dataset.c; this.list(); return; }
+    if (b.dataset.p && PEOPLE[b.dataset.p]) { const p = b.dataset.p, g = PEOPLE[p].g; let o = this.sel.po; if (OUTFITS[o].g !== g) { const same = OUTFITS_K.find((k) => OUTFITS[k].g === g && OUTFITS[k].c === OUTFITS[o].c); o = same || DEF_OUT[g]; } this.sel = { pp: p, po: o }; this.cat = OUTFITS[o].c; }
+    else if (b.dataset.o && OUTFITS[b.dataset.o]) this.sel = { ...this.sel, po: b.dataset.o };
+    else return;
+    this.list(); this.show();
+  }
+  /* نركّب الاختيار ونبدّله على المنصة مع حلقة ضوء */
+  show() {
+    const { pp, po } = this.sel, tok = (this.tok = (this.tok || 0) + 1), w = this.$('#lgWdW');
+    clearTimeout(this._wT); this._wT = setTimeout(() => { if (tok === this.tok) w.classList.add('on'); }, 250);
+    Promise.all([composeReal(pp, po), loadMotion(PEOPLE[pp].g).catch(() => null)]).then(([c, C]) => {
+      if (tok !== this.tok || !this.on) { for (const m of c.mats) m.dispose(); for (const s of c.skels) s.dispose(); return; }
+      w.classList.remove('on'); clearTimeout(this._wT);
+      if (this.mq) this.mq.dispose();
+      this.mq = new Manq(c, C); this.stand.add(this.mq.obj); this.ringT = 0;
+    }).catch((e) => { console.warn('wardrobe', e); if (tok === this.tok) { w.textContent = 'ما قدرنا نحمّله — جرّب مرة ثانية'; w.classList.add('on'); } });
+  }
+  apply() {
+    const L = this.L, { pp, po } = this.sel; L.setMyLook({ pp, po });
+    if (this.mq) this.mq.react();
+    L.toast('✨ لبست «' + OUTFITS[po].n + '» — ' + PEOPLE[pp].n + (L.other ? '، وشريكك يشوفه الحين' : ''), 3200);
+    setTimeout(() => this.close(), 650);
+  }
+  key(e) {
+    if (e.type !== 'keydown') return true;
+    if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack') { e.preventDefault(); this.close(); return true; }
+    const inP = e.target && e.target.closest && e.target.closest('.lgWdP');
+    if (/^Arrow/.test(e.key) && inP) {
+      const bs = [...this.$('#lgWdP').querySelectorAll('button')].filter((b) => b.offsetParent), i = bs.indexOf(e.target), st = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : e.key === 'ArrowDown' ? 2 : -2;
+      if (i >= 0) { e.preventDefault(); const b = bs[clamp(i + st, 0, bs.length - 1)]; b.focus(); b.scrollIntoView({ block: 'nearest' }); } return true;
+    }
+    if (e.key === 'ArrowLeft' && !e.target.closest('.lgWdP')) { this.yaw += 0.35; this.auto = false; }
+    if (e.key === 'ArrowRight' && !e.target.closest('.lgWdP')) { this.yaw -= 0.35; this.auto = false; }
+    if (e.key === 'Enter' && e.target === document.body && this.mq) this.mq.react();
+    return true;
+  }
+  render(dt) {
+    const R = this.L.R, cv = R.domElement, W = cv.clientWidth || 1, H = cv.clientHeight || 1, cam = this.cam;
+    if (this.auto) this.yaw += dt * 0.22; else { this.yaw += this.vy * dt; this.vy *= Math.pow(0.04, dt); }
+    this.z += (this.zT - this.z) * ease(6, dt);
+    const mq = this.mq, hy = mq ? mq.headY : 1.6, z = this.z;
+    cam.aspect = W / H;
+    /* نحط الشخص بنص المساحة اللي فوق اللوحة (أو جنبها بالعرضي)، ونبعد الكاميرا لين الجسم كله يبان فيها */
+    const pr = this.$('#lgWdP').getBoundingClientRect(), side = pr.height > H * 0.7, top = 62;
+    const fv = Math.max(0.22, side ? (H - top) / H : (pr.top - top) / H), fh = side ? Math.max(0.3, (W - pr.right) / W) : 1;
+    const needV = 2.12 + (0.46 - 2.12) * z, needH = 1.15 + (0.42 - 1.15) * z, tanH = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    const frust = Math.max(needV / fv, needH / (fh * cam.aspect)), dist = frust / (2 * tanH);
+    const ty = 0.99 + (hy + 0.09 + 0.03 - 0.99) * z;
+    cam.position.set(0, ty + 0.06 * (1 - z), dist); cam.lookAt(0, ty, 0);
+    if (side) cam.setViewOffset(W, H, -pr.right / 2, -top / 2, W, H); else cam.setViewOffset(W, H, 0, (H - pr.top - top) / 2, W, H);
+    cam.updateProjectionMatrix();
+    if (mq) { mq.obj.rotation.y = this.yaw; mq.update(dt, cam.position); }
+    if (this.ringT < 1) { this.ringT = Math.min(1, this.ringT + dt / 0.9); const t = this.ringT; this.ring.position.y = 0.1 + t * 1.9; this.ring.material.opacity = Math.sin(t * Math.PI) * 0.55; this.ring.scale.setScalar(1 - t * 0.25); } else this.ring.material.opacity = 0;
+    R.render(this.scene, cam);
+  }
+  close() {
+    if (!this.on) return; this.on = false; this.tok = (this.tok || 0) + 1;
+    this.el.classList.remove('on'); this.L.root.classList.remove('lgWdOpen'); this.L.R.toneMappingExposure = this.exp0;
+    if (this.mq) { this.mq.dispose(); this.mq = null; }
+    this.L.send({ t: 'wd', on: 0 });
+    if (this.L.onWardrobeClose) this.L.onWardrobeClose();
+  }
+  dispose() {
+    this.close(); if (this.envRT) this.envRT.dispose(); for (const d of this.disp || []) d.dispose(); this.scene = null; if (this.el) this.el.remove();
+  }
+}

@@ -48,7 +48,7 @@ export async function invCheck(key, room, tok) {
 export const INV_DAYS = [1, 7, 30];
 
 /* ===== صاحب المساحة: السيرفر يقرر ===== */
-/* 'ok' | 'login' (مو داخل بحساب) | 'no' (حساب ثاني) | 'net' (ما قدرنا نتأكد) */
+/* 'ok' | 'login' (مو داخل بحساب) | 'no' (حساب ثاني) | 'setup' (السيرفر ناقصه إيميل صاحب المساحة) | 'slow' (محاولات كثيرة) | 'net' (ما قدرنا نتأكد) */
 export async function ownerOk() {
   if (LOCAL) return 'ok';
   let t = null; try { t = await ownerToken(); } catch (e) { t = null; }
@@ -56,6 +56,9 @@ export async function ownerOk() {
   try {
     const r = await fetch('/api/lounge-owner', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: t }), cache: 'no-store' });
     if (r.status === 403) return 'no';
+    /* السيرفر ما عنده إيميل صاحب المساحة (سر OWNER_EMAIL ناقص بلوحة Cloudflare) */
+    if (r.status === 503) { let c = ''; try { c = (await r.json()).code; } catch (e) { c = ''; } if (c === 'no-owner') return 'setup'; }
+    if (r.status === 429) return 'slow';
     if (!r.ok) return 'net';
     const d = await r.json(); return d && d.ok === true ? 'ok' : 'no';
   } catch (e) { return 'net'; }

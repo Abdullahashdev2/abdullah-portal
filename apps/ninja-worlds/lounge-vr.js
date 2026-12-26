@@ -7,6 +7,7 @@
    ما ينبني شي من هذا الملف إلا لما تدخل النظارة. */
 import * as THREE from 'three';
 import { PLACES } from './lounge-places.js';
+import { cloneMat } from './lounge-real.js';
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -268,7 +269,7 @@ export class PhoneVR {
     if (on) {
       this._hid = []; this._mats = [];
       const real = m.real && m.real.obj;
-      if (real) real.traverse((o) => { if (o.isMesh) { const om = o.material, nm = Array.isArray(om) ? om.map((x) => x.clone()) : om.clone(); for (const x of [].concat(nm)) { x.clippingPlanes = [this.clip]; x.clipShadows = true; } this._mats.push([o, om]); o.material = nm; } });
+      if (real) real.traverse((o) => { if (o.isMesh) { const om = o.material, nm = Array.isArray(om) ? om.map((x) => cloneMat(x)) : cloneMat(om); for (const x of [].concat(nm)) { x.clippingPlanes = [this.clip]; x.clipShadows = true; } this._mats.push([o, om]); o.material = nm; } });
       else if (m.h.head) m.h.head.traverse((o) => { if ((o.isMesh || o.isSprite) && o.layers.mask & 1) { this._hid.push([o, o.layers.mask]); o.layers.set(7); } });
       this._realObj = real || null;
     } else {

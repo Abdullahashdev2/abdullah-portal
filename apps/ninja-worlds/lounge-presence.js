@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
 import { armIK } from './hero.js';
-import { REAL_K } from './lounge-real.js';
+import { cleanReal } from './lounge-real.js';
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -40,7 +40,7 @@ export const SKIN = ['#f2cfb3', '#e0ad86', '#c48a62', '#9a643f', '#6e452c'];
 const cleanHex = (c, list, d) => (typeof c === 'string' && list.includes(c.toLowerCase()) ? c.toLowerCase() : d);
 export function cleanLook(o) {
   o = o && typeof o === 'object' ? o : {};
-  return { st: STYLES.includes(o.st) ? o.st : 'short', hc: cleanHex(o.hc, HAIR, HAIR[0]), sk: cleanHex(o.sk, SKIN, SKIN[0]), rb: REAL_K.includes(o.rb) ? o.rb : '' };
+  return { st: STYLES.includes(o.st) ? o.st : 'short', hc: cleanHex(o.hc, HAIR, HAIR[0]), sk: cleanHex(o.sk, SKIN, SKIN[0]), ...cleanReal(o) };
 }
 
 /* قطعة ملوّنة بالرؤوس */

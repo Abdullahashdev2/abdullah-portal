@@ -18,7 +18,8 @@ import * as DM from './devmode.js';
 import { ExprCam, packExpr, cleanExpr } from './lounge-expr.js';
 import { Venue, PLACES, PLACE_K, CAR_ID, placeOf } from './lounge-places.js';
 import { LaughEar } from './lounge-laugh.js';
-import { RealBody, loadReal, REAL, REAL_K } from './lounge-real.js';
+import { RealBody, composeReal, cleanReal, PEOPLE, OUTFITS } from './lounge-real.js';
+import { Wardrobe } from './lounge-wardrobe.js';
 import { PhoneVR, vrLoad } from './lounge-vr.js';
 import { ownerOk, pwMake, pwCheck, pwShape, pwWait, PW_MIN, newKey, invMake, invCheck, invFrom, INV_DAYS, normPw as gNorm } from './lounge-lock.js';
 
@@ -182,7 +183,7 @@ class Avatar {
     if (h.sword) h.sword.visible = false; if (h.sheath) h.sheath.visible = false;
     /* وجه إنسان حي بدل العصابة، وتسريحة/غطاء راس على ذوقه (lounge-presence.js) */
     this.pos = new V3(); this.yaw = Math.PI; this.spd = 0; this.phase = 0; this.t = Math.random() * 9; this.sit = null; this.floor = false; this.level = 0; this.muted = false;
-    this.face = dressAvatar(h); applyLook(this.face, look); this.life = new Life(this); this.real = null; this.realK = ''; this.setReal(look && look.rb);
+    this.face = dressAvatar(h); applyLook(this.face, look); this.life = new Life(this); this.real = null; this.realK = ''; this.setReal(look);
     this.look = null; this.gest = null; this.hugW = 0; this.holdW = 0; this.laughIn = 0; this.laughW = 0;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.012; L.scene.add(this.ring);
@@ -199,13 +200,17 @@ class Avatar {
     if (this.tag) { this.tag.material.map.dispose(); this.tag.removeFromParent(); }
     this.tag = textSprite(name || '…', { size: 54, color: '#ffffff', glow: col, scale: 0.34 }); this.tag.position.y = 2.22; this.root.add(this.tag);
   }
-  setStyle(look) { applyLook(this.face, look); this.setReal(look && look.rb); }
-  /* شخصية بشرية واقعية (تجربة): تلبس حركة الشخصية العادية وهي مخفية (lounge-real.js) */
-  setReal(k) {
-    k = REAL_K.includes(k) ? k : ''; if (k === this.realK) return; this.realK = k;
-    if (this.real) { this.real.dispose(); this.real = null; }
-    if (!k) return;
-    loadReal(k).then((tpl) => { if (this.realK === k && !this.gone) this.real = new RealBody(tpl, this.h, this.face); }).catch(() => { if (this.realK === k) this.realK = ''; });
+  setStyle(look) { applyLook(this.face, look); this.setReal(look); }
+  /* شخصية بشرية واقعية: شخص (وجه وشعر) + لبس، تلبس حركة حقيقية وحركة الشخصية العادية للمس (lounge-real.js).
+     القديمة تبقى ظاهرة لين الجديدة تجهز، فما يختفي فجأة */
+  setReal(look) {
+    const r = cleanReal(look), k = r.pp ? r.pp + '/' + r.po : ''; if (k === this.realK) return; this.realK = k;
+    if (!k) { if (this.real) { this.real.dispose(); this.real = null; } return; }
+    composeReal(r.pp, r.po).then((c) => {
+      if (this.realK !== k || this.gone) { for (const m of c.mats) m.dispose(); for (const x of c.skels) x.dispose(); return; }
+      if (this.real) this.real.dispose();
+      this.real = new RealBody(c, this.h, this.face);
+    }).catch(() => { if (this.realK === k) this.realK = ''; });
   }
   gesture(k) { if (GEST[k]) this.gest = { k, t: 0, d: GEST[k] }; }
   animate(dt, ctx) {
@@ -222,7 +227,7 @@ class Avatar {
     const lv = this.muted ? 0 : this.level; this.spk.material.opacity += ((lv > 0.04 ? 0.95 : 0) - this.spk.material.opacity) * ease(12, dt);
     this.spk.scale.setScalar(0.26 + Math.min(0.3, lv * 1.6)); this.mute.visible = this.muted;
   }
-  contact(dt, ctx) { this.life.contact(dt, this, ctx); if (this.real) this.real.update(dt, this); }
+  contact(dt, ctx) { this.life.contact(dt, this, ctx); if (this.real) this.real.update(dt, this, ctx); }
   dispose() { this.gone = true; if (this.real) { this.real.dispose(); this.real = null; } this.root.removeFromParent(); this.ring.removeFromParent(); this.shd.removeFromParent(); this.shd.geometry.dispose(); this.shd.material.dispose(); }
 }
 
@@ -571,6 +576,8 @@ class Lounge {
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new V3(0, 1, 0), 0);
     /* 🌐 المتصفح السحابي على نفس الشاشة (يحتاج الرسّام والشعاع، فيجي بعدهم) */
     this.cloud = new CloudLink(this);
+    /* 👗 غرفة اللبس (مانيكان على منصة عرض) */
+    this.wd = new Wardrobe(this);
     this.me = new Avatar(this, this.name, this.col, this.lookObj()); this.me.pos.set(-0.8, 0, 3);
     this.other = null; this.hearts = new Hearts(S); this.holo = new FaceHolo(S);
   }
@@ -767,13 +774,14 @@ class Lounge {
   setMyLook(o) { this.S.look = cleanLook({ ...this.S.look, ...o }); this.persist(); this.me.setStyle(this.S.look); this.send({ t: 'lk', ...this.S.look, col: this.col, nm: this.name }); }
   lookHTML(pre) {
     const sw = (id, list, lab) => `<div class="lgLab">${lab}</div><div class="lgCols" id="${pre}${id}">${list.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="${lab}"></button>`).join('')}</div>`;
-    return `<div class="lgLab">الشخصية</div><div class="lgSt" id="${pre}Rb">${['', ...REAL_K].map((x) => `<button data-r="${x}">${x ? REAL[x] : 'الحالية'}</button>`).join('')}</div><div class="lgLab">الشكل</div><div class="lgSt" id="${pre}St">${STYLES.map((x) => `<button data-s="${x}">${STYLE_N[x]}</button>`).join('')}</div>` + sw('Hc', HAIR, 'لون الشعر أو الغطاء') + sw('Sk', SKIN, 'لون البشرة');
+    return `<div class="lgLab">الشخصية</div><button class="lgBtn pri" id="${pre}Wd">👗 <span>غرفة اللبس</span></button><div class="lgNote" id="${pre}WdN"></div><div class="lgLab">الشكل البسيط</div><div class="lgSt" id="${pre}St">${STYLES.map((x) => `<button data-s="${x}">${STYLE_N[x]}</button>`).join('')}</div>` + sw('Hc', HAIR, 'لون الشعر أو الغطاء') + sw('Sk', SKIN, 'لون البشرة');
   }
   lookWire(pre) {
     const $ = (s) => this.$('#' + pre + s);
-    const paint = () => { const L = this.lookObj(); $('Rb').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.r === L.rb)); $('St').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === L.st)); $('Hc').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.hc)); $('Sk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.sk)); };
+    const paint = () => { const L = this.lookObj(); $('WdN').textContent = L.pp ? 'لابس الحين: ' + PEOPLE[L.pp].n + ' · ' + OUTFITS[L.po].n : 'الحين بالشكل البسيط (الأشكال تحت).'; $('St').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === L.st)); $('Hc').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.hc)); $('Sk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.sk)); };
     const on = (id, key, attr) => { $(id).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.setMyLook({ [key]: b.dataset[attr] }); paint(); }; };
-    on('St', 'st', 's'); on('Hc', 'hc', 'c'); on('Sk', 'sk', 'c'); on('Rb', 'rb', 'r'); paint();
+    on('St', 'st', 's'); on('Hc', 'hc', 'c'); on('Sk', 'sk', 'c'); paint();
+    $('Wd').onclick = () => { if (this.vr && this.vr.on) { this.toast('اطلع من النظارة أول، وبعدين افتح غرفة اللبس'); return; } this.onWardrobeClose = paint; this.wd.open(); };
   }
   lookPanel() {
     this.panel('look', pic('face') + '<span>شكلي</span>', `<input id="lgPNm" maxlength="16" placeholder="اسمك" autocomplete="off"><div class="lgLab">لونك</div><div class="lgCols" id="lgPCol">${COLS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="لون"></button>`).join('')}</div>${this.lookHTML('lgP')}<button class="lgBtn" id="lgPLf"></button><p class="lgNote">شريكك يشوف التغيير على طول. الضحكة يعرفها جهازك من إيقاع صوتك، ويوصل لشريكك بس إنك تضحك (بدون صوت).</p>`);
@@ -956,6 +964,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     this.onKey = (e) => {
       if (!this.alive || this.walking) return; e.stopImmediatePropagation();
       if (this.vr && this.vr.on) { this.vr.key(e); return; }
+      if (this.wd && this.wd.on) { this.wd.key(e); return; }
       if (this.cloud.key(e)) return;
       const typing = e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
       if (e.type === 'keyup') { this.keys[e.code] = false; return; }
@@ -981,6 +990,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     this.onBlur = () => { this.keys = {}; }; addEventListener('blur', this.onBlur);
   }
   back() {
+    if (this.wd && this.wd.on) { this.wd.close(); return; }
     if (this.web.full && !this.sheetOn) { this.web.setFull(false); return; }
     if (this.web.inPage) { this.web.focusRoom(); return; }
     if (this.web.on && this.web.bar.contains(document.activeElement)) { document.activeElement.blur(); return; }
@@ -1043,10 +1053,10 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       this.sheet(`<div class="lgLogo">${pic('lock')}</div><h2>نتأكد إنك صاحب المساحة…</h2><p class="lgNote">لحظة</p>`);
       const r = await ownerOk(); if (!this.alive) return false;
       if (r === 'ok') return true;
-      const m = r === 'login' ? ['ادخل بحسابك', 'المساحة تنفتح لصاحبها بس. ادخل بحساب Google حقك بالبوابة، وبعدين ارجع هنا.'] : r === 'no' ? ['هذا مو حساب صاحب المساحة', 'المساحة تنفتح لصاحبها بس. لو وصلتك دعوة، افتح الرابط اللي وصلك.'] : ['ما قدرنا نتأكد', 'تأكد من النت وجرّب مرة ثانية.'];
+      const m = r === 'login' ? ['ادخل بحسابك', 'المساحة تنفتح لصاحبها بس. ادخل بحساب Google حقك بالبوابة، وبعدين ارجع هنا.'] : r === 'no' ? ['هذا مو حساب صاحب المساحة', 'المساحة تنفتح لصاحبها بس. لو وصلتك دعوة، افتح الرابط اللي وصلك.'] : r === 'setup' ? ['باقي خطوة بلوحة Cloudflare', 'السيرفر ما يعرف إيميل صاحب المساحة. بلوحة Cloudflare: Workers ← abdullah-portal ← Settings ← Variables and Secrets ← Add: النوع Secret، الاسم OWNER_EMAIL، والقيمة إيميلك. بعدها اضغط «جرّب مرة ثانية».'] : r === 'slow' ? ['محاولات كثيرة', 'استنى عشر دقايق وجرّب مرة ثانية.'] : ['ما قدرنا نتأكد', 'تأكد من النت وجرّب مرة ثانية.'];
       const again = await new Promise((res) => {
         this._sheetEsc = () => res(false);
-        this.sheet(`<div class="lgLogo">${pic('lock')}</div><h2 id="lgGT"></h2><p id="lgGP"></p><div class="lgRow">${r === 'login' ? '<button class="lgBtn pri" id="lgGL">ادخل بحسابي</button>' : ''}${r === 'net' ? '<button class="lgBtn pri" id="lgGA">جرّب مرة ثانية</button>' : ''}<button class="lgBtn gh" id="lgGB">رجوع</button></div>`);
+        this.sheet(`<div class="lgLogo">${pic('lock')}</div><h2 id="lgGT"></h2><p id="lgGP"></p><div class="lgRow">${r === 'login' ? '<button class="lgBtn pri" id="lgGL">ادخل بحسابي</button>' : ''}${r === 'net' || r === 'setup' || r === 'slow' ? '<button class="lgBtn pri" id="lgGA">جرّب مرة ثانية</button>' : ''}<button class="lgBtn gh" id="lgGB">رجوع</button></div>`);
         this.$('#lgGT').textContent = m[0]; this.$('#lgGP').textContent = m[1];
         const gl = this.$('#lgGL'), ga = this.$('#lgGA'); if (gl) gl.onclick = () => { location.href = '/#login'; }; if (ga) ga.onclick = () => res(true);
         this.$('#lgGB').onclick = () => res(false);
@@ -1537,6 +1547,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
         break;
       }
       case 'lk': if (this.other) { const o = this.other, nm = cleanName(d.nm) || o.name, col = cleanCol(d.col, o.col); o.setStyle(cleanLook(d)); if (nm !== o.name || col !== o.col) { o.setLook(nm, col); this.stat('ok', (this.role === 'host' ? 'معك: ' : 'أنت في مساحة ') + nm); } } break;
+      case 'wd': if (this.other && d.on === 1 && !(this._wdT > performance.now())) { this._wdT = performance.now() + 30000; this.toast('👗 ' + this.other.name + ' يختار لبسه بغرفة اللبس…', 2600); } break;
       case 'g': {
         const g = cleanGest(d), o = this.other; if (!g || !o) break;
         const now = performance.now(), rk = '_g_' + g.k; if (this[rk] && now - this[rk] < 400) break; this[rk] = now;
@@ -1768,7 +1779,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   loop = (now) => {
     if (!this.alive) return; this.raf = requestAnimationFrame(this.loop);
     const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); this.last = now; this.t += dt;
-    this.resize(); this.tick(dt); if (this.vr && this.vr.on) this.vr.render(dt); else { this.R.render(this.scene, this.cam); this.post(); }
+    this.resize(); this.tick(dt); if (this.wd && this.wd.on) this.wd.render(dt); else if (this.vr && this.vr.on) this.vr.render(dt); else { this.R.render(this.scene, this.cam); this.post(); }
   };
   /* يد التحكم + «راسي بالجوال» */
   input(dt) {
@@ -1998,7 +2009,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     for (const c of [this.faceCall, this.faceIn]) { try { c && c.close(); } catch (e) {} }
     for (const c of [this.vcall, this.shareCall, this.shareOut && this.shareOut.call]) { try { c && c.close(); } catch (e) {} }
     setTimeout(() => { try { this.conn && this.conn.close(); } catch (e) {} try { this.peer && this.peer.destroy(); } catch (e) {} }, 150);
-    if (this.media) this.media.destroy(); this.web.dispose(); this.cloud.dispose(); if (this.vfx) this.vfx.dispose(); if (this._vxA) { try { this._vxA.pause(); } catch (e) {} }
+    if (this.media) this.media.destroy(); this.web.dispose(); this.cloud.dispose(); this.wd.dispose(); if (this.vfx) this.vfx.dispose(); if (this._vxA) { try { this._vxA.pause(); } catch (e) {} }
     try { this.ac && this.ac.close(); } catch (e) {}
     removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onKey, true); removeEventListener('blur', this.onBlur);
     try { this.R.dispose(); this.R.forceContextLoss(); } catch (e) {}
