@@ -1,6 +1,6 @@
 ---
 name: tv-edition
-description: Required guide for anything that must run well on a TV (cheap Android TV / Google TV sets with 1.5–2 GB RAM and a weak GPU, TV browsers and WebViews) — the portal's TV mode (tvhome.js), روقان's live scenes and their TV video loops, the game's lite path, tvcheck.html, remote/D-pad navigation and 10-foot layout. Use before changing what a TV shows, adding animated backgrounds, WebGL scenes, videos, blur/shadow effects, or TV detection, and before every release that touches TV.
+description: Required guide for anything that must run well on a TV (cheap Android TV / Google TV sets with 1.5–2 GB RAM and a weak GPU, TV browsers and WebViews) — the TV edition page /tv/ (tv/index.html + tv/tv.js, bridged by tvhome.js), the TV remote layer in apps/portal-sdk.js, روقان's live scenes and their TV video loops, the game's lite path, tvcheck.html, remote/D-pad navigation and 10-foot layout. Use before changing what a TV shows, adding animated backgrounds, WebGL scenes, videos, blur/shadow effects, or TV detection, and before every release that touches TV.
 ---
 
 # TV edition: smooth and sharp on a weak TV
@@ -48,6 +48,12 @@ A cheap smart TV is a weak phone with a big, sharp screen: little RAM, a slow GP
 ## Opening the TV edition
 
 - The owner decided: the TV home opens only when asked (its button or `?tv=1`) and is not remembered. A dedicated TV link the owner bookmarks on the TV follows that rule; never auto-switch a phone or computer into it.
+- The TV home is its own light page, **`/tv/`** (`tv/index.html` + `tv/tv.js`, classic ES5-style JS for old TV browsers). It loads only `config.js` and small images (`assets/covers/*-sm.webp`, `tv/img/*.webp` 480×270), never the portal's scripts. `tvhome.js` is only a bridge: the portal button and `/?tv=1` go to `/tv/`, and opening the normal portal clears the tab flag.
+- Rows: apps (from `PORTAL.apps`), the ten روقان scenes (open `/rawqan/?live=<id>` directly), tools (tvcheck, normal portal, reload). Each row remembers its item; the place is kept in `sessionStorage tv:pos`. Sizes come from `html{font-size:calc(100vh/36)}`, so 960×540, 1080p and 4K look the same; above 2400 CSS px the transitions are off (software raster).
+- Apps open as full pages with `?tv=1&from=tv`, and `/tv/` sets `sessionStorage midar_tv=1` for the tab (both count, only at top level, never inside the portal iframe):
+  - the game: light mode on (unless the player turned it off: `nw_tv=0`), a «📺 قائمة التلفزيون» tile and pause button, Back on the title goes to `/tv/`, and during play a history guard makes the browser's Back open pause instead of leaving.
+  - روقان: `TV_LINK` counts as a TV (video loops), no `backdrop-filter` (`.tvlink`), closing a scene or «مدار» goes to `/tv/`.
+  - every other app: `apps/portal-sdk.js` adds remote navigation (arrows → nearest visible or scroll-reachable element, OK clicks non-buttons, Back → `/tv/`, a two-tone focus ring). An app with its own keys sets `window.PortalTVNav = () => false` (always, or only on its play screen, like رحّال while driving).
 
 ## Verify before push
 

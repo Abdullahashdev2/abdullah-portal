@@ -2759,6 +2759,8 @@ document.addEventListener('keydown',e=>{
  if(cur==='game'&&G){if(e.key==='ArrowLeft')steer(-1);else if(e.key==='ArrowRight')steer(1);else if(e.key==='ArrowDown'||e.key===' '){if(G.state==='play'){G.braking=true;bk.classList.add('on');}e.preventDefault();}else if(e.key==='h'||e.key==='H')horn();}
  else if(cur==='cgame'){if(e.key==='ArrowLeft')Classic.steerC(-1);else if(e.key==='ArrowRight')Classic.steerC(1);else if(e.key==='ArrowDown'||e.key===' '){Classic.brake(true);e.preventDefault();}else if(e.key==='h'||e.key==='H')Classic.hornC();}});
 document.addEventListener('keyup',e=>{if(e.key==='ArrowDown'||e.key===' '){if(G){G.braking=false;bk.classList.remove('on');}Classic.brake(false);}});
+/* 📺 وضع التلفزيون (portal-sdk): الأسهم تتنقّل بين الأزرار إلا وقت السواقة نفسها (هناك الأسهم للمقود) */
+window.PortalTVNav=()=>cur!=='game'&&cur!=='cgame';
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(cur==='game')setPause(true);if(cur==='cgame')Classic.setPauseC(true);}else if(cur==='drive')wakeSync();});
 window.addEventListener('resize',()=>{if(cur==='drive')layoutPip();if(cur==='game')sizeView(VG);else if(cur==='home')sizeView(VH);else if(cur==='custom')sizeView(VP);else if(cur==='chill')sizeView(VC);else if(cur==='drive')sizeView(VD);else if(cur==='cgame')Classic.layout();else if(cur==='ccustom')Classic.sizePrev();});
 let last=0,slpAcc=0;

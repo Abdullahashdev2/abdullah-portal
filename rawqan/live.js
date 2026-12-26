@@ -804,7 +804,11 @@ const FOC = { moon: '74% 50%', coffee: '54% 50%' };
 const VID_V = 1;
 const VID = (id, k) => '/rawqan/live/vid/' + id + (k === '4k' ? '.4k.mp4' : '.hd.mp4') + '?v=' + VID_V;
 let vidOn = false, vidK = 'hd', vidBad = new Set(), vidAuto = false, vidNo4k = false, liveBad = false;
-const isTV = () => { const u = navigator.userAgent || ''; return /Android TV|GoogleTV|Google TV|\bAFT[A-Z]|BRAVIA|SmartTV|SMART-TV|Smart TV|\bTV Build|Tizen|Web0S|webOS|HbbTV|NetCast|\bTV Bro|MiTV|Chromecast|AndroidTV/i.test(u) || (/Android/.test(u) && !/Mobile/.test(u) && (navigator.maxTouchPoints || 0) === 0 && Math.max(screen.width, screen.height) >= 960); };
+/* 📺 جاي من قائمة التلفزيون (/tv/ يحط ?tv=1 وعلامة بالتبويب): نعامله تلفزيون حتى لو المتصفح ما يقول إنه تلفزيون */
+const TV_LINK = (() => { try { return window.parent === window && (/[?&]tv=1\b/.test(location.search) || sessionStorage.getItem('midar_tv') === '1'); } catch (e) { return false; } })();
+export const tvLink = () => TV_LINK;
+if (TV_LINK) document.documentElement.classList.add('tvlink');
+const isTV = () => { const u = navigator.userAgent || ''; return TV_LINK || /Android TV|GoogleTV|Google TV|\bAFT[A-Z]|BRAVIA|SmartTV|SMART-TV|Smart TV|\bTV Build|Tizen|Web0S|webOS|HbbTV|NetCast|\bTV Bro|MiTV|Chromecast|AndroidTV/i.test(u) || (/Android/.test(u) && !/Mobile/.test(u) && (navigator.maxTouchPoints || 0) === 0 && Math.max(screen.width, screen.height) >= 960); };
 const noHighp = () => { try { const g = painter && painter.gl, f = g && g.getShaderPrecisionFormat(g.FRAGMENT_SHADER, g.HIGH_FLOAT); return !f || f.precision < 20; } catch (e) { return false; } };
 /* نوع الملف: نسأل الجهاز مرة وحدة هل يشغّل HEVC 4K بسلاسة */
 const vidPick = (() => { let p = null; return () => p || (p = (async () => {
@@ -953,7 +957,7 @@ function act(k) {
   else if (k === 'atmo') { const a = el.querySelector('.atmo'); a.classList.toggle('on'); syncAtmo(); }
   else if (k === 'reset') { Object.assign(cfg, { warm: 0, bright: 1, speed: 1, q: 'auto', clock: true }); vidAuto = false; saveCfg(); applyCfg(); if (painter) painter.quality(QUALITY[0]); setMode(); syncAtmo(); label(); }
   else if (k === 'full') { const d = document; if (d.fullscreenElement) d.exitFullscreen().catch(() => {}); else (el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => {}); }
-  else if (k === 'x') close();
+  else if (k === 'x') { if (TV_LINK) { close(); location.href = '/tv/'; return; } close(); }
 }
 function loop(now) {
   if (!on) return; raf = requestAnimationFrame(loop);

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="theme-color" content="#06070d" />
+<title>مدار · التلفزيون</title>
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/icon/favicon-64.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Changa:wght@600;800&family=IBM+Plex+Sans+Arabic:wght@500;700&display=swap" rel="stylesheet" />
+<style>
+/* 📺 نسخة التلفزيون: خفيفة على أي تلفزيون أندرويد بسيط.
+   ما فيها تغبيش ولا ظلال كبيرة ولا حركة غير transform/opacity. صور صغيرة للبطاقات، وصورة كبيرة وحدة بس للخلفية.
+   كل المقاسات من ارتفاع الشاشة (1rem = ٣٠ بكسل على 1080p)، فتطلع نفسها على 960×540 و1080p و4K. */
+html{font-size:calc(100vh / 36)}
+body{margin:0;height:100vh;overflow:hidden;background:#06070d;color:#f3f4ff;font-family:"IBM Plex Sans Arabic","Noto Sans Arabic",Tahoma,system-ui,sans-serif;-webkit-font-smoothing:antialiased;cursor:default}
+button{font:inherit;color:inherit}
+#hero{position:absolute;top:0;right:0;left:0;height:62vh;overflow:hidden;background:#0b0d1a}
+#hero img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .45s}
+#hero img.on{opacity:1}
+#hero .sh{position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(to left,rgba(6,7,13,.94) 0,rgba(6,7,13,.72) 34%,rgba(6,7,13,.15) 66%,rgba(6,7,13,0) 100%)}
+#hero .sh2{position:absolute;right:0;bottom:0;left:0;height:40%;background:linear-gradient(to top,#06070d 0,rgba(6,7,13,0) 100%)}
+.top{position:absolute;top:4.6vh;right:5vw;left:5vw;display:flex;align-items:center;z-index:3}
+.brand{display:flex;align-items:center;font-family:Changa,"IBM Plex Sans Arabic",sans-serif;font-weight:800;font-size:1.55rem;letter-spacing:.02em}
+.brand img{width:1.9rem;height:1.9rem;margin-left:.55rem;border-radius:.45rem}
+.pill{margin-right:.8rem;font-size:.72rem;font-weight:700;padding:.18rem .7rem;border-radius:99px;background:rgba(196,181,253,.16);color:#d9ceff;border:.08rem solid rgba(196,181,253,.35)}
+.top .sp{flex:1}
+.keys{font-size:.72rem;opacity:.72;margin-left:1.2rem}
+.keys b{display:inline-block;min-width:1.2rem;text-align:center;padding:0 .35rem;margin:0 .15rem;border-radius:.3rem;background:rgba(255,255,255,.14);font-weight:700}
+.clock{font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums;opacity:.9}
+.info{position:absolute;top:15vh;right:5vw;width:48vw;z-index:2}
+.info .kind{font-size:.78rem;font-weight:700;color:#c4b5fd;margin-bottom:.4rem}
+.info h1{margin:0 0 .55rem;font-family:Changa,"IBM Plex Sans Arabic",sans-serif;font-weight:800;font-size:2.5rem;line-height:1.15}
+.info p{margin:0;font-size:1rem;line-height:1.55;opacity:.9;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.info .meta{margin-top:.8rem;font-size:.8rem;opacity:.8}
+.info .meta span{display:inline-block;margin:0 0 .3rem .45rem;padding:.12rem .6rem;border-radius:99px;background:rgba(255,255,255,.1)}
+.info .go{margin-top:1rem;font-size:.85rem;font-weight:700;display:inline-block;padding:.35rem .9rem;border-radius:.6rem;background:#f3f4ff;color:#0b0d1a}
+#rows{position:absolute;top:57vh;right:0;bottom:0;left:0;overflow:hidden;z-index:2}
+#rowsIn{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.row{padding-bottom:2.2vh}
+.row h2{margin:0;padding:0 5vw .25rem;font-size:.95rem;font-weight:700;opacity:.82}
+.track{display:flex;padding:1.6vh 5vw 1.6vh;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.tile{position:relative;flex:0 0 auto;width:17vw;height:9.5625vw;margin:0 0 0 1.5vw;padding:0;border:0;border-radius:.9vw;overflow:hidden;background:#171a2c;transition:transform .18s;outline:none;cursor:pointer}
+.tile img{display:block;width:100%;height:100%;object-fit:cover}
+.tile .nm{position:absolute;right:0;bottom:0;left:0;padding:1.2rem .7rem .45rem;font-size:.82rem;font-weight:700;text-align:right;background:linear-gradient(to top,rgba(0,0,0,.85),rgba(0,0,0,0))}
+.tile .ico{display:flex;height:100%;align-items:center;justify-content:center;font-size:2.6rem;padding-bottom:1.2rem;box-sizing:border-box}
+.tile.f{transform:scale(1.09);box-shadow:0 0 0 .22rem #fff;z-index:2}
+.tile.tool{background:#1b1f36}
+.tile .new{position:absolute;top:.45rem;right:.45rem;font-size:.62rem;font-weight:800;padding:.1rem .45rem;border-radius:99px;background:#c4b5fd;color:#14102e}
+#open{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9;display:none;align-items:center;justify-content:center;flex-direction:column;background:#06070d}
+#open.on{display:flex}
+#open img{width:34vw;height:19.125vw;object-fit:cover;border-radius:1vw}
+#open b{margin-top:1.4rem;font-family:Changa,sans-serif;font-size:1.6rem}
+#open small{margin-top:.4rem;font-size:.85rem;opacity:.7}
+/* شاشة صفحتها 4K فعلاً (نادر): نلغي الحركات الكبيرة عشان كل ضغطة تطلع فوراً */
+@media (min-width:2400px){#hero img,#rowsIn,.track,.tile{transition:none}}
+@media (max-aspect-ratio:1/1){html{font-size:calc(100vw / 24)}.info{width:86vw;top:12vh}.tile{width:40vw;height:22.5vw;margin-left:3vw}#hero{height:52vh}#rows{top:48vh}.keys{display:none}#open img{width:70vw;height:39.375vw}}
+</style>
+</head>
+<body>
+<div id="hero"><img id="hA" alt="" /><img id="hB" alt="" /><div class="sh"></div><div class="sh2"></div></div>
+<div class="top">
+  <div class="brand"><img src="/assets/icon/favicon-64.png" alt="" />مدار<span class="pill">📺 نسخة التلفزيون</span></div>
+  <div class="sp"></div>
+  <div class="keys"><b>◀ ▶</b> تنقّل · <b>▲ ▼</b> الصفوف · <b>OK</b> افتح</div>
+  <div class="clock" id="clock"></div>
+</div>
+<div class="info" aria-live="polite"><div class="kind" id="iKind"></div><h1 id="iName"></h1><p id="iDesc"></p><div class="meta" id="iMeta"></div><div class="go" id="iGo">OK · افتح</div></div>
+<div id="rows"><div id="rowsIn"></div></div>
+<div id="open"><img id="oImg" alt="" /><b id="oName"></b><small>يفتح بوضع التلفزيون…</small></div>
+<script src="/config.js"></script>
+<script src="/tv/tv.js?v=1"></script>
+</body>
+</html>

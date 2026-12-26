@@ -3,7 +3,7 @@
    ✦ مشاهد: ١٠ مشاهد حيّة للشاشة (WebGL) · أجواء صوتية جاهزة
    ✦ أصوات: الخلّاط (٤١ صوت) · نوم: حاجب الإزعاج والتنفّس وسجل الليالي · أنا: روقان بلس والإعدادات */
 import { SOUNDS, GROUPS, EVENTFUL, renderMix, cacheGet, cachePut, mixKey, clean, needsNet } from './engine.js';
-import { LIVE, openLive, isLiveOn, ambient } from './live.js';
+import { LIVE, openLive, isLiveOn, ambient, tvLink } from './live.js';
 import { understand, recommend, listen, shieldPlan, cloud, MOMENTS } from './brain.js';
 import { ic, LOGO } from './icons.js';
 import { snd } from './ui-sound.js';
@@ -790,7 +790,7 @@ setInterval(() => { greet(); renderTonight(); }, 60000);
 /* الرجوع لـ«مدار»: الشاشة تغمق بهدوء مع نفَس، والبوابة تطلع من نفس اللون */
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href="/"]'); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault();
-  snd.leave(); document.body.classList.add('leaving'); setTimeout(() => { location.href = '/?from=rawqan'; }, 520);
+  snd.leave(); document.body.classList.add('leaving'); setTimeout(() => { location.href = tvLink() ? '/tv/' : '/?from=rawqan'; }, 520);
 });
 addEventListener('pageshow', (e) => { if (e.persisted) document.body.classList.remove('leaving'); });
 setInterval(wakeCheck, 15000);

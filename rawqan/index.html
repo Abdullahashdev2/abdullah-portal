@@ -447,6 +447,8 @@ body.leaving::after{content:"";position:fixed;inset:0;z-index:120;background:rad
  #app{padding-bottom:calc(var(--safeB) + var(--tabH) + 30px)}
  .orbWrap{width:190px;height:190px}#orb{width:136px;height:136px}
 }
+/* 📺 من قائمة التلفزيون: بدون تغبيش خلف الزجاج (ثقيل على كرت التلفزيون) */
+.tvlink *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 </style>
 </head>
 <body>

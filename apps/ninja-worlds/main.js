@@ -90,6 +90,10 @@ const TVUA = /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|Android ?
 const STREAM_MODE = new URLSearchParams(location.search).has('stream');
 const STORY_MODE = new URLSearchParams(location.search).has('story'); /* 📖 «احكي قصتك» */
 let LITE = TVUA && !STREAM_MODE; try { const v = localStorage.getItem('nw_tv'); if (v != null && !STREAM_MODE) LITE = v === '1'; } catch (e) {}
+/* 📺 جاي من قائمة التلفزيون (/tv/): الوضع الخفيف شغّال لهالتبويب (إلا لو طفّيته أنت من ⏸)، وزر الرجوع يرجّعك للقائمة */
+const TV_LINK = !STREAM_MODE && window.parent === window && (new URLSearchParams(location.search).get('tv') === '1' || (() => { try { return sessionStorage.getItem('midar_tv') === '1'; } catch (e) { return false; } })());
+if (TV_LINK) { try { LITE = localStorage.getItem('nw_tv') !== '0'; } catch (e) { LITE = true; } }
+window.PortalTVNav = () => false;
 const LITE_W = [960, 800, 680, 560, 440]; let liteLvl = 1, lock30 = false, skipFrame = false;
 const liteCache = new WeakMap(); /* 🧹 G-05: مواد العالم القديم ما تنحبس هنا بعد ما تطلع منه */
 function liteMat(m) {
@@ -797,7 +801,7 @@ function menuDir(dx, dy) {
   navIdx = best; menuNav(0); ui.move(best);
 }
 function menuSelect() { const m = activeMenu(); if (!m) return; const bs = menuButtons(m); const b = bs[Math.min(navIdx, bs.length - 1)]; if (b) { b.click(); setTimeout(() => { if (activeMenu()) menuNav(0); }, 60); } }
-function menuBack() { if (vault.back() || lore.back()) return; if ($('#looks').classList.contains('on')) { $('#looks').classList.remove('on'); return; } if ($('#modePick').classList.contains('on')) mpClose(true); else if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#devSheet').classList.contains('on')) $('#devSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); }
+function menuBack() { if (vault.back() || lore.back()) return; if ($('#looks').classList.contains('on')) { $('#looks').classList.remove('on'); return; } if ($('#modePick').classList.contains('on')) mpClose(true); else if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#devSheet').classList.contains('on')) $('#devSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); else if (TV_LINK && !started) goTV(); }
 let gpPrev = {};
 function menuPoll(dt) {
   navCool = Math.max(0, navCool - dt);
@@ -822,6 +826,23 @@ if ($('#pSecret')) $('#pSecret').onclick = () => { togglePause(false); if (cfg &
 if ($('#pData')) $('#pData').onclick = () => { togglePause(false); if (WORLDS['f-demo']) goWorld('f-demo', cfg && cfg.id); else loadDataWorld('demo'); }; /* 📄 55: عالم من ملف بيانات */
 $('#pCheck').onclick = () => { togglePause(false); respawn('manual'); };
 $('#pHub').onclick = () => { togglePause(false); goWorld('hub', null); };
+/* 📺 رجوع لقائمة التلفزيون (يبان بس لما اللعبة منفتحة منها). التقدّم محفوظ أول بأول، فنطلع على طول */
+function goTV() { try { persist(); } catch (e) {} location.href = '/tv/'; }
+if (TV_LINK) {
+  for (const id of ['#pTVhome', '#titleTVhome']) { const b = $(id); if (b) { b.hidden = false; b.onclick = goTV; } }
+  /* زر الرجوع بالريموت غالباً يرجع صفحة بالمتصفح نفسه: وقت اللعب نخلّيه يوقّف اللعبة بدل ما يطلّعك منها */
+  let backKeyAt = -9;
+  addEventListener('keydown', (e) => { const kc = e.keyCode; if (e.code === 'Backspace' || kc === 10009 || kc === 461 || e.key === 'GoBack' || e.key === 'BrowserBack') backKeyAt = performance.now(); }, true);
+  let guard = false;
+  const arm = () => { if (guard) return; guard = true; try { history.pushState({ nwtv: 1 }, '', location.href); } catch (e) {} };
+  addEventListener('nw-started', arm);
+  addEventListener('popstate', (e) => {
+    if (!guard || (e.state && (e.state.nwtv || e.state.lgw))) return;
+    guard = false; arm();
+    if (performance.now() - backKeyAt < 500) return;
+    if (activeMenu()) menuBack(); else togglePause(true);
+  });
+}
 $('#pSound').onclick = () => dropdown($('#pSound'), [[true, '🔊 شغّال'], [false, '🔇 مطفي']], sfx.on, (v) => { if (v !== sfx.on) sfx.toggle(); $('#pSound').textContent = sfx.on ? '🔊 الصوت: شغّال ▾' : '🔇 الصوت: مطفي ▾'; });
 /* 👥 اللعب مع صديق */
 const net = new Net({ get player() { return player; }, get hero() { return hero; }, get enemies() { return enemies; }, get stealth() { return stealth; }, get cars() { return cars; }, scene, sfx, say: (t) => say(t), level: () => level, cfg: () => cfg, worldId: () => worldId,
@@ -1085,7 +1106,7 @@ if ($('#storyBtn')) $('#storyBtn').onclick = (ev) => { ev.stopPropagation(); loc
 import('./dojo.js').then((m) => { const b = $('#dojoBtn'); if (b && !m.dojoDone()) b.classList.add('new'); });
 if ($('#dojoBtn')) $('#dojoBtn').onclick = (ev) => { ev.stopPropagation(); $('#startBtn').click(); RESUME = null; setTimeout(() => goWorld('dojo', worldId), 320); };
 $('#startBtn').onclick = () => {
-  if (STREAM) { let pc = null; try { pc = window.parent.__padAudio; } catch (e) {} sfx.init(pc || undefined, true); } else sfx.init(); started = true; $('#title').classList.add('off'); setTimeout(() => $('#title').remove(), 900);
+  if (STREAM) { let pc = null; try { pc = window.parent.__padAudio; } catch (e) {} sfx.init(pc || undefined, true); } else sfx.init(); started = true; $('#title').classList.add('off'); dispatchEvent(new Event('nw-started')); setTimeout(() => $('#title').remove(), 900);
   sfx.music(cfg.music); sfx.ear = camera; sfx.amb(ambFor()); $('#hudWrap').classList.add('on'); if (TOUCH && !remote.on) $('#touch').classList.add('on');
   try { if (TOUCH && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
   if (RESUME && RESUME !== worldId) { const r = RESUME; RESUME = null; setTimeout(() => goWorld(r, null), 300); }
