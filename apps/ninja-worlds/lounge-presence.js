@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
 import { armIK } from './hero.js';
+import { REAL_K } from './lounge-real.js';
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -37,7 +38,7 @@ export const SKIN = ['#f2cfb3', '#e0ad86', '#c48a62', '#9a643f', '#6e452c'];
 const cleanHex = (c, list, d) => (typeof c === 'string' && list.includes(c.toLowerCase()) ? c.toLowerCase() : d);
 export function cleanLook(o) {
   o = o && typeof o === 'object' ? o : {};
-  return { st: STYLES.includes(o.st) ? o.st : 'short', hc: cleanHex(o.hc, HAIR, HAIR[0]), sk: cleanHex(o.sk, SKIN, SKIN[0]) };
+  return { st: STYLES.includes(o.st) ? o.st : 'short', hc: cleanHex(o.hc, HAIR, HAIR[0]), sk: cleanHex(o.sk, SKIN, SKIN[0]), rb: REAL_K.includes(o.rb) ? o.rb : '' };
 }
 
 /* قطعة ملوّنة بالرؤوس */
@@ -290,7 +291,7 @@ export class Life {
     if (this.blinkPh >= 0) { const ph = (this.blinkPh += dt); bl = ph < 0.06 ? ph / 0.06 : ph < 0.09 ? 1 : ph < 0.19 ? 1 - (ph - 0.09) / 0.1 : 0; if (ph >= 0.19) { if (this.dbl) { this.dbl = false; this.blinkPh = 0; } else this.blinkPh = -1; } }
     /* الرمش الحقيقي يحل محل الرمش التلقائي */
     if (xw > 0.5) { this.blinkPh = -1; this.blinkT = Math.max(this.blinkT, 0.8); }
-    bl = lerp(bl, E[0], xw);
+    bl = lerp(bl, E[0], xw); this.bl = bl;
     const open = Math.min(1.25, -0.2 - this.eye.p * 0.6 + this.smile * 0.22 + E[11] * 0.38 * xw + lw * 0.95 + this.joy * 0.18);
     const lr = F.lids.rotation.x = lerp(open, 1.48, bl);
     /* العين مسكّرة (رمشة أو ضحكة قوية «^^»): نخفي البؤبؤ واللمعة عشان ما يطلعون من ورا الجفن */

@@ -18,6 +18,7 @@ import * as DM from './devmode.js';
 import { ExprCam, packExpr, cleanExpr } from './lounge-expr.js';
 import { Venue, PLACES, PLACE_K, CAR_ID, placeOf } from './lounge-places.js';
 import { LaughEar } from './lounge-laugh.js';
+import { RealBody, loadReal, REAL, REAL_K } from './lounge-real.js';
 
 const V3 = THREE.Vector3, _hp = new THREE.Vector3();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -178,7 +179,7 @@ class Avatar {
     if (h.sword) h.sword.visible = false; if (h.sheath) h.sheath.visible = false;
     /* وجه إنسان حي بدل العصابة، وتسريحة/غطاء راس على ذوقه (lounge-presence.js) */
     this.pos = new V3(); this.yaw = Math.PI; this.spd = 0; this.phase = 0; this.t = Math.random() * 9; this.sit = null; this.floor = false; this.level = 0; this.muted = false;
-    this.face = dressAvatar(h); applyLook(this.face, look); this.life = new Life(this);
+    this.face = dressAvatar(h); applyLook(this.face, look); this.life = new Life(this); this.real = null; this.realK = ''; this.setReal(look && look.rb);
     this.look = null; this.gest = null; this.hugW = 0; this.holdW = 0; this.laughIn = 0; this.laughW = 0;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.012; L.scene.add(this.ring);
@@ -195,7 +196,14 @@ class Avatar {
     if (this.tag) { this.tag.material.map.dispose(); this.tag.removeFromParent(); }
     this.tag = textSprite(name || '…', { size: 54, color: '#ffffff', glow: col, scale: 0.34 }); this.tag.position.y = 2.22; this.root.add(this.tag);
   }
-  setStyle(look) { applyLook(this.face, look); }
+  setStyle(look) { applyLook(this.face, look); this.setReal(look && look.rb); }
+  /* شخصية بشرية واقعية (تجربة): تلبس حركة الشخصية العادية وهي مخفية (lounge-real.js) */
+  setReal(k) {
+    k = REAL_K.includes(k) ? k : ''; if (k === this.realK) return; this.realK = k;
+    if (this.real) { this.real.dispose(); this.real = null; }
+    if (!k) return;
+    loadReal(k).then((tpl) => { if (this.realK === k && !this.gone) this.real = new RealBody(tpl, this.h, this.face); }).catch(() => { if (this.realK === k) this.realK = ''; });
+  }
   gesture(k) { if (GEST[k]) this.gest = { k, t: 0, d: GEST[k] }; }
   animate(dt, ctx) {
     const p = { ...BASE }; this.t += dt;
@@ -211,8 +219,8 @@ class Avatar {
     const lv = this.muted ? 0 : this.level; this.spk.material.opacity += ((lv > 0.04 ? 0.95 : 0) - this.spk.material.opacity) * ease(12, dt);
     this.spk.scale.setScalar(0.26 + Math.min(0.3, lv * 1.6)); this.mute.visible = this.muted;
   }
-  contact(dt, ctx) { this.life.contact(dt, this, ctx); }
-  dispose() { this.root.removeFromParent(); this.ring.removeFromParent(); this.shd.removeFromParent(); this.shd.geometry.dispose(); this.shd.material.dispose(); }
+  contact(dt, ctx) { this.life.contact(dt, this, ctx); if (this.real) this.real.update(dt, this); }
+  dispose() { this.gone = true; if (this.real) { this.real.dispose(); this.real = null; } this.root.removeFromParent(); this.ring.removeFromParent(); this.shd.removeFromParent(); this.shd.geometry.dispose(); this.shd.material.dispose(); }
 }
 
 /* ---------- مصادر الفيديو ---------- */
@@ -752,13 +760,13 @@ class Lounge {
   setMyLook(o) { this.S.look = cleanLook({ ...this.S.look, ...o }); this.persist(); this.me.setStyle(this.S.look); this.send({ t: 'lk', ...this.S.look, col: this.col, nm: this.name }); }
   lookHTML(pre) {
     const sw = (id, list, lab) => `<div class="lgLab">${lab}</div><div class="lgCols" id="${pre}${id}">${list.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="${lab}"></button>`).join('')}</div>`;
-    return `<div class="lgLab">الشكل</div><div class="lgSt" id="${pre}St">${STYLES.map((x) => `<button data-s="${x}">${STYLE_N[x]}</button>`).join('')}</div>` + sw('Hc', HAIR, 'لون الشعر أو الغطاء') + sw('Sk', SKIN, 'لون البشرة');
+    return `<div class="lgLab">الشخصية</div><div class="lgSt" id="${pre}Rb">${['', ...REAL_K].map((x) => `<button data-r="${x}">${x ? REAL[x] : 'الحالية'}</button>`).join('')}</div><div class="lgLab">الشكل</div><div class="lgSt" id="${pre}St">${STYLES.map((x) => `<button data-s="${x}">${STYLE_N[x]}</button>`).join('')}</div>` + sw('Hc', HAIR, 'لون الشعر أو الغطاء') + sw('Sk', SKIN, 'لون البشرة');
   }
   lookWire(pre) {
     const $ = (s) => this.$('#' + pre + s);
-    const paint = () => { const L = this.lookObj(); $('St').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === L.st)); $('Hc').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.hc)); $('Sk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.sk)); };
+    const paint = () => { const L = this.lookObj(); $('Rb').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.r === L.rb)); $('St').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === L.st)); $('Hc').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.hc)); $('Sk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.sk)); };
     const on = (id, key, attr) => { $(id).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.setMyLook({ [key]: b.dataset[attr] }); paint(); }; };
-    on('St', 'st', 's'); on('Hc', 'hc', 'c'); on('Sk', 'sk', 'c'); paint();
+    on('St', 'st', 's'); on('Hc', 'hc', 'c'); on('Sk', 'sk', 'c'); on('Rb', 'rb', 'r'); paint();
   }
   lookPanel() {
     this.panel('look', pic('face') + '<span>شكلي</span>', `<input id="lgPNm" maxlength="16" placeholder="اسمك" autocomplete="off"><div class="lgLab">لونك</div><div class="lgCols" id="lgPCol">${COLS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="لون"></button>`).join('')}</div>${this.lookHTML('lgP')}<button class="lgBtn" id="lgPLf"></button><p class="lgNote">شريكك يشوف التغيير على طول. الضحكة يعرفها جهازك من إيقاع صوتك، ويوصل لشريكك بس إنك تضحك (بدون صوت).</p>`);
