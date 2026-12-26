@@ -23,6 +23,7 @@ const IC = {
   stand: '<circle cx="32" cy="11" r="6"/><path d="M32 19v20M32 39l-7 15M32 39l7 15M20 30l12-6 12 6"/>',
   cam: '<rect x="8" y="18" width="34" height="28" rx="6"/><path d="M42 28l14-8v24l-14-8"/><circle cx="25" cy="32" r="6" opacity=".6"/>',
   camoff: '<rect x="8" y="18" width="34" height="28" rx="6"/><path d="M42 28l14-8v24l-14-8"/><path d="M10 10l44 44"/>',
+  vr: '<path d="M8 24c0-4 3-7 7-7h34c4 0 7 3 7 7v14c0 4-3 7-7 7H40l-4-6h-8l-4 6h-9c-4 0-7-3-7-7z"/><circle cx="21" cy="31" r="5"/><circle cx="43" cy="31" r="5"/>',
   gyro: '<rect x="22" y="10" width="20" height="40" rx="5"/><path d="M29 44h6" /><path d="M12 22c-4 6-4 14 0 20M52 22c4 6 4 14 0 20" opacity=".7"/>',
   smile: '<circle cx="32" cy="32" r="22"/><path d="M22 37c5 6 15 6 20 0"/><path d="M24 25v3M40 25v3"/>',
   laugh: '<circle cx="32" cy="32" r="22"/><path d="M21 26c2-3 6-3 8 0M35 26c2-3 6-3 8 0"/><path d="M20 35h24c-2 9-7 13-12 13s-10-4-12-13z"/>',
