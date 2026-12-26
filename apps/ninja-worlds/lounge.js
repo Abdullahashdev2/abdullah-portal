@@ -20,6 +20,7 @@ import { Venue, PLACES, PLACE_K, CAR_ID, placeOf } from './lounge-places.js';
 import { LaughEar } from './lounge-laugh.js';
 import { RealBody, loadReal, REAL, REAL_K } from './lounge-real.js';
 import { PhoneVR, vrLoad } from './lounge-vr.js';
+import { ownerOk, pwMake, pwCheck, pwShape, pwWait, PW_MIN, newKey, invMake, invCheck, invFrom, INV_DAYS, normPw as gNorm } from './lounge-lock.js';
 
 const V3 = THREE.Vector3, _hp = new THREE.Vector3();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -54,6 +55,7 @@ const normPw = (s) => String(s || '').normalize('NFC').replace(/[\u0660-\u0669]/
 const lkHash = async (pw, salt) => { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(normPw(pw)), 'PBKDF2', false, ['deriveBits']); return DM.b64u(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, k, 256))); };
 const lkOk = (l) => !!(l && typeof l === 'object' && VOX_K.includes(l.k) && l.k !== 'off' && typeof l.s === 'string' && typeof l.h === 'string' && l.s.length <= 64 && l.h.length <= 128);
 const loadS = () => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } };
+const AR = (n) => String(n).replace(/[0-9]/g, (c) => '٠١٢٣٤٥٦٧٨٩'[c]).replace('.', '٫');
 const COLS = ['#fbbf24', '#7dd3fc', '#f472b6', '#a78bfa', '#34d399', '#fb7185'];
 
 /* ---------- صوت Opus بجودة عالية: نعدّل الـSDP (معدل ٩٦ كيلوبت، تصحيح أخطاء، بدون قطع للصمت) ---------- */
@@ -315,6 +317,7 @@ const CSS = `
 .lgCard h2{margin:4px 0 6px;font-size:25px;font-weight:900}
 .lgCard p{color:#a3b0c6;font-size:15.5px;line-height:1.7;margin:6px 0}
 .lgCard .lgNote{font-size:13.5px;color:#8190aa;line-height:1.65}
+.lgAge{display:flex;gap:10px;align-items:center;justify-content:center;font-size:16px;margin:12px 0;cursor:pointer}.lgCard .lgAge input{all:revert;width:24px;height:24px;margin:0;flex:none;accent-color:#fbbf24}.lgAge{white-space:nowrap}.lgPwF{display:grid;gap:10px}.lgPwF input{direction:ltr;text-align:center}
 .lgLogo{width:64px;height:64px;margin:0 auto;display:grid;place-items:center;border-radius:22px;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.18),rgba(255,255,255,.02));color:#fef3c7;box-shadow:0 0 40px rgba(254,243,199,.25)}
 .lgLogo .ic{width:38px;height:38px}
 .lgCard input{width:100%;box-sizing:border-box;height:52px;border-radius:15px;border:1px solid rgba(255,255,255,.16);background:rgba(2,6,23,.6);color:#fff;font:inherit;font-size:17px;padding:0 14px;text-align:center;margin:6px 0;outline:none}
@@ -479,7 +482,10 @@ class Lounge {
     this.venue.amb.on = this.S.amb !== false; this.venue.set(this.venueK); this.placeUI();
     /* أصوات المكان تحتاج أول لمسة (قانون المتصفحات) */
     this.root.addEventListener('pointerdown', () => this.venue.wake(), { once: true, capture: true });
-    this.startSheet(roomFrom(new URLSearchParams(location.search).get('lounge') || ''));
+    /* الدعوة الموقّعة تجي بعد # (ما تروح لأي سيرفر)، ونشيلها من شريط العنوان */
+    this.inv = invFrom(location.hash);
+    if (this.inv) { const h = location.hash.replace(/(^#|&)inv=[^&]*/, '$1').replace(/^#&/, '#'); try { history.replaceState(null, '', location.pathname + location.search + (h === '#' ? '' : h)); } catch (e) {} }
+    this.gate(roomFrom(new URLSearchParams(location.search).get('lounge') || ''));
     this.vxReady = this.vxInit();
     this.last = performance.now(); this.raf = requestAnimationFrame(this.loop);
   }
@@ -1006,6 +1012,86 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   }
 
   /* ================= البداية ================= */
+  /* ===== 🔒 القفل: للكبار، وصاحب المساحة بس (السيرفر يتأكد)، وبكلمة سره. الشريك يدخل بدعوة موقّعة ===== */
+  async gate(rid) {
+    const S = this.S; if (S.gate && !pwShape(S.gate)) delete S.gate;
+    if (!S.adult && !(await this.gateAdult())) return this.close();
+    if (rid) return this.startSheet(rid);
+    if (!S.gate) { if (!(await this.gateOwner())) return; if (!(await this.gateSet())) return this.close(); }
+    else {
+      const r = await this.gatePw(); if (!r) return this.close();
+      if (!(await this.gateOwner())) return;
+      if (r === 'reset' && !(await this.gateSet())) return this.close();
+    }
+    if (this.alive) this.startSheet('');
+  }
+  gateAdult() {
+    return new Promise((res) => {
+      this._sheetEsc = () => res(false);
+      this.sheet(`<div class="lgLogo">${pic('lock')}</div><h2>مساحة خاصة للكبار</h2><p>هذا المكان خاص فيك وبالشخص اللي تعزمه بس، وللي أعمارهم ٢٠ سنة وفوق.</p>
+        <label class="lgAge"><input type="checkbox" id="lgAgeC"> عمري ٢٠ سنة أو أكثر</label>
+        <div class="lgRow"><button class="lgBtn pri" id="lgAgeY" disabled>ادخل</button><button class="lgBtn gh" id="lgAgeN">رجوع</button></div>`);
+      const c = this.$('#lgAgeC'), y = this.$('#lgAgeY');
+      c.onchange = () => { y.disabled = !c.checked; };
+      y.onclick = () => { if (!c.checked) return; this.S.adult = 1; this.persist(); res(true); };
+      this.$('#lgAgeN').onclick = () => res(false);
+    });
+  }
+  async gateOwner() {
+    for (;;) {
+      this._sheetEsc = () => this.close();
+      this.sheet(`<div class="lgLogo">${pic('lock')}</div><h2>نتأكد إنك صاحب المساحة…</h2><p class="lgNote">لحظة</p>`);
+      const r = await ownerOk(); if (!this.alive) return false;
+      if (r === 'ok') return true;
+      const m = r === 'login' ? ['ادخل بحسابك', 'المساحة تنفتح لصاحبها بس. ادخل بحساب Google حقك بالبوابة، وبعدين ارجع هنا.'] : r === 'no' ? ['هذا مو حساب صاحب المساحة', 'المساحة تنفتح لصاحبها بس. لو وصلتك دعوة، افتح الرابط اللي وصلك.'] : ['ما قدرنا نتأكد', 'تأكد من النت وجرّب مرة ثانية.'];
+      const again = await new Promise((res) => {
+        this._sheetEsc = () => res(false);
+        this.sheet(`<div class="lgLogo">${pic('lock')}</div><h2 id="lgGT"></h2><p id="lgGP"></p><div class="lgRow">${r === 'login' ? '<button class="lgBtn pri" id="lgGL">ادخل بحسابي</button>' : ''}${r === 'net' ? '<button class="lgBtn pri" id="lgGA">جرّب مرة ثانية</button>' : ''}<button class="lgBtn gh" id="lgGB">رجوع</button></div>`);
+        this.$('#lgGT').textContent = m[0]; this.$('#lgGP').textContent = m[1];
+        const gl = this.$('#lgGL'), ga = this.$('#lgGA'); if (gl) gl.onclick = () => { location.href = '/#login'; }; if (ga) ga.onclick = () => res(true);
+        this.$('#lgGB').onclick = () => res(false);
+      });
+      if (!again) { this.close(); return false; }
+    }
+  }
+  gateSet() {
+    return new Promise((res) => {
+      this._sheetEsc = () => res(false);
+      this.sheet(`<div class="lgLogo">${pic('lock')}</div><h2>كلمة سر المساحة</h2><p>اختار كلمة سر تطلبها المساحة كل ما تفتحها، ${AR(PW_MIN)} أحرف أو أكثر.</p>
+        <form id="lgPwF" class="lgPwF"><input type="password" id="lgPw1" autocomplete="new-password" placeholder="كلمة السر" maxlength="64"><input type="password" id="lgPw2" autocomplete="new-password" placeholder="اكتبها مرة ثانية" maxlength="64">
+        <div class="lgRow"><button class="lgBtn pri" type="submit" id="lgPwY">احفظ</button><button class="lgBtn gh" type="button" id="lgPwN">رجوع</button></div></form>
+        <p class="lgNote">تنحفظ على هذا الجهاز كبصمة مشفّرة، مو كنص. ولو نسيتها تغيّرها بعد ما تدخل بحسابك.</p>`);
+      const a = this.$('#lgPw1'), b = this.$('#lgPw2'); setTimeout(() => a && a.focus(), 60);
+      this.$('#lgPwN').onclick = () => res(false);
+      this.$('#lgPwF').onsubmit = async (e) => {
+        e.preventDefault(); if (this._gBusy) return;
+        if ([...gNorm(a.value)].length < PW_MIN) { this.toast('كلمة السر لازم ' + AR(PW_MIN) + ' أحرف أو أكثر'); return; }
+        if (gNorm(a.value) !== gNorm(b.value)) { b.value = ''; this.toast('الكلمتين مو نفس بعض — اكتبها مرة ثانية'); return; }
+        this._gBusy = true; let g = null; try { g = await pwMake(a.value); } catch (x) { g = null; } this._gBusy = false; a.value = ''; b.value = '';
+        if (!g) { this.toast('ما قدرنا نحفظها على هذا المتصفح'); return; }
+        this.S.gate = g; this.S.gn = 0; this.S.gw = 0; this.persist(); this.toast('🔒 قفلنا المساحة بكلمة سرك', 3000); res(true);
+      };
+    });
+  }
+  gatePw() {
+    return new Promise((res) => {
+      this._sheetEsc = () => res(false);
+      this.sheet(`<div class="lgLogo">${pic('lock')}</div><h2>المساحة مقفولة</h2><p>اكتب كلمة سر المساحة.</p>
+        <form id="lgPwF" class="lgPwF"><input type="password" id="lgPw1" autocomplete="current-password" placeholder="كلمة السر" maxlength="64">
+        <div class="lgRow"><button class="lgBtn pri" type="submit" id="lgPwY">افتح</button><button class="lgBtn gh" type="button" id="lgPwN">رجوع</button></div></form>
+        <p class="lgNote" id="lgPwW" aria-live="polite"></p><button class="lgBtn gh" id="lgPwR">نسيت كلمة السر؟</button>`);
+      const a = this.$('#lgPw1'), w = this.$('#lgPwW'); setTimeout(() => a && a.focus(), 60);
+      this.$('#lgPwN').onclick = () => res(false); this.$('#lgPwR').onclick = () => res('reset');
+      this.$('#lgPwF').onsubmit = async (e) => {
+        e.preventDefault(); if (this._gBusy) return;
+        const left = (this.S.gw || 0) - Date.now(); if (left > 0) { w.textContent = '⏳ محاولات كثير — جرّب بعد ' + AR(Math.ceil(left / 1000)) + ' ثانية'; return; }
+        this._gBusy = true; const ok = await pwCheck(this.S.gate, a.value); this._gBusy = false; a.value = '';
+        if (ok) { this.S.gn = 0; this.S.gw = 0; this.persist(); res(true); return; }
+        this.S.gn = Math.min(50, (this.S.gn || 0) + 1); const wt = pwWait(this.S.gn); this.S.gw = Date.now() + wt; this.persist();
+        w.textContent = '❌ كلمة السر غلط' + (wt ? ' — جرّب بعد ' + AR(wt / 1000) + ' ثانية' : '');
+      };
+    });
+  }
   startSheet(rid) {
     this._sheetEsc = () => this.close();
     this.sheet(`<div class="lgLogo">${icon('orb')}</div><h2>مساحتنا</h2>
@@ -1025,7 +1111,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     if (rid) $('#lgGo').onclick = async () => { keep(); this.closeSheet(); await this.prep(); this.join(rid); };
     else {
       $('#lgHost').onclick = async () => { keep(); this.closeSheet(); await this.prep(); this.host(); };
-      $('#lgJoin').onclick = async () => { const r = roomFrom($('#lgJoinIn').value); if (!r) { $('#lgJoinIn').style.borderColor = '#f87171'; return; } keep(); this.closeSheet(); await this.prep(); this.join(r); };
+      $('#lgJoin').onclick = async () => { const jv = $('#lgJoinIn').value, r = roomFrom(jv); this.inv = invFrom(jv) || this.inv; if (!r) { $('#lgJoinIn').style.borderColor = '#f87171'; return; } keep(); this.closeSheet(); await this.prep(); this.join(r); };
     }
   }
   async prep() {
@@ -1156,7 +1242,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     const box = this.$('#lgVxQR'); if (!box) return; if (!box.hidden) { box.hidden = true; return; }
     let tok = null; try { tok = await DM.linkPass(48); } catch (e) {}
     if (!tok) { this.toast('لازم وضع المطور يكون مفتوح بجهازك'); return; }
-    const url = this._vxUrl = (this.room ? this.link() : location.origin + location.pathname + '?lounge') + '#vp=' + tok, cv = this.$('#lgVxQC');
+    const vb = this.room ? this.link() : location.origin + location.pathname + '?lounge', url = this._vxUrl = vb + (vb.includes('#') ? '&' : '#') + 'vp=' + tok, cv = this.$('#lgVxQC');
     try {
       await loadScript('lib/qrcode.js', () => window.qrcode);
       const q = window.qrcode(0, 'M'); q.addData(url); q.make();
@@ -1274,12 +1360,16 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   unlockAudio() { if (this.ac && this.ac.state !== 'running') this.ac.resume().catch(() => {}); if (this.rAud && this.rAud.paused && this.rAud.srcObject) this.rAud.play().catch(() => {}); }
 
   /* ================= الاتصال ================= */
-  link() { return location.origin + location.pathname + '?lounge=' + this.room; }
+  link() { return location.origin + location.pathname + '?lounge=' + this.room + (this._inv ? '#inv=' + this._inv : ''); }
+  /* دعوة موقّعة لهالغرفة، تنتهي بعد يوم أو أسبوع أو شهر */
+  async invNew() { const d = INV_DAYS.includes(this.S.invD) ? this.S.invD : 7; try { this._inv = await invMake(this.S.ik, this.room, d); } catch (e) { this._inv = ''; } return this._inv; }
   host(fresh) {
     if (!window.Peer) return;
     this.role = 'host'; this.$('#lgInv').hidden = false;
     if (!this.S.room || fresh) { this.S.room = newRoom(); this.persist(); }
-    this.room = this.S.room; this.stat('wait', 'نجهّز مساحتك…'); this.openHost(0);
+    /* مفتاح الدعوات: جديد = كل الروابط القديمة تنلغي */
+    if (typeof this.S.ik !== 'string' || this.S.ik.length < 40 || fresh) { this.S.ik = newKey(); this.persist(); }
+    this.room = this.S.room; this.invP = this.invNew(); this.stat('wait', 'نجهّز مساحتك…'); this.openHost(0);
   }
   openHost(tries) {
     if (!this.alive) return;
@@ -1317,7 +1407,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   knock() {
     if (!this.peer || this.peer.disconnected) return this.retry(3000);
     const cn = this.peer.connect(PRE + this.room, { reliable: true }); this._knock = cn;
-    cn.on('open', () => { cn.send({ t: 'hi', name: this.name, col: this.col, lk: this.lookObj() }); this.stat('wait', 'ننتظر صاحب المساحة يسمح لك…'); });
+    cn.on('open', () => { cn.send({ t: 'hi', name: this.name, col: this.col, lk: this.lookObj(), inv: this.inv || '' }); this.stat('wait', 'ننتظر صاحب المساحة يسمح لك…'); });
     cn.on('data', (d) => this.onData(d, cn));
     cn.on('close', () => { if (cn === this.conn) this.lost(); });
   }
@@ -1394,6 +1484,17 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     switch (d.t) {
       case 'hi': {
         if (this.role !== 'host') return;
+        /* الدعوة لازم تكون موقّعة من جهازي وما انتهت — غير كذا نرفض بدون ما يطلع «يدق الباب» */
+        if (cn._lgInv !== 'ok') {
+          if (cn._lgInv) return; cn._lgInv = 'wait';
+          invCheck(this.S.ik, this.room, d.inv).then((v) => {
+            cn._lgInv = v; if (!this.alive) return;
+            if (v === 'ok') { this.onData(d, cn); return; }
+            try { cn.send({ t: 'no', why: v }); } catch (e) {} setTimeout(() => { try { cn.close(); } catch (e) {} }, 400);
+            this.toast(v === 'old' ? '🔒 أحد حاول يدخل برابط منتهي — رفضناه' : '🔒 أحد حاول يدخل برابط مو صحيح — رفضناه', 4200);
+          });
+          return;
+        }
         if (this.on || (this.pending && this.pending.cn !== cn)) { try { cn.send({ t: 'busy' }); } catch (e) {} setTimeout(() => { try { cn.close(); } catch (e) {} }, 400); return; }
         const name = cleanName(d.name) || 'ضيف'; this.pending = { cn, name, col: cleanCol(d.col), lk: cleanLook(d.lk) };
         this._sheetEsc = () => this.deny();
@@ -1412,7 +1513,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
         this.setCinema(!!d.cin, true); this.callVoice(); this.send({ t: 'mu', on: this.me.muted ? 1 : 0 }); this.idSend();
         return;
       }
-      case 'no': if (cn === this._knock) { this.stat('err', 'صاحب المساحة ما سمح'); try { this.peer.destroy(); } catch (e) {} } return;
+      case 'no': if (cn === this._knock) { this.stat('err', d.why === 'old' || d.why === 'bad' ? 'الرابط انتهى أو انلغى — اطلب رابط جديد' : 'صاحب المساحة ما سمح'); try { this.peer.destroy(); } catch (e) {} } return;
       case 'busy': if (cn === this._knock) { this.stat('err', 'المساحة فيها شخصين الحين'); this.retry(15000); } return;
       case 'pi': if (fromPeer) this.send({ t: 'po', a: d.a }); return;
       /* شريكك يضحك (جهازه عرف من إيقاع صوته): بس ١ أو ٠، وما يجي صوت */
@@ -1788,13 +1889,15 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   }
 
   /* ================= الدعوة ================= */
-  inviteSheet() {
+  async inviteSheet() {
     if (this.role !== 'host' || !this.room) return;
-    const url = this.link();
+    if (this.invP) await this.invP; if (!this.alive || this.role !== 'host') return;
+    const url = this.link(), days = INV_DAYS.includes(this.S.invD) ? this.S.invD : 7, dn = { 1: 'يوم', 7: 'أسبوع', 30: 'شهر' };
     this.panel('invite', icon('link') + '<span>ادعُ شريكك</span>', `<p>أرسل له هذا الرابط، يفتحه من جواله أو كمبيوتره ويدخل عندك. صوّر الرمز إذا كان جنبك.</p>
       <div class="lgQR" id="lgQR"></div><div class="lgLink" id="lgLinkT"></div>
       <div class="lgRow"><button class="lgBtn pri" id="lgCopy">${icon('link')} انسخ الرابط</button>${navigator.share ? '<button class="lgBtn" id="lgShare">أرسل</button>' : ''}</div>
-      <p class="lgNote">الرابط سرّي — أي أحد معه يقدر يدق الباب، وأنت اللي تسمح أو ترفض. تبي تلغي الرابط القديم؟ سوّ رابط جديد.</p>
+      <div class="lgLab">الرابط يشتغل لمدة</div><div class="lgSt" id="lgInvD">${INV_DAYS.map((d) => `<button data-d="${d}" class="${d === days ? 'on' : ''}">${dn[d]}</button>`).join('')}</div>
+      <p class="lgNote">الرابط موقّع من جهازك وينتهي بعد المدة اللي تختارها. اللي يفتحه يدق الباب، وأنت تسمح أو ترفض. «رابط جديد» يلغي كل الروابط القديمة.</p>
       <div class="lgRow"><button class="lgBtn gh" id="lgNew" ${this.on ? 'hidden' : ''}>رابط جديد</button><button class="lgBtn gh" id="lgDone">تم</button></div>`);
     this.$('#lgLinkT').textContent = url;
     loadScript('lib/qrcode.js', () => window.qrcode).then(() => { try { const qr = window.qrcode(0, 'M'); qr.addData(url); qr.make(); const el = this.$('#lgQR'); if (el) el.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (e) {} }).catch(() => {});
@@ -1802,6 +1905,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     const sh = this.$('#lgShare'); if (sh) sh.onclick = () => navigator.share({ title: 'مساحتنا', url }).catch(() => {});
     this.$('#lgNew').onclick = () => { try { this.peer && this.peer.destroy(); } catch (e) {} this.peer = null; this._invShown = false; this.closePanel(); this.host(true); };
     this.$('#lgDone').onclick = () => this.closePanel();
+    this.$('#lgInvD').onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; this.S.invD = +b.dataset.d; this.persist(); this.invP = this.invNew(); await this.invP; this.inviteSheet(); };
   }
 
   /* ================= 🚶 نتمشى بعوالم اللعبة =================

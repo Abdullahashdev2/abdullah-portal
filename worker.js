@@ -20,9 +20,10 @@ import aliAi from "./server/functions/ali-ai.mjs";
 import deleteMe from "./server/functions/delete-me.mjs";
 import rawqanAi from "./server/functions/rawqan-ai.mjs";
 import cloudBrowser from "./server/functions/cloud-browser.mjs";
+import loungeOwner from "./server/functions/lounge-owner.mjs";
 import { runCleanup } from "./server/functions/cleanup.mjs";
 
-const API = { "/api/redeem": redeem, "/api/ali-ai": aliAi, "/api/delete-me": deleteMe, "/api/rawqan-ai": rawqanAi, "/api/cloud-browser": cloudBrowser };
+const API = { "/api/redeem": redeem, "/api/ali-ai": aliAi, "/api/delete-me": deleteMe, "/api/rawqan-ai": rawqanAi, "/api/cloud-browser": cloudBrowser, "/api/lounge-owner": loungeOwner };
 const PROJECT = "abdullah-apps-dev2";
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const COOKIE = "nw_owner";
