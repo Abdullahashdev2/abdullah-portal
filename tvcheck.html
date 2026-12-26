@@ -154,6 +154,14 @@ canvas#c{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-even
       try { import('./rawqan/live.js').then(ok, function () { mark(el, '❌ ما اشتغل', 'bad'); done(); }); } catch (e) { mark(el, '❌ ما يدعم', 'bad'); done(); }
     });
   }
+  /* وش بيشغّل روقان على هالجهاز: فيديو 4K، فيديو 1080p، أو الرسم المباشر */
+  function rqPick() {
+    return import('./rawqan/live.js').then(function (L) { return L.videoInfo ? L.videoInfo(report['live-hd'] > 0 && report['live-hd'] < 20) : null; }).then(function (r) {
+      if (!r) return; report.rawqan = r.pick; var d = document.createElement('div'); d.className = 'small'; d.style.marginTop = '.3em';
+      d.textContent = 'روقان هنا يشغّل: ' + (r.pick === '4k' ? '🎬 فيديو 4K' : r.pick === 'hd' ? '🎬 فيديو 1080p' : '🎨 الرسم المباشر');
+      $('l4K').parentNode.appendChild(d);
+    }).catch(function () {});
+  }
   function hideLive() { var x = document.getElementById('live'); if (x) x.classList.remove('on', 'ui'); }
   function showLive(on) {
     import('./rawqan/live.js').then(function (L) {
@@ -197,7 +205,7 @@ canvas#c{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-even
       ['٢ من ٦: فيديو 4K (H.264)', function () { return playClip(CLIPS.h264, 'H.264 4K', $('v264')); }],
       ['٣ من ٦: فيديو 4K (HEVC)', function () { return playClip(CLIPS.hevc, 'HEVC 4K', $('v265')); }],
       ['٤ من ٦: روقان الرسم المباشر 1080p', function () { return liveTest('hd', $('lHD')); }],
-      ['٥ من ٦: روقان الرسم المباشر 4K', function () { return liveTest('4k', $('l4K')); }],
+      ['٥ من ٦: روقان الرسم المباشر 4K', function () { return Promise.resolve(liveTest('4k', $('l4K'))).then(rqPick, rqPick); }],
       ['٦ من ٦: النينجا', function () { return gl ? ninja(1280, 720, $('f720')).then(function () { return ninja(1920, 1080, $('f1080')); }).then(function () { fr.src = 'about:blank'; }) : null; }]
     ], i = 0;
     (function next() {

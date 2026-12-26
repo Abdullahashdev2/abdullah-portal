@@ -764,7 +764,19 @@ class Painter {
 }
 
 /* ---------- 🌌 الخلفية الحيّة للتطبيق: نفس المشهد بدقة صغيرة جداً (ناعمة وحالمة) وبطيء، فما يتعب الجوال ---------- */
+/* صورة ثابتة من الفيديو نفسه (1920×1080): غلاف للفيديو، وخلفية الرئيسية على التلفزيون */
+const POSTER = (id) => '/rawqan/live/vid/' + id + '.webp?v=' + VID_V;
+/* كرت شاشة ضعيف؟ (تلفزيون، أو بدون دقة حساب عالية، أو بدون WebGL أصلاً) */
+function weakGPU() {
+  if (isTV()) return true;
+  try { const c = document.createElement('canvas'), g = c.getContext('webgl'); if (!g) return true; const f = g.getShaderPrecisionFormat(g.FRAGMENT_SHADER, g.HIGH_FLOAT), w = !f || f.precision < 20; const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return w; } catch (e) { return false; }
+}
 export function ambient(canvas) {
+  /* على الكرت الضعيف: الخلفية صورة ثابتة من المشهد (بدون رسم حي يطلع مربّعات ويثقّل الشاشة) */
+  if (weakGPU()) {
+    let id = LIVE[0].id; const put = () => { canvas.style.background = '#05060f url("' + POSTER(id) + '") center/cover no-repeat'; };
+    put(); return { ok: true, still: true, set(x) { if (LIVE.some((s) => s.id === x)) { id = x; put(); } }, start() {}, stop() {} };
+  }
   let P = null; try { P = new Painter(canvas, { fixed: .2 }); } catch (e) { return { set() {}, start() {}, stop() {}, ok: false }; }
   let id = LIVE[0].id, run = false, raf = 0, last = 0;
   const frame = (now) => {
@@ -783,6 +795,51 @@ export function ambient(canvas) {
 /* ---------- شاشة المشهد ---------- */
 let el = null, painter = null, cur = 0, raf = 0, last = 0, hideT = 0, hooks = null, on = false, lock = null;
 export const isLiveOn = () => on;
+/* ---------- 🎬 وضع الفيديو (للتلفزيون والأجهزة الضعيفة) ----------
+   كرت الشاشة بالتلفزيون ضعيف، بس قطعة فك الفيديو فيه قوية وتشغّل 4K بسهولة.
+   فكل مشهد مرسوم عندنا مسبقاً بدقة 4K كحلقة ١٦ ثانية بدون قطع (نفس الرسم بالضبط)، والتلفزيون بس يشغّله.
+   HEVC 4K لو الجهاز يشغّله بسلاسة، وإلا H.264 1080p. لو الفيديو خرب نرجع للرسم المباشر. */
+/* وين أهم شي بالصورة (لو الشاشة طولية ينقص الفيديو من الجنبين، فنخلي هالنقطة بالنص) */
+const FOC = { moon: '74% 50%', coffee: '54% 50%' };
+const VID_V = 1;
+const VID = (id, k) => '/rawqan/live/vid/' + id + (k === '4k' ? '.4k.mp4' : '.hd.mp4') + '?v=' + VID_V;
+let vidOn = false, vidK = 'hd', vidBad = new Set(), vidAuto = false, vidNo4k = false, liveBad = false;
+const isTV = () => { const u = navigator.userAgent || ''; return /Android TV|GoogleTV|Google TV|\bAFT[A-Z]|BRAVIA|SmartTV|SMART-TV|Smart TV|\bTV Build|Tizen|Web0S|webOS|HbbTV|NetCast|\bTV Bro|MiTV|Chromecast|AndroidTV/i.test(u) || (/Android/.test(u) && !/Mobile/.test(u) && (navigator.maxTouchPoints || 0) === 0 && Math.max(screen.width, screen.height) >= 960); };
+const noHighp = () => { try { const g = painter && painter.gl, f = g && g.getShaderPrecisionFormat(g.FRAGMENT_SHADER, g.HIGH_FLOAT); return !f || f.precision < 20; } catch (e) { return false; } };
+/* نوع الملف: نسأل الجهاز مرة وحدة هل يشغّل HEVC 4K بسلاسة */
+const vidPick = (() => { let p = null; return () => p || (p = (async () => {
+  const v = document.createElement('video'), ty = 'video/mp4; codecs="hvc1.1.6.L150.B0"';
+  if (!v.canPlayType(ty)) return 'hd';
+  try { if (navigator.mediaCapabilities && navigator.mediaCapabilities.decodingInfo) { const r = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: ty, width: 3840, height: 2160, framerate: 30, bitrate: 6e6 } }); return r.supported && r.smooth ? '4k' : 'hd'; } } catch (e) { /* */ }
+  return '4k';
+})()); })();
+/* هل نشغّل الفيديو؟ «فيديو» = دايماً. «تلقائي» = التلفزيون، أو كرت بدون دقة حساب عالية، أو بدون رسم، أو الرسم تعبان */
+const wantVid = () => !vidBad.has(LIVE[cur].id) && (!painter || liveBad || cfg.q === 'vid' || (cfg.q === 'auto' && (isTV() || noHighp() || vidAuto)));
+function vidEl() { return el.querySelector('video.lv'); }
+async function vidLoad() {
+  const v = vidEl(), sc = LIVE[cur]; if (!v) return;
+  vidK = vidNo4k ? 'hd' : await vidPick(); if (!vidOn || LIVE[cur] !== sc) return;
+  const src = VID(sc.id, vidK); if (v.dataset.src === src) { v.play().catch(() => {}); return; }
+  vidQ0 = null; v.dataset.src = src; v.classList.remove('in'); v.style.objectPosition = FOC[sc.id] || '50% 50%'; v.poster = POSTER(sc.id); v.src = src; v.playbackRate = cfg.speed || 1;
+  v.play().catch(() => {}); label();
+}
+/* لصفحة فحص التلفزيون: وش بيختار روقان على هالجهاز؟ */
+export async function videoInfo(slow) { const tv = isTV(), weak = weakGPU(); return { tv, weak, pick: tv || weak || slow ? await vidPick() : 'live' }; }
+/* بعض التلفزيونات تقول «أقدر 4K» وبعدين تطيّح صور: لو طاح أكثر من ٨٪ ننزل لـ1080p (ونتذكّر للجلسة) */
+let vidQ0 = null;
+function vidWatch() {
+  const v = vidEl(); if (!v || vidK !== '4k' || v.paused || !v.getVideoPlaybackQuality) return;
+  const q = v.getVideoPlaybackQuality(); if (!vidQ0 || q.totalVideoFrames < vidQ0.t) { vidQ0 = { t: q.totalVideoFrames, d: q.droppedVideoFrames }; return; }
+  const t = q.totalVideoFrames - vidQ0.t, d = q.droppedVideoFrames - vidQ0.d;
+  if (t >= 120) { if (d / t > 0.08) { vidNo4k = true; vidK = 'hd'; delete v.dataset.src; vidQ0 = null; vidLoad(); } else vidQ0 = { t: q.totalVideoFrames, d: q.droppedVideoFrames }; }
+}
+function vidStop() { const v = el && vidEl(); if (!v) return; try { v.pause(); } catch (e) { /* */ } v.removeAttribute('src'); delete v.dataset.src; v.classList.remove('in'); try { v.load(); } catch (e) { /* */ } }
+function setMode() {
+  const w = on && wantVid(); vidOn = w; el.classList.toggle('vid', w); applyCfg();
+  if (w) vidLoad(); else vidStop();
+  if (on && !w && !painter && !el.querySelector('.err')) { const d = document.createElement('div'); d.className = 'err'; d.textContent = 'هذا الجهاز ما يدعم الرسم الحي (WebGL) 😕 جرّب متصفح ثاني أو جهاز ثاني'; el.appendChild(d); }
+  label();
+}
 function css() {
   const s = document.createElement('style');
   s.textContent = `
@@ -790,6 +847,11 @@ function css() {
 #live.on{display:block;animation:lvIn .7s cubic-bezier(.2,.8,.2,1)}
 @keyframes lvIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
 #live canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#live video.lv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000;opacity:0;transition:opacity .6s}
+#live video.lv.in{opacity:1}
+#live.vid canvas{display:none}#live.vid video.lv{display:block}
+#live .tint,#live .dim{position:absolute;inset:0;pointer-events:none;display:none}#live.vid .tint,#live.vid .dim{display:block}
+#live.vid .lb,#live.vid .atmo{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(8,10,28,.88)}
 #live .ic{width:1.25em;height:1.25em;display:block}
 #live .lt{position:absolute;top:calc(env(safe-area-inset-top) + 18px);right:20px;left:20px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;opacity:0;transform:translateY(-8px);transition:opacity .5s,transform .5s;pointer-events:none}
 #live .lt b{font-family:var(--display);font-size:clamp(20px,2.6vw,38px);text-shadow:0 2px 14px rgba(0,0,0,.7)}
@@ -824,7 +886,7 @@ function css() {
 function build() {
   css();
   el = document.createElement('div'); el.id = 'live';
-  el.innerHTML = '<canvas></canvas><div class="lt"><div><b class="ln"></b><small class="ld"></small></div><span class="lq"></span></div><div class="clk"></div>'
+  el.innerHTML = '<canvas></canvas><video class="lv" muted playsinline loop preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true"></video><i class="tint"></i><i class="dim"></i><div class="lt"><div><b class="ln"></b><small class="ld"></small></div><span class="lq"></span></div><div class="clk"></div>'
     + '<div class="atmo" role="dialog" aria-label="جوّك الخاص"><h4>' + ic('palette') + ' جوّك الخاص <span class="pl">بلس</span></h4>'
     + '<div class="row"><span>الدفء</span><input type="range" min="-1" max="1" step=".05" data-a="warm" aria-label="الدفء"></div>'
     + '<div class="row"><span>الإضاءة</span><input type="range" min=".5" max="1.5" step=".05" data-a="bright" aria-label="الإضاءة"></div>'
@@ -837,11 +899,15 @@ function build() {
   try { painter = new Painter(el.querySelector('canvas')); } catch (e) { painter = null; }
   const qs = el.querySelector('.atmo .qs');
   for (const q of QUALITY) { const b = document.createElement('button'); b.type = 'button'; b.dataset.q = q.id; b.textContent = q.n + (q.plus ? ' ✦' : ''); qs.appendChild(b); }
+  { const b = document.createElement('button'); b.type = 'button'; b.dataset.q = 'vid'; b.textContent = '🎬 فيديو 4K'; b.title = 'أخف وأنعم على التلفزيون'; qs.appendChild(b); }
+  const v = el.querySelector('video.lv');
+  v.addEventListener('playing', () => v.classList.add('in'));
+  v.addEventListener('error', () => { if (!v.getAttribute('src')) return; if (vidK === '4k') { vidK = 'hd'; vidNo4k = true; delete v.dataset.src; v.src = VID(LIVE[cur].id, 'hd'); v.play().catch(() => {}); return; } vidBad.add(LIVE[cur].id); setMode(); });
   el.querySelectorAll('.atmo input').forEach((r) => { r.oninput = () => { if (!plusOk('atmo')) { syncAtmo(); return; } cfg[r.dataset.a] = +r.value; applyCfg(); saveCfg(); }; });
   el.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') showUI(); });
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (b && b.dataset.q) { const q = QUALITY.find((x) => x.id === b.dataset.q); if (q.plus && !plusOk('8k')) return; cfg.q = q.id; saveCfg(); if (painter) painter.quality(q); syncAtmo(); showUI(); return; }
+    if (b && b.dataset.q) { if (b.dataset.q === 'vid') { cfg.q = 'vid'; vidBad.clear(); saveCfg(); setMode(); syncAtmo(); showUI(); return; } const q = QUALITY.find((x) => x.id === b.dataset.q); if (q.plus && !plusOk('8k')) return; cfg.q = q.id; vidAuto = false; saveCfg(); if (painter) painter.quality(q); setMode(); syncAtmo(); showUI(); return; }
     if (b && b.dataset.c) { cfg.clock = b.dataset.c === '1'; saveCfg(); label(); syncAtmo(); showUI(); return; }
     if (b && b.dataset.k) { act(b.dataset.k); showUI(); return; }
     if (e.target.closest('.gate,.atmo')) { showUI(); return; }
@@ -857,7 +923,14 @@ function build() {
   document.addEventListener('visibilitychange', () => { if (on && !document.hidden) wake(true); });
 }
 const plusOk = (f) => !hooks || !hooks.plus || hooks.plus(f);
-function applyCfg() { if (painter) painter.G = [cfg.warm, cfg.bright, 1]; }
+function applyCfg() {
+  if (painter) painter.G = [cfg.warm, cfg.bright, 1];
+  if (!el) return; const t = el.querySelector('.tint'), d = el.querySelector('.dim'), v = vidEl(), w = +cfg.warm || 0, br = +cfg.bright || 1;
+  /* على الفيديو: طبقة لون خفيفة للدفء، وطبقة سودا/بيضا خفيفة للإضاءة (أرخص شي على كرت التلفزيون) */
+  if (t) t.style.background = w > 0 ? 'rgba(255,150,60,' + (w * 0.16).toFixed(3) + ')' : w < 0 ? 'rgba(80,140,255,' + (-w * 0.16).toFixed(3) + ')' : 'transparent';
+  if (d) d.style.background = br < 1 ? 'rgba(0,0,0,' + (1 - br).toFixed(3) + ')' : br > 1 ? 'rgba(255,255,255,' + ((br - 1) * 0.16).toFixed(3) + ')' : 'transparent';
+  if (v) try { v.playbackRate = Math.max(0.25, Math.min(2, +cfg.speed || 1)); } catch (e) { /* */ }
+}
 function syncAtmo() {
   el.querySelectorAll('.atmo input').forEach((r) => { r.value = cfg[r.dataset.a]; });
   el.querySelectorAll('.atmo [data-q]').forEach((b) => b.classList.toggle('on', b.dataset.q === cfg.q));
@@ -871,13 +944,14 @@ function label() {
   const sc = LIVE[cur]; el.querySelector('.ln').textContent = sc.e + ' ' + sc.n; el.querySelector('.ld').textContent = sc.d;
   el.querySelector('[data-k="snd"]').innerHTML = ic(hooks && hooks.playing() ? 'volume' : 'mute');
   el.querySelector('.clk').style.display = cfg.clock ? '' : 'none';
-  if (painter) { const c = painter.c; el.querySelector('.lq').textContent = c.width + '×' + c.height + (c.width >= 7000 ? ' · 8K' : c.width >= 3600 ? ' · 4K' : c.width >= 1900 ? ' · Full HD' : ''); }
+  if (vidOn) el.querySelector('.lq').textContent = vidK === '4k' ? '🎬 3840×2160 · 4K' : '🎬 1920×1080 · Full HD';
+  else if (painter) { const c = painter.c; el.querySelector('.lq').textContent = c.width + '×' + c.height + (c.width >= 7000 ? ' · 8K' : c.width >= 3600 ? ' · 4K' : c.width >= 1900 ? ' · Full HD' : ''); }
 }
 function act(k) {
-  if (k === 'next' || k === 'prev') { cur = (cur + (k === 'next' ? 1 : LIVE.length - 1)) % LIVE.length; try { localStorage.setItem('rawqan_live', LIVE[cur].id); } catch (e) { /* */ } if (hooks && hooks.playing()) hooks.playMix(LIVE[cur].mix, LIVE[cur]); if (hooks && hooks.scene) hooks.scene(LIVE[cur].id); label(); }
+  if (k === 'next' || k === 'prev') { cur = (cur + (k === 'next' ? 1 : LIVE.length - 1)) % LIVE.length; try { localStorage.setItem('rawqan_live', LIVE[cur].id); } catch (e) { /* */ } if (hooks && hooks.playing()) hooks.playMix(LIVE[cur].mix, LIVE[cur]); if (hooks && hooks.scene) hooks.scene(LIVE[cur].id); setMode(); }
   else if (k === 'snd') { if (!hooks) return; if (hooks.playing()) hooks.pause(); else hooks.playMix(LIVE[cur].mix, LIVE[cur]); setTimeout(label, 300); }
   else if (k === 'atmo') { const a = el.querySelector('.atmo'); a.classList.toggle('on'); syncAtmo(); }
-  else if (k === 'reset') { Object.assign(cfg, { warm: 0, bright: 1, speed: 1, q: 'auto', clock: true }); saveCfg(); applyCfg(); if (painter) painter.quality(QUALITY[0]); syncAtmo(); label(); }
+  else if (k === 'reset') { Object.assign(cfg, { warm: 0, bright: 1, speed: 1, q: 'auto', clock: true }); vidAuto = false; saveCfg(); applyCfg(); if (painter) painter.quality(QUALITY[0]); setMode(); syncAtmo(); label(); }
   else if (k === 'full') { const d = document; if (d.fullscreenElement) d.exitFullscreen().catch(() => {}); else (el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => {}); }
   else if (k === 'x') close();
 }
@@ -886,8 +960,10 @@ function loop(now) {
   /* ٣٠ صورة بالثانية تكفي للمشاهد الهادية، وتنص شغل كرت الشاشة */
   if (now - last < 31) return;
   const dt = last ? now - last : 33; last = now;
-  if (!painter) return;
+  if (vidOn || !painter) { if (Math.floor(now / 15000) !== Math.floor((now - dt) / 15000)) { clock(); if (el.classList.contains('ui')) label(); } if (vidOn && Math.floor(now / 3000) !== Math.floor((now - dt) / 3000)) vidWatch(); return; }
   painter.step(dt, cfg.speed); painter.draw(LIVE[cur]); if (dt < 400) painter.adapt(dt);
+  /* «تلقائي»: لو الرسم المباشر نزل دقته كثير عشان يلحق (يطلع مربّعات)، نحوّل للفيديو */
+  if (cfg.q === 'auto' && !vidAuto && innerWidth > innerHeight && painter.c.width * painter.c.height < 1.3e6 && innerWidth * innerHeight * (window.devicePixelRatio || 1) ** 2 > 1.7e6) { vidAuto = true; setMode(); return; }
   if (Math.floor(now / 15000) !== Math.floor((now - dt) / 15000)) { clock(); if (el.classList.contains('ui')) label(); }
 }
 function clock() { const n = new Date(); el.querySelector('.clk').textContent = (n.getHours() % 12 || 12) + ':' + String(n.getMinutes()).padStart(2, '0'); }
@@ -898,12 +974,11 @@ export function openLive(id, h, gate, mix) {
   let i = LIVE.findIndex((s) => s.id === id); if (i < 0) { try { i = LIVE.findIndex((s) => s.id === localStorage.getItem('rawqan_live')); } catch (e) { /* */ } } cur = Math.max(0, i);
   on = true; el.classList.add('on'); el.querySelector('.atmo').classList.remove('on'); document.body.classList.add('calm'); clock(); wake(true);
   el.querySelectorAll('.gate,.err').forEach((x) => x.remove());
-  if (!painter) { const d = document.createElement('div'); d.className = 'err'; d.textContent = 'هذا الجهاز ما يدعم الرسم الحي (WebGL) 😕 جرّب متصفح ثاني أو جهاز ثاني'; el.appendChild(d); }
-  else {
+  if (painter) {
     let q = QUALITY.find((x) => x.id === cfg.q) || QUALITY[0]; if (q.plus && !plusOk('8k-silent')) q = QUALITY[2];
-    applyCfg(); try { painter.prog(LIVE[cur]); painter.quality(q); } catch (e) { console.error(e); }
+    applyCfg(); try { painter.prog(LIVE[cur]); painter.quality(q); liveBad = false; } catch (e) { console.error(e); liveBad = true; }
   }
-  label(); syncAtmo();
+  setMode(); syncAtmo();
   if (gate) {
     const g = document.createElement('div'); g.className = 'gate'; g.innerHTML = '<button type="button">' + ic('play') + ' ابدأ بالصوت</button>'; el.appendChild(g);
     const b = g.querySelector('button'); b.onclick = (e) => { e.stopPropagation(); g.remove(); h.playMix(mix || LIVE[cur].mix, LIVE[cur]); setTimeout(label, 400); (el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => {}); };
@@ -914,7 +989,7 @@ export function openLive(id, h, gate, mix) {
 export function close() {
   if (!on) return; on = false;
   if (/[?&]live=/.test(location.search)) try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* */ }
-  cancelAnimationFrame(raf); if (el) { el.classList.remove('on', 'ui'); } document.body.classList.remove('calm'); wake(false);
+  cancelAnimationFrame(raf); vidStop(); vidOn = false; if (el) { el.classList.remove('on', 'ui', 'vid'); } document.body.classList.remove('calm'); wake(false);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (hooks && hooks.closed) hooks.closed();
 }

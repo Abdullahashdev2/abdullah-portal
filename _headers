@@ -19,3 +19,8 @@
 /assets/trailers/*.webp
   ! Cache-Control
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+
+# 🎬 مقاطع روقان 4K: كبيرة وما تتغيّر (الرابط فيه رقم نسخة)، فالمتصفح يحتفظ فيها أسبوع وما يحملها كل مرة
+/rawqan/live/vid/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
