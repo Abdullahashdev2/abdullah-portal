@@ -13,12 +13,13 @@ const ease = (k, dt) => 1 - Math.exp(-k * dt);
 const wrapA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 const lerp = (a, b, k) => a + (b - a) * k;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const _v = new V3(), _v2 = new V3(), _v3 = new V3(), _v4 = new V3();
+const _v = new V3(), _v2 = new V3(), _v3 = new V3(), _v4 = new V3(), _hL = new V3(), _hR = new V3();
 
 /* ---------- أيقونات خاصة بالغرفة (نفس أسلوب icons.js: ٦٤، خط currentColor) ---------- */
 const IC = {
   heart: '<path d="M32 53S9 39 9 23a11 11 0 0 1 23-5 11 11 0 0 1 23 5c0 16-23 30-23 30z"/>',
   hug: '<circle cx="24" cy="15" r="6"/><circle cx="40" cy="15" r="6"/><path d="M12 54c0-14 5-24 12-26 4 2 6 4 8 8 2-4 4-6 8-8 7 2 12 12 12 26"/><path d="M18 36c6 6 22 6 28 0" opacity=".7"/>',
+  kiss: '<path d="M9 32c6-9 13-12 23-6 10-6 17-3 23 6-6 9-13 13-23 13S15 41 9 32z"/><path d="M9 32c8 3 15 4 23 4s15-1 23-4" opacity=".7"/>',
   hold: '<circle cx="18" cy="13" r="6"/><circle cx="46" cy="13" r="6"/><path d="M18 22v16M46 22v16M18 38l-6 16M18 38l5 16M46 38l6 16M46 38l-5 16"/><path d="M18 27l14 8 14-8"/>',
   sit: '<circle cx="26" cy="12" r="6"/><path d="M26 20v18h16l4 16"/><path d="M26 28h12"/><path d="M14 30v24M14 44h22" opacity=".6"/>',
   stand: '<circle cx="32" cy="11" r="6"/><path d="M32 19v20M32 39l-7 15M32 39l7 15M20 30l12-6 12 6"/>',
@@ -220,7 +221,8 @@ export class Life {
       fast = Object.assign(fast || {}, { shRz: 24, shRx: 24, elR: 24 });
     }
     if (g && g.k === 'heart') { const k = sstep(0, 0.25, g.t) * (1 - sstep(g.d - 0.4, g.d, g.t)); p.shLx = lerp(p.shLx, 1.1, k); p.shRx = lerp(p.shRx, 1.1, k); p.elL = lerp(p.elL, 1.5, k); p.elR = lerp(p.elR, 1.5, k); }
-    if (av.hugW > 0.01) { const k = av.hugW; p.shLx = lerp(p.shLx, 1.2, k); p.shRx = lerp(p.shRx, 1.2, k); p.shLz = lerp(p.shLz, 0.45, k); p.shRz = lerp(p.shRz, 0.45, k); p.elL = lerp(p.elL, 0.9, k); p.elR = lerp(p.elR, 0.9, k); p.spineX += 0.08 * k; }
+    const hugK = Math.max(av.hugW || 0, (av.kissW || 0) * 0.85);
+    if (hugK > 0.01) { const k = hugK; p.shLx = lerp(p.shLx, 1.2, k); p.shRx = lerp(p.shRx, 1.2, k); p.shLz = lerp(p.shLz, 0.45, k); p.shRz = lerp(p.shRz, 0.45, k); p.elL = lerp(p.elL, 0.9, k); p.elR = lerp(p.elR, 0.9, k); p.spineX += 0.08 * k + 0.05 * (av.kissW || 0); }
     /* الضحكة بالجسم: الصدر والكتوف تهتز مع «ها-ها» (٤٫٦ بالثانية)، وانحناءة خفيفة لقدّام، واليد تروح للبطن لو الضحكة قوية */
     const lw = av.laughW || 0;
     if (lw > 0.01) {
@@ -240,8 +242,10 @@ export class Life {
     if (av.look && Number.isFinite(av.look.y) && Number.isFinite(av.look.p)) { this.look.y = wrapA(this.look.y + wrapA(av.look.y - this.look.y) * ease(9, dt)); this.look.p += (av.look.p - this.look.p) * ease(9, dt); }
     if (!Number.isFinite(this.look.y) || !Number.isFinite(this.look.p)) { this.look.y = av.yaw; this.look.p = 0; }
     this.lookW += ((av.look ? 1 : 0) - this.lookW) * ease(3, dt);
-    const rel = clamp(wrapA(this.look.y - av.yaw), -1.25, 1.25) * this.lookW + Math.sin(t * 0.41) * 0.16 * (1 - this.lookW) * this.idleW;
-    const pit = clamp(this.look.p, -0.5, 0.42) * this.lookW;
+    /* بالضمّة والبوسة الراس ما يلحق نظرة الكاميرا: يبقى على شريكك */
+    const emb = 1 - Math.max(av.hugW || 0, av.kissW || 0);
+    const rel = (clamp(wrapA(this.look.y - av.yaw), -1.25, 1.25) * this.lookW + Math.sin(t * 0.41) * 0.16 * (1 - this.lookW) * this.idleW) * emb;
+    const pit = clamp(this.look.p, -0.5, 0.42) * this.lookW * emb;
     /* الكلام: هزّات راس على مقاطع الكلام، وهزّة استماع لما الثاني يتكلم */
     if (lv > 0.05 && this.lvPrev <= 0.05 && this.nodCool <= 0) { this.nodV += 1.0 + Math.random() * 0.7; this.nodCool = 0.35 + Math.random() * 0.55; this.brow = Math.min(1, this.brow + 0.45); }
     this.nodCool -= dt; this.lvPrev = lv;
@@ -254,15 +258,17 @@ export class Life {
     const mg = mate && mate.gest, mgk = mg && (mg.k === 'wave' || mg.k === 'heart') ? sstep(0.25, 0.7, mg.t) * (1 - sstep(mg.d - 0.3, mg.d + 0.6, mg.t)) : 0;
     const jt = Math.max(mate ? (mate.laughW || 0) * 0.8 : 0, mgk * 0.65); this.joy += (jt - this.joy) * ease(jt > this.joy ? 3.2 : 1.4, dt);
     const mt = mate && mate.touch && !mate.touch.self ? mate.touch : null, tw = mt ? mt.w : 0;
-    this.smile += (Math.max(gk, av.hugW || 0, (av.holdW || 0) * 0.5, E[2] * xw, lw, this.joy, tw * 0.75) - this.smile) * ease(xw > 0.3 || lw > 0.3 ? 14 : 5, dt);
+    this.smile += (Math.max(gk, (av.hugW || 0) * (1 - (av.kissW || 0) * 0.7), (av.holdW || 0) * 0.5, E[2] * xw, lw, this.joy, tw * 0.75) - this.smile) * ease(xw > 0.3 || lw > 0.3 ? 14 : 5, dt);
     h.neck.rotation.set(-pit * 0.35, rel * 0.38, 0);
     h.head.rotation.x += -pit * 0.6 + this.nod;
     h.head.rotation.y += rel * 0.5;
-    h.head.rotation.z = roll + (g && g.k === 'wave' ? 0.1 * gk : 0) - 0.16 * (av.hugW || 0) + 0.06 * this.joy + (mt && (mt.z === 'cheek' || mt.z === 'hair') ? tw * 0.14 * ((mt.g || towardOf(av, mate)) >= 0 ? 1 : -1) : 0);
+    h.head.rotation.z = roll + (g && g.k === 'wave' ? 0.1 * gk : 0) - 0.16 * (av.hugW || 0) * (1 - (av.kissW || 0)) + 0.42 * (av.kissW || 0) + 0.06 * this.joy + (mt && (mt.z === 'cheek' || mt.z === 'hair') ? tw * 0.14 * ((mt.g || towardOf(av, mate)) >= 0 ? 1 : -1) : 0);
     /* الراس يرجع لورا شوي مع الضحكة ويهتز معها */
     if (lw > 0.01) h.head.rotation.x -= lw * (0.12 + 0.05 * Math.sin(this.lPh + 0.6));
     h.spine.rotation.y += rel * 0.12;
-    if (av.hugW > 0.01) { h.head.rotation.y -= 0.55 * av.hugW; h.neck.rotation.y -= 0.2 * av.hugW; }
+    if (av.hugW > 0.01) { const hy = av.hugW * (1 - (av.kissW || 0)); h.head.rotation.y -= 0.55 * hy; h.neck.rotation.y -= 0.2 * hy; }
+    /* البوسة: الاثنين يميلون راسهم لنفس الجهة (كل واحد ليمينه) عشان الخشوم تمر جنب بعض */
+    if (av.kissW > 0.01) { h.head.rotation.y -= 0.3 * av.kissW; h.neck.rotation.y -= 0.1 * av.kissW; }
     /* راسك الحقيقي: لفّة ورفعة وميلان (الرقبة تاخذ جزء عشان تطلع طبيعية) */
     if (xw > 0.01) { h.neck.rotation.y += E[7] * 0.25 * xw; h.head.rotation.y += E[7] * 0.75 * xw; h.neck.rotation.x -= E[8] * 0.2 * xw; h.head.rotation.x -= E[8] * 0.7 * xw; h.head.rotation.z = lerp(h.head.rotation.z, E[9] * 0.85, xw); }
     /* راسها على كتفك (على الكنبة): الظهر يميل لجهتك والراس يرتاح. (الصدر ما نلمسه: دورانه الجانبي ما يرجع كل إطار) */
@@ -325,10 +331,11 @@ export class Life {
       if (k > 0.01) { h.chest.getWorldPosition(_v); _v.addScaledVector(fwd, 0.3); _v.y += 0.14; armIK(h, 'L', _v4.copy(_v).addScaledVector(left, 0.036), k); armIK(h, 'R', _v4.copy(_v).addScaledVector(left, -0.036), k); used = k; }
     }
     const mate = ctx.mate;
-    if (av.hugW > 0.01 && mate) {
+    const hugA = Math.max(av.hugW || 0, (av.kissW || 0) * 0.85);
+    if (hugA > 0.01 && mate) {
       const mf = _v4.set(Math.sin(mate.yaw), 0, Math.cos(mate.yaw)); mate.h.chest.getWorldPosition(_v); _v.addScaledVector(mf, -0.2);
-      const tL = new V3().copy(_v).addScaledVector(left, 0.1); tL.y += 0.06; const tR = new V3().copy(_v).addScaledVector(left, -0.1); tR.y -= 0.16;
-      armIK(h, 'L', tL, av.hugW); armIK(h, 'R', tR, av.hugW); used = Math.max(used, av.hugW);
+      const tL = _hL.copy(_v).addScaledVector(left, 0.1); tL.y += 0.06; const tR = _hR.copy(_v).addScaledVector(left, -0.1); tR.y -= 0.16;
+      armIK(h, 'L', tL, hugA); armIK(h, 'R', tR, hugA); used = Math.max(used, hugA);
     }
     if (av.holdW > 0.01 && ctx.holdPt) { armIK(h, ctx.holdSide, ctx.holdPt, av.holdW * (1 - used)); }
     /* لمسة حنونة (شعر، خد، كتف، ظهر): الكف يوصل لنفس النقطة بجسمها */
@@ -458,6 +465,6 @@ export const GEST = { wave: 2.4, heart: 2.8, laugh: 2.2 };
 export function cleanGest(d) {
   if (!d || typeof d.k !== 'string') return null;
   if (d.k === 'wave' || d.k === 'heart' || d.k === 'laugh') return { k: d.k };
-  if (d.k === 'hug' || d.k === 'hold') return { k: d.k, on: d.on ? 1 : 0 };
+  if (d.k === 'hug' || d.k === 'hold' || d.k === 'kiss') return { k: d.k, on: d.on ? 1 : 0 };
   return null;
 }

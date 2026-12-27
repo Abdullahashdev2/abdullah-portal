@@ -313,7 +313,7 @@ export class PhoneVR {
     for (const w of String(t).split(/\s+/)) { if (!w) continue; if ((cur + ' ' + w).trim().length > 34 && cur) { lines.push(cur); cur = w; if (lines.length >= 5) break; } else cur = (cur + ' ' + w).trim(); }
     if (cur && lines.length < 5) lines.push(cur); this.show('say', { title: String(title).slice(0, 20), lines, rows: [] }, 1.5, 0.42, ms / 1000);
   }
-  ask(kind) { const L = this.L, nm = L.other ? L.other.name : 'شريكك'; this.show('ask', { title: nm + (L.other && L.other.bot ? (kind === 'hug' ? ' تبي تضمّك 🤗' : ' تبي تمسك يدك 🤝') : (kind === 'hug' ? ' يبي يضمّك 🤗' : ' يبي يمسك يدك 🤝')), rows: [[{ k: 'askY', t: kind === 'hug' ? 'إيه، ضمّني' : 'إيه، امسك يدي' }, { k: 'askN', t: 'مو الحين' }]] }, 1.25, 0.1); }
+  ask(kind) { const L = this.L, nm = L.other ? L.other.name : 'شريكك', A = { hug: [' تبي تضمّك 🤗', ' يبي يضمّك 🤗', 'إيه، ضمّني'], kiss: [' تبي تبوسك 💋', ' يبي يبوسك 💋', 'إيه 💋'], hold: [' تبي تمسك يدك 🤝', ' يبي يمسك يدك 🤝', 'إيه، امسك يدي'] }[kind] || ['', '', 'إيه']; this.show('ask', { title: nm + (L.other && L.other.bot ? A[0] : A[1]), rows: [[{ k: 'askY', t: A[2] }, { k: 'askN', t: 'مو الحين' }]] }, 1.25, 0.1); }
   askOff() { this.hide('ask'); }
   menu() {
     const L = this.L, m = L.me, sit = !!(m.sit || m.floor), car = !L.venue.walk;
@@ -336,7 +336,7 @@ export class PhoneVR {
       [{ k: 'dwell', t: P.dwell ? 'الاختيار بالنظر: شغّال' : 'الاختيار بالنظر: طافي' }, { k: 'reset', t: '↺ الأصل' }, { k: 'back', t: '✓ تم' }],
     ] }, 1.45, 0.05);
   }
-  mate() { const L = this.L, nm = L.other ? L.other.name : 'شريكك'; this.show('mate', { title: nm, rows: [[{ k: 'hug', t: '🤗 ضمّة', on: L.myHug > performance.now() }, { k: 'hold', t: '🤝 امسك يده', on: !!L.myHold }], [{ k: 'wave', t: '👋 لوّح' }, { k: 'heart', t: '💗 قلب' }, { k: 'close', t: '✕' }]] }, 1.0, 0.2); }
+  mate() { const L = this.L, nm = L.other ? L.other.name : 'شريكك'; this.show('mate', { title: nm, rows: [[{ k: 'hug', t: '🤗 ضمّة', on: L.myHug > performance.now() }, { k: 'hold', t: '🤝 امسك يده', on: !!L.myHold }, ...(L.other && !L.other.bot ? [{ k: 'kiss', t: '💋 بوسة', on: L.myKiss > performance.now() }] : [])], [{ k: 'wave', t: '👋 لوّح' }, { k: 'heart', t: '💗 قلب' }, { k: 'close', t: '✕' }]] }, 1.0, 0.2); }
 
   /* أمر من زر لوحة أو زر النظارة */
   act(k) {
@@ -355,7 +355,7 @@ export class PhoneVR {
     if (k === 'askN') { this.hide('ask'); L.askOff(); return; }
     if (k === 'sit') { this.hide('menu'); L.toggleSit(); return; }
     if (k === 'cin') { this.hide('menu'); L.setCinema(!L.cinT); return; }
-    if (k === 'wave' || k === 'heart' || k === 'laugh' || k === 'hug' || k === 'hold') { this.hide('menu'); this.hide('mate'); L.doGest(k); return; }
+    if (k === 'wave' || k === 'heart' || k === 'laugh' || k === 'hug' || k === 'hold' || k === 'kiss') { this.hide('menu'); this.hide('mate'); L.doGest(k); return; }
     if (k === 'in+') return chg(() => { P.inch = clamp(Math.round((P.inch + 0.05) * 100) / 100, 4.5, 7.6); });
     if (k === 'in-') return chg(() => { P.inch = clamp(Math.round((P.inch - 0.05) * 100) / 100, 4.5, 7.6); });
     if (k === 'sp+') return chg(() => { P.sep = clamp(P.sep + 1, 54, 74); });
