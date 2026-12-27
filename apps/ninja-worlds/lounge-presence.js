@@ -253,7 +253,7 @@ export class Life {
     /* ابتسامة الرد: شريكك يضحك (ضحكته تعدي) أو يلوّح لك أو يرسل قلب. تجي متأخرة شوي مثل الإنسان */
     const mg = mate && mate.gest, mgk = mg && (mg.k === 'wave' || mg.k === 'heart') ? sstep(0.25, 0.7, mg.t) * (1 - sstep(mg.d - 0.3, mg.d + 0.6, mg.t)) : 0;
     const jt = Math.max(mate ? (mate.laughW || 0) * 0.8 : 0, mgk * 0.65); this.joy += (jt - this.joy) * ease(jt > this.joy ? 3.2 : 1.4, dt);
-    const mt = mate && mate.touch, tw = mt ? mt.w : 0;
+    const mt = mate && mate.touch && !mate.touch.self ? mate.touch : null, tw = mt ? mt.w : 0;
     this.smile += (Math.max(gk, av.hugW || 0, (av.holdW || 0) * 0.5, E[2] * xw, lw, this.joy, tw * 0.75) - this.smile) * ease(xw > 0.3 || lw > 0.3 ? 14 : 5, dt);
     h.neck.rotation.set(-pit * 0.35, rel * 0.38, 0);
     h.head.rotation.x += -pit * 0.6 + this.nod;
@@ -265,6 +265,8 @@ export class Life {
     if (av.hugW > 0.01) { h.head.rotation.y -= 0.55 * av.hugW; h.neck.rotation.y -= 0.2 * av.hugW; }
     /* راسك الحقيقي: لفّة ورفعة وميلان (الرقبة تاخذ جزء عشان تطلع طبيعية) */
     if (xw > 0.01) { h.neck.rotation.y += E[7] * 0.25 * xw; h.head.rotation.y += E[7] * 0.75 * xw; h.neck.rotation.x -= E[8] * 0.2 * xw; h.head.rotation.x -= E[8] * 0.7 * xw; h.head.rotation.z = lerp(h.head.rotation.z, E[9] * 0.85, xw); }
+    /* راسها على كتفك (على الكنبة): الظهر يميل لجهتك والراس يرتاح. (الصدر ما نلمسه: دورانه الجانبي ما يرجع كل إطار) */
+    if (av.lean && av.lean.w > 0.01) { const lw2 = av.lean.w * av.lean.s; h.spine.rotation.z -= lw2 * 0.34; h.head.rotation.z -= lw2 * 0.3; h.head.rotation.x += av.lean.w * 0.05; }
     h.body.position.x = this.ws * 0.03 * this.idleW;
     /* القدم مسطحة على الأرض لما يجلس على الأرض */
     if (this.floorW > 0.01) { const c = h.cur; h.ftL.rotation.x = lerp(h.ftL.rotation.x, c.thLx - c.knL, this.floorW); h.ftR.rotation.x = lerp(h.ftR.rotation.x, c.thRx - c.knR, this.floorW); }
@@ -330,7 +332,7 @@ export class Life {
     }
     if (av.holdW > 0.01 && ctx.holdPt) { armIK(h, ctx.holdSide, ctx.holdPt, av.holdW * (1 - used)); }
     /* لمسة حنونة (شعر، خد، كتف، ظهر): الكف يوصل لنفس النقطة بجسمها */
-    const T = av.touch; if (T && T.w > 0.01 && mate && av.hugW < 0.1) { const P = zonePoint(mate, T.z, T.g || towardOf(mate, av), T.t, _tv); if (P) { armIK(h, T.s, P, T.w * (1 - used)); used = Math.max(used, T.w); } }
+    const T = av.touch; if (T && T.w > 0.01 && (mate || T.self) && av.hugW < 0.1) { const P = T.self ? zonePoint(av, T.z, T.s === 'L' ? 1 : -1, T.t, _tv) : zonePoint(mate, T.z, T.g || towardOf(mate, av), T.t, _tv); if (P) { armIK(h, T.s, P, T.w * (1 - used)); used = Math.max(used, T.w); } }
     /* ضحكة قوية: يده على بطنه (الكف يوصل للبطن فعلاً)، إلا لو يده مشغولة بشي ثاني */
     const lw = av.laughW || 0, side = av.holdW > 0.1 && ctx.holdSide === 'L' ? 'R' : 'L';
     if (lw > 0.02 && !(g && (g.k === 'wave' || g.k === 'heart')) && av.hugW < 0.1) {

@@ -157,6 +157,7 @@ function hairMat(m0) { const m = m0.clone(); m.roughness = Math.max(m.roughness,
 /* القوام: نحرّك نقاط جسم اللبس بوضعه الأصلي، بقدر أوزانها على عظام الجذع والحوض (الذراعين ما تتأثر).
    البنات: خصر أنحف، ورك أعرض وأدور شوي. الرجال: صدر وأكتاف أعرض، خصر أنحف */
 const TORSO = ['Bip01_Pelvis', 'Bip01_Spine', 'Bip01_Spine1', 'Bip01_Spine2', 'Bip01_Spine3', 'Bip01_L_Thigh', 'Bip01_R_Thigh', 'Bip01_L_Clavicle', 'Bip01_R_Clavicle', 'Bip01_Neck'];
+const sst0 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function shapeBody(mesh, g, k, skirtUV, hem) {
   if (!k) return null;
   const geo = mesh.geometry.clone(); mesh.geometry = geo;
@@ -179,12 +180,26 @@ function shapeBody(mesh, g, k, skirtUV, hem) {
     let sx = 0, sz = 0;
     let fw = 0;
     if (g === 'f') {
-      const w = bell(h, hW, 0.085 * L), hp = bell(h, hH, 0.1 * L) * (h < hW ? 1 : 0.3), bb = bell(h, hB, 0.06 * L); sx = (-0.09 * w + 0.066 * hp) * k; sz = (-0.06 * w + (z - cz < 0 ? 0.064 * hp : 0.02 * bb)) * k;
+      /* الخصر يضيق والورك يتسع بانتقال ناعم (بدون عتبة عند الخصر) */
+      const up2 = 1 - sst0(hW - 0.05 * L, hW + 0.05 * L, h), w = bell(h, hW, 0.085 * L), hp = bell(h, hH, 0.1 * L) * (0.3 + 0.7 * up2), bb = bell(h, hB, 0.06 * L); sx = (-0.09 * w + 0.066 * hp) * k; sz = (-0.06 * w + (z - cz < 0 ? 0.05 * hp : 0.02 * bb)) * k;
+      const zf = z - cz;
       /* الصدر: شكلين طبيعيين على الجنبين (مو تكبير للقفص كله)، تحت القماش */
-      const zf = z - cz; if (zf > 0) fw = 0.03 * L * k * bell(h, hB + 0.012 * L, 0.06 * L) * bell(Math.abs(x - cx), 0.17 * L, 0.08 * L) * Math.min(1, zf / (0.08 * L));
+      if (zf > 0) fw = 0.03 * L * k * bell(h, hB + 0.012 * L, 0.06 * L) * bell(Math.abs(x - cx), 0.17 * L, 0.08 * L) * Math.min(1, zf / (0.08 * L));
     }
     else { const w = bell(h, hW, 0.1 * L), ch = bell(h, hC + 0.04 * L, 0.13 * L); sx = (-0.05 * w + 0.055 * ch) * k; sz = (-0.04 * w + 0.03 * ch) * k; }
     v.addScaledVector(side, (x - cx) * sx * t).addScaledVector(fwd, ((z - cz) * sz + fw) * t); P.setXYZ(i, v.x, v.y, v.z);
+  }
+  /* من الجنب مثل الإنسان (للنساء): أسفل الظهر يدخل شوي، وتحته استدارة الورك من ورا، وتنزل ناعمة على الفخذ.
+     العظام هنا: الحوض والظهر والفخذين (أغلب نقاط الورك معلّقة بالفخذ) */
+  if (g === 'f') {
+    const hb = new Set(['Bip01_Pelvis', 'Bip01_Spine', 'Bip01_Spine1', 'Bip01_L_Thigh', 'Bip01_R_Thigh'].map((n) => B.findIndex((b) => b.name === n)).filter((i) => i >= 0)), czH = sp1.clone().sub(pel).dot(fwd);
+    for (let i = 0; i < P.count; i++) {
+      let t = 0; for (let q = 0; q < 4; q++) if (hb.has(SI.getComponent(i, q))) t += SW.getComponent(i, q); if (t < 0.05) continue;
+      v.fromBufferAttribute(P, i); d.copy(v).sub(pel); const h = d.dot(up), x = d.dot(side), cz = czH * Math.max(0, Math.min(1, h / Math.max(1e-6, sp2.clone().sub(pel).dot(up)))), zf = d.dot(fwd) - cz; if (zf >= 0) continue;
+      const bk = Math.min(1, -zf / (0.07 * L)), cxw = bell(x, 0, 0.13 * L);
+      const f = (-0.016 * bell(h, hW + 0.03 * L, 0.07 * L) + 0.036 * bell(h, hH - 0.03 * L, 0.075 * L)) * L * k * bk * cxw * Math.min(1, t);
+      if (Math.abs(f) > 1e-6) { v.addScaledVector(fwd, f); P.setXYZ(i, v.x, v.y, v.z); }
+    }
   }
   /* الفخذ: امتلاء طبيعي فوق (يزيد مع القوام)، وما يلمس التنورة (الشريط النص بالخامة) */
   const lc = at('Bip01_L_Calf'), rc = at('Bip01_R_Calf'), UV = geo.attributes.uv;

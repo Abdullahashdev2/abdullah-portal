@@ -1896,7 +1896,11 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       o.sit = o.netS && this.seatOk(o.netS[0]) ? o.netS : null; o.floor = !o.sit && !!o.netF;
     }
     if (this.talk) this.talk.update(dt);
-    if (this.touchQ) { const q = this.touchQ, n = performance.now(); if (!o || n - q.at > 9000 || (this.walk && this.walk.sit)) this.touchQ = null; else if (!this.walk && Math.hypot(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z) < 0.7) { this.touchQ = null; this.me.yaw = Math.atan2(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z); this.doTouch(q.z, q.g); } }
+    if (this.touchQ) { const q = this.touchQ, n = performance.now(); if (!o || n - q.at > 9000 || (this.walk && this.walk.sit)) this.touchQ = null; else if (!this.walk && Math.hypot(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z) < 0.7) {
+      /* خطوة أخيرة صغيرة لو وقف أبعد من اللازم (اليد تحتاج توصل للشعر فوق) */
+      const m = this.me, dd = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z), r0 = q.z === 'hair' || q.z === 'cheek' ? 0.42 : 0.48;
+      if (!q.step && dd > r0 + 0.035 && !m.sit && !m.floor && !o.sit && !o.floor) { q.step = 1; const k = (dd - r0) / dd; this.walk = { x: m.pos.x + (o.pos.x - m.pos.x) * k, z: m.pos.z + (o.pos.z - m.pos.z) * k }; }
+      else { this.touchQ = null; this.me.yaw = Math.atan2(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z); this.doTouch(q.z, q.g); } } }
     tickTouch(this.me, dt); if (o) tickTouch(o, dt);
     /* على نفس الكنبة: يقرّب لها شوي وهو يلمسها (ويرجع مكانه بعدين) */
     { const m = this.me, T = m.touch; if (m.sit && o && o.sit && o.sit[0] === m.sit[0] && !this.sitTr) { const st = this.seatOf(m.sit[0], m.sit[1]), so = this.seatOf(o.sit[0], o.sit[1]); if (st && so) { this._scoot = (this._scoot || 0) + (((T ? T.w : 0) > 0.05 ? 1 : 0) - (this._scoot || 0)) * ease(T && T.w > 0.05 ? 5 : 3, dt); const dx = so.x - st.x, dz = so.z - st.z, dl = Math.hypot(dx, dz) || 1, k = 0.3 * this._scoot; m.pos.x = st.x + (dx / dl) * k; m.pos.z = st.z + (dz / dl) * k; } } else this._scoot = 0; }

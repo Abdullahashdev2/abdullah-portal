@@ -9,6 +9,7 @@
    ===================================================================== */
 import { ownerToken } from './cloud-screen.js';
 import { PEOPLE, OUTFITS } from './lounge-real.js';
+import { startTouch, towardOf } from './lounge-touch.js';
 
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -69,6 +70,7 @@ export class Talk {
     this.L = L; this.av = null; this.busy = false; this.dock = false; this.say = 0; this.sayT = 0; this.t = 0;
     this.goal = null; this.tw = null; this.mood = 'calm'; this.moodT = 0; this.shyT = 0; this.blinkT = 2; this.lastMyG = null; this.react = null;
     this.ex = new Float32Array(12); this.rec = null; this.voice = null;
+    this.glance = null; this.glT = 6; this.tuckT = 22; this.quietT = 0; this.selfN = 0; this.leanW = 0; this.leanT = 0;
   }
   get S() { const L = this.L; if (!L.S.talk || typeof L.S.talk !== 'object') L.S.talk = cleanTalk(null); return L.S.talk; }
   get on() { return !!(this.av && this.L.other === this.av); }
@@ -117,18 +119,19 @@ export class Talk {
     const inp = this.L.$('#lgTkIn'), t = s(inp.value, 500).trim(); if (!t || this.busy) return;
     inp.value = ''; this.ask(t);
   }
-  async ask(text) {
+  async ask(text, self) {
     const L = this.L; if (!this.on || this.busy) return;
-    this.busy = true; this.hush(); this.push('u', text); this.paint('…'); this.mood = 'thinking'; this.moodT = 20;
+    this.busy = true; this.quietT = 0; if (!self) { this.hush(); this.push('u', text); this.paint('…'); this.mood = 'thinking'; this.moodT = 20; }
     const S = this.S; let tok = null; try { tok = await ownerToken(); } catch (e) { tok = null; }
     let r = null, d = null;
     if (tok) {
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 22000);
-      try { r = await fetch('/api/talk-ai', { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' }, cache: 'no-store', body: JSON.stringify({ idToken: tok, nm: S.nm, story: S.story, mem: S.mem, me: L.name || '', hist: S.hist.slice(-13, -1), text }) }); d = await r.json().catch(() => null); }
+      try { r = await fetch('/api/talk-ai', { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' }, cache: 'no-store', body: JSON.stringify({ idToken: tok, nm: S.nm, story: S.story, mem: S.mem, me: L.name || '', hist: self ? S.hist.slice(-12) : S.hist.slice(-13, -1), text }) }); d = await r.json().catch(() => null); }
       catch (e) { r = null; } finally { clearTimeout(tm); }
     }
     this.busy = false; if (!this.on) return;
     if (!d || !d.ok || typeof d.say !== 'string') {
+      if (self) return;
       const st = r ? r.status : 0, why = !tok ? 'لازم تدخل بحسابك بـ Google (صاحب المساحة) عشان أرد عليك' : st === 403 ? 'هذي الميزة لصاحب المساحة بس — ادخل بحسابه بـ Google' : st === 429 ? 'تكلمنا كثير اليوم 😅 خلنا نكمل بعد شوي' : st === 503 ? 'الخدمة مو مجهزة بالسيرفر للحين' : 'النت ضعيف شوي… عيد رسالتك؟';
       this.mood = 'shy'; this.moodT = 4; this.S.hist.pop(); this.paint(); L.$('#lgTkIn').value = text; L.toast('💬 ' + why, 4200); return;
     }
@@ -251,6 +254,20 @@ export class Talk {
     /* تطالع فيك (وتنزّل عيونها لما تستحي) */
     if (m.real || m.root) { const hy = (o.sit || o.floor ? 0.75 : 1.5), my = (m.sit || m.floor ? 0.95 : 1.55), dd = Math.max(0.3, dme); o.look = o.look || {}; o.look.y = Math.atan2(m.pos.x - o.pos.x, m.pos.z - o.pos.z) + (this.shyT > 0 ? 0.35 : 0); o.look.p = this.shyT > 0 ? -0.32 : Math.max(-0.4, Math.min(0.35, Math.atan2(my - hy, dd))); }
     if (this.shyT > 0) this.shyT -= dt;
+    /* لحظات إنسانية: تطالع بعيد شوي وترجع لك (مو تحدّق طول الوقت) */
+    if (this.say <= 0 && !this.busy && this.shyT <= 0 && !L.hugOn && !m.touch && !L.touchQ && this.leanW < 0.1 && o.look && (m.real || m.root)) {
+      if (this.glance) { const G = this.glance; G.t -= dt; o.look.y += G.dy; o.look.p = G.dp; if (G.t <= 0) { this.glance = null; this.glT = 5 + Math.random() * 8; } }
+      else if ((this.glT -= dt) <= 0) this.glance = { t: 1.1 + Math.random() * 1.8, dy: (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.55), dp: -0.12 + Math.random() * 0.16 };
+    } else this.glance = null;
+    /* تسوّي شعرها ورا أذنها بين فترة وفترة */
+    if ((this.tuckT -= dt) <= 0) { this.tuckT = 32 + Math.random() * 40; if (!o.touch && !m.touch && !L.touchQ && !o.gest && !L.hugOn && !L.holdOn && o.spd < 0.1 && this.say <= 0) { startTouch(o, 'tuck', Math.random() < 0.5 ? 'L' : 'R'); o.touch.self = true; } }
+    /* راسها على كتفك: جالسين على نفس الكنبة وماسكين يد بعض شوي */
+    const same = m.sit && o.sit && m.sit[0] === o.sit[0] && !this.tw;
+    this.leanT = same && L.holdOn ? this.leanT + dt : 0; const lt = this.leanT > 1.8 ? 1 : 0; this.leanW += (lt - this.leanW) * ease(lt ? 1.4 : 3, dt);
+    if (same) { const st = L.seatOf(o.sit[0], o.sit[1]), sm = L.seatOf(m.sit[0], m.sit[1]); if (st && sm) { const dx = sm.x - st.x, dz = sm.z - st.z, dl = Math.hypot(dx, dz) || 1, k = 0.44 * this.leanW; o.pos.x = st.x + (dx / dl) * k; o.pos.z = st.z + (dz / dl) * k; } o.lean = this.leanW > 0.01 ? { w: this.leanW, s: towardOf(o, m) >= 0 ? 1 : -1 } : null; } else { o.lean = null; this.leanW = 0; }
+    /* لو سكتّ شوي وهي معك: تبدأ هي سالفة (مرات قليلة عشان الحصة) */
+    this.quietT += dt;
+    if (this.dock && this.quietT > 120 + this.selfN * 60 && this.selfN < 5 && !this.busy && this.say <= 0 && dme < 4 && document.visibilityState === 'visible') { this.selfN++; this.ask('[He has been quiet for a minute or two. Gently start a small warm topic, or ask him something about his day or your story, in one or two sentences.]', true); }
     /* الكلام: الفم والراس يتحركون وهي تتكلم */
     if (this.say > 0) { this.say -= dt; this.sayT += dt; o.level = 0.07 + 0.11 * Math.abs(Math.sin(this.sayT * 10.5) * Math.sin(this.sayT * 3.1 + 1)); } else { o.level += (0 - o.level) * ease(12, dt); }
     /* الوجه: ابتسامة على حسب مزاجها + رمشة */
