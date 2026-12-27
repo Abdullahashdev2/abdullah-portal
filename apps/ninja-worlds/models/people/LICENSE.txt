@@ -6,7 +6,8 @@ skin areas masked so they take the chosen person's skin tone.
 Motion (mo_f.glb, mo_m.glb): clips from Assets/Animations (idle, talk, listen, laugh, walk, wave, clap, sit), bone rotations only, trimmed and loop-blended.
 Patches: the upper back of o_m_thobe is filled with cloth from Male_Adult_02, and the upper back of o_f_dress and o_f_lounge with cloth from Female_Adult_02
 (the source meshes leave a hole there under the hair). p_leen keeps the painted hair shell below the neck cut; hair textures are padded so seams don't show black.
-Evening dress textures (v3/tx/f_gown_*.webp) are repainted from the o_f_dress body texture (new necklines, satin shading, bare legs with heels) and used on that same mesh.
+Evening dress textures (v3/tx/f_gown_*.webp) are repainted from the o_f_dress body texture (new necklines, satin shading) and used on that same mesh.
+o_f_party.glb is the Female_Party_02 outfit body; the gowns use only its legs and feet (heeled sandals) under the skirt, with tx/f_legs.webp (its texture, thighs repainted as skin).
 Files were converted for the web: split per material, 33 selected face blendshapes kept on the head, WebP textures (1024 colour, 512 normal), quantized meshopt meshes and animations.
 
 MIT License

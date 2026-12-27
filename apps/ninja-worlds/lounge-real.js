@@ -38,18 +38,18 @@ export const OUTFITS = {
   f_pjnavy: { n: 'بجامة ساتان كحلي', b: 'بجامة ساتان', g: 'f', c: 'home', s: '#283258', r: 0.42, dc: [0.141, 0.211, 0.0347] },
   f_lounge: { n: 'لبس بيت ناعم', g: 'f', c: 'home', s: '#9c92a8', r: 0.9, dc: [0.329, 0.284, 0.3083] },
   /* فساتين السهرة: نفس جسم الفستان (m)، وخامة ساتان لكل قصّة (tx)، والرجول ناعمة بكعب (legs) */
-  f_gown_off: { n: 'فستان أسود بكتوف مكشوفة', b: 'فستان بكتوف مكشوفة', g: 'f', c: 'eve', s: '#18171b', r: 0.36, m: 'o_f_dress', tx: 'f_gown_off', legs: 1, dc: [0.312, 0.284, 0.0049] },
-  f_gown_one: { n: 'فستان عنابي بكتف واحد', b: 'فستان بكتف واحد', g: 'f', c: 'eve', s: '#701626', r: 0.36, m: 'o_f_dress', tx: 'f_gown_one', legs: 1, dc: [0.896, 0.024, 0.0489] },
-  f_gown_halter: { n: 'فستان زمردي بربطة رقبة', b: 'فستان بربطة رقبة', g: 'f', c: 'eve', s: '#165c4a', r: 0.36, m: 'o_f_dress', tx: 'f_gown_halter', legs: 1, dc: [0.026, 0.603, 0.0667] },
-  f_gown_straps: { n: 'فستان شمبانيا بحمّالات', b: 'فستان بحمّالات', g: 'f', c: 'eve', s: '#d6be96', r: 0.36, m: 'o_f_dress', tx: 'f_gown_straps', legs: 1, dc: [0.472, 0.33, 0.3571] },
-  f_gown_boat: { n: 'فستان كحلي بأكمام', b: 'فستان بأكمام', g: 'f', c: 'eve', s: '#1c284e', r: 0.38, m: 'o_f_dress', tx: 'f_gown_boat', legs: 1, dc: [0.079, 0.172, 0.0188] },
+  f_gown_off: { n: 'فستان أسود بكتوف مكشوفة', b: 'فستان بكتوف مكشوفة', g: 'f', c: 'eve', s: '#18171b', r: 0.36, m: 'o_f_dress', lg: 'o_f_party', tx: 'f_gown_off', legs: 1, dc: [0.312, 0.284, 0.0049] },
+  f_gown_one: { n: 'فستان عنابي بكتف واحد', b: 'فستان بكتف واحد', g: 'f', c: 'eve', s: '#701626', r: 0.36, m: 'o_f_dress', lg: 'o_f_party', tx: 'f_gown_one', legs: 1, dc: [0.896, 0.024, 0.0489] },
+  f_gown_halter: { n: 'فستان زمردي بربطة رقبة', b: 'فستان بربطة رقبة', g: 'f', c: 'eve', s: '#165c4a', r: 0.36, m: 'o_f_dress', lg: 'o_f_party', tx: 'f_gown_halter', legs: 1, dc: [0.026, 0.603, 0.0667] },
+  f_gown_straps: { n: 'فستان شمبانيا بحمّالات', b: 'فستان بحمّالات', g: 'f', c: 'eve', s: '#d6be96', r: 0.36, m: 'o_f_dress', lg: 'o_f_party', tx: 'f_gown_straps', legs: 1, dc: [0.472, 0.33, 0.3571] },
+  f_gown_boat: { n: 'فستان كحلي بأكمام', b: 'فستان بأكمام', g: 'f', c: 'eve', s: '#1c284e', r: 0.38, m: 'o_f_dress', lg: 'o_f_party', tx: 'f_gown_boat', legs: 1, dc: [0.079, 0.172, 0.0188] },
 };
 export const CATS = { smart: 'أنيق', eve: 'سهرة', casual: 'كاجوال', home: 'البيت والبجايم' };
 /* الإكسسوار (للبنات): قلب ذهبي وردي على سلسال فضي، حجر ألماس، سلسال ذهب */
 export const JEWEL = ['بدون', 'قلب وردي', 'ألماسة', 'سلسال ذهب'];
 /* طول فستان السهرة: نقص الطرف من تحت (ارتفاع الحافة كنسبة بين الركبة والورك) */
-export const LENS = ['فوق الركبة', 'قصير', 'ميني'];
-const LEN_T = [0, 0.4, 0.56];
+export const LENS = ['فوق الركبة', 'قصير', 'أقصر'];
+const LEN_T = [0, 0.33, 0.43];
 export const PEOPLE_K = Object.keys(PEOPLE), OUTFITS_K = Object.keys(OUTFITS);
 export const DEF_OUT = { m: 'm_jacket', f: 'f_dress' };
 /* لون اللبس (القماش بس، البشرة والشعر ما يتغيرون) */
@@ -80,9 +80,10 @@ const V = 4, DIR = 'models/people/v3/';
 const GL = {};
 const glb = (f) => (GL[f] = GL[f] || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(DIR + f + '.glb?v=' + V).catch((e) => { delete GL[f]; throw e; }));
 /* خامة قصّة الفستان (مشتركة بين كل اللي يلبسونها، ما تنحذف) */
-const TX = {};
-const txLoad = (f) => (TX[f] = TX[f] || new THREE.TextureLoader().loadAsync(DIR + 'tx/' + f + '.webp?v=' + V).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch((e) => { delete TX[f]; throw e; }));
-export const preloadReal = (pp, po) => Promise.all([glb('p_' + pp), glb((OUTFITS[po] && OUTFITS[po].m) || 'o_' + po), OUTFITS[po] && OUTFITS[po].tx ? txLoad(OUTFITS[po].tx) : null]);
+/* رقم نسخة الخامات لحالها (عامل الخدمة يحفظ ملفات models للأبد) */
+const TX = {}, TXV = 2;
+const txLoad = (f) => (TX[f] = TX[f] || new THREE.TextureLoader().loadAsync(DIR + 'tx/' + f + '.webp?v=' + TXV).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch((e) => { delete TX[f]; throw e; }));
+export const preloadReal = (pp, po) => { const O = OUTFITS[po] || {}; return Promise.all([glb('p_' + pp), glb(O.m || 'o_' + po), O.tx ? txLoad(O.tx) : null, O.lg ? glb(O.lg) : null, O.lg ? txLoad('f_legs') : null]); };
 
 /* البشرة بجسم اللبس: الخامة فيها قناع للبشرة (قناة الشفافية) ومضبوطة على لون مرجعي (200,145,108 = سطوع 0.356)، ونلوّنها بلون بشرة الشخص */
 /* البشرة بلون الشخص نفسه: نأخذ من الخامة تفاصيل خفيفة بس (الخامة من شخص ثاني، وتفاوتها يطلع بقع وخطوط على الرقبة والصدر)
@@ -149,7 +150,7 @@ function hairMat(m0) { const m = m0.clone(); m.roughness = Math.max(m.roughness,
 /* القوام: نحرّك نقاط جسم اللبس بوضعه الأصلي، بقدر أوزانها على عظام الجذع والحوض (الذراعين ما تتأثر).
    البنات: خصر أنحف، ورك أعرض وأدور شوي. الرجال: صدر وأكتاف أعرض، خصر أنحف */
 const TORSO = ['Bip01_Pelvis', 'Bip01_Spine', 'Bip01_Spine1', 'Bip01_Spine2', 'Bip01_Spine3', 'Bip01_L_Thigh', 'Bip01_R_Thigh', 'Bip01_L_Clavicle', 'Bip01_R_Clavicle', 'Bip01_Neck'];
-function shapeBody(mesh, g, k, skirtUV) {
+function shapeBody(mesh, g, k, skirtUV, hem) {
   if (!k) return null;
   const geo = mesh.geometry.clone(); mesh.geometry = geo;
   const sk = mesh.skeleton, B = sk.bones, inv = mesh.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
@@ -188,7 +189,7 @@ function shapeBody(mesh, g, k, skirtUV) {
         let tw = 0; for (let q = 0; q < 4; q++) if (SI.getComponent(i, q) === bi) tw += SW.getComponent(i, q); if (tw < 0.05) continue;
         if (skirtUV && UV) { const u = UV.getX(i); if (u > 0.355 && u < 0.645) continue; }
         v.fromBufferAttribute(P, i); d.copy(v).sub(A); const s = d.dot(ax) / len; if (s < -0.15 || s > 0.95) continue;
-        d.addScaledVector(ax, -d.dot(ax)); const gain = 0.055 * k * bell(s, 0.25, 0.22) * tw;
+        d.addScaledVector(ax, -d.dot(ax)); const gain = 0.055 * k * bell(s, 0.25, 0.22) * tw * (hem ? Math.min(1, Math.max(0, (hem - 0.02 - (1 - s)) / 0.06)) : 1);
         v.addScaledVector(d, gain); P.setXYZ(i, v.x, v.y, v.z);
       }
     }
@@ -204,7 +205,7 @@ export function cloneMat(m) {
 /* نركّب الشخص على اللبس: نفس هيكل العظام (Bip01) لكل الرجال ولكل النساء، فالراس يركب على رقبة اللبس بالضبط */
 export async function composeReal(pp, po, opt) {
   const fg = opt && opt.fg ? opt.fg : 0, oc = opt && COLORS[opt.oc] ? opt.oc : '', face = opt && opt.face && opt.face.base === pp && opt.face.tex ? opt.face : null;
-  const [P, O, TXM] = await preloadReal(pp, po); const OD = OUTFITS[po], jw = opt && opt.jw > 0 && PEOPLE[pp].g === 'f' ? opt.jw : 0, ln = OD.legs && opt && opt.ln > 0 ? opt.ln : 0;
+  const [P, O, TXM, LGO, TXL] = await preloadReal(pp, po); const OD = OUTFITS[po], jw = opt && opt.jw > 0 && PEOPLE[pp].g === 'f' ? opt.jw : 0, ln = OD.legs && opt && opt.ln > 0 ? opt.ln : 0;
   const obj = skClone(O.scene); obj.name = 'real';
   const bones = {}; let body = null, chest = null;
   obj.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { if (/_body$/.test(o.name)) body = o; else if (/_chest$/.test(o.name)) chest = o; } });
@@ -215,8 +216,19 @@ export async function composeReal(pp, po, opt) {
     const m = body.material.clone(); m.roughness = OD.r || 0.85;
     /* قصّة فستان: خامتها، وساتان ناعم بدون تفاصيل الصوف، والرجول بدون شكل الجزمة */
     if (TXM) { m.map = TXM; m.normalMap = null; }
-    if (OD.legs) smoothLegs(body, OD.m, ln);
+    if (OD.legs) smoothLegs(body, OD.m, ln, !!LGO);
     skinTint(m, skin, false, cloth, skR); body.material = m; mats.push(m); skels.push(body.skeleton); const sg = shapeBody(body, PEOPLE[pp].g, FIG_K[PEOPLE[pp].g][fg] || 0, (OD.m || 'o_' + po) === 'o_f_dress'); if (sg) geos.push(sg);
+  }
+  /* رجول حقيقية (قدم بأصابع وصندل بكعب) من جسم ثاني بنفس الهيكل، تحت التنورة */
+  if (LGO && body) {
+    let s0 = null; LGO.scene.traverse((o) => { if (o.isSkinnedMesh && /_body$/.test(o.name)) s0 = o; });
+    if (s0) {
+      const m = s0.material.clone(); m.map = TXL; m.color.setRGB(1, 1, 1); m.roughness = skR; skinTint(m, skin, false, null, skR);
+      const hem = Math.max(0.24, LEN_T[ln]), sm = new THREE.SkinnedMesh(legsGeo(s0, OD.lg, hem), m); sm.name = 'legs'; sm.position.copy(s0.position); sm.quaternion.copy(s0.quaternion); sm.scale.copy(s0.scale);
+      const sk = new THREE.Skeleton(s0.skeleton.bones.map((b) => bones[b.name] || bones.Bip01_Pelvis), s0.skeleton.boneInverses.map((q) => q.clone()));
+      host.add(sm); sm.bind(sk, s0.bindMatrix.clone()); skels.push(sk); mats.push(m);
+      const lg2 = shapeBody(sm, 'f', FIG_K.f[fg] || 0, false, hem); if (lg2) geos.push(lg2);
+    }
   }
   if (chest) { const m = chest.material.clone(); m.color.setRGB(1, 1, 1); skinTint(m, skin, true, null, skR); m.roughness = skR; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 2; chest.material = m; mats.push(m); skels.push(chest.skeleton); }
   P.scene.traverse((s) => {
@@ -234,8 +246,67 @@ export async function composeReal(pp, po, opt) {
 
 /* رجول ناعمة: نمسح شكل الجزمة (الحافة عند الركبة) بتنعيم النقاط بين الكاحل وفوق الركبة. مرة وحدة لكل جسم، ومشتركة */
 const SMG = {};
-function smoothLegs(mesh, m0, ln) {
-  const key = m0 + '/' + (ln || 0); if (SMG[key]) { mesh.geometry = SMG[key]; return; }
+/* قياسات الرجل بإحداثيات الجسم نفسه: ارتفاع نسبي (0 الركبة، 1 مفصل الفخذ) وبعد عن النص */
+function legFrame(mesh) {
+  const sk = mesh.skeleton, B = sk.bones, inv = mesh.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
+  const at = (n) => { const i = B.findIndex((b) => b.name === n); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(_m4.copy(sk.boneInverses[i]).invert()).applyMatrix4(inv); };
+  const pel = at('Bip01_Pelvis'), nk = at('Bip01_Neck'), lt = at('Bip01_L_Thigh'), rt = at('Bip01_R_Thigh'), cf = at('Bip01_L_Calf'); if (!pel || !nk || !lt || !rt || !cf) return null;
+  const up = nk.clone().sub(pel).normalize(), side = lt.clone().sub(rt); side.addScaledVector(up, -side.dot(up)).normalize();
+  const kH = cf.dot(up), tc = lt.dot(up) - kH, v = new THREE.Vector3(), w = new THREE.Vector3();
+  const f = (P, i) => { v.fromBufferAttribute(P, i); return [(v.dot(up) - kH) / tc, Math.abs(w.copy(v).sub(pel).dot(side)) / tc]; };
+  f.up = up; f.tc = tc; f.pel = pel; f.side = side; f.fwd = new THREE.Vector3().crossVectors(up, side); return f;
+}
+/* مثلثات الرجول بس (جزر الرجول بالخامة، تحت مفصل الفخذ) */
+const LGG = {};
+function legsGeo(src, key, hem) {
+  const kk = key + '/' + hem; if (LGG[kk]) return LGG[kk];
+  const g = src.geometry.clone(), fr = legFrame(src), P = g.attributes.position, UV = g.attributes.uv, n = P.count, ok = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const [h, x] = fr(P, i), u = UV.getX(i); ok[i] = h < 0.83 && x < 0.6 && (u < 0.3 || u > 0.7) ? 1 : 0; }
+  /* اللي تحت التنورة من الفخذ ينسحب شوي لداخل (حول محور الفخذ) عشان ما يطلع من القماش بأي وضعية */
+  const sk = src.skeleton, B = sk.bones, inv = src.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
+  const at = (nm) => { const i = B.findIndex((b) => b.name === nm); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(_m4.copy(sk.boneInverses[i]).invert()).applyMatrix4(inv); };
+  const ax = [[at('Bip01_L_Thigh'), at('Bip01_L_Calf')], [at('Bip01_R_Thigh'), at('Bip01_R_Calf')]], v = new THREE.Vector3(), q = new THREE.Vector3(), d = new THREE.Vector3();
+  const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  if (ax[0][0] && ax[1][0]) for (let i = 0; i < n; i++) {
+    if (!ok[i]) continue; const [h] = fr(P, i), t = sst(hem - 0.03, hem + 0.08, h); if (t <= 0) continue;
+    v.fromBufferAttribute(P, i); const [A, C] = v.distanceTo(ax[0][0]) < v.distanceTo(ax[1][0]) ? ax[0] : ax[1];
+    d.copy(C).sub(A).normalize(); q.copy(v).sub(A); q.copy(A).addScaledVector(d, q.dot(d)); v.lerp(q, 0.3 * t); P.setXYZ(i, v.x, v.y, v.z);
+  }
+  P.needsUpdate = true;
+  const ix = g.index.array, keep = []; for (let t = 0; t < ix.length; t += 3) if (ok[ix[t]] && ok[ix[t + 1]] && ok[ix[t + 2]]) keep.push(ix[t], ix[t + 1], ix[t + 2]);
+  g.setIndex(keep); g.computeBoundingSphere(); return (LGG[kk] = g);
+}
+function smoothLegs(mesh, m0, ln, real) {
+  const key = m0 + '/' + (ln || 0) + (real ? 'r' : ''); if (SMG[key]) { mesh.geometry = SMG[key]; return; }
+  if (real) {
+    /* الرجول الحقيقية تجي من جسم ثاني: نشيل رجول الفستان (تحت التنورة بشوي)، ونقصّر إذا لازم */
+    const g = mesh.geometry.clone(), fr = legFrame(mesh), P = g.attributes.position, n = P.count, H = new Float32Array(n), Xs = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const [h, x] = fr(P, i); H[i] = h; Xs[i] = x; }
+    /* الرجل = اللي متصل بالركبة (من تحت التنورة)، مو ألواح التنورة اللي جنبها بالخامة */
+    const id = new Int32Array(n), map = new Map(); let m = 0;
+    for (let i = 0; i < n; i++) { const k = Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4); let j = map.get(k); if (j === undefined) { j = m++; map.set(k, j); } id[i] = j; }
+    const ix = g.index.array, nb = Array.from({ length: m }, () => []), lim = new Uint8Array(m), seen = new Uint8Array(m), st = [];
+    for (let i = 0; i < n; i++) if (H[i] < 0.79 && Xs[i] < 0.6) lim[id[i]] = 1;
+    for (let t = 0; t < ix.length; t += 3) { const a = id[ix[t]], b = id[ix[t + 1]], c = id[ix[t + 2]]; nb[a].push(b, c); nb[b].push(a, c); nb[c].push(a, b); }
+    for (let i = 0; i < n; i++) if (H[i] < 0.12 && Xs[i] < 0.6 && !seen[id[i]]) { seen[id[i]] = 1; st.push(id[i]); }
+    while (st.length) { const j = st.pop(); for (const k of nb[j]) if (lim[k] && !seen[k]) { seen[k] = 1; st.push(k); } }
+    const keep = []; for (let t = 0; t < ix.length; t += 3) if (!(seen[id[ix[t]]] && seen[id[ix[t + 1]]] && seen[id[ix[t + 2]]])) keep.push(ix[t], ix[t + 1], ix[t + 2]);
+    g.setIndex(keep);
+    /* الطول: كل التنورة (الباقي تحت الورك) اللي تحت الحافة تطلع لها */
+    /* (كل نقطة تحت الحافة تاخذ مكان أقرب نقطة بزاويتها على حلقة التنورة عند الحافة، فيبقى عرض التنورة الحقيقي هناك) */
+    if (LEN_T[ln]) {
+      const hm = LEN_T[ln], v = new THREE.Vector3(), ang = new Float32Array(n), ring = [];
+      for (let i = 0; i < n; i++) { if (seen[id[i]] || Xs[i] >= 0.6) continue; v.fromBufferAttribute(P, i).sub(fr.pel); ang[i] = Math.atan2(v.dot(fr.side), v.dot(fr.fwd)); if (H[i] >= hm && H[i] < hm + 0.2) ring.push(i); }
+      const src = new Float32Array(P.count * 3); for (let i = 0; i < n; i++) { src[i * 3] = P.getX(i); src[i * 3 + 1] = P.getY(i); src[i * 3 + 2] = P.getZ(i); }
+      if (ring.length) for (let i = 0; i < n; i++) {
+        if (seen[id[i]] || Xs[i] >= 0.6 || H[i] >= hm) continue; let bj = ring[0], bd = 9;
+        for (const j of ring) { let da = Math.abs(ang[i] - ang[j]); if (da > Math.PI) da = 2 * Math.PI - da; const dd = da + (H[j] - hm) * 0.6; if (dd < bd) { bd = dd; bj = j; } }
+        P.setXYZ(i, src[bj * 3], src[bj * 3 + 1], src[bj * 3 + 2]);
+      }
+      P.needsUpdate = true;
+    }
+    g.computeBoundingSphere(); mesh.geometry = SMG[key] = g; return;
+  }
   const geo = mesh.geometry.clone(), sk = mesh.skeleton, B = sk.bones, inv = mesh.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
   const at = (n) => { const i = B.findIndex((b) => b.name === n); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(_m4.copy(sk.boneInverses[i]).invert()).applyMatrix4(inv); };
   const pel = at('Bip01_Pelvis'), nk = at('Bip01_Neck'); if (!pel || !nk) { SMG[key] = mesh.geometry; return; }
