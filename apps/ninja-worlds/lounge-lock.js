@@ -46,12 +46,13 @@ export async function invCheck(key, room, tok) {
   return exp < Date.now() / 60000 ? 'old' : 'ok';
 }
 export const INV_DAYS = [1, 7, 30];
-/* تصريح الدعوة من السيرفر (صاحب المساحة بس): بدونه جهاز شريكك ما يقدر ينزّل ملفات المساحة. يعيش مثل الدعوة */
+/* تصريح الدعوة من السيرفر (صاحب المساحة بس): بدونه جهاز شريكك ما يقدر ينزّل ملفات المساحة. يعيش مثل الدعوة.
+   '' على جهاز التجربة، وnull لو ما قدرنا نجيبه */
 export async function gatePass(days) {
   if (LOCAL) return '';
   let t = null; try { t = await ownerToken(); } catch (e) { t = null; }
-  if (!t) return '';
-  try { const r = await fetch('/api/lounge-gate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: t, days }), cache: 'no-store' }); if (!r.ok) return ''; const d = await r.json(); return d && typeof d.pass === 'string' && /^p1\.g\.[0-9a-z]{1,9}\.[A-Za-z0-9_-]{22}$/.test(d.pass) ? d.pass : ''; } catch (e) { return ''; }
+  if (!t) return null;
+  try { const r = await fetch('/api/lounge-gate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: t, days }), cache: 'no-store' }); if (!r.ok) return null; const d = await r.json(); return d && typeof d.pass === 'string' && /^p1\.g\.[0-9a-z]{1,9}\.[A-Za-z0-9_-]{22}$/.test(d.pass) ? d.pass : null; } catch (e) { return null; }
 }
 
 /* ===== صاحب المساحة: السيرفر يقرر ===== */

@@ -197,6 +197,22 @@ function fakeDb() {
   { const ip = { 'cf-connecting-ip': '10.9.9.9' }; let last = 0; for (let i = 0; i < 32; i++) last = (await post(loungeGate, { pass: 'p1.g.1.AAAAAAAAAAAAAAAAAAAAAA' }, null, ip)).status; ok('الباب: محاولات كثيرة → ٤٢٩', last === 429); }
   process.env.FIREBASE_SERVICE_ACCOUNT = '';
   ok('الباب: بدون سر السيرفر كل شي مقفول', (await get('/apps/ninja-worlds/lounge.js', c)).status === 404 && (await post(loungeGate, { pass: p })).status === 503);
+  /* صاحب المساحة بتذكرة Google نفسها (nw_lgo): تشتغل حتى بدون أي سر بالسيرفر. مفتاح Google هنا مزيّف للتجربة بس */
+  { const { verify } = await import('../worker.js');
+    const kp = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+    const jwk = { ...(await crypto.subtle.exportKey('jwk', kp.publicKey)), kid: 'gate-test' };
+    const u8 = (s) => new TextEncoder().encode(s), b64 = (b) => Buffer.from(b).toString('base64url');
+    const jwt = async (over = {}) => { const t = Math.floor(Date.now() / 1000), h = b64(u8(JSON.stringify({ alg: 'RS256', kid: 'gate-test' }))), pl = b64(u8(JSON.stringify({ iss: 'https://securetoken.google.com/abdullah-apps-dev2', aud: 'abdullah-apps-dev2', sub: 'u1', iat: t - 10, exp: t + 3000, email: 'boss@test.invalid', email_verified: true, ...over })));
+      return h + '.' + pl + '.' + b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', kp.privateKey, u8(h + '.' + pl))); };
+    await verify(await jwt(), { fetchImpl: async () => ({ ok: true, headers: new Headers({ 'cache-control': 'max-age=3600' }), json: async () => ({ keys: [jwk] }) }) });
+    const own = (t) => worker.fetch(new Request('https://x/apps/ninja-worlds/lounge.js', { headers: { cookie: 'nw_lgo=' + encodeURIComponent(t) } }), { ...env, ASSETS: assets });
+    ok('الباب: صاحب المساحة بتذكرة Google يفتح الملفات (بدون أي سر بالسيرفر)', (await own(await jwt())).status === 200);
+    ok('الباب: تذكرة Google لحساب ثاني = ٤٠٤', (await own(await jwt({ email: 'other@test.invalid' }))).status === 404);
+    ok('الباب: تذكرة Google بإيميل مو موثّق = ٤٠٤', (await own(await jwt({ email_verified: false }))).status === 404);
+    ok('الباب: تذكرة Google منتهية = ٤٠٤', (await own(await jwt({ exp: Math.floor(Date.now() / 1000) - 5 }))).status === 404);
+    ok('الباب: تذكرة Google لمشروع ثاني = ٤٠٤', (await own(await jwt({ aud: 'other-project' }))).status === 404);
+    { const t = await jwt(), bad = t.slice(0, -3) + (t.endsWith('AAA') ? 'BBB' : 'AAA'); ok('الباب: تذكرة Google بتوقيع مزوّر = ٤٠٤', (await own(bad)).status === 404); }
+    ok('الباب: حالة الباب تعرف صاحبه', (await (await worker.fetch(new Request('https://x/api/lounge-gate', { headers: { cookie: 'nw_lgo=' + encodeURIComponent(await jwt()) } }), { ...env, ASSETS: assets })).json()).role === 'o'); }
   if (SA0 === undefined) delete process.env.FIREBASE_SERVICE_ACCOUNT; else process.env.FIREBASE_SERVICE_ACCOUNT = SA0; }
 
 console.log(fail ? `\n❌ ${fail} فشل` : '\n✅ كل فحوصات الأمان نجحت'); process.exit(fail ? 1 : 0);

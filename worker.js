@@ -37,6 +37,15 @@ const API = { "/api/redeem": redeem, "/api/ali-ai": aliAi, "/api/delete-me": del
 const PROJECT = "abdullah-apps-dev2";
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const COOKIE = "nw_owner";
+/* صاحب المساحة: تذكرة Google نفسها بكوكي (ما تحتاج أي سر بالسيرفر — نتأكد منها بمفاتيح Google العامة مثل /docs) */
+const OWN_CK = "nw_lgo";
+async function gateOk(req, env) {
+  const g = await gateCheck(env, gateCookie(req), "c").catch(() => null);
+  if (g && g !== "old") return g.role;
+  const t = cookie(req, OWN_CK); if (!t) return "";
+  const p = await verify(decodeURIComponent(t)).catch(() => null);
+  return isOwner(p, env) ? "o" : "";
+}
 
 let jwks = null, jwksUntil = 0;
 async function keys(fetchImpl) {
@@ -92,6 +101,10 @@ const NOPE = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><me
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === "/api/lounge-gate" && req.method === "GET") {
+      const r = await gateOk(req, env);
+      return new Response(JSON.stringify(r ? { ok: true, role: r } : { ok: false }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    }
     if (url.pathname.startsWith("/api/")) {
       const fn = API[url.pathname];
       if (!fn) return new Response(JSON.stringify({ error: "not found" }), { status: 404, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -111,9 +124,9 @@ export default {
     }
     /* ملفات المساحة: بس لصاحبها وشريكه المدعو (كوكي nw_lg من /api/lounge-owner أو /api/lounge-gate). غير كذا: كأنها مو موجودة */
     if (GATED.test(url.pathname)) {
-      const g = await gateCheck(env, gateCookie(req), "c").catch(() => null);
+      const g = await gateOk(req, env);
       const priv = { "cache-control": "private, no-cache", "x-robots-tag": "noindex, nofollow", vary: "cookie" };
-      if (!g || g === "old") return new Response("Not found", { status: 404, headers: { ...priv, "cache-control": "no-store", "content-type": "text/plain" } });
+      if (!g) return new Response("Not found", { status: 404, headers: { ...priv, "cache-control": "no-store", "content-type": "text/plain" } });
       const r = await env.ASSETS.fetch(req);
       const out = new Response(r.body, r);
       for (const [k, v] of Object.entries(priv)) out.headers.set(k, v);

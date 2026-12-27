@@ -25,13 +25,26 @@ async function byPass(p) {
     return r.status === 429 ? 'slow' : r.status === 503 ? 'setup' : c === 'old' ? 'old' : r.status === 403 ? 'bad' : 'net';
   } catch (e) { return 'net'; }
 }
+/* صاحب المساحة: تذكرة دخوله من Google بكوكي، والسيرفر يتأكد منها بمفاتيح Google العامة (ما تحتاج أي سر).
+   التذكرة تعيش ساعة: الكوكي ينتهي معها، ونحط الجديدة قبل ما تخلص */
+let OWN = false, OWN_EXP = 0;
+const tokExp = (t) => { try { const p = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return +p.exp || 0; } catch (e) { return 0; } };
+function ownCookie(t) { const e = tokExp(t), s = Math.floor(e - Date.now() / 1000 - 30); if (s < 30) return false; document.cookie = 'nw_lgo=' + encodeURIComponent(t) + '; Path=/; Max-Age=' + s + '; Secure; SameSite=Strict'; OWN_EXP = e; return true; }
 /* 'ok' | 'login' | 'no' | 'slow' | 'setup' | 'net' */
 async function byOwner() {
   let t = null; try { t = await ownerToken(); } catch (e) { t = null; }
   if (!t) return 'login';
-  try { const r = await post('/api/lounge-owner', { idToken: t }); return r.ok ? 'ok' : r.status === 403 ? 'no' : r.status === 429 ? 'slow' : r.status === 503 ? 'setup' : 'net'; } catch (e) { return 'net'; }
+  try {
+    const r = await post('/api/lounge-owner', { idToken: t });
+    if (r.ok) { OWN = true; ownCookie(t); return 'ok'; }
+    return r.status === 403 ? 'no' : r.status === 429 ? 'slow' : r.status === 503 ? 'setup' : 'net';
+  } catch (e) { return 'net'; }
 }
-async function renew() { if (await status()) return true; const p = ls.get(PK); if (p && (await byPass(p)) === 'ok') return true; return (await byOwner()) === 'ok'; }
+let lastPass = 0;
+async function renew() {
+  if (OWN && OWN_EXP - Date.now() / 1000 < 600) { let t = null; try { t = await ownerToken(); } catch (e) { t = null; } if (t) ownCookie(t); }
+  const p = ls.get(PK); if (p && Date.now() - lastPass > 20 * 60e3) { lastPass = Date.now(); await byPass(p); }
+}
 
 const MSG = {
   login: ['مكان خاص', 'ينفتح لصاحبه بس. ادخل بحسابك بالبوابة، وبعدين ارجع هنا.'],
@@ -41,6 +54,7 @@ const MSG = {
   slow: ['محاولات كثيرة', 'انتظر شوي وجرّب مرة ثانية.'],
   setup: ['باقي خطوة بالسيرفر', 'صاحب المكان لازم يكمّل الإعداد.'],
   net: ['ما قدرنا نتأكد', 'تأكد من النت وجرّب مرة ثانية.'],
+  nogp: ['الرابط ناقصه تصريح', 'اطلب رابط جديد من اللي دعاك.'],
 };
 function show(r) {
   const old = document.getElementById('nwDoor'); if (old) old.remove();
@@ -63,13 +77,15 @@ export function enter() {
     if (!LOCAL && !(await status())) {
       let r = '';
       const p = passFrom(location.hash) || ls.get(PK);
-      if (p) { r = await byPass(p); if (r === 'ok') ls.set(PK, p); else if (r === 'old' || r === 'bad') ls.del(PK); }
+      if (p) { r = await byPass(p); if (r === 'ok') { ls.set(PK, p); lastPass = Date.now(); } else if (r === 'old' || r === 'bad') ls.del(PK); }
       if (r !== 'ok') { const o = await byOwner(); if (o === 'ok' || !r || r === 'bad' || r === 'net') r = o; }
+      /* رابط دعوة بدون تصريح السيرفر: الرابط قديم أو السيرفر ناقصه إعداد */
+      if (r === 'login' && /[#&]inv=/.test(location.hash)) r = 'nogp';
       if (r !== 'ok') { show(r); P = null; return null; }
     }
     const m = await import('./lounge.js');
-    /* الكوكي يعيش ٢٤ ساعة بالأكثر: نجدده بهدوء وأنت داخل (الملفات الثقيلة تنزل وقت ما تحتاجها) */
-    if (!LOCAL && !T) T = setInterval(() => { renew().catch(() => {}); }, 30 * 60e3);
+    /* الكوكي له عمر: نجدده بهدوء وأنت داخل (الملفات الثقيلة تنزل وقت ما تحتاجها) */
+    if (!LOCAL && !T) T = setInterval(() => { renew().catch(() => {}); }, 4 * 60e3);
     return m.openLounge();
   })().catch(() => { P = null; show('net'); return null; });
   return P;

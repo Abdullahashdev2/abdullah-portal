@@ -1441,7 +1441,9 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   /* دعوة موقّعة لهالغرفة، تنتهي بعد يوم أو أسبوع أو شهر */
   async invNew() { const d = INV_DAYS.includes(this.S.invD) ? this.S.invD : 7; try { this._inv = await invMake(this.S.ik, this.room, d); } catch (e) { this._inv = ''; }
     /* ومعها تصريح من السيرفر عشان جهاز شريكك ينزّل ملفات المساحة (لو ما قدرنا نجيبه، الرابط يشتغل بس لصاحب المساحة) */
-    this._gp = this._inv ? await gatePass(d) : ''; return this._inv; }
+    const g = this._inv ? await gatePass(d) : ''; this._gp = g || '';
+    if (g === null && !this._gpW) { this._gpW = 1; this.toast('تنبيه: رابط الدعوة ما راح يفتح لشريكك للحين (باقي خطوة بإعدادات السيرفر)'); }
+    return this._inv; }
   host(fresh) {
     if (!window.Peer) return;
     this.role = 'host'; this.$('#lgInv').hidden = false;
