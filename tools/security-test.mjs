@@ -5,6 +5,7 @@
    تشغيل: node tools/security-test.mjs */
 import { useQuota, aiQuota, dayKey } from '../server/lib/quota.mjs';
 import { cleanup, YEAR } from '../server/functions/cleanup.mjs';
+import ownerVault, { checkBox } from '../server/functions/owner-vault.mjs';
 
 let fail = 0; const ok = (name, cond, info = '') => { console.log((cond ? '✅ ' : '❌ ') + name + (info ? '  ' + info : '')); if (!cond) fail++; };
 
@@ -89,5 +90,31 @@ function fakeDb() {
   ok('تنظيف: الطلب الجديد باقي', db.m.has('requests/fresh'));
   ok('تنظيف: عدّاد حصة قديم انحذف والجديد باقي', !db.m.has('quota/a') && db.m.has('quota/b'));
   ok('تنظيف: العدد صحيح', out.requests === 2 && out.quota === 1, JSON.stringify(out)); }
+
+// 4) خزنة صاحب الحساب: صاحبها بس، صندوق مقفول بس، والسيرفر ما يرجّع شي لغيره
+{ delete process.env.OWNER_EMAIL; const db = fakeDb(), env = { OWNER_EMAIL: 'owner@example.com' };
+  const users = { good: { uid: 'U1', email: 'owner@example.com', verified: true }, other: { uid: 'U2', email: 'x@example.com', verified: true }, unv: { uid: 'U3', email: 'owner@example.com', verified: false } };
+  const verify = async (t) => users[t] || null;
+  let ipN = 0; const call = (body, e = env, raw) => ownerVault(new Request('https://x/api/owner-vault', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '10.0.0.' + (ipN++ % 200) }, body: raw !== undefined ? raw : JSON.stringify(body) }), e, fetch, { db, verify });
+  const box = { v: 1, s: 'A'.repeat(22), iv: 'B'.repeat(16), it: 600000, c: 'C'.repeat(400) };
+  ok('خزنة: بدون OWNER_EMAIL مقفولة', (await call({ idToken: 'good', op: 'get', k: 'f1' }, {})).status === 503);
+  ok('خزنة: حساب ثاني مرفوض', (await call({ idToken: 'other', op: 'get', k: 'f1' })).status === 403);
+  ok('خزنة: إيميل مو موثّق مرفوض', (await call({ idToken: 'unv', op: 'put', k: 'f1', box })).status === 403);
+  ok('خزنة: بدون تذكرة مرفوض', (await call({ op: 'get', k: 'f1' })).status === 403);
+  ok('خزنة: مفتاح مو معروف مرفوض', (await call({ idToken: 'good', op: 'get', k: '../users' })).status === 400);
+  ok('خزنة: عملية مو معروفة مرفوضة', (await call({ idToken: 'good', op: 'list', k: 'f1' })).status === 400);
+  ok('خزنة: فاضية → ٤٠٤', (await call({ idToken: 'good', op: 'get', k: 'f1' })).status === 404);
+  ok('خزنة: صندوق فيه نص عادي مرفوض', (await call({ idToken: 'good', op: 'put', k: 'f1', box: { ...box, c: 'data:image/webp;base64,AAAA' } })).status === 400);
+  ok('خزنة: لفّات قليلة مرفوضة', (await call({ idToken: 'good', op: 'put', k: 'f1', box: { ...box, it: 1000 } })).status === 400);
+  ok('خزنة: حقول زيادة ما تنحفظ', !checkBox({ ...box, x: 1 }).x && checkBox({ ...box, v: 2 }) === null);
+  ok('خزنة: طلب كبير مرفوض', (await call(null, env, '{"idToken":"good","op":"put","k":"f1","pad":"' + 'x'.repeat(1200000) + '"}')).status === 413);
+  ok('خزنة: صاحبها يحفظ', (await call({ idToken: 'good', op: 'put', k: 'f1', box })).status === 200);
+  const pth = [...db.m.keys()][0] || '';
+  ok('خزنة: المسار بصمة، مو الإيميل ولا uid', /^vault\/[0-9a-f]{32}_f1$/.test(pth) && !pth.includes('U1') && !pth.includes('owner'));
+  const g = await call({ idToken: 'good', op: 'get', k: 'f1' }), gj = await g.json();
+  ok('خزنة: صاحبها يرجع ياخذه كما هو', g.status === 200 && gj.box && gj.box.c === box.c && gj.box.it === 600000);
+  ok('خزنة: الحساب الثاني ما ياخذه', (await call({ idToken: 'other', op: 'get', k: 'f1' })).status === 403);
+  ok('خزنة: صاحبها يحذفه', (await call({ idToken: 'good', op: 'del', k: 'f1' })).status === 200 && db.m.size === 0);
+  ok('خزنة: GET مرفوض', (await ownerVault(new Request('https://x/api/owner-vault'), env, fetch, { db, verify })).status === 405); }
 
 console.log(fail ? `\n❌ ${fail} فشل` : '\n✅ كل فحوصات الأمان نجحت'); process.exit(fail ? 1 : 0);

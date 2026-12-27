@@ -11,6 +11,8 @@
    /api/redeem و /api/ali-ai و /api/delete-me (🗑️ احذف حسابي) و /api/rawqan-ai (✨ ذكاء روقان) و /api/cloud-browser (🌐 المتصفح السحابي) → نفس دوال السيرفر بـ server/functions (كانت لـNetlify، الحين تشتغل هنا).
    أسرارها بلوحة Cloudflare: FIREBASE_SERVICE_ACCOUNT و GEMINI_API_KEY و HYPERBEAM_API_KEY (واختياري ALLOWED_EMAILS).
 
+   /api/owner-vault → خزنة صاحب الحساب: تحفظ «صندوق» مقفول على جهازه بكلمة سر (السيرفر ما يقدر يفتحه)، وترجعه لصاحب الحساب بس.
+
    /docs/__owner → يرد {owner:true|false} عشان البوابة تعرف تظهر زر «خارطة الطريق» أو لا
 
    🧹 scheduled() → تنظيف يومي (Cloudflare Cron بـ wrangler.jsonc): الطلبات اللي ما كملت بعد سنة + عدّادات الحصة القديمة */
@@ -21,9 +23,10 @@ import deleteMe from "./server/functions/delete-me.mjs";
 import rawqanAi from "./server/functions/rawqan-ai.mjs";
 import cloudBrowser from "./server/functions/cloud-browser.mjs";
 import loungeOwner from "./server/functions/lounge-owner.mjs";
+import ownerVault from "./server/functions/owner-vault.mjs";
 import { runCleanup } from "./server/functions/cleanup.mjs";
 
-const API = { "/api/redeem": redeem, "/api/ali-ai": aliAi, "/api/delete-me": deleteMe, "/api/rawqan-ai": rawqanAi, "/api/cloud-browser": cloudBrowser, "/api/lounge-owner": loungeOwner };
+const API = { "/api/redeem": redeem, "/api/ali-ai": aliAi, "/api/delete-me": deleteMe, "/api/rawqan-ai": rawqanAi, "/api/cloud-browser": cloudBrowser, "/api/lounge-owner": loungeOwner, "/api/owner-vault": ownerVault };
 const PROJECT = "abdullah-apps-dev2";
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const COOKIE = "nw_owner";

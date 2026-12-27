@@ -516,8 +516,8 @@ class Lounge {
     this.$('#lgEmo').onclick = () => { this.cancelPlace(); this.emoTray(this.$('#lgEmoT').hidden); };
     this.$('#lgFace').onclick = () => this.toggleFace();
     this.$('#lgPX').onclick = () => this.closePanel();
-    this.$('#lgAskN').onclick = () => { if (this._ask === 'walk') this.send({ t: 'wkN' }); this.askOff(); };
-    this.$('#lgAskY').onclick = () => { const k = this._ask, w = this._askW; this.askOff(); if (k === 'hug') this.setHug(true); else if (k === 'hold') this.setHold(true); else if (k === 'walk' && WALK_K.includes(w) && this.on) { this.send({ t: 'wkY', w }); this.walkStart('guest', w); } };
+    this.$('#lgAskN').onclick = () => { if (this._ask === 'walk') this.send({ t: 'wkN' }); if (this._ask === 'face') this.faceAccept(false); this.askOff(); };
+    this.$('#lgAskY').onclick = () => { const k = this._ask, w = this._askW; this.askOff(); if (k === 'face') this.faceAccept(true); else if (k === 'hug') this.setHug(true); else if (k === 'hold') this.setHold(true); else if (k === 'walk' && WALK_K.includes(w) && this.on) { this.send({ t: 'wkY', w }); this.walkStart('guest', w); } };
     const emo = this.$('#lgEmoT');
     emo.innerHTML = `<button data-g="wave">${icon('hand')}<span>لوّح</span></button><button data-g="heart">${pic('heart')}<span>قلب</span></button><button data-g="laugh">${pic('laugh')}<span>ضحكة</span></button><button data-g="hug">${pic('hug')}<span>ضمّة</span></button><button data-g="hold">${pic('hold')}<span>امسك يدي</span></button>`
       + `<button data-g="look">${pic('face')}<span>شكلي</span></button><button data-g="expr">${pic('smile')}<span>تعابيري</span></button>` + (Gyro.ok() ? `<button data-g="gyro">${pic('gyro')}<span>راسي بالجوال</span></button>` : '') + (PhoneVR.ok() ? `<button data-g="vr">${pic('vr')}<span>النظارة</span></button>` : '') + `<button data-g="x">${icon('close')}<span>إغلاق</span></button>`;
@@ -779,8 +779,33 @@ class Lounge {
   lookObj() { return cleanLook(this.S.look); }
   setMyLook(o) { const was = this.S.look && this.S.look.cf; this.S.look = cleanLook({ ...this.S.look, ...o }); this.persist(); this.me.setStyle(this.S.look); this.send({ t: 'lk', ...this.S.look, col: this.col, nm: this.name }); if (this.S.look.cf && !was) this.myFaceSend(); }
   /* وجهي الخاص للشريك: بس إذا لابسه، عبر القناة المباشرة (مشفّرة)، قطع صغيرة */
-  myFaceSend() { const fo = this.myFaceO; if (!fo || !this.lookObj().cf || !(this.conn && this.conn.open && this.accepted)) return; for (const m of faceChunks(fo)) this.send(m); }
+  myFaceSend() { const fo = this.myFaceO; if (!fo || fo.peer || !this.lookObj().cf || !(this.conn && this.conn.open && this.accepted)) return; for (const m of faceChunks(fo)) this.send(m); }
   setMyFace(fo) { this.myFaceO = fo; this.me.setFace(fo); if (fo) this.myFaceSend(); }
+  /* صاحب المساحة يعرض على شريكته وجهها الخاص (من الخزنة) مع لبس يختاره — ما يصير شي إلا إذا وافقت هي */
+  offerFace(look) {
+    const fo = this.vaultFO, nm = this.other ? this.other.name : 'شريكك';
+    if (!fo) return false;
+    if (!(this.other && this.conn && this.conn.open && this.accepted)) { this.toast('شريكك مو موجود الحين — أول ما يدخل تقدر ترسل له', 3600); return false; }
+    if (this._offT > performance.now()) { this.toast('⏳ أرسلنا قبل شوي — ننتظر رده', 2600); return false; }
+    const r = cleanReal({ pp: fo.base, ...look }); this._offT = performance.now() + 15000; this._offerOut = 1;
+    for (const m of faceChunks(fo, { o: 1, po: r.po, fg: r.fg, oc: r.oc })) this.send(m);
+    this.toast('⏳ أرسلنا لـ' + nm + ' — يلبسه إذا وافق', 3600); return true;
+  }
+  faceOffered(f, d) {
+    if (this._faceNoT > performance.now() || this._ask) { this.send({ t: 'fa', ok: 0 }); return; }
+    const r = cleanReal({ pp: f.base, po: d.po, fg: d.fg, oc: d.oc }); this._offer = { f, look: { pp: r.pp, po: r.po, fg: r.fg, oc: r.oc } };
+    this._ask = 'face'; this.$('#lgAskT').textContent = (this.other ? this.other.name : 'شريكك') + ' يبي يلبّسك وجهك الخاص · ' + outfitName(r.po, r.oc);
+    this.$('#lgAskY').innerHTML = '<span>✨ موافق</span>'; this.$('#lgAsk').hidden = false;
+  }
+  faceAccept(yes) {
+    const o = this._offer; this._offer = null; if (!o) return;
+    if (!yes) { this._faceNoT = performance.now() + 20000; this.send({ t: 'fa', ok: 0 }); return; }
+    faceObj(o.f).then((fo) => {
+      if (!this.alive) return; fo.peer = true; this.myFaceO = fo; this.me.setFace(fo);
+      this.send({ t: 'fa', ok: 1 }); this.setMyLook({ ...o.look, cf: 1 });
+      this.toast('✨ لبست وجهك الخاص — يبقى بالذاكرة بس ويروح أول ما تطلع', 4200);
+    }).catch(() => this.send({ t: 'fa', ok: 0 }));
+  }
   lookHTML(pre) {
     const sw = (id, list, lab) => `<div class="lgLab">${lab}</div><div class="lgCols" id="${pre}${id}">${list.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="${lab}"></button>`).join('')}</div>`;
     return `<div class="lgLab">الشخصية</div><button class="lgBtn pri" id="${pre}Wd">👗 <span>غرفة اللبس</span></button><div class="lgNote" id="${pre}WdN"></div><div class="lgLab">الشكل البسيط</div><div class="lgSt" id="${pre}St">${STYLES.map((x) => `<button data-s="${x}">${STYLE_N[x]}</button>`).join('')}</div>` + sw('Hc', HAIR, 'لون الشعر أو الغطاء') + sw('Sk', SKIN, 'لون البشرة');
@@ -1042,6 +1067,8 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       if (!(await this.gateOwner())) return;
       if (r === 'reset' && !(await this.gateSet())) return this.close();
     }
+    /* وصلنا هنا = صاحب المساحة (السيرفر تأكد). خزنة الوجه له بس، والسيرفر يتأكد مرة ثانية مع كل طلب */
+    this.vaultOK = true;
     if (this.alive) this.startSheet('');
   }
   gateAdult() {
@@ -1557,7 +1584,8 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       }
       case 'lk': if (this.other) { const o = this.other, nm = cleanName(d.nm) || o.name, col = cleanCol(d.col, o.col); o.setStyle(cleanLook(d)); if (nm !== o.name || col !== o.col) { o.setLook(nm, col); this.stat('ok', (this.role === 'host' ? 'معك: ' : 'أنت في مساحة ') + nm); } } break;
       /* وجه شريكي الخاص: قطع، نجمعها ونفحصها، ويبقى بالذاكرة بس */
-      case 'fc': { if (!this.other) break; const f = this.faceRx.take(d); if (f) faceObj(f).then((fo) => { if (this.other && this.alive) this.other.setFace(fo); }).catch(() => {}); break; }
+      case 'fc': { if (!this.other) break; const f = this.faceRx.take(d); if (!f) break; if (d.o === 1) { this.faceOffered(f, d); break; } faceObj(f).then((fo) => { if (this.other && this.alive) this.other.setFace(fo); }).catch(() => {}); break; }
+      case 'fa': if (this.other && this._offerOut) { this._offerOut = 0; this._offT = 0; if (d.ok === 1 && this.vaultFO) { this.other.setFace(this.vaultFO); this.toast('✨ ' + this.other.name + ' وافق — لابس الحين الوجه الخاص', 3600); } else this.toast(this.other.name + ': مو الحين', 2600); } break;
       case 'wd': if (this.other && d.on === 1 && !(this._wdT > performance.now())) { this._wdT = performance.now() + 30000; this.toast('👗 ' + this.other.name + ' يختار لبسه بغرفة اللبس…', 2600); } break;
       case 'g': {
         const g = cleanGest(d), o = this.other; if (!g || !o) break;
