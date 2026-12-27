@@ -37,44 +37,60 @@ export const OUTFITS = {
   f_pjrose: { n: 'بجامة ساتان وردي', b: 'بجامة ساتان', g: 'f', c: 'home', s: '#c0848e', r: 0.42, dc: [0.513, 0.224, 0.3349] },
   f_pjnavy: { n: 'بجامة ساتان كحلي', b: 'بجامة ساتان', g: 'f', c: 'home', s: '#283258', r: 0.42, dc: [0.141, 0.211, 0.0347] },
   f_lounge: { n: 'لبس بيت ناعم', g: 'f', c: 'home', s: '#9c92a8', r: 0.9, dc: [0.329, 0.284, 0.3083] },
+  /* فساتين السهرة: نفس جسم الفستان (m)، وخامة ساتان لكل قصّة (tx)، والرجول ناعمة بكعب (legs) */
+  f_gown_off: { n: 'فستان أسود بكتوف مكشوفة', b: 'فستان بكتوف مكشوفة', g: 'f', c: 'eve', s: '#18171b', r: 0.36, m: 'o_f_dress', tx: 'f_gown_off', legs: 1, dc: [0.312, 0.284, 0.0049] },
+  f_gown_one: { n: 'فستان عنابي بكتف واحد', b: 'فستان بكتف واحد', g: 'f', c: 'eve', s: '#701626', r: 0.36, m: 'o_f_dress', tx: 'f_gown_one', legs: 1, dc: [0.896, 0.024, 0.0489] },
+  f_gown_halter: { n: 'فستان زمردي بربطة رقبة', b: 'فستان بربطة رقبة', g: 'f', c: 'eve', s: '#165c4a', r: 0.36, m: 'o_f_dress', tx: 'f_gown_halter', legs: 1, dc: [0.026, 0.603, 0.0667] },
+  f_gown_straps: { n: 'فستان شمبانيا بحمّالات', b: 'فستان بحمّالات', g: 'f', c: 'eve', s: '#d6be96', r: 0.36, m: 'o_f_dress', tx: 'f_gown_straps', legs: 1, dc: [0.472, 0.33, 0.3571] },
+  f_gown_boat: { n: 'فستان كحلي بأكمام', b: 'فستان بأكمام', g: 'f', c: 'eve', s: '#1c284e', r: 0.38, m: 'o_f_dress', tx: 'f_gown_boat', legs: 1, dc: [0.079, 0.172, 0.0188] },
 };
-export const CATS = { smart: 'أنيق', casual: 'كاجوال', home: 'البيت والبجايم' };
+export const CATS = { smart: 'أنيق', eve: 'سهرة', casual: 'كاجوال', home: 'البيت والبجايم' };
+/* الإكسسوار (للبنات): قلب ذهبي وردي على سلسال فضي، حجر ألماس، سلسال ذهب */
+export const JEWEL = ['بدون', 'قلب وردي', 'ألماسة', 'سلسال ذهب'];
+/* طول فستان السهرة: نقص الطرف من تحت (ارتفاع الحافة كنسبة بين الركبة والورك) */
+export const LENS = ['فوق الركبة', 'قصير', 'ميني'];
+const LEN_T = [0, 0.4, 0.56];
 export const PEOPLE_K = Object.keys(PEOPLE), OUTFITS_K = Object.keys(OUTFITS);
 export const DEF_OUT = { m: 'm_jacket', f: 'f_dress' };
 /* لون اللبس (القماش بس، البشرة والشعر ما يتغيرون) */
 export const COLORS = {
   wine: { n: 'عنابي', h: '#7b1e2e' }, rose: { n: 'وردي ناعم', h: '#e3a2b4' }, champ: { n: 'شمبانيا', h: '#d8c29b' }, white: { n: 'أبيض', h: '#f1eee8' },
   black: { n: 'أسود', h: '#1c1c21' }, navy: { n: 'كحلي', h: '#1f2b4d' }, emerald: { n: 'زمردي', h: '#1f6250' }, lilac: { n: 'ليلكي', h: '#b7a1d8' },
+  red: { n: 'أحمر', h: '#a3121f' }, gold: { n: 'ذهبي', h: '#c9a24a' }, silver: { n: 'فضي', h: '#b9bdc6' }, royal: { n: 'أزرق ملكي', h: '#1d3f9e' },
 };
 export const COLORS_K = Object.keys(COLORS);
 /* اسم اللبس مع لونه (لو اللون متغيّر نشيل لونه الأصلي من الاسم) */
 export const outfitName = (po, oc) => (OUTFITS[po] ? (COLORS[oc] ? (OUTFITS[po].b || OUTFITS[po].n) + ' ' + COLORS[oc].n : OUTFITS[po].n) : '');
 /* القوام: البنات (خصر أنحف وورك أعرض)، والرجال (أكتاف أعرض وخصر أنحف) */
-export const FIGS = { f: ['طبيعي', 'ممشوق', 'أنثوي'], m: ['طبيعي', 'رياضي', 'عريض'] };
+export const FIGS = { f: ['طبيعي', 'ممشوق', 'أنثوي', 'منحني'], m: ['طبيعي', 'رياضي', 'عريض'] };
+const FIG_K = { f: [0, 0.8, 1.5, 2.1], m: [0, 0.8, 1.5] };
 /* الاختيارات القديمة (قبل غرفة اللبس) تتحول لأقرب شخص ولبس */
 const OLD = { m07: ['sultan', 'm_jacket'], f12: ['reem', 'f_dress'], m21: ['faisal', 'm_thobe'], f10: ['leen', 'f_cardigan'] };
 export function cleanReal(o) {
   let pp = o && typeof o.pp === 'string' ? o.pp : '', po = o && typeof o.po === 'string' ? o.po : '';
   if (!PEOPLE[pp] && o && OLD[o.rb]) [pp, po] = OLD[o.rb];
-  if (!PEOPLE[pp]) return { pp: '', po: '', fg: 0, oc: '', cf: 0 };
+  if (!PEOPLE[pp]) return { pp: '', po: '', fg: 0, oc: '', cf: 0, jw: 0, ln: 0 };
   const g = PEOPLE[pp].g; if (!OUTFITS[po] || OUTFITS[po].g !== g) po = DEF_OUT[g];
-  const fg = o && Number.isInteger(o.fg) && o.fg >= 0 && o.fg <= 2 ? o.fg : 0, oc = o && typeof o.oc === 'string' && COLORS[o.oc] ? o.oc : '';
+  const fg = o && Number.isInteger(o.fg) && o.fg >= 0 && o.fg < FIGS[PEOPLE[pp].g].length ? o.fg : 0, oc = o && typeof o.oc === 'string' && COLORS[o.oc] ? o.oc : '';
   /* cf = يلبس وجهه الخاص (الخامة نفسها تجي من جهاز صاحبها بس، lounge-myface.js) */
-  return { pp, po, fg, oc, cf: o && o.cf === 1 ? 1 : 0 };
+  return { pp, po, fg, oc, cf: o && o.cf === 1 ? 1 : 0, jw: g === 'f' && o && Number.isInteger(o.jw) && o.jw >= 0 && o.jw < JEWEL.length ? o.jw : 0, ln: OUTFITS[po].legs && o && Number.isInteger(o.ln) && o.ln >= 0 && o.ln < LENS.length ? o.ln : 0 };
 }
 
 const V = 4, DIR = 'models/people/v3/';
 const GL = {};
 const glb = (f) => (GL[f] = GL[f] || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(DIR + f + '.glb?v=' + V).catch((e) => { delete GL[f]; throw e; }));
-export const preloadReal = (pp, po) => Promise.all([glb('p_' + pp), glb('o_' + po)]);
+/* خامة قصّة الفستان (مشتركة بين كل اللي يلبسونها، ما تنحذف) */
+const TX = {};
+const txLoad = (f) => (TX[f] = TX[f] || new THREE.TextureLoader().loadAsync(DIR + 'tx/' + f + '.webp?v=' + V).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch((e) => { delete TX[f]; throw e; }));
+export const preloadReal = (pp, po) => Promise.all([glb('p_' + pp), glb((OUTFITS[po] && OUTFITS[po].m) || 'o_' + po), OUTFITS[po] && OUTFITS[po].tx ? txLoad(OUTFITS[po].tx) : null]);
 
 /* البشرة بجسم اللبس: الخامة فيها قناع للبشرة (قناة الشفافية) ومضبوطة على لون مرجعي (200,145,108 = سطوع 0.356)، ونلوّنها بلون بشرة الشخص */
 /* البشرة بلون الشخص نفسه: نأخذ من الخامة تفاصيل خفيفة بس (الخامة من شخص ثاني، وتفاوتها يطلع بقع وخطوط على الرقبة والصدر)
    all = 1 لقطعة الرقبة والصدر (كلها بشرة)، وإلا قناع البشرة بقناة الشفافية */
-function skinTint(m, skin, all, cloth) {
+function skinTint(m, skin, all, cloth, skR = 0.62) {
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uSkin = { value: skin }; sh.uniforms.uCloth = { value: cloth ? cloth.c : new THREE.Vector4(1, 1, 1, 0) }; sh.uniforms.uDom = { value: cloth ? cloth.d : new THREE.Vector3(0.33, 0.33, 0.1) };
-    sh.fragmentShader = 'uniform vec3 uSkin;\nuniform vec4 uCloth;\nuniform vec3 uDom;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n float nwSk = 0.0;').replace('#include <map_fragment>', `#include <map_fragment>
+    sh.uniforms.uSkin = { value: skin }; sh.uniforms.uSkR = { value: skR }; sh.uniforms.uCloth = { value: cloth ? cloth.c : new THREE.Vector4(1, 1, 1, 0) }; sh.uniforms.uDom = { value: cloth ? cloth.d : new THREE.Vector3(0.33, 0.33, 0.1) };
+    sh.fragmentShader = 'uniform vec3 uSkin;\nuniform vec4 uCloth;\nuniform vec3 uDom;\nuniform float uSkR;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n float nwSk = 0.0;').replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
  { float l = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114)); vec3 sk = uSkin * pow(clamp(l / 0.356, 0.55, 1.5), 0.35);
    nwSk = ${all ? '1.0' : 'sampledDiffuseColor.a'};
@@ -87,11 +103,13 @@ function skinTint(m, skin, all, cloth) {
    diffuseColor.rgb = mix(diffuseColor.rgb, sk * diffuse, nwSk); }
 #endif`)
       /* الجلد ناعم: بدون تفاصيل خامة الإضاءة، وضوء خفيف من داخل الجلد يخفف حدود القطع */
+      /* البشرة نعومتها نفسها مهما كان القماش (الساتان يلمع، الجلد لا) */
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, uSkR, nwSk);')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n vec3 nwN0 = normal;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nwN0, nwSk));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.09 * nwSk;');
   };
-  m.customProgramCacheKey = () => 'nwRealSkin4' + (all ? 'A' : 'M');
+  m.customProgramCacheKey = () => 'nwRealSkin5' + (all ? 'A' : 'M');
 }
 /* لمسة الجمال على خامة الراس (كل الأشخاص بنفس ترتيب الخامة): الشعر مطفي بدل لمعة البلاستيك، والعيون تلمع،
    والبنات: بشرة أنعم ودافية، شفايف وردية بلمعة خفيفة، وحمرة خدود هادية */
@@ -131,7 +149,7 @@ function hairMat(m0) { const m = m0.clone(); m.roughness = Math.max(m.roughness,
 /* القوام: نحرّك نقاط جسم اللبس بوضعه الأصلي، بقدر أوزانها على عظام الجذع والحوض (الذراعين ما تتأثر).
    البنات: خصر أنحف، ورك أعرض وأدور شوي. الرجال: صدر وأكتاف أعرض، خصر أنحف */
 const TORSO = ['Bip01_Pelvis', 'Bip01_Spine', 'Bip01_Spine1', 'Bip01_Spine2', 'Bip01_Spine3', 'Bip01_L_Thigh', 'Bip01_R_Thigh', 'Bip01_L_Clavicle', 'Bip01_R_Clavicle', 'Bip01_Neck'];
-function shapeBody(mesh, g, k) {
+function shapeBody(mesh, g, k, skirtUV) {
   if (!k) return null;
   const geo = mesh.geometry.clone(); mesh.geometry = geo;
   const sk = mesh.skeleton, B = sk.bones, inv = mesh.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
@@ -151,9 +169,29 @@ function shapeBody(mesh, g, k) {
     v.fromBufferAttribute(P, i); d.copy(v).sub(pel); const h = d.dot(up), x = d.dot(side), z = d.dot(fwd);
     const ax = Math.max(0, Math.min(1, h / Math.max(1e-6, sp2.clone().sub(pel).dot(up)))); const cx = 0, cz = (sp1.clone().sub(pel).dot(fwd)) * ax;
     let sx = 0, sz = 0;
-    if (g === 'f') { const w = bell(h, hW, 0.085 * L), hp = bell(h, hH, 0.1 * L) * (h < hW ? 1 : 0.3), bb = bell(h, hB, 0.06 * L); sx = (-0.09 * w + 0.055 * hp) * k; sz = (-0.06 * w + (z - cz < 0 ? 0.05 * hp : 0.035 * bb)) * k; }
+    let fw = 0;
+    if (g === 'f') {
+      const w = bell(h, hW, 0.085 * L), hp = bell(h, hH, 0.1 * L) * (h < hW ? 1 : 0.3), bb = bell(h, hB, 0.06 * L); sx = (-0.09 * w + 0.066 * hp) * k; sz = (-0.06 * w + (z - cz < 0 ? 0.064 * hp : 0.02 * bb)) * k;
+      /* الصدر: شكلين طبيعيين على الجنبين (مو تكبير للقفص كله)، تحت القماش */
+      const zf = z - cz; if (zf > 0) fw = 0.03 * L * k * bell(h, hB + 0.012 * L, 0.06 * L) * bell(Math.abs(x - cx), 0.17 * L, 0.08 * L) * Math.min(1, zf / (0.08 * L));
+    }
     else { const w = bell(h, hW, 0.1 * L), ch = bell(h, hC + 0.04 * L, 0.13 * L); sx = (-0.05 * w + 0.055 * ch) * k; sz = (-0.04 * w + 0.03 * ch) * k; }
-    v.addScaledVector(side, (x - cx) * sx * t).addScaledVector(fwd, (z - cz) * sz * t); P.setXYZ(i, v.x, v.y, v.z);
+    v.addScaledVector(side, (x - cx) * sx * t).addScaledVector(fwd, ((z - cz) * sz + fw) * t); P.setXYZ(i, v.x, v.y, v.z);
+  }
+  /* الفخذ: امتلاء طبيعي فوق (يزيد مع القوام)، وما يلمس التنورة (الشريط النص بالخامة) */
+  const lc = at('Bip01_L_Calf'), rc = at('Bip01_R_Calf'), UV = geo.attributes.uv;
+  if (g === 'f' && lc && rc) {
+    const legs = [[B.findIndex((b) => b.name === 'Bip01_L_Thigh'), lt, lc], [B.findIndex((b) => b.name === 'Bip01_R_Thigh'), rt, rc]], ax = new THREE.Vector3();
+    for (const [bi, A, C] of legs) {
+      if (bi < 0) continue; ax.copy(C).sub(A); const len = ax.length(); ax.divideScalar(len);
+      for (let i = 0; i < P.count; i++) {
+        let tw = 0; for (let q = 0; q < 4; q++) if (SI.getComponent(i, q) === bi) tw += SW.getComponent(i, q); if (tw < 0.05) continue;
+        if (skirtUV && UV) { const u = UV.getX(i); if (u > 0.355 && u < 0.645) continue; }
+        v.fromBufferAttribute(P, i); d.copy(v).sub(A); const s = d.dot(ax) / len; if (s < -0.15 || s > 0.95) continue;
+        d.addScaledVector(ax, -d.dot(ax)); const gain = 0.055 * k * bell(s, 0.25, 0.22) * tw;
+        v.addScaledVector(d, gain); P.setXYZ(i, v.x, v.y, v.z);
+      }
+    }
   }
   P.needsUpdate = true; geo.computeBoundingSphere(); return geo;
 }
@@ -166,14 +204,21 @@ export function cloneMat(m) {
 /* نركّب الشخص على اللبس: نفس هيكل العظام (Bip01) لكل الرجال ولكل النساء، فالراس يركب على رقبة اللبس بالضبط */
 export async function composeReal(pp, po, opt) {
   const fg = opt && opt.fg ? opt.fg : 0, oc = opt && COLORS[opt.oc] ? opt.oc : '', face = opt && opt.face && opt.face.base === pp && opt.face.tex ? opt.face : null;
-  const [P, O] = await preloadReal(pp, po);
+  const [P, O, TXM] = await preloadReal(pp, po); const OD = OUTFITS[po], jw = opt && opt.jw > 0 && PEOPLE[pp].g === 'f' ? opt.jw : 0, ln = OD.legs && opt && opt.ln > 0 ? opt.ln : 0;
   const obj = skClone(O.scene); obj.name = 'real';
   const bones = {}; let body = null, chest = null;
   obj.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { if (/_body$/.test(o.name)) body = o; else if (/_chest$/.test(o.name)) chest = o; } });
   const host = (body || chest).parent, sc = new THREE.Color('#' + PEOPLE[pp].t), skin = new THREE.Vector3(sc.r, sc.g, sc.b), mats = [], skels = [], geos = [];
   let cloth = null; if (oc && OUTFITS[po].dc) { const c = new THREE.Color(COLORS[oc].h), d = OUTFITS[po].dc; cloth = { c: new THREE.Vector4(c.r, c.g, c.b, 1), d: new THREE.Vector3(d[0], d[1], d[2]) }; }
-  if (body) { const m = body.material.clone(); m.roughness = OUTFITS[po].r || 0.85; skinTint(m, skin, false, cloth); body.material = m; mats.push(m); skels.push(body.skeleton); const sg = shapeBody(body, PEOPLE[pp].g, [0, 0.8, 1.5][fg] || 0); if (sg) geos.push(sg); }
-  if (chest) { const m = chest.material.clone(); m.color.setRGB(1, 1, 1); skinTint(m, skin, true); m.roughness = PEOPLE[pp].g === 'f' ? 0.6 : 0.7; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 2; chest.material = m; mats.push(m); skels.push(chest.skeleton); }
+  const skR = PEOPLE[pp].g === 'f' ? 0.6 : 0.7;
+  if (body) {
+    const m = body.material.clone(); m.roughness = OD.r || 0.85;
+    /* قصّة فستان: خامتها، وساتان ناعم بدون تفاصيل الصوف، والرجول بدون شكل الجزمة */
+    if (TXM) { m.map = TXM; m.normalMap = null; }
+    if (OD.legs) smoothLegs(body, OD.m, ln);
+    skinTint(m, skin, false, cloth, skR); body.material = m; mats.push(m); skels.push(body.skeleton); const sg = shapeBody(body, PEOPLE[pp].g, FIG_K[PEOPLE[pp].g][fg] || 0, (OD.m || 'o_' + po) === 'o_f_dress'); if (sg) geos.push(sg);
+  }
+  if (chest) { const m = chest.material.clone(); m.color.setRGB(1, 1, 1); skinTint(m, skin, true, null, skR); m.roughness = skR; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 2; chest.material = m; mats.push(m); skels.push(chest.skeleton); }
   P.scene.traverse((s) => {
     if (!s.isSkinnedMesh) return;
     const mt = /_head$/.test(s.name) ? beautyHead(s.material, PEOPLE[pp].g === 'f') : /_lash$/.test(s.name) ? hairMat(s.material) : s.material; if (mt !== s.material) mats.push(mt);
@@ -183,7 +228,96 @@ export async function composeReal(pp, po, opt) {
     const sk = new THREE.Skeleton(s.skeleton.bones.map((b) => bones[b.name] || bones.Bip01_Head), s.skeleton.boneInverses.map((m) => m.clone()));
     host.add(sm); sm.bind(sk, s.bindMatrix.clone()); if (s.morphTargetDictionary) sm.updateMorphTargets(); skels.push(sk);
   });
+  if (jw && body) { const j = jewel(obj, body, chest, bones, jw); if (j) { mats.push(...j.mats); geos.push(...j.geos); } }
   return { obj, mats, skels, geos, g: PEOPLE[pp].g };
+}
+
+/* رجول ناعمة: نمسح شكل الجزمة (الحافة عند الركبة) بتنعيم النقاط بين الكاحل وفوق الركبة. مرة وحدة لكل جسم، ومشتركة */
+const SMG = {};
+function smoothLegs(mesh, m0, ln) {
+  const key = m0 + '/' + (ln || 0); if (SMG[key]) { mesh.geometry = SMG[key]; return; }
+  const geo = mesh.geometry.clone(), sk = mesh.skeleton, B = sk.bones, inv = mesh.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
+  const at = (n) => { const i = B.findIndex((b) => b.name === n); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(_m4.copy(sk.boneInverses[i]).invert()).applyMatrix4(inv); };
+  const pel = at('Bip01_Pelvis'), nk = at('Bip01_Neck'); if (!pel || !nk) { SMG[key] = mesh.geometry; return; }
+  const up = nk.clone().sub(pel).normalize(), P = geo.attributes.position, N = geo.attributes.normal, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, n = P.count;
+  const legB = new Set(['Bip01_L_Calf', 'Bip01_R_Calf', 'Bip01_L_Foot', 'Bip01_R_Foot', 'Bip01_L_Thigh', 'Bip01_R_Thigh'].map((x) => B.findIndex((b) => b.name === x)).filter((i) => i >= 0));
+  const ft = at('Bip01_L_Foot'), cf = at('Bip01_L_Calf'), H = cf.clone().sub(ft).dot(up), h0 = ft.dot(up);
+  const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  /* نقاط القطع (نفس المكان بأكثر من نسخة) تتعامل كنقطة وحدة */
+  const id = new Int32Array(n), map = new Map(), v = new THREE.Vector3(); let m = 0;
+  for (let i = 0; i < n; i++) { const k = Math.round(P.getX(i) * 1e5) + ',' + Math.round(P.getY(i) * 1e5) + ',' + Math.round(P.getZ(i) * 1e5); let j = map.get(k); if (j === undefined) { j = m++; map.set(k, j); } id[i] = j; }
+  const pos = new Float32Array(m * 3), w = new Float32Array(m); for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i); pos.set([v.x, v.y, v.z], id[i] * 3);
+    let lw = 0; for (let q = 0; q < 4; q++) if (legB.has(SI.getComponent(i, q))) lw += SW.getComponent(i, q);
+    const h = (v.dot(up) - h0) / H; w[id[i]] = lw > 0.6 ? sst(0.12, 0.3, h) * (1 - sst(1.1, 1.32, h)) : 0; }
+  const nb = Array.from({ length: m }, () => new Set()), ix = geo.index.array;
+  for (let t = 0; t < ix.length; t += 3) { const a = id[ix[t]], b = id[ix[t + 1]], c = id[ix[t + 2]]; if (!(w[a] || w[b] || w[c])) continue; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
+  const tmp = new Float32Array(m * 3);
+  for (let it = 0; it < 10; it++) {
+    tmp.set(pos);
+    for (let j = 0; j < m; j++) { if (!w[j] || !nb[j].size) continue; let x = 0, y = 0, z = 0; for (const k of nb[j]) { x += tmp[k * 3]; y += tmp[k * 3 + 1]; z += tmp[k * 3 + 2]; } const c = 1 / nb[j].size, l = 0.6 * w[j];
+      pos[j * 3] += (x * c - tmp[j * 3]) * l; pos[j * 3 + 1] += (y * c - tmp[j * 3 + 1]) * l; pos[j * 3 + 2] += (z * c - tmp[j * 3 + 2]) * l; }
+  }
+  /* الاتجاهات (للإضاءة) من الشكل الجديد، نفس الشي لكل نسخ النقطة */
+  const nm = new Float32Array(m * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < ix.length; t += 3) { const i0 = id[ix[t]], i1 = id[ix[t + 1]], i2 = id[ix[t + 2]]; if (!(w[i0] || w[i1] || w[i2])) continue;
+    a.fromArray(pos, i0 * 3); b.fromArray(pos, i1 * 3).sub(a); c.fromArray(pos, i2 * 3).sub(a); b.cross(c); for (const q of [i0, i1, i2]) { nm[q * 3] += b.x; nm[q * 3 + 1] += b.y; nm[q * 3 + 2] += b.z; } }
+  for (let i = 0; i < n; i++) { const j = id[i]; if (!w[j]) continue; P.setXYZ(i, pos[j * 3], pos[j * 3 + 1], pos[j * 3 + 2]);
+    a.set(nm[j * 3], nm[j * 3 + 1], nm[j * 3 + 2]).normalize(); b.fromBufferAttribute(N, i); b.lerp(a, w[j]).normalize(); N.setXYZ(i, b.x, b.y, b.z); }
+  /* الطول: نقاط التنورة (الشريط النص في الخامة) اللي تحت الحافة الجديدة تطلع لها، فتختفي والفخذ اللي تحتها يبان */
+  if (LEN_T[ln]) {
+    const UV = geo.attributes.uv, th = at('Bip01_L_Thigh'), kH = cf.dot(up), tH = th.dot(up) - kH, hem = kH + LEN_T[ln] * tH, hip = kH + 0.9 * tH;
+    for (let i = 0; i < n; i++) { const u = UV.getX(i); if (u < 0.36 || u > 0.64) continue; v.fromBufferAttribute(P, i); const h = v.dot(up); if (h >= hem || h > hip) continue; v.addScaledVector(up, hem - h); P.setXYZ(i, v.x, v.y, v.z); }
+  }
+  P.needsUpdate = N.needsUpdate = true; geo.computeBoundingSphere(); SMG[key] = geo; mesh.geometry = geo;
+}
+
+/* قلادة: سلسال حول قاعدة الرقبة نازل للصدر، وعليه حجر. نحسب مكانه على الجلد نفسه (أشعة على الجسم)، ونثبّته بعظمة الصدر */
+const JMAT = {};
+const jmat = (k) => (JMAT[k] = JMAT[k] || (k === 'gem' ? new THREE.MeshStandardMaterial({ color: 0xf4f8ff, metalness: 0.1, roughness: 0.04, emissive: 0x1a2230, flatShading: true })
+  : k === 'rose' ? new THREE.MeshStandardMaterial({ color: 0xeaa58c, metalness: 0.55, roughness: 0.3, emissive: 0x2c130b, flatShading: true })
+  : new THREE.MeshStandardMaterial({ color: k === 'gold' ? 0xe0b458 : 0xe6e9ef, metalness: 0.45, roughness: 0.28, emissive: k === 'gold' ? 0x2a1a04 : 0x16181c })));
+/* قلب منفوخ شوي بسطح مطروق (حبيبات صغيرة) */
+function heartGeo(w) {
+  const sh = new THREE.Shape(), s = w / 2;
+  sh.moveTo(0, -s); sh.bezierCurveTo(s * 0.35, -s * 0.55, s, -s * 0.15, s, s * 0.38); sh.bezierCurveTo(s, s * 0.82, s * 0.58, s * 1.02, s * 0.28, s * 0.98); sh.bezierCurveTo(s * 0.1, s * 0.95, 0, s * 0.82, 0, s * 0.66);
+  sh.bezierCurveTo(0, s * 0.82, -s * 0.1, s * 0.95, -s * 0.28, s * 0.98); sh.bezierCurveTo(-s * 0.58, s * 1.02, -s, s * 0.82, -s, s * 0.38); sh.bezierCurveTo(-s, -s * 0.15, -s * 0.35, -s * 0.55, 0, -s);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: w * 0.08, bevelEnabled: true, bevelThickness: w * 0.1, bevelSize: w * 0.07, bevelSegments: 3, curveSegments: 14 });
+  const P = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const f = v.z > w * 0.08 ? 1 : 0; const n = Math.sin(v.x * 2300) * Math.sin(v.y * 2100 + v.x * 900); v.z += f * (w * 0.05 * (1 - (v.x * v.x + v.y * v.y) / (s * s)) + n * w * 0.012); P.setZ(i, v.z); }
+  g.computeVertexNormals(); g.translate(0, -s * 0.98, 0); return g;
+}
+/* دمج شكلين بسيطين (بدون مكتبة): نفس الخصائص، بدون فهارس */
+function mergeTwo(a, b) {
+  const A = a.index ? a.toNonIndexed() : a, B = b.index ? b.toNonIndexed() : b, g = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal']) { const x = A.attributes[k].array, y = B.attributes[k].array, z = new Float32Array(x.length + y.length); z.set(x); z.set(y, x.length); g.setAttribute(k, new THREE.BufferAttribute(z, 3)); }
+  for (const q of [a, b, A, B]) if (q !== g) q.dispose(); return g;
+}
+function jewel(obj, body, chest, bones, jw) {
+  const sp = bones.Bip01_Spine2, nkB = bones.Bip01_Neck; if (!sp || !nkB) return null;
+  obj.updateMatrixWorld(true); const targets = [body, chest].filter(Boolean), rc = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3();
+  for (const t of targets) { t.skeleton.update(); t.boundingSphere = null; }
+  const nk = nkB.getWorldPosition(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0);
+  /* نقطة على الجلد: من برّا للداخل باتجاه محور الرقبة */
+  const hit = (x, y, zc, ang) => { o.set(x + Math.sin(ang) * 0.4, y, zc + Math.cos(ang) * 0.4); d.set(-Math.sin(ang), 0, -Math.cos(ang)); rc.set(o, d); rc.far = 0.6; const h = rc.intersectObjects(targets, false)[0]; return h ? h.point.clone().addScaledVector(d, -0.0032) : null; };
+  const yb = nk.y - 0.045, f0 = hit(0, yb, nk.z, 0), b0 = hit(0, yb, nk.z, Math.PI); if (!f0 || !b0) return null;
+  const zc = (f0.z + b0.z) / 2, pts = [];
+  /* حول الرقبة: ورا أعلى شوي، وقدّام ينزل لين الحجر */
+  const drop = jw === 1 ? 0.062 : 0.085, N = 48;
+  for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI * 2, fr = Math.max(0, Math.cos(a)); const y = yb + 0.012 * (1 - fr) - drop * Math.pow(fr, 3.2);
+    const p = hit(Math.sin(a) * 0.001, y, zc, a); if (p) pts.push(p); }
+  if (pts.length < 30) return null;
+  const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
+  const cg = new THREE.TubeGeometry(curve, 160, jw === 3 ? 0.0011 : jw === 1 ? 0.0009 : 0.0007, 5, true);
+  /* الحجر/القلب: تحت أوطى نقطة، طالع شوي عن الجلد، ووجهه لقدّام */
+  let low = pts[0]; for (const p of pts) if (p.y < low.y) low = p;
+  let gg;
+  if (jw === 1) { gg = heartGeo(0.021); const bail = new THREE.TorusGeometry(0.0019, 0.0006, 5, 10); gg.translate(0, -0.0015, 0); gg = mergeTwo(gg, bail); gg.rotateX(-0.2); const hc = hit(0, low.y - 0.011, zc, 0); gg.translate(low.x, low.y, Math.max(low.z, hc ? hc.z : low.z) + 0.0045); }
+  else { gg = jw === 2 ? new THREE.OctahedronGeometry(0.0065, 0) : new THREE.SphereGeometry(0.0045, 10, 8); gg.scale(jw === 2 ? 0.8 : 1, jw === 2 ? 1.35 : 1, jw === 2 ? 0.55 : 0.6); gg.translate(low.x, low.y - (jw === 2 ? 0.0095 : 0.006), low.z + 0.0035); }
+  /* بإحداثيات عظمة الصدر */
+  sp.updateWorldMatrix(true, false); const toB = sp.matrixWorld.clone().invert(); cg.applyMatrix4(toB); gg.applyMatrix4(toB);
+  const chain = new THREE.Mesh(cg, jmat(jw === 3 ? 'gold' : 'silver')), gem = new THREE.Mesh(gg, jw === 1 ? jmat('rose') : jw === 3 ? jmat('gold') : jmat('gem'));
+  chain.name = 'jewelChain'; gem.name = 'jewelGem'; sp.add(chain, gem);
+  return { mats: [], geos: [cg, gg] };
 }
 
 /* لقطات الحركة الحقيقية (لكل جنس ملف واحد) */

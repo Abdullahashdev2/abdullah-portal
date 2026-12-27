@@ -206,7 +206,7 @@ class Avatar {
      القديمة تبقى ظاهرة لين الجديدة تجهز، فما يختفي فجأة */
   setReal(look) {
     this.lastLook = look;
-    const r = cleanReal(look), fo = r.cf && this.faceO && this.faceO.base === r.pp ? this.faceO : null, k = r.pp ? r.pp + '/' + r.po + '/' + r.fg + '/' + r.oc + '/' + (fo ? fo.id : '') : ''; if (k === this.realK) return; this.realK = k;
+    const r = cleanReal(look), fo = r.cf && this.faceO && this.faceO.base === r.pp ? this.faceO : null, k = r.pp ? r.pp + '/' + r.po + '/' + r.fg + '/' + r.oc + '/' + (fo ? fo.id : '') + (r.jw ? '/j' + r.jw : '') + (r.ln ? '/n' + r.ln : '') : ''; if (k === this.realK) return; this.realK = k;
     if (!k) { if (this.real) { this.real.dispose(); this.real = null; } return; }
     composeReal(r.pp, r.po, { ...r, face: fo }).then((c) => {
       if (this.realK !== k || this.gone) { for (const m of c.mats) m.dispose(); for (const x of c.skels) x.dispose(); for (const g of c.geos || []) g.dispose(); return; }
@@ -788,12 +788,12 @@ class Lounge {
     if (!(this.other && this.conn && this.conn.open && this.accepted)) { this.toast('شريكك مو موجود الحين — أول ما يدخل تقدر ترسل له', 3600); return false; }
     if (this._offT > performance.now()) { this.toast('⏳ أرسلنا قبل شوي — ننتظر رده', 2600); return false; }
     const r = cleanReal({ pp: fo.base, ...look }); this._offT = performance.now() + 15000; this._offerOut = 1;
-    for (const m of faceChunks(fo, { o: 1, po: r.po, fg: r.fg, oc: r.oc })) this.send(m);
+    for (const m of faceChunks(fo, { o: 1, po: r.po, fg: r.fg, oc: r.oc, jw: r.jw, ln: r.ln })) this.send(m);
     this.toast('⏳ أرسلنا لـ' + nm + ' — يلبسه إذا وافق', 3600); return true;
   }
   faceOffered(f, d) {
     if (this._faceNoT > performance.now() || this._ask) { this.send({ t: 'fa', ok: 0 }); return; }
-    const r = cleanReal({ pp: f.base, po: d.po, fg: d.fg, oc: d.oc }); this._offer = { f, look: { pp: r.pp, po: r.po, fg: r.fg, oc: r.oc } };
+    const r = cleanReal({ pp: f.base, po: d.po, fg: d.fg, oc: d.oc, jw: d.jw, ln: d.ln }); this._offer = { f, look: { pp: r.pp, po: r.po, fg: r.fg, oc: r.oc, jw: r.jw, ln: r.ln } };
     this._ask = 'face'; this.$('#lgAskT').textContent = (this.other ? this.other.name : 'شريكك') + ' يبي يلبّسك وجهك الخاص · ' + outfitName(r.po, r.oc);
     this.$('#lgAskY').innerHTML = '<span>✨ موافق</span>'; this.$('#lgAsk').hidden = false;
   }
