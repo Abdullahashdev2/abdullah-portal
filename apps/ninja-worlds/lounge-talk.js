@@ -37,6 +37,7 @@ export function cleanTalk(o) {
 }
 
 export const TALK_CSS = `
+.lgTk.lgUnder{display:none}
 .lgTk{position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px);width:min(560px,calc(100vw - 24px));box-sizing:border-box;padding:8px;border-radius:22px;display:flex;flex-direction:column;gap:6px}
 .lgTk[hidden]{display:none}
 .lgTkLog{max-height:min(21vh,170px);overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px 4px;scrollbar-width:thin}
@@ -104,7 +105,7 @@ export class Talk {
   }
   stop(quiet) {
     const L = this.L; this.hush(); if (this.rec) { try { this.rec.abort(); } catch (e) {} this.rec = null; }
-    if (this.av && L.other === this.av) { L.other.dispose(); L.other = null; L.myHug = 0; L.oHug = 0; L.myHold = false; L.oHold = false; L.askOff && L.askOff(); }
+    if (this.av && L.other === this.av) { L.other.dispose(); L.other = null; L.myHug = 0; L.oHug = 0; L.myKiss = 0; L.oKiss = 0; L.myHold = false; L.oHold = false; L.askOff && L.askOff(); }
     this.av = null; this.showDock(false); if (!quiet) L.toast(BYE.replace('{me}', L.name || ''), 3600);
     L.emoUI && L.emoUI();
   }
@@ -187,7 +188,7 @@ export class Talk {
     const t = W[(Math.random() * W.length) | 0]; setTimeout(() => { if (this.on && !this.busy) { this.push('a', t); this.speak(t); } }, 900);
   }
   /* لما توافق على ضمّة أو مسكة يد منك */
-  accept(kind, on) { const L = this.L; if (kind === 'hug') L.oHug = on ? L.myHug : 0; if (kind === 'hold') L.oHold = !!on; if (on && this.av && this.av.sit && kind === 'hug') this.standUp(); }
+  accept(kind, on) { const L = this.L; if (kind === 'hug') L.oHug = on ? L.myHug : 0; if (kind === 'kiss') L.oKiss = on ? L.myKiss : 0; if (on && this.av && this.av.sit && kind === 'kiss') this.standUp(); if (kind === 'hold') L.oHold = !!on; if (on && this.av && this.av.sit && kind === 'hug') this.standUp(); }
   seatFor() {
     const L = this.L, m = L.me; let best = null, bd = 9;
     if (m.sit) { const id = m.sit[0], i = 1 - m.sit[1]; if (L.seatOf(id, i)) return [id, i]; }
@@ -222,8 +223,8 @@ export class Talk {
     if (o.laughIn > 0 && !(o.gest && o.gest.k === 'laugh')) o.laughIn = Math.max(0, o.laughIn - dt * 0.5);
     /* الجلسة: إذا جلست تجي تجلس جنبك، وإذا قمت تقوم معك */
     const dme = Math.hypot(m.pos.x - o.pos.x, m.pos.z - o.pos.z);
-    if (m.sit && !o.sit && !this.goal && !this.tw && !L.hugOn) { this.sitWait = (this.sitWait || 0) + dt; if (this.sitWait > 1.2) { this.sitWait = 0; this.goSit(false); } } else if (!m.sit) this.sitWait = 0;
-    if (m.floor && !o.floor && !o.sit && !this.tw && !L.hugOn) { if (dme > 1.3) { if (!this.goal) this.goal = { come: 1 }; } else if (!this.goal) { this.flWait = (this.flWait || 0) + dt; if (this.flWait > 0.8) { this.flWait = 0; o.floor = true; o.spd = 0; } } } else if (!m.floor) this.flWait = 0;
+    if (m.sit && !o.sit && !this.goal && !this.tw && !L.hugOn && !L.kissOn) { this.sitWait = (this.sitWait || 0) + dt; if (this.sitWait > 1.2) { this.sitWait = 0; this.goSit(false); } } else if (!m.sit) this.sitWait = 0;
+    if (m.floor && !o.floor && !o.sit && !this.tw && !L.hugOn && !L.kissOn) { if (dme > 1.3) { if (!this.goal) this.goal = { come: 1 }; } else if (!this.goal) { this.flWait = (this.flWait || 0) + dt; if (this.flWait > 0.8) { this.flWait = 0; o.floor = true; o.spd = 0; } } } else if (!m.floor) this.flWait = 0;
     if (!m.sit && !m.floor && (o.sit || o.floor) && !this._stW) this._stW = 1.0;
     if (this._stW && (this._stW -= dt) <= 0) { this._stW = 0; if (!m.sit && !m.floor) this.standUp(); }
     let want = 0, dx = 0, dz = 0, face = null;
@@ -233,7 +234,7 @@ export class Talk {
       o.spd = 0; if (T.t >= 1) this.tw = null;
     } else if (!o.sit && !o.floor) {
       let tx = null, tz = null, stop = 0.06;
-      if (L.hugOn) { const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1; tx = m.pos.x + (ux / ul) * 0.36; tz = m.pos.z + (uz / ul) * 0.36; stop = 0.03; face = Math.atan2(m.pos.x - o.pos.x, m.pos.z - o.pos.z); this.goal = null; }
+      if (L.hugOn || L.kissOn) { const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1, gp = L.kissOn ? 0.34 : 0.36; tx = m.pos.x + (ux / ul) * gp; tz = m.pos.z + (uz / ul) * gp; stop = 0.03; face = Math.atan2(m.pos.x - o.pos.x, m.pos.z - o.pos.z); this.goal = null; }
       else if (L.holdOn && !m.sit && !m.floor) { if (!this.side) { const lx = Math.cos(m.yaw), lz = -Math.sin(m.yaw); this.side = (o.pos.x - m.pos.x) * lx + (o.pos.z - m.pos.z) * lz > 0 ? 1 : -1; } if (m.spd > 0.25 || dme > 0.9) { tx = m.pos.x + Math.cos(m.yaw) * this.side * 0.62; tz = m.pos.z - Math.sin(m.yaw) * this.side * 0.62; stop = 0.04; } }
       else if (this.goal && this.goal.sit) { tx = this.goal.x; tz = this.goal.z; }
       else if (this.goal && this.goal.come) { const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1; tx = m.pos.x + (ux / ul) * 0.85; tz = m.pos.z + (uz / ul) * 0.85; if (Math.hypot(tx - o.pos.x, tz - o.pos.z) < 0.08) this.goal = null; }
@@ -255,12 +256,12 @@ export class Talk {
     if (m.real || m.root) { const hy = (o.sit || o.floor ? 0.75 : 1.5), my = (m.sit || m.floor ? 0.95 : 1.55), dd = Math.max(0.3, dme); o.look = o.look || {}; o.look.y = Math.atan2(m.pos.x - o.pos.x, m.pos.z - o.pos.z) + (this.shyT > 0 ? 0.35 : 0); o.look.p = this.shyT > 0 ? -0.32 : Math.max(-0.4, Math.min(0.35, Math.atan2(my - hy, dd))); }
     if (this.shyT > 0) this.shyT -= dt;
     /* لحظات إنسانية: تطالع بعيد شوي وترجع لك (مو تحدّق طول الوقت) */
-    if (this.say <= 0 && !this.busy && this.shyT <= 0 && !L.hugOn && !m.touch && !L.touchQ && this.leanW < 0.1 && o.look && (m.real || m.root)) {
+    if (this.say <= 0 && !this.busy && this.shyT <= 0 && !L.hugOn && !L.kissOn && !m.touch && !L.touchQ && this.leanW < 0.1 && o.look && (m.real || m.root)) {
       if (this.glance) { const G = this.glance; G.t -= dt; o.look.y += G.dy; o.look.p = G.dp; if (G.t <= 0) { this.glance = null; this.glT = 5 + Math.random() * 8; } }
       else if ((this.glT -= dt) <= 0) this.glance = { t: 1.1 + Math.random() * 1.8, dy: (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.55), dp: -0.12 + Math.random() * 0.16 };
     } else this.glance = null;
     /* تسوّي شعرها ورا أذنها بين فترة وفترة */
-    if ((this.tuckT -= dt) <= 0) { this.tuckT = 32 + Math.random() * 40; if (!o.touch && !m.touch && !L.touchQ && !o.gest && !L.hugOn && !L.holdOn && o.spd < 0.1 && this.say <= 0) { startTouch(o, 'tuck', Math.random() < 0.5 ? 'L' : 'R'); o.touch.self = true; } }
+    if ((this.tuckT -= dt) <= 0) { this.tuckT = 32 + Math.random() * 40; if (!o.touch && !m.touch && !L.touchQ && !o.gest && !L.hugOn && !L.kissOn && !L.holdOn && o.spd < 0.1 && this.say <= 0) { startTouch(o, 'tuck', Math.random() < 0.5 ? 'L' : 'R'); o.touch.self = true; } }
     /* راسها على كتفك: جالسين على نفس الكنبة وماسكين يد بعض شوي */
     const same = m.sit && o.sit && m.sit[0] === o.sit[0] && !this.tw;
     this.leanT = same && L.holdOn ? this.leanT + dt : 0; const lt = this.leanT > 1.8 ? 1 : 0; this.leanW += (lt - this.leanW) * ease(lt ? 1.4 : 3, dt);

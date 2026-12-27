@@ -336,7 +336,7 @@ export class PhoneVR {
       [{ k: 'dwell', t: P.dwell ? 'الاختيار بالنظر: شغّال' : 'الاختيار بالنظر: طافي' }, { k: 'reset', t: '↺ الأصل' }, { k: 'back', t: '✓ تم' }],
     ] }, 1.45, 0.05);
   }
-  mate() { const L = this.L, nm = L.other ? L.other.name : 'شريكك'; this.show('mate', { title: nm, rows: [[{ k: 'hug', t: '🤗 ضمّة', on: L.myHug > performance.now() }, { k: 'hold', t: '🤝 امسك يده', on: !!L.myHold }, ...(L.other && !L.other.bot ? [{ k: 'kiss', t: '💋 بوسة', on: L.myKiss > performance.now() }] : [])], [{ k: 'wave', t: '👋 لوّح' }, { k: 'heart', t: '💗 قلب' }, { k: 'close', t: '✕' }]] }, 1.0, 0.2); }
+  mate() { const L = this.L, nm = L.other ? L.other.name : 'شريكك'; this.show('mate', { title: nm, rows: [[{ k: 'hug', t: '🤗 ضمّة', on: L.myHug > performance.now() }, { k: 'hold', t: '🤝 امسك يده', on: !!L.myHold }, { k: 'kiss', t: '💋 بوسة', on: L.myKiss > performance.now() }], [{ k: 'wave', t: '👋 لوّح' }, { k: 'heart', t: '💗 قلب' }, { k: 'close', t: '✕' }]] }, 1.0, 0.2); }
 
   /* أمر من زر لوحة أو زر النظارة */
   act(k) {

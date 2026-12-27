@@ -555,7 +555,11 @@ class Lounge {
   closeSheet() { this.$('#lgSheet').classList.remove('on'); }
   get sheetOn() { return this.$('#lgSheet').classList.contains('on'); }
   tray(on) { this.$('#lgTray').hidden = !on; this.$('#lgAdd').classList.toggle('on', !!on); if (on) { this.refreshTray(); this.emoTray(false); } }
-  emoTray(on) { const t = this.$('#lgEmoT'); if (!t) return; t.hidden = !on; this.$('#lgEmo').classList.toggle('on', !!on); if (on) { this.$('#lgTray').hidden = true; this.$('#lgAdd').classList.remove('on'); this.emoUI(); } }
+  /* صندوق كلام الرفيقة بنفس مكان الأزرار: نرفع الأزرار فوقه، ولو ما فيه مكان نخفي الصندوق لين تتسكر */
+  emoTray(on) {
+    const t = this.$('#lgEmoT'), tk = this.$('#lgTk'); if (!t) return; t.hidden = !on; this.$('#lgEmo').classList.toggle('on', !!on); t.style.bottom = ''; if (tk) tk.classList.remove('lgUnder');
+    if (on) { this.$('#lgTray').hidden = true; this.$('#lgAdd').classList.remove('on'); this.emoUI(); if (tk && !tk.hidden) { const r = tk.getBoundingClientRect(); if (r.top - t.offsetHeight - 8 > 64) t.style.bottom = (innerHeight - r.top + 8) + 'px'; else tk.classList.add('lgUnder'); } }
+  }
   emoUI() { const t = this.$('#lgEmoT'); if (!t) return; const on = { hug: this.myHug > performance.now(), kiss: this.myKiss > performance.now(), hold: this.myHold, gyro: this.gyro.on, expr: this.expr && this.expr.on }; t.querySelectorAll('button[data-g]').forEach((b) => b.classList.toggle('on', !!on[b.dataset.g])); }
   /* لوحة جانبية ما تقفل الحركة: تقدر تمشي وتلف وتجلس وهي مفتوحة (وبالجوال الطولي تطلع من تحت) */
   panel(kind, title, html, esc) { this.$('#lgPT').innerHTML = title; this.$('#lgPB').innerHTML = html; this.$('#lgPanel').classList.add('on'); this._panel = kind; this._panelEsc = esc || null; this.tray(false); this.emoTray(false); this.select(null); }
@@ -842,8 +846,8 @@ class Lounge {
     if (k === 'hold') this.setHold(!this.myHold);
   }
   get hugOn() { const n = performance.now(), o = this.other; return !!(o && this.myHug > n && this.oHug > n && Math.hypot(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z) < 3.4); }
-  /* البوسة: نفس فكرة الضمّة — الاثنين لازم يوافقون، وبس بين شخصين حقيقيين */
-  get kissOn() { const n = performance.now(), o = this.other; return !!(o && !o.bot && this.myKiss > n && this.oKiss > n && Math.hypot(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z) < 3.4); }
+  /* البوسة: نفس فكرة الضمّة — الاثنين لازم يوافقون (مع شريكك، أو مع الرفيقة الذكية) */
+  get kissOn() { const n = performance.now(), o = this.other; return !!(o && this.myKiss > n && this.oKiss > n && Math.hypot(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z) < 3.4); }
   get holdOn() {
     const o = this.other, m = this.me; if (!o || !this.myHold || !this.oHold) return false;
     if (m.sit && o.sit) return m.sit[0] === o.sit[0];
@@ -858,8 +862,8 @@ class Lounge {
   }
   setKiss(on) {
     if (on && !this.venue.walk) { this.toast('البوسة برّا السيارة 🙂', 3000); return; }
-    if (on && (!this.on || this.botOn || (this.other && this.other.bot))) { this.toast('البوسة بس بينك وبين شريكك لما يكون معك 💗', 3200); return; }
-    const now = performance.now(), was = this.myKiss > now, kissed = was && this.kissT > 0.5; this.myKiss = on ? now + 15000 : 0; this.kissT = 0; this.askOff('kiss');
+    if (on && !this.on && !this.botOn) { this.toast('البوسة تحتاج شريكك يكون معك 💗', 3200); return; }
+    const now = performance.now(), was = this.myKiss > now, kissed = was && this.kissT > 0.5; this.myKiss = on ? now + 15000 : 0; this.kissT = 0; this.askOff('kiss'); if (this.botOn) this.talk.accept('kiss', on);
     /* بعد البوسة: خطوة صغيرة لورا وهو لسا يطالع فيها (ما يلف ظهره) */
     if (!on && kissed && this.other && !this.me.sit && !this.me.floor) { const m = this.me, o = this.other, ux = m.pos.x - o.pos.x, uz = m.pos.z - o.pos.z, ul = Math.hypot(ux, uz); if (ul > 0.05 && ul < 0.5) { const q = this.venue.clampPos({ x: o.pos.x + (ux / ul) * 0.46, z: o.pos.z + (uz / ul) * 0.46 }); this.walk = { x: q.x, z: q.z, face: Math.atan2(-ux, -uz) }; } }
     if (on) { if (this.me.sit || this.me.floor) this.stand(true); this.walk = null; if (!(this.oKiss > now)) this.toast('طلبت بوسة 💋 — ننتظر ' + (this.other ? this.other.name : 'شريكك') + ' يوافق'); }
