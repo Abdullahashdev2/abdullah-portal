@@ -19,52 +19,142 @@ export const PEOPLE = {
   sara: { n: 'سارة', g: 'f', d: 'شعر مرفوع', t: 'c38a65' },
   jood: { n: 'جود', g: 'f', d: 'غرّة وشعر بني', t: 'c38f6c' },
 };
-/* اللبس: c = القسم، r = خشونة القماش (الساتان يلمع أكثر)، s = لون للزر */
+/* اللبس: c = القسم، r = خشونة القماش (الساتان يلمع أكثر)، s = لون للزر، dc = لون القماش الأساسي (نسبة الأحمر والأخضر، والسطوع) عشان التلوين يغيّر القماش الأساسي بس ويحافظ على تفاصيله */
 export const OUTFITS = {
-  m_jacket: { n: 'جاكيت وجينز', g: 'm', c: 'smart', s: '#3b3f44' },
-  m_shirt: { n: 'قميص سماوي', g: 'm', c: 'smart', s: '#9cc4ea' },
-  m_sweater: { n: 'بلوفر بيج', g: 'm', c: 'casual', s: '#cdb894' },
-  m_tee: { n: 'تيشيرت بني', g: 'm', c: 'casual', s: '#5a3d2c' },
-  m_plaid: { n: 'قميص كاروهات', g: 'm', c: 'casual', s: '#9b2a2a' },
-  m_thobe: { n: 'ثوب أبيض', g: 'm', c: 'home', s: '#f1f1ee', r: 0.8 },
-  m_pjnavy: { n: 'بجامة كحلي', g: 'm', c: 'home', s: '#222e52', r: 0.78 },
-  m_pjgrey: { n: 'بجامة رمادي', g: 'm', c: 'home', s: '#84868c', r: 0.8 },
-  m_lounge: { n: 'لبس بيت مريح', g: 'm', c: 'home', s: '#c4b8a4', r: 0.9 },
-  f_dress: { n: 'فستان بني', g: 'f', c: 'smart', s: '#6a4430' },
-  f_blouse: { n: 'بلوزة وتنورة', g: 'f', c: 'smart', s: '#efefea' },
-  f_cardigan: { n: 'كارديغان', g: 'f', c: 'casual', s: '#7a6a58' },
-  f_green: { n: 'بلوزة خضراء وجينز', g: 'f', c: 'casual', s: '#4fae7f' },
-  f_pjrose: { n: 'بجامة ساتان وردي', g: 'f', c: 'home', s: '#c0848e', r: 0.42 },
-  f_pjnavy: { n: 'بجامة ساتان كحلي', g: 'f', c: 'home', s: '#283258', r: 0.42 },
-  f_lounge: { n: 'لبس بيت ناعم', g: 'f', c: 'home', s: '#9c92a8', r: 0.9 },
+  m_jacket: { n: 'جاكيت وجينز', g: 'm', c: 'smart', s: '#3b3f44', dc: [0.35, 0.35, 0.0465] },
+  m_shirt: { n: 'قميص سماوي', b: 'قميص', g: 'm', c: 'smart', s: '#9cc4ea', dc: [0.235, 0.329, 0.3252] },
+  m_sweater: { n: 'بلوفر بيج', b: 'بلوفر', g: 'm', c: 'casual', s: '#cdb894', dc: [0.431, 0.33, 0.3475] },
+  m_tee: { n: 'تيشيرت بني', b: 'تيشيرت', g: 'm', c: 'casual', s: '#5a3d2c', dc: [0.542, 0.273, 0.0278] },
+  m_plaid: { n: 'قميص كاروهات', g: 'm', c: 'casual', s: '#9b2a2a', dc: [0.842, 0.085, 0.0634] },
+  m_thobe: { n: 'ثوب أبيض', b: 'ثوب', g: 'm', c: 'home', s: '#f1f1ee', r: 0.8, dc: [0.339, 0.335, 0.6237] },
+  m_pjnavy: { n: 'بجامة كحلي', b: 'بجامة', g: 'm', c: 'home', s: '#222e52', r: 0.78, dc: [0.123, 0.212, 0.0318] },
+  m_pjgrey: { n: 'بجامة رمادي', b: 'بجامة', g: 'm', c: 'home', s: '#84868c', r: 0.8, dc: [0.315, 0.326, 0.235] },
+  m_lounge: { n: 'لبس بيت مريح', g: 'm', c: 'home', s: '#c4b8a4', r: 0.9, dc: [0.394, 0.342, 0.4887] },
+  f_dress: { n: 'فستان بني', b: 'فستان', g: 'f', c: 'smart', s: '#6a4430', dc: [0.57, 0.263, 0.0194] },
+  f_blouse: { n: 'بلوزة وتنورة', g: 'f', c: 'smart', s: '#efefea', dc: [0.346, 0.35, 0.4769] },
+  f_cardigan: { n: 'كارديغان', g: 'f', c: 'casual', s: '#7a6a58', dc: [0.448, 0.329, 0.0784] },
+  f_green: { n: 'بلوزة خضراء وجينز', b: 'بلوزة وجينز', g: 'f', c: 'casual', s: '#4fae7f', dc: [0.141, 0.583, 0.1681] },
+  f_pjrose: { n: 'بجامة ساتان وردي', b: 'بجامة ساتان', g: 'f', c: 'home', s: '#c0848e', r: 0.42, dc: [0.513, 0.224, 0.3349] },
+  f_pjnavy: { n: 'بجامة ساتان كحلي', b: 'بجامة ساتان', g: 'f', c: 'home', s: '#283258', r: 0.42, dc: [0.141, 0.211, 0.0347] },
+  f_lounge: { n: 'لبس بيت ناعم', g: 'f', c: 'home', s: '#9c92a8', r: 0.9, dc: [0.329, 0.284, 0.3083] },
 };
 export const CATS = { smart: 'أنيق', casual: 'كاجوال', home: 'البيت والبجايم' };
 export const PEOPLE_K = Object.keys(PEOPLE), OUTFITS_K = Object.keys(OUTFITS);
 export const DEF_OUT = { m: 'm_jacket', f: 'f_dress' };
+/* لون اللبس (القماش بس، البشرة والشعر ما يتغيرون) */
+export const COLORS = {
+  wine: { n: 'عنابي', h: '#7b1e2e' }, rose: { n: 'وردي ناعم', h: '#e3a2b4' }, champ: { n: 'شمبانيا', h: '#d8c29b' }, white: { n: 'أبيض', h: '#f1eee8' },
+  black: { n: 'أسود', h: '#1c1c21' }, navy: { n: 'كحلي', h: '#1f2b4d' }, emerald: { n: 'زمردي', h: '#1f6250' }, lilac: { n: 'ليلكي', h: '#b7a1d8' },
+};
+export const COLORS_K = Object.keys(COLORS);
+/* اسم اللبس مع لونه (لو اللون متغيّر نشيل لونه الأصلي من الاسم) */
+export const outfitName = (po, oc) => (OUTFITS[po] ? (COLORS[oc] ? (OUTFITS[po].b || OUTFITS[po].n) + ' ' + COLORS[oc].n : OUTFITS[po].n) : '');
+/* القوام: البنات (خصر أنحف وورك أعرض)، والرجال (أكتاف أعرض وخصر أنحف) */
+export const FIGS = { f: ['طبيعي', 'ممشوق', 'أنثوي'], m: ['طبيعي', 'رياضي', 'عريض'] };
 /* الاختيارات القديمة (قبل غرفة اللبس) تتحول لأقرب شخص ولبس */
 const OLD = { m07: ['sultan', 'm_jacket'], f12: ['reem', 'f_dress'], m21: ['faisal', 'm_thobe'], f10: ['leen', 'f_cardigan'] };
 export function cleanReal(o) {
   let pp = o && typeof o.pp === 'string' ? o.pp : '', po = o && typeof o.po === 'string' ? o.po : '';
   if (!PEOPLE[pp] && o && OLD[o.rb]) [pp, po] = OLD[o.rb];
-  if (!PEOPLE[pp]) return { pp: '', po: '' };
+  if (!PEOPLE[pp]) return { pp: '', po: '', fg: 0, oc: '' };
   const g = PEOPLE[pp].g; if (!OUTFITS[po] || OUTFITS[po].g !== g) po = DEF_OUT[g];
-  return { pp, po };
+  const fg = o && Number.isInteger(o.fg) && o.fg >= 0 && o.fg <= 2 ? o.fg : 0, oc = o && typeof o.oc === 'string' && COLORS[o.oc] ? o.oc : '';
+  return { pp, po, fg, oc };
 }
 
-const V = 3, DIR = 'models/people/v3/';
+const V = 4, DIR = 'models/people/v3/';
 const GL = {};
 const glb = (f) => (GL[f] = GL[f] || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(DIR + f + '.glb?v=' + V).catch((e) => { delete GL[f]; throw e; }));
 export const preloadReal = (pp, po) => Promise.all([glb('p_' + pp), glb('o_' + po)]);
 
-/* البشرة بجسم اللبس: الخامة فيها قناع للبشرة (قناة الشفافية) ومضبوطة على لون مرجعي، ونلوّنها بلون بشرة الشخص */
-const REF = [200, 145, 108];
-const lin = (hex) => { const n = parseInt(hex, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c, i) => Math.pow(c / REF[i], 2.2)); };
-function skinTint(m, tint) {
+/* البشرة بجسم اللبس: الخامة فيها قناع للبشرة (قناة الشفافية) ومضبوطة على لون مرجعي (200,145,108 = سطوع 0.356)، ونلوّنها بلون بشرة الشخص */
+/* البشرة بلون الشخص نفسه: نأخذ من الخامة تفاصيل خفيفة بس (الخامة من شخص ثاني، وتفاوتها يطلع بقع وخطوط على الرقبة والصدر)
+   all = 1 لقطعة الرقبة والصدر (كلها بشرة)، وإلا قناع البشرة بقناة الشفافية */
+function skinTint(m, skin, all, cloth) {
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uTint = { value: tint };
-    sh.fragmentShader = 'uniform vec3 uTint;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef USE_MAP\n diffuseColor.rgb *= mix(vec3(1.0), uTint, sampledDiffuseColor.a);\n#endif');
+    sh.uniforms.uSkin = { value: skin }; sh.uniforms.uCloth = { value: cloth ? cloth.c : new THREE.Vector4(1, 1, 1, 0) }; sh.uniforms.uDom = { value: cloth ? cloth.d : new THREE.Vector3(0.33, 0.33, 0.1) };
+    sh.fragmentShader = 'uniform vec3 uSkin;\nuniform vec4 uCloth;\nuniform vec3 uDom;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n float nwSk = 0.0;').replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+ { float l = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114)); vec3 sk = uSkin * pow(clamp(l / 0.356, 0.55, 1.5), 0.35);
+   nwSk = ${all ? '1.0' : 'sampledDiffuseColor.a'};
+   /* لون اللبس: بس النقاط القريبة من لون القماش الأساسي (اللون والسطوع)، ونحافظ على ظلاله وتفاصيله.
+      الجينز تحت البلوزة والجوارب والأزرار تبقى على لونها. الغامق لونه أقل ثبات فنسمح له بفرق أكبر */
+   if (uCloth.w > 0.0) { vec3 t = sampledDiffuseColor.rgb; vec2 ch = t.rg / max(t.r + t.g + t.b, 1e-4); float rl = l / uDom.z;
+     float tol = mix(0.16, 0.09, smoothstep(0.004, 0.03, l)), dc = length(ch - uDom.xy);
+     float w = (1.0 - smoothstep(tol, tol * 1.8, dc)) * smoothstep(0.12, 0.3, rl) * (1.0 - smoothstep(3.5, 6.0, rl));
+     diffuseColor.rgb = mix(diffuseColor.rgb, min(uCloth.rgb * pow(rl, 0.85), vec3(1.0)) * diffuse, (1.0 - nwSk) * w); }
+   diffuseColor.rgb = mix(diffuseColor.rgb, sk * diffuse, nwSk); }
+#endif`)
+      /* الجلد ناعم: بدون تفاصيل خامة الإضاءة، وضوء خفيف من داخل الجلد يخفف حدود القطع */
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n vec3 nwN0 = normal;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nwN0, nwSk));')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.09 * nwSk;');
   };
-  m.customProgramCacheKey = () => 'nwRealTint1';
+  m.customProgramCacheKey = () => 'nwRealSkin4' + (all ? 'A' : 'M');
+}
+/* لمسة الجمال على خامة الراس (كل الأشخاص بنفس ترتيب الخامة): الشعر مطفي بدل لمعة البلاستيك، والعيون تلمع،
+   والبنات: بشرة أنعم ودافية، شفايف وردية بلمعة خفيفة، وحمرة خدود هادية */
+function beautyHead(m0, f) {
+  const m = m0.clone(); if (f) m.normalScale.set(0.55, 0.55);
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uF = { value: f ? 1 : 0 };
+    sh.fragmentShader = 'uniform float uF;\n' + sh.fragmentShader
+      .replace('void main() {', 'void main() {\n float nwHair = 0.0, nwLip = 0.0, nwEye = 0.0;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+ {
+  vec2 q = vMapUv; float l = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+  float box = step(q.x, 0.36) * step(0.6, q.y);
+  nwHair = (1.0 - smoothstep(0.1, 0.2, l)) * (1.0 - box);
+  nwEye = 1.0 - smoothstep(0.05, 0.08, length(q - vec2(0.262, 0.935)));
+  nwLip = 1.0 - smoothstep(0.55, 1.0, length((q - vec2(0.498, 0.407)) / vec2(0.046, 0.019)));
+  float blush = 1.0 - smoothstep(0.3, 1.0, min(length((q - vec2(0.405, 0.372)) / vec2(0.05, 0.04)), length((q - vec2(0.591, 0.372)) / vec2(0.05, 0.04))));
+  diffuseColor.rgb *= mix(1.0, 1.22, nwHair);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.14, 0.8, 0.86), nwLip * 0.8 * uF);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(1.05, 0.95, 0.96), blush * uF);
+ }
+#endif`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+ roughnessFactor = mix(roughnessFactor, 0.55, uF * (1.0 - nwHair));
+ roughnessFactor = mix(roughnessFactor, 0.88, nwHair);
+ roughnessFactor = mix(roughnessFactor, 0.3, nwLip * uF);
+ roughnessFactor = mix(roughnessFactor, 0.05, nwEye);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+ totalEmissiveRadiance += diffuseColor.rgb * 0.05 * uF * (1.0 - nwHair) * (1.0 - nwEye);`);
+  };
+  m.customProgramCacheKey = () => 'nwHead1';
+  return m;
+}
+/* الشعر: أنعم ومطفي شوي (لمعة البلاستيك تبيّن أنه كروت) */
+function hairMat(m0) { const m = m0.clone(); m.roughness = Math.max(m.roughness, 0.72); m.metalness = 0; return m; }
+/* القوام: نحرّك نقاط جسم اللبس بوضعه الأصلي، بقدر أوزانها على عظام الجذع والحوض (الذراعين ما تتأثر).
+   البنات: خصر أنحف، ورك أعرض وأدور شوي. الرجال: صدر وأكتاف أعرض، خصر أنحف */
+const TORSO = ['Bip01_Pelvis', 'Bip01_Spine', 'Bip01_Spine1', 'Bip01_Spine2', 'Bip01_Spine3', 'Bip01_L_Thigh', 'Bip01_R_Thigh', 'Bip01_L_Clavicle', 'Bip01_R_Clavicle', 'Bip01_Neck'];
+function shapeBody(mesh, g, k) {
+  if (!k) return null;
+  const geo = mesh.geometry.clone(); mesh.geometry = geo;
+  const sk = mesh.skeleton, B = sk.bones, inv = mesh.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
+  const at = (n) => { const i = B.findIndex((b) => b.name === n); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(_m4.copy(sk.boneInverses[i]).invert()).applyMatrix4(inv); };
+  const pel = at('Bip01_Pelvis'), sp1 = at('Bip01_Spine1'), sp2 = at('Bip01_Spine2'), nk = at('Bip01_Neck'), lt = at('Bip01_L_Thigh'), rt = at('Bip01_R_Thigh');
+  if (!pel || !sp1 || !sp2 || !nk || !lt || !rt) return geo;
+  const up = nk.clone().sub(pel).normalize(), L = nk.distanceTo(pel), side = lt.clone().sub(rt); side.addScaledVector(up, -side.dot(up)).normalize(); const fwd = new THREE.Vector3().crossVectors(up, side);
+  const P = geo.attributes.position, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, tb = new Set(TORSO.map((n) => B.findIndex((b) => b.name === n)).filter((i) => i >= 0));
+  const sp = at('Bip01_Spine') || sp1, v = new THREE.Vector3(), d = new THREE.Vector3();
+  /* الارتفاعات من العظام: الخصر فوق عظمة الظهر الأولى بشوي، الورك عند الحوض، الصدر تحت عظمة الظهر الثالثة */
+  const hW = sp.clone().sub(pel).dot(up) + 0.06 * L, hH = lt.clone().sub(pel).dot(up) - 0.03 * L, hB = sp2.clone().sub(pel).dot(up) - 0.07 * L, hC = sp2.clone().sub(pel).dot(up) + 0.12 * L;
+  /* الأمام: الجهة اللي فيها الصدر أبرز */
+  let fz = 0; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).sub(pel); const h = v.dot(up); if (Math.abs(h - hB) < 0.05 * L) fz += v.dot(fwd); } if (fz < 0) fwd.negate();
+  const bell = (h, c, w) => Math.exp(-((h - c) * (h - c)) / (2 * w * w));
+  for (let i = 0; i < P.count; i++) {
+    let t = 0; for (let q = 0; q < 4; q++) if (tb.has(SI.getComponent(i, q))) t += SW.getComponent(i, q); if (t < 0.02) continue;
+    v.fromBufferAttribute(P, i); d.copy(v).sub(pel); const h = d.dot(up), x = d.dot(side), z = d.dot(fwd);
+    const ax = Math.max(0, Math.min(1, h / Math.max(1e-6, sp2.clone().sub(pel).dot(up)))); const cx = 0, cz = (sp1.clone().sub(pel).dot(fwd)) * ax;
+    let sx = 0, sz = 0;
+    if (g === 'f') { const w = bell(h, hW, 0.085 * L), hp = bell(h, hH, 0.1 * L) * (h < hW ? 1 : 0.3), bb = bell(h, hB, 0.06 * L); sx = (-0.09 * w + 0.055 * hp) * k; sz = (-0.06 * w + (z - cz < 0 ? 0.05 * hp : 0.035 * bb)) * k; }
+    else { const w = bell(h, hW, 0.1 * L), ch = bell(h, hC + 0.04 * L, 0.13 * L); sx = (-0.05 * w + 0.055 * ch) * k; sz = (-0.04 * w + 0.03 * ch) * k; }
+    v.addScaledVector(side, (x - cx) * sx * t).addScaledVector(fwd, (z - cz) * sz * t); P.setXYZ(i, v.x, v.y, v.z);
+  }
+  P.needsUpdate = true; geo.computeBoundingSphere(); return geo;
 }
 /* نسخة خامة تحتفظ بتلوين البشرة (نظارة الواقع الافتراضي تنسخ الخامات) */
 export function cloneMat(m) {
@@ -73,21 +163,24 @@ export function cloneMat(m) {
   return c;
 }
 /* نركّب الشخص على اللبس: نفس هيكل العظام (Bip01) لكل الرجال ولكل النساء، فالراس يركب على رقبة اللبس بالضبط */
-export async function composeReal(pp, po) {
+export async function composeReal(pp, po, opt) {
+  const fg = opt && opt.fg ? opt.fg : 0, oc = opt && COLORS[opt.oc] ? opt.oc : '';
   const [P, O] = await preloadReal(pp, po);
   const obj = skClone(O.scene); obj.name = 'real';
   const bones = {}; let body = null, chest = null;
   obj.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { if (/_body$/.test(o.name)) body = o; else if (/_chest$/.test(o.name)) chest = o; } });
-  const host = (body || chest).parent, L = lin(PEOPLE[pp].t), tint = new THREE.Vector3(L[0], L[1], L[2]), mats = [], skels = [];
-  if (body) { const m = body.material.clone(); m.roughness = OUTFITS[po].r || 0.85; skinTint(m, tint); body.material = m; mats.push(m); skels.push(body.skeleton); }
-  if (chest) { const m = chest.material.clone(); m.color.setRGB(L[0], L[1], L[2]); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 2; chest.material = m; mats.push(m); skels.push(chest.skeleton); }
+  const host = (body || chest).parent, sc = new THREE.Color('#' + PEOPLE[pp].t), skin = new THREE.Vector3(sc.r, sc.g, sc.b), mats = [], skels = [], geos = [];
+  let cloth = null; if (oc && OUTFITS[po].dc) { const c = new THREE.Color(COLORS[oc].h), d = OUTFITS[po].dc; cloth = { c: new THREE.Vector4(c.r, c.g, c.b, 1), d: new THREE.Vector3(d[0], d[1], d[2]) }; }
+  if (body) { const m = body.material.clone(); m.roughness = OUTFITS[po].r || 0.85; skinTint(m, skin, false, cloth); body.material = m; mats.push(m); skels.push(body.skeleton); const sg = shapeBody(body, PEOPLE[pp].g, [0, 0.8, 1.5][fg] || 0); if (sg) geos.push(sg); }
+  if (chest) { const m = chest.material.clone(); m.color.setRGB(1, 1, 1); skinTint(m, skin, true); m.roughness = PEOPLE[pp].g === 'f' ? 0.6 : 0.7; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 2; chest.material = m; mats.push(m); skels.push(chest.skeleton); }
   P.scene.traverse((s) => {
     if (!s.isSkinnedMesh) return;
-    const sm = new THREE.SkinnedMesh(s.geometry, s.material); sm.name = s.name; sm.position.copy(s.position); sm.quaternion.copy(s.quaternion); sm.scale.copy(s.scale);
+    const mt = /_head$/.test(s.name) ? beautyHead(s.material, PEOPLE[pp].g === 'f') : /_lash$/.test(s.name) ? hairMat(s.material) : s.material; if (mt !== s.material) mats.push(mt);
+    const sm = new THREE.SkinnedMesh(s.geometry, mt); sm.name = s.name; sm.position.copy(s.position); sm.quaternion.copy(s.quaternion); sm.scale.copy(s.scale);
     const sk = new THREE.Skeleton(s.skeleton.bones.map((b) => bones[b.name] || bones.Bip01_Head), s.skeleton.boneInverses.map((m) => m.clone()));
     host.add(sm); sm.bind(sk, s.bindMatrix.clone()); if (s.morphTargetDictionary) sm.updateMorphTargets(); skels.push(sk);
   });
-  return { obj, mats, skels, g: PEOPLE[pp].g };
+  return { obj, mats, skels, geos, g: PEOPLE[pp].g };
 }
 
 /* لقطات الحركة الحقيقية (لكل جنس ملف واحد) */
@@ -137,7 +230,7 @@ function ik2(A, B, palm, t, back, w) {
 export class RealBody {
   /* c = نتيجة composeReal (لكل شخصية نسختها)، h = الشخصية العادية المخفية، F = وجهها */
   constructor(c, h, F) {
-    this.h = h; this.F = F; this.obj = c.obj; this.mats = c.mats; this.skels = c.skels; this.g = c.g;
+    this.h = h; this.F = F; this.obj = c.obj; this.mats = c.mats; this.skels = c.skels; this.geos = c.geos || []; this.g = c.g;
     this.bones = {}; this.obj.traverse((o) => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; if (o.morphTargetDictionary) this.head = o;
       /* الشعر: حواف أنعم مع التنعيم (MSAA) */
       if (/_lash$/.test(o.name) && o.material.alphaTest > 0) o.material.alphaToCoverage = true; } });
@@ -315,5 +408,6 @@ export class RealBody {
     /* الهندسة والخامات الأصلية مشتركة مع القالب؛ نمسح بس نسخنا */
     for (const m of this.mats) m.dispose();
     for (const s of this.skels) s.dispose();
+    for (const g of this.geos) g.dispose();
   }
 }

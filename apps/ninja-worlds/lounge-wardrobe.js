@@ -2,7 +2,7 @@
 // تلفّه بإصبعك، تقرّب على وجهه، وتضغط عليه يتفاعل (يلوّح، يضحك، يلتفت). «البسه» ينقله لشخصيتك وشريكك يشوفه على طول.
 // يرسم بنفس رسّام المساحة (ما نفتح سياق رسم ثاني)، والمساحة تكمل شغلها (الصوت والاتصال) وهو مفتوح.
 import * as THREE from 'three';
-import { PEOPLE, OUTFITS, CATS, PEOPLE_K, OUTFITS_K, DEF_OUT, composeReal, loadMotion } from './lounge-real.js';
+import { PEOPLE, OUTFITS, CATS, PEOPLE_K, OUTFITS_K, DEF_OUT, COLORS, COLORS_K, FIGS, outfitName, composeReal, loadMotion } from './lounge-real.js';
 
 const CSS = `
 .lgWd{position:absolute;inset:0;z-index:40;display:none}
@@ -33,6 +33,12 @@ const CSS = `
 .lgWdK{display:flex;gap:6px;margin:2px 0 8px;flex-wrap:wrap}
 .lgWdK button{height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font-weight:800;font-size:14px;cursor:pointer}
 .lgWdK button.on{background:#e2e8f0;color:#0f172a}
+.lgWdSec{font-size:13px;font-weight:800;color:#cbd5e1;margin:10px 2px 6px}
+.lgWdO{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.lgWdO button{width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.22);cursor:pointer;padding:0;position:relative}
+.lgWdO button.on{border-color:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.45)}
+.lgWdO button.org{background:conic-gradient(#e8d5c4,#9c92a8,#6a4430,#4fae7f,#e8d5c4);font-size:0}
+.lgWdO button:focus-visible,.lgWdK button:focus-visible{outline:3px solid #fde68a;outline-offset:2px}
 .lgWdF{flex:none;display:flex;gap:8px;margin-top:8px}
 .lgWdF .lgBtn{margin:0;min-height:52px}
 .lgWdF .lgBtn.pri{flex:2}
@@ -122,7 +128,7 @@ class Manq {
   }
   dispose() {
     if (this.mix) { this.mix.stopAllAction(); this.mix.uncacheRoot(this.obj); }
-    this.obj.removeFromParent(); for (const m of this.c.mats) m.dispose(); for (const s of this.c.skels) s.dispose();
+    this.obj.removeFromParent(); for (const m of this.c.mats) m.dispose(); for (const s of this.c.skels) s.dispose(); for (const g of this.c.geos || []) g.dispose();
   }
 }
 
@@ -132,7 +138,7 @@ export class Wardrobe {
   open() {
     const L = this.L; if (this.on) return;
     if (!document.getElementById('lgWdCSS')) { const st = document.createElement('style'); st.id = 'lgWdCSS'; st.textContent = CSS; document.head.appendChild(st); }
-    const cur = L.lookObj(); this.sel = { pp: cur.pp || 'sultan', po: cur.po || DEF_OUT[PEOPLE[cur.pp || 'sultan'].g] };
+    const cur = L.lookObj(); this.sel = { pp: cur.pp || 'sultan', po: cur.po || DEF_OUT[PEOPLE[cur.pp || 'sultan'].g], fg: cur.fg || 0, oc: cur.oc || '' };
     this.cat = OUTFITS[this.sel.po] ? OUTFITS[this.sel.po].c : 'home';
     let el = this.el = L.root.querySelector('#lgWd');
     if (!el) {
@@ -205,37 +211,41 @@ export class Wardrobe {
       for (const [g, lab] of [['m', 'رجال'], ['f', 'نساء']]) {
         h += `<div class="lgWdG">${lab}</div><div class="lgWdC">` + PEOPLE_K.filter((k) => PEOPLE[k].g === g).map((k) => `<button data-p="${k}" class="${k === sel.pp ? 'on' : ''}"><i style="background:#${PEOPLE[k].t}"></i><span><b>${PEOPLE[k].n}</b><small>${PEOPLE[k].d}</small></span></button>`).join('') + '</div>';
       }
+      h += '<div class="lgWdSec">القوام</div><div class="lgWdK">' + FIGS[PEOPLE[sel.pp].g].map((n, i) => `<button data-f="${i}" class="${i === sel.fg ? 'on' : ''}">${n}</button>`).join('') + '</div>';
     } else {
       const g = PEOPLE[sel.pp].g;
       h += '<div class="lgWdK" id="lgWdK">' + Object.keys(CATS).map((c) => `<button data-c="${c}" class="${c === this.cat ? 'on' : ''}">${CATS[c]}</button>`).join('') + '</div><div class="lgWdC">';
       h += OUTFITS_K.filter((k) => OUTFITS[k].g === g && OUTFITS[k].c === this.cat).map((k) => `<button data-o="${k}" class="${k === sel.po ? 'on' : ''}"><i style="background:${OUTFITS[k].s}"></i><span><b>${OUTFITS[k].n}</b><small>${CATS[OUTFITS[k].c]}</small></span></button>`).join('') + '</div>';
+      h += '<div class="lgWdSec">اللون' + (sel.oc ? ': ' + COLORS[sel.oc].n : ': الأصلي') + '</div><div class="lgWdO"><button data-k="" class="org' + (sel.oc ? '' : ' on') + '" aria-label="اللون الأصلي"></button>' + COLORS_K.map((k) => `<button data-k="${k}" class="${k === sel.oc ? 'on' : ''}" style="background:${COLORS[k].h}" aria-label="${COLORS[k].n}"></button>`).join('') + '</div>';
     }
     $('#lgWdL').innerHTML = h;
-    $('#lgWdNm').textContent = PEOPLE[sel.pp].n + ' · ' + OUTFITS[sel.po].n;
+    $('#lgWdNm').textContent = PEOPLE[sel.pp].n + ' · ' + outfitName(sel.po, sel.oc);
   }
   pickFrom(e) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.c) { this.cat = b.dataset.c; this.list(); return; }
-    if (b.dataset.p && PEOPLE[b.dataset.p]) { const p = b.dataset.p, g = PEOPLE[p].g; let o = this.sel.po; if (OUTFITS[o].g !== g) { const same = OUTFITS_K.find((k) => OUTFITS[k].g === g && OUTFITS[k].c === OUTFITS[o].c); o = same || DEF_OUT[g]; } this.sel = { pp: p, po: o }; this.cat = OUTFITS[o].c; }
+    if (b.dataset.p && PEOPLE[b.dataset.p]) { const p = b.dataset.p, g = PEOPLE[p].g; let o = this.sel.po; if (OUTFITS[o].g !== g) { const same = OUTFITS_K.find((k) => OUTFITS[k].g === g && OUTFITS[k].c === OUTFITS[o].c); o = same || DEF_OUT[g]; } this.sel = { ...this.sel, pp: p, po: o }; this.cat = OUTFITS[o].c; }
     else if (b.dataset.o && OUTFITS[b.dataset.o]) this.sel = { ...this.sel, po: b.dataset.o };
+    else if (b.dataset.f !== undefined && FIGS.f[+b.dataset.f]) this.sel = { ...this.sel, fg: +b.dataset.f };
+    else if (b.dataset.k !== undefined && (b.dataset.k === '' || COLORS[b.dataset.k])) this.sel = { ...this.sel, oc: b.dataset.k };
     else return;
     this.list(); this.show();
   }
   /* نركّب الاختيار ونبدّله على المنصة مع حلقة ضوء */
   show() {
-    const { pp, po } = this.sel, tok = (this.tok = (this.tok || 0) + 1), w = this.$('#lgWdW');
+    const { pp, po, fg, oc } = this.sel, tok = (this.tok = (this.tok || 0) + 1), w = this.$('#lgWdW');
     clearTimeout(this._wT); this._wT = setTimeout(() => { if (tok === this.tok) w.classList.add('on'); }, 250);
-    Promise.all([composeReal(pp, po), loadMotion(PEOPLE[pp].g).catch(() => null)]).then(([c, C]) => {
-      if (tok !== this.tok || !this.on) { for (const m of c.mats) m.dispose(); for (const s of c.skels) s.dispose(); return; }
+    Promise.all([composeReal(pp, po, { fg, oc }), loadMotion(PEOPLE[pp].g).catch(() => null)]).then(([c, C]) => {
+      if (tok !== this.tok || !this.on) { for (const m of c.mats) m.dispose(); for (const s of c.skels) s.dispose(); for (const g of c.geos || []) g.dispose(); return; }
       w.classList.remove('on'); clearTimeout(this._wT);
       if (this.mq) this.mq.dispose();
       this.mq = new Manq(c, C); this.stand.add(this.mq.obj); this.ringT = 0;
     }).catch((e) => { console.warn('wardrobe', e); if (tok === this.tok) { w.textContent = 'ما قدرنا نحمّله — جرّب مرة ثانية'; w.classList.add('on'); } });
   }
   apply() {
-    const L = this.L, { pp, po } = this.sel; L.setMyLook({ pp, po });
+    const L = this.L, { pp, po, fg, oc } = this.sel; L.setMyLook({ pp, po, fg, oc });
     if (this.mq) this.mq.react();
-    L.toast('✨ لبست «' + OUTFITS[po].n + '» — ' + PEOPLE[pp].n + (L.other ? '، وشريكك يشوفه الحين' : ''), 3200);
+    L.toast('✨ لبست «' + outfitName(po, oc) + '» — ' + PEOPLE[pp].n + (L.other ? '، وشريكك يشوفه الحين' : ''), 3200);
     setTimeout(() => this.close(), 650);
   }
   key(e) {

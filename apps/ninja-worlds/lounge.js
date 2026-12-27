@@ -18,7 +18,7 @@ import * as DM from './devmode.js';
 import { ExprCam, packExpr, cleanExpr } from './lounge-expr.js';
 import { Venue, PLACES, PLACE_K, CAR_ID, placeOf } from './lounge-places.js';
 import { LaughEar } from './lounge-laugh.js';
-import { RealBody, composeReal, cleanReal, PEOPLE, OUTFITS } from './lounge-real.js';
+import { RealBody, composeReal, cleanReal, PEOPLE, OUTFITS, outfitName } from './lounge-real.js';
 import { Wardrobe } from './lounge-wardrobe.js';
 import { PhoneVR, vrLoad } from './lounge-vr.js';
 import { ownerOk, pwMake, pwCheck, pwShape, pwWait, PW_MIN, newKey, invMake, invCheck, invFrom, INV_DAYS, normPw as gNorm } from './lounge-lock.js';
@@ -204,10 +204,10 @@ class Avatar {
   /* شخصية بشرية واقعية: شخص (وجه وشعر) + لبس، تلبس حركة حقيقية وحركة الشخصية العادية للمس (lounge-real.js).
      القديمة تبقى ظاهرة لين الجديدة تجهز، فما يختفي فجأة */
   setReal(look) {
-    const r = cleanReal(look), k = r.pp ? r.pp + '/' + r.po : ''; if (k === this.realK) return; this.realK = k;
+    const r = cleanReal(look), k = r.pp ? r.pp + '/' + r.po + '/' + r.fg + '/' + r.oc : ''; if (k === this.realK) return; this.realK = k;
     if (!k) { if (this.real) { this.real.dispose(); this.real = null; } return; }
-    composeReal(r.pp, r.po).then((c) => {
-      if (this.realK !== k || this.gone) { for (const m of c.mats) m.dispose(); for (const x of c.skels) x.dispose(); return; }
+    composeReal(r.pp, r.po, r).then((c) => {
+      if (this.realK !== k || this.gone) { for (const m of c.mats) m.dispose(); for (const x of c.skels) x.dispose(); for (const g of c.geos || []) g.dispose(); return; }
       if (this.real) this.real.dispose();
       this.real = new RealBody(c, this.h, this.face);
     }).catch(() => { if (this.realK === k) this.realK = ''; });
@@ -778,7 +778,7 @@ class Lounge {
   }
   lookWire(pre) {
     const $ = (s) => this.$('#' + pre + s);
-    const paint = () => { const L = this.lookObj(); $('WdN').textContent = L.pp ? 'لابس الحين: ' + PEOPLE[L.pp].n + ' · ' + OUTFITS[L.po].n : 'الحين بالشكل البسيط (الأشكال تحت).'; $('St').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === L.st)); $('Hc').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.hc)); $('Sk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.sk)); };
+    const paint = () => { const L = this.lookObj(); $('WdN').textContent = L.pp ? 'لابس الحين: ' + PEOPLE[L.pp].n + ' · ' + outfitName(L.po, L.oc) : 'الحين بالشكل البسيط (الأشكال تحت).'; $('St').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === L.st)); $('Hc').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.hc)); $('Sk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.sk)); };
     const on = (id, key, attr) => { $(id).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.setMyLook({ [key]: b.dataset[attr] }); paint(); }; };
     on('St', 'st', 's'); on('Hc', 'hc', 'c'); on('Sk', 'sk', 'c'); paint();
     $('Wd').onclick = () => { if (this.vr && this.vr.on) { this.toast('اطلع من النظارة أول، وبعدين افتح غرفة اللبس'); return; } this.onWardrobeClose = paint; this.wd.open(); };
