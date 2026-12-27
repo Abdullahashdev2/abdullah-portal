@@ -47,7 +47,7 @@ export const OUTFITS = {
   f_bikini: { n: 'بكيني مرجاني', b: 'بكيني', g: 'f', c: 'sea', s: '#ba3a46', r: 0.5, m: 'o_f_green', lg: 'o_f_party', tx: 'f_bikini', cx: 'f_green_chest_sw', sw: 1, ov: 'f_beach', dc: [0.838, 0.065, 0.1786] },
   /* فستان بحر فوق البكيني: تلبسه أو تخلعه (un = اللي تحته) */
   f_beach: { n: 'فستان بحر أبيض', b: 'فستان بحر', g: 'f', c: 'sea', s: '#ece6d8', r: 0.82, m: 'o_f_dress', lg: 'o_f_party', tx: 'f_beach', legs: 1, un: 'f_bikini', dc: [0.362, 0.341, 0.4336] },
-  f_swim: { n: 'مايوه كحلي قطعة وحدة', b: 'مايوه قطعة وحدة', g: 'f', c: 'sea', s: '#1e2c56', r: 0.5, m: 'o_f_green', lg: 'o_f_party', tx: 'f_swim', cx: 'f_green_chest_sw', sw: 1, dc: [0.074, 0.172, 0.0254] },
+  f_swim: { n: 'مايوه كحلي قطعة وحدة', b: 'مايوه قطعة وحدة', g: 'f', c: 'sea', s: '#1e2c56', r: 0.5, m: 'o_f_green', lg: 'o_f_party', tx: 'f_swim', cx: 'f_green_chest_sw1', sw: 1, dc: [0.074, 0.172, 0.0254] },
 };
 export const CATS = { smart: 'أنيق', eve: 'سهرة', casual: 'كاجوال', home: 'البيت والبجايم', sea: 'البحر' };
 /* الإكسسوار (للبنات): قلب ذهبي وردي على سلسال فضي، حجر ألماس، سلسال ذهب */
@@ -88,7 +88,7 @@ const GL = {};
 const glb = (f) => (GL[f] = GL[f] || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(DIR + f + '.glb?v=' + V).catch((e) => { delete GL[f]; throw e; }));
 /* خامة قصّة الفستان (مشتركة بين كل اللي يلبسونها، ما تنحذف) */
 /* رقم نسخة الخامات لحالها (عامل الخدمة يحفظ ملفات models للأبد) */
-const TX = {}, TXV = 2;
+const TX = {}, TXV = 3;
 const txLoad = (f) => (TX[f] = TX[f] || new THREE.TextureLoader().loadAsync(DIR + 'tx/' + f + '.webp?v=' + TXV).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch((e) => { delete TX[f]; throw e; }));
 export const preloadReal = (pp, po) => { const O = OUTFITS[po] || {}; return Promise.all([glb('p_' + pp), glb(O.m || 'o_' + po), O.tx ? txLoad(O.tx) : null, O.lg ? glb(O.lg) : null, O.lg ? txLoad('f_legs') : null, O.cx ? txLoad(O.cx) : null]); };
 
@@ -158,8 +158,8 @@ function hairMat(m0) { const m = m0.clone(); m.roughness = Math.max(m.roughness,
    البنات: خصر أنحف، ورك أعرض وأدور شوي. الرجال: صدر وأكتاف أعرض، خصر أنحف */
 const TORSO = ['Bip01_Pelvis', 'Bip01_Spine', 'Bip01_Spine1', 'Bip01_Spine2', 'Bip01_Spine3', 'Bip01_L_Thigh', 'Bip01_R_Thigh', 'Bip01_L_Clavicle', 'Bip01_R_Clavicle', 'Bip01_Neck'];
 const sst0 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function shapeBody(mesh, g, k, skirtUV, hem) {
-  if (!k) return null;
+function shapeBody(mesh, g, k, skirtUV, hem, sw) {
+  if (!k && !(sw && g === 'f')) return null;
   const geo = mesh.geometry.clone(); mesh.geometry = geo;
   const sk = mesh.skeleton, B = sk.bones, inv = mesh.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
   const at = (n) => { const i = B.findIndex((b) => b.name === n); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(_m4.copy(sk.boneInverses[i]).invert()).applyMatrix4(inv); };
@@ -178,16 +178,24 @@ function shapeBody(mesh, g, k, skirtUV, hem) {
     v.fromBufferAttribute(P, i); d.copy(v).sub(pel); const h = d.dot(up), x = d.dot(side), z = d.dot(fwd);
     const ax = Math.max(0, Math.min(1, h / Math.max(1e-6, sp2.clone().sub(pel).dot(up)))); const cx = 0, cz = (sp1.clone().sub(pel).dot(fwd)) * ax;
     let sx = 0, sz = 0;
-    let fw = 0;
+    let fw = 0, bo = 0;
     if (g === 'f') {
       /* الخصر يضيق والورك يتسع بانتقال ناعم (بدون عتبة عند الخصر) */
       const up2 = 1 - sst0(hW - 0.05 * L, hW + 0.05 * L, h), w = bell(h, hW, 0.085 * L), hp = bell(h, hH, 0.1 * L) * (0.3 + 0.7 * up2), bb = bell(h, hB, 0.06 * L); sx = (-0.09 * w + 0.066 * hp) * k; sz = (-0.06 * w + (z - cz < 0 ? 0.05 * hp : 0.02 * bb)) * k;
       const zf = z - cz;
-      /* الصدر: شكلين طبيعيين على الجنبين (مو تكبير للقفص كله)، تحت القماش */
-      if (zf > 0) fw = 0.03 * L * k * bell(h, hB + 0.012 * L, 0.06 * L) * bell(Math.abs(x - cx), 0.17 * L, 0.08 * L) * Math.min(1, zf / (0.08 * L));
+      /* الصدر: شكلين طبيعيين على الجنبين (مو تكبير للقفص كله)، تحت القماش.
+         مثل الحقيقة: أملى تحت ومنحدر هادي فوق لين عظمة الترقوة، ويميلون شوي للبرّا.
+         بلبس البحر: بينهم وادي خفيف، وتحت خط الحزام انثناءة ناعمة */
+      if (zf > 0) {
+        const hc = hB + 0.012 * L, dh = h - hc, sg2 = dh < 0 ? 0.052 * L : 0.095 * L, vt = Math.exp(-(dh * dh) / (2 * sg2 * sg2)) * (1 - sst0(hc + 0.09 * L, hc + 0.135 * L, h)), ax2 = Math.abs(x - cx);
+        const kb = sw ? 0.55 + k : k, zr = Math.min(1, zf / (0.08 * L)), amp = (sw ? 0.034 : 0.03) * L * kb * vt * bell(ax2, 0.165 * L, 0.08 * L) * zr;
+        fw = amp; if (sw) { fw -= 0.012 * L * (0.6 + 0.4 * kb) * vt * bell(ax2, 0, 0.04 * L) * zr; fw -= 0.006 * L * (0.5 + 0.5 * kb) * bell(h, hc - 0.105 * L, 0.018 * L) * bell(ax2, 0.165 * L, 0.1 * L) * zr; }
+        bo = amp;
+      }
     }
     else { const w = bell(h, hW, 0.1 * L), ch = bell(h, hC + 0.04 * L, 0.13 * L); sx = (-0.05 * w + 0.055 * ch) * k; sz = (-0.04 * w + 0.03 * ch) * k; }
-    v.addScaledVector(side, (x - cx) * sx * t).addScaledVector(fwd, ((z - cz) * sz + fw) * t); P.setXYZ(i, v.x, v.y, v.z);
+    /* bo: الصدر يميل شوي للبرّا مثل الطبيعي */
+    v.addScaledVector(side, ((x - cx) * sx + Math.sign(x - cx) * 0.2 * bo) * t).addScaledVector(fwd, ((z - cz) * sz + fw) * t); P.setXYZ(i, v.x, v.y, v.z);
   }
   /* من الجنب مثل الإنسان (للنساء): أسفل الظهر يدخل شوي، وتحته استدارة الورك من ورا، وتنزل ناعمة على الفخذ.
      العظام هنا: الحوض والظهر والفخذين (أغلب نقاط الورك معلّقة بالفخذ) */
@@ -240,7 +248,7 @@ export async function composeReal(pp, po, opt) {
     if (TXM) { m.map = TXM; m.normalMap = null; }
     if (OD.legs) smoothLegs(body, OD.m, ln, !!LGO);
     if (OD.sw && LGO) { SWJ = swimJoin(body, LGO, OD.m + '/' + OD.lg, chest); body.geometry = SWJ.body; }
-    skinTint(m, skin, false, cloth, skR); body.material = m; mats.push(m); skels.push(body.skeleton); const sg = shapeBody(body, PEOPLE[pp].g, FIG_K[PEOPLE[pp].g][fg] || 0, (OD.m || 'o_' + po) === 'o_f_dress'); if (sg) geos.push(sg);
+    skinTint(m, skin, false, cloth, skR); body.material = m; mats.push(m); skels.push(body.skeleton); const sg = shapeBody(body, PEOPLE[pp].g, FIG_K[PEOPLE[pp].g][fg] || 0, (OD.m || 'o_' + po) === 'o_f_dress', undefined, !!OD.sw); if (sg) geos.push(sg);
   }
   /* رجول حقيقية (قدم بأصابع وصندل بكعب) من جسم ثاني بنفس الهيكل، تحت التنورة */
   if (LGO && body) {
@@ -255,7 +263,7 @@ export async function composeReal(pp, po, opt) {
       const lg2 = shapeBody(sm, 'f', FIG_K.f[fg] || 0, false, hem || undefined); if (lg2) geos.push(lg2);
     }
   }
-  if (chest) { const m = chest.material.clone(); m.color.setRGB(1, 1, 1); if (CXT) m.map = CXT; skinTint(m, skin, true, null, skR); m.roughness = skR; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 2; chest.material = m; mats.push(m); skels.push(chest.skeleton); }
+  if (chest) { const m = chest.material.clone(); m.color.setRGB(1, 1, 1); if (CXT) m.map = CXT; skinTint(m, skin, !OD.sw, OD.sw ? cloth : null, skR); m.roughness = skR; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 2; chest.material = m; mats.push(m); skels.push(chest.skeleton); }
   P.scene.traverse((s) => {
     if (!s.isSkinnedMesh) return;
     const mt = /_head$/.test(s.name) ? beautyHead(s.material, PEOPLE[pp].g === 'f') : /_lash$/.test(s.name) ? hairMat(s.material) : s.material; if (mt !== s.material) mats.push(mt);
@@ -353,6 +361,8 @@ function swimJoin(body, LGO, key, CH) {
     for (let i = 0; i < n; i++) { const u = UV.getX(i), vv = UV.getY(i); if (vv < 0.5 || vv > 0.72) continue; v.fromBufferAttribute(P, i); const [s2, r] = near(v); if (r > 0.3 || s2 < -0.05 || s2 > 0.75) continue;
       if (u < 0.28 || u > 0.72) refs.push([v.clone(), new THREE.Vector3().fromBufferAttribute(N, i)]); else if (u < 0.4 || u > 0.6) list.push([i, sst(0.02, 0.14, s2)]); }
     if (refs.length) radialSnap(P, N, A0, D, list, refs, 0.0008 * tc, 0.08 * len);
+    /* (١ج) حلقة طرف الكم: نفس عرض الذراع تحتها، واتجاه السطح للبرّا (كان مايل فيبان شريط أغمق) */
+    armHem(g, B.findIndex((b) => b.name === an), A0, D, len);
   }
   /* (٢) أسفل الساق على شكل الرجل الحقيقية */
   const lg = s0.geometry.clone(), fl = legFrame(s0), LP = lg.attributes.position, LN = lg.attributes.normal, LU = lg.attributes.uv, lol = islandLow(lg, fl), nL = LP.count;
@@ -379,6 +389,23 @@ function swimJoin(body, LGO, key, CH) {
   return (SWG[key] = { body: gc, legs: lc2 });
 }
 /* نقاط الجسم القريبة من حافة قطعة الصدر (فوق الصدر) تنسحب لسطحها، أبعد بنص مليمتر، فما تبان ياقة */
+function armHem(g, bi, A0, D, len) {
+  if (bi < 0) return; const P = g.attributes.position, N = g.attributes.normal, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, q = new THREE.Vector3(), v = new THREE.Vector3(), nn = new THREE.Vector3();
+  const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const W = (i) => { let w = 0; for (let k = 0; k < 4; k++) if (SI.getComponent(i, k) === bi) w += SW.getComponent(i, k); return w; };
+  let rs = 0, rc = 0; const L = [];
+  for (let i = 0; i < P.count; i++) { const w = W(i); if (w < 0.3) continue; v.fromBufferAttribute(P, i); q.copy(v).sub(A0); const s = q.dot(D) / len; q.addScaledVector(D, -s * len); const r = q.length();
+    if (s > 0.52 && s < 0.78) { rs += r; rc++; } else if (s > 0.22 && s <= 0.52) L.push([i, s, w]); }
+  if (!rc) return; const rr = rs / rc;
+  for (const [i, s, w] of L) {
+    v.fromBufferAttribute(P, i); q.copy(v).sub(A0); const s2 = q.dot(D); q.addScaledVector(D, -s2); const r = q.length(); if (r < 1e-6) continue;
+    /* الكتف فوق يبقى (العضلة)، وكل ما نزلنا للطرف نقرب من عرض الذراع */
+    const u = sst(0.26, 0.46, s) * Math.min(1, w * 1.4), tr = rr * (1.0 + 0.1 * (1 - sst(0.3, 0.5, s)));
+    if (r > tr) { const k = 1 + (tr / r - 1) * u; v.copy(A0).addScaledVector(D, s2).addScaledVector(q, k); P.setXYZ(i, v.x, v.y, v.z); }
+    q.normalize(); nn.fromBufferAttribute(N, i).lerp(q, 0.8 * u).normalize(); N.setXYZ(i, nn.x, nn.y, nn.z);
+  }
+  P.needsUpdate = true; N.needsUpdate = true;
+}
 function collarSnap(g, body, ch) {
   const P = g.attributes.position, N = g.attributes.normal, CP = ch.geometry.attributes.position, CN = ch.geometry.attributes.normal;
   const M = body.bindMatrix.clone().invert().multiply(ch.bindMatrix), NM = new THREE.Matrix3().getNormalMatrix(M), fb = legFrame(body); if (!fb) return;
