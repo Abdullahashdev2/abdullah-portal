@@ -187,7 +187,10 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0) {
     sh.uniforms.uF = { value: f ? 1 : 0 }; sh.uniforms.uSkin = { value: skin || new THREE.Vector3(0.8, 0.56, 0.36) }; sh.uniforms.uSkR = { value: skR }; sh.uniforms.uCut = { value: cut || 99 };
     /* أسفل الرقبة (طرف قطعة الراس فوق الجسم) ياخذ لون جلد الجسم نفسه بالتدريج، فما يبان حد بين لونين */
     sh.vertexShader = 'attribute float nwY;\nattribute float nwC;\nvarying float vNwY;\nvarying float vNwC;\n' + sh.vertexShader.replace('void main() {', 'void main() {\n vNwY = nwY; vNwC = nwC;');
-    sh.fragmentShader = 'uniform float uF;\nuniform vec3 uSkin;\nuniform float uSkR;\nuniform float uCut;\nvarying float vNwY;\nvarying float vNwC;\n' + sh.fragmentShader
+    /* جلد حقيقي: الضو يدخل الجلد شوي ويطلع دافي (أحمر خفيف) عند حد الظل، بدل ما يقطع فجأة مثل البلاستيك. على الجلد بس (مو الشعر ولا العين) */
+    sh.fragmentShader = 'uniform float uF;\nuniform vec3 uSkin;\nuniform float uSkR;\nuniform float uCut;\nvarying float vNwY;\nvarying float vNwC;\nfloat nwSss = 0.0;\n' + sh.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
+        'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );\n { float nwNL = dot( geometryNormal, directLight.direction ), nwWr = saturate( ( nwNL + 0.45 ) / 1.45 ) - saturate( nwNL );\n  reflectedLight.directDiffuse += nwSss * nwWr * directLight.color * BRDF_Lambert( material.diffuseColor ) * vec3( 1.25, 0.5, 0.36 ); }'))
       .replace('void main() {', 'void main() {\n float nwHair = 0.0, nwLip = 0.0, nwEye = 0.0;')
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
@@ -199,6 +202,7 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0) {
   nwLip = 1.0 - smoothstep(0.55, 1.0, length((q - vec2(0.498, 0.407)) / vec2(0.046, 0.019)));
   float blush = 1.0 - smoothstep(0.3, 1.0, min(length((q - vec2(0.405, 0.372)) / vec2(0.05, 0.04)), length((q - vec2(0.591, 0.372)) / vec2(0.05, 0.04))));
   diffuseColor.rgb *= mix(1.0, 1.22, nwHair);
+  nwSss = (1.0 - nwHair) * (1.0 - nwEye);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.14, 0.8, 0.86), nwLip * 0.8 * uF);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(1.05, 0.95, 0.96), blush * uF);
   /* الرقبة: السلسلة المرسومة بخامة بعضهن (خط رفيع أغمق أو ألمع من الجلد حوله) تنمسح بلون الجلد اللي حولها، لأن طرف قطعة الراس ينقص تحت اللبس فكانت تبقى منها قطع */
@@ -222,7 +226,7 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
  totalEmissiveRadiance += diffuseColor.rgb * mix(0.05 * uF * (1.0 - nwHair) * (1.0 - nwEye), 0.09, smoothstep(0.0, 1.0, vNwY));`);
   };
-  m.customProgramCacheKey = () => 'nwHead3';
+  m.customProgramCacheKey = () => 'nwHead4';
   return m;
 }
 /* الوجه الخاص بشكل راسه: نفس الراس، بس كل نقطة تتحرك شوي (الإزاحة من ملف الوجه). نسخة وحدة لكل وجه، والباقي مشترك.
@@ -233,8 +237,50 @@ function faceShape(g0, face) {
   const g = new THREE.BufferGeometry(); g.index = g0.index; for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]);
   g.morphAttributes = g0.morphAttributes; g.morphTargetsRelative = g0.morphTargetsRelative; for (const gr of g0.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
   const n = P0.count, a = new Float32Array(n * 3), D = G.d; for (let i = 0; i < n; i++) { a[i * 3] = P0.getX(i) + D[i * 3]; a[i * 3 + 1] = P0.getY(i) + D[i * 3 + 1]; a[i * 3 + 2] = P0.getZ(i) + D[i * 3 + 2]; }
-  g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.computeBoundingBox(); g.computeBoundingSphere();
-  if (FF.size > 4) FF.clear(); FF.set(face.id, g); return g;
+  g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  const out = smoothHead(g); out.computeBoundingBox(); out.computeBoundingSphere();
+  if (FF.size > 4) FF.clear(); FF.set(face.id, out); return out;
+}
+/* راس أنعم: كل مثلث يصير ٤، والنقطة الجديدة على السطح المنحني (مو على الخط المستقيم بين النقطتين)، فتختفي الزوايا.
+   النقاط الأصلية ما تتحرك (المقاسات نفسها). نفس المكان = نفس النقطة حتى لو الخامة مقسومة هناك، فما يصير شق.
+   الحركات (morph) ووزن العظام والعلامات تنقسم بالنص */
+function smoothHead(g) {
+  const gc = (A, i, c) => (c === 0 ? A.getX(i) : c === 1 ? A.getY(i) : c === 2 ? A.getZ(i) : A.getW(i));
+  const P = g.attributes.position, N = g.attributes.normal, I = g.index; if (!P || !N || !I) return g;
+  const n = P.count, key = new Int32Array(n), km = new Map();
+  for (let i = 0; i < n; i++) { const k = Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4); let w = km.get(k); if (w === undefined) { w = km.size; km.set(k, w); } key[i] = w; }
+  const wn = new Float32Array(km.size * 3); for (let i = 0; i < n; i++) { wn[key[i] * 3] += N.getX(i); wn[key[i] * 3 + 1] += N.getY(i); wn[key[i] * 3 + 2] += N.getZ(i); }
+  for (let w = 0; w < km.size; w++) { const l = Math.hypot(wn[w * 3], wn[w * 3 + 1], wn[w * 3 + 2]) || 1; wn[w * 3] /= l; wn[w * 3 + 1] /= l; wn[w * 3 + 2] /= l; }
+  const T = I.count, em = new Map(), mids = []; let m = n;
+  const mid = (i, j) => { const k = i < j ? i * 65536 + j : j * 65536 + i; let v = em.get(k); if (v === undefined) { v = m++; em.set(k, v); mids.push(i, j); } return v; };
+  const idx = new Uint32Array(T * 4);
+  for (let t = 0, o = 0; t < T; t += 3) { const i = I.getX(t), j = I.getX(t + 1), k = I.getX(t + 2), a = mid(i, j), b = mid(j, k), c = mid(k, i);
+    idx.set([i, a, c, a, j, b, c, b, k, a, b, c], o); o += 12; }
+  const out = new THREE.BufferGeometry(); out.setIndex(new THREE.BufferAttribute(idx, 1));
+  const pa = new Float32Array(m * 3), na = new Float32Array(m * 3);
+  for (let i = 0; i < n; i++) { pa[i * 3] = P.getX(i); pa[i * 3 + 1] = P.getY(i); pa[i * 3 + 2] = P.getZ(i); const w = key[i] * 3; na[i * 3] = wn[w]; na[i * 3 + 1] = wn[w + 1]; na[i * 3 + 2] = wn[w + 2]; }
+  for (let q = 0; q < mids.length; q += 2) { const i = mids[q], j = mids[q + 1], v = n + q / 2, wi = key[i] * 3, wj = key[j] * 3;
+    const ex = P.getX(j) - P.getX(i), ey = P.getY(j) - P.getY(i), ez = P.getZ(j) - P.getZ(i);
+    const di = ex * wn[wi] + ey * wn[wi + 1] + ez * wn[wi + 2], dj = -(ex * wn[wj] + ey * wn[wj + 1] + ez * wn[wj + 2]);
+    for (let c = 0; c < 3; c++) { pa[v * 3 + c] = (pa[i * 3 + c] + pa[j * 3 + c]) / 2 - (di * wn[wi + c] + dj * wn[wj + c]) / 8; na[v * 3 + c] = wn[wi + c] + wn[wj + c]; }
+    const l = Math.hypot(na[v * 3], na[v * 3 + 1], na[v * 3 + 2]) || 1; na[v * 3] /= l; na[v * 3 + 1] /= l; na[v * 3 + 2] /= l; }
+  out.setAttribute('position', new THREE.BufferAttribute(pa, 3)); out.setAttribute('normal', new THREE.BufferAttribute(na, 3));
+  const lerp = (A) => { const s2 = A.itemSize, r = new Float32Array(m * s2); for (let i = 0; i < n; i++) for (let c = 0; c < s2; c++) r[i * s2 + c] = gc(A, i, c);
+    for (let q = 0; q < mids.length; q += 2) { const i = mids[q], j = mids[q + 1], v = n + q / 2; for (let c = 0; c < s2; c++) r[v * s2 + c] = (gc(A, i, c) + gc(A, j, c)) / 2; } return new THREE.BufferAttribute(r, s2); };
+  for (const k in g.attributes) if (!['position', 'normal', 'skinIndex', 'skinWeight'].includes(k)) out.setAttribute(k, lerp(g.attributes[k]));
+  const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
+  if (SI && SW) { const si = new Uint16Array(m * 4), sw = new Float32Array(m * 4);
+    for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) { si[i * 4 + c] = gc(SI, i, c); sw[i * 4 + c] = gc(SW, i, c); }
+    const acc = new Map();
+    for (let q = 0; q < mids.length; q += 2) { const v = n + q / 2; acc.clear();
+      for (const i of [mids[q], mids[q + 1]]) for (let c = 0; c < 4; c++) { const w = gc(SW, i, c); if (w > 0) { const b = gc(SI, i, c); acc.set(b, (acc.get(b) || 0) + w / 2); } }
+      const top = [...acc].sort((x, y) => y[1] - x[1]).slice(0, 4), tot = top.reduce((z, e) => z + e[1], 0) || 1;
+      top.forEach((e, c) => { si[v * 4 + c] = e[0]; sw[v * 4 + c] = e[1] / tot; }); }
+    out.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); out.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }
+  out.morphTargetsRelative = g.morphTargetsRelative;
+  for (const k in g.morphAttributes) out.morphAttributes[k] = g.morphAttributes[k].map((A) => { const r = lerp(A); r.name = A.name; return r; });
+  for (const gr of g.groups) out.addGroup(gr.start * 4, gr.count * 4, gr.materialIndex);
+  return out;
 }
 /* وزن أسفل الرقبة لكل نقطة براس الشخص: صفر فوق عظمة الرقبة بشوي، وواحد تحتها (مرة وحدة لكل راس) */
 function neckFade(s, body, cover, key, ch) {
