@@ -6,6 +6,7 @@
 import { useQuota, aiQuota, dayKey } from '../server/lib/quota.mjs';
 import { cleanup, YEAR } from '../server/functions/cleanup.mjs';
 import ownerVault, { checkBox } from '../server/functions/owner-vault.mjs';
+import talkAi, { cleanIn, cleanOut } from '../server/functions/talk-ai.mjs';
 
 let fail = 0; const ok = (name, cond, info = '') => { console.log((cond ? '✅ ' : '❌ ') + name + (info ? '  ' + info : '')); if (!cond) fail++; };
 
@@ -116,5 +117,34 @@ function fakeDb() {
   ok('خزنة: الحساب الثاني ما ياخذه', (await call({ idToken: 'other', op: 'get', k: 'f1' })).status === 403);
   ok('خزنة: صاحبها يحذفه', (await call({ idToken: 'good', op: 'del', k: 'f1' })).status === 200 && db.m.size === 0);
   ok('خزنة: GET مرفوض', (await ownerVault(new Request('https://x/api/owner-vault'), env, fetch, { db, verify })).status === 405); }
+
+// 5) رفيقة القصة: صاحب الحساب بس، المفتاح ما يطلع، والمدخلات والردود تتنظّف
+{ delete process.env.OWNER_EMAIL; delete process.env.GEMINI_API_KEY; const env = { OWNER_EMAIL: 'owner@example.com', GEMINI_API_KEY: 'test-key-123' };
+  const users = { good: { uid: 'T1', email: 'owner@example.com', verified: true }, other: { uid: 'T2', email: 'x@example.com', verified: true }, unv: { uid: 'T3', email: 'owner@example.com', verified: false } };
+  let quotaN = 0, sent = null; const deps = { verify: async (t) => users[t] || null, quota: async () => ({ ok: ++quotaN < 1000 }) };
+  const gem = (reply, st = 200) => async (url, o) => { sent = { url, o }; return new Response(JSON.stringify(reply), { status: st, headers: { 'content-type': 'application/json' } }); };
+  const good = gem({ candidates: [{ content: { parts: [{ text: JSON.stringify({ say: 'هلا <b>حبيبي</b>', act: 'rm -rf', mood: 'happy', mem: 'notes' }) }] } }] });
+  let ipN = 0; const call = (body, e = env, f = good, raw) => talkAi(new Request('https://x/api/talk-ai', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '10.1.0.' + (ipN++ % 200) }, body: raw !== undefined ? raw : JSON.stringify(body) }), e, f, deps);
+  ok('رفيقة: بدون OWNER_EMAIL مقفولة', (await call({ idToken: 'good', text: 'هلا' }, { GEMINI_API_KEY: 'k' })).status === 503);
+  ok('رفيقة: بدون مفتاح مقفولة', (await call({ idToken: 'good', text: 'هلا' }, { OWNER_EMAIL: 'owner@example.com' })).status === 503);
+  ok('رفيقة: حساب ثاني مرفوض', (await call({ idToken: 'other', text: 'هلا' })).status === 403);
+  ok('رفيقة: إيميل مو موثّق مرفوض', (await call({ idToken: 'unv', text: 'هلا' })).status === 403);
+  ok('رفيقة: بدون تذكرة مرفوض', (await call({ text: 'هلا' })).status === 403);
+  ok('رفيقة: رسالة فاضية مرفوضة', (await call({ idToken: 'good', text: '   ' })).status === 400);
+  ok('رفيقة: طلب كبير مرفوض', (await call(null, env, good, '{"idToken":"good","text":"' + 'x'.repeat(30000) + '"}')).status === 413);
+  const r = await call({ idToken: 'good', text: 'هلا', nm: 'ريم', story: 's'.repeat(5000), hist: Array.from({ length: 40 }, (_, i) => ({ r: i % 2 ? 'a' : 'u', t: 'm' + i })) }), j = await r.json();
+  ok('رفيقة: صاحب الحساب ياخذ رد', r.status === 200 && j.ok && j.say.length > 0);
+  ok('رفيقة: الرد بدون وسوم', !/[<>]/.test(j.say));
+  ok('رفيقة: حركة مو معروفة تصير none', j.act === 'none' && j.mood === 'happy');
+  const sb = JSON.parse(sent.o.body);
+  ok('رفيقة: المفتاح بالهيدر بس (مو بالرابط ولا الجسم)', sent.o.headers['x-goog-api-key'] === 'test-key-123' && !sent.url.includes('test-key') && !sent.o.body.includes('test-key'));
+  ok('رفيقة: المحادثة مقصوصة (١٢ + الرسالة)', sb.contents.length === 13);
+  ok('رفيقة: القصة مقصوصة', sb.systemInstruction.parts[0].text.length < 6000);
+  ok('رفيقة: القواعد موجودة بالتعليمات', /Never sexual or explicit/.test(sb.systemInstruction.parts[0].text) && /Never claim to be a real human/.test(sb.systemInstruction.parts[0].text));
+  ok('رفيقة: رد محظور يرجع رد لطيف', (await (await call({ idToken: 'good', text: 'x' }, env, gem({ candidates: [{ finishReason: 'SAFETY' }] }))).json()).act === 'none');
+  ok('رفيقة: رد خربان → ٥٠٢', (await call({ idToken: 'good', text: 'x' }, env, gem({ candidates: [{ content: { parts: [{ text: 'not json' }] } }] }))).status === 502);
+  ok('رفيقة: خطأ Google ما ينكشف', !(await (await call({ idToken: 'good', text: 'x' }, env, gem({ error: { message: 'API key test-key-123 invalid' } }, 400))).text()).includes('test-key'));
+  ok('رفيقة: التنظيف', cleanIn({ text: 'a', nm: 'x'.repeat(50) }).nm.length === 16 && cleanIn({ text: '' }) === null && cleanOut({ say: '' }) === null && cleanOut([]) === null);
+  ok('رفيقة: GET مرفوض', (await talkAi(new Request('https://x/api/talk-ai'), env, good, deps)).status === 405); }
 
 console.log(fail ? `\n❌ ${fail} فشل` : '\n✅ كل فحوصات الأمان نجحت'); process.exit(fail ? 1 : 0);

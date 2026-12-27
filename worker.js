@@ -13,6 +13,8 @@
 
    /api/owner-vault → خزنة صاحب الحساب: تحفظ «صندوق» مقفول على جهازه بكلمة سر (السيرفر ما يقدر يفتحه)، وترجعه لصاحب الحساب بس.
 
+   /api/talk-ai → شخصية تكلّمها وترد عليك (لصاحب الحساب بس، بحصة يومية)
+
    /docs/__owner → يرد {owner:true|false} عشان البوابة تعرف تظهر زر «خارطة الطريق» أو لا
 
    🧹 scheduled() → تنظيف يومي (Cloudflare Cron بـ wrangler.jsonc): الطلبات اللي ما كملت بعد سنة + عدّادات الحصة القديمة */
@@ -24,9 +26,10 @@ import rawqanAi from "./server/functions/rawqan-ai.mjs";
 import cloudBrowser from "./server/functions/cloud-browser.mjs";
 import loungeOwner from "./server/functions/lounge-owner.mjs";
 import ownerVault from "./server/functions/owner-vault.mjs";
+import talkAi from "./server/functions/talk-ai.mjs";
 import { runCleanup } from "./server/functions/cleanup.mjs";
 
-const API = { "/api/redeem": redeem, "/api/ali-ai": aliAi, "/api/delete-me": deleteMe, "/api/rawqan-ai": rawqanAi, "/api/cloud-browser": cloudBrowser, "/api/lounge-owner": loungeOwner, "/api/owner-vault": ownerVault };
+const API = { "/api/redeem": redeem, "/api/ali-ai": aliAi, "/api/delete-me": deleteMe, "/api/rawqan-ai": rawqanAi, "/api/cloud-browser": cloudBrowser, "/api/lounge-owner": loungeOwner, "/api/owner-vault": ownerVault, "/api/talk-ai": talkAi };
 const PROJECT = "abdullah-apps-dev2";
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const COOKIE = "nw_owner";

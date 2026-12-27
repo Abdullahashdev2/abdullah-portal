@@ -22,6 +22,7 @@ import { RealBody, composeReal, cleanReal, PEOPLE, OUTFITS, outfitName, overSwap
 import { myFace, faceObj, faceChunks, FaceRx } from './lounge-myface.js';
 import { Wardrobe } from './lounge-wardrobe.js';
 import { PhoneVR, vrLoad } from './lounge-vr.js';
+import { Talk, TALK_CSS, TALK_HTML } from './lounge-talk.js';
 import { ownerOk, pwMake, pwCheck, pwShape, pwWait, PW_MIN, newKey, invMake, invCheck, invFrom, INV_DAYS, normPw as gNorm } from './lounge-lock.js';
 
 const V3 = THREE.Vector3, _hp = new THREE.Vector3();
@@ -428,6 +429,7 @@ const HTML = () => `
   <button class="lgB lgGl" id="lgFace" aria-label="وجهي الحقيقي (الكاميرا)">${pic('cam')}</button>
   <button class="lgB lgGl" id="lgMic" aria-label="المايك">${icon('mic')}</button>
   <button class="lgB lgGl" id="lgVox" aria-label="مغيّر الصوت" hidden>${icon('vox')}</button>
+  <button class="lgB lgGl" id="lgTalk" aria-label="رفيقة القصة" hidden><b style="font-size:22px;line-height:1">💬</b></button>
   <button class="lgB lgGl" id="lgSp" aria-label="صوت مجسّم">${icon('headset')}</button>
 </div>
 <div class="lgBar lgGl" id="lgBar" hidden>
@@ -442,6 +444,7 @@ const HTML = () => `
 <div class="lgTray lgGl" id="lgEmoT" hidden></div>
 <div class="lgAsk lgGl" id="lgAsk" hidden><span id="lgAskT"></span><button class="pri" id="lgAskY"></button><button id="lgAskN">مو الحين</button></div>
 <div class="lgSel lgGl" id="lgSel" hidden></div>
+${TALK_HTML}
 <div class="lgFade" id="lgFade"></div>
 <div class="lgDock lgGl">
   <button id="lgPlc">${icon('map')}<span>المكان</span></button>
@@ -503,7 +506,7 @@ class Lounge {
 
   /* ================= DOM ================= */
   dom() {
-    if (!document.getElementById('lgCSS')) { const st = document.createElement('style'); st.id = 'lgCSS'; st.textContent = CSS + WEB_CSS + CLOUD_CSS; document.head.appendChild(st); }
+    if (!document.getElementById('lgCSS')) { const st = document.createElement('style'); st.id = 'lgCSS'; st.textContent = CSS + WEB_CSS + CLOUD_CSS + TALK_CSS; document.head.appendChild(st); }
     const r = this.root = document.createElement('div'); r.id = 'lg'; r.innerHTML = HTML(); document.body.appendChild(r);
     this.$ = (s) => r.querySelector(s); this.cv = r.querySelector('canvas'); this.ov = this.$('#lgOv');
     for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'click', 'dblclick', 'wheel', 'contextmenu', 'mousedown', 'mouseup']) r.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'contextmenu') e.preventDefault(); }, { passive: ev !== 'contextmenu' && ev !== 'wheel' });
@@ -535,6 +538,7 @@ class Lounge {
     this.$('#lgInv').onclick = () => this.inviteSheet();
     this.$('#lgMic').onclick = () => this.toggleMic();
     this.$('#lgVox').onclick = () => { if (this.vxOK || this.S.vlk) this.voxPanel(); };
+    this.$('#lgTalk').onclick = () => { if (this.isOwn && this.talk) this.talk.toggle(); };
     this.$('#lgSp').onclick = () => this.setSpatial(!this.spatial);
     this.$('#lgPP').onclick = () => this.mediaCtl('toggle');
     this.$('#lgRew').onclick = () => this.media && this.mediaCtl('seek', this.media.time - 10);
@@ -581,7 +585,7 @@ class Lounge {
     /* 🌐 المتصفح السحابي على نفس الشاشة (يحتاج الرسّام والشعاع، فيجي بعدهم) */
     this.cloud = new CloudLink(this);
     /* 👗 غرفة اللبس (مانيكان على منصة عرض) */
-    this.wd = new Wardrobe(this);
+    this.wd = new Wardrobe(this); this.talk = new Talk(this); this.talk.bind();
     this.me = new Avatar(this, this.name, this.col, this.lookObj()); this.me.pos.set(-0.8, 0, 3);
     /* وجهي الخاص إذا محفوظ على هذا الجهاز */
     this.faceRx = new FaceRx(); myFace().then((fo) => { if (!fo || !this.alive) return; this.myFaceO = fo; this.me.setFace(fo); this.myFaceSend(); });
@@ -843,18 +847,18 @@ class Lounge {
   }
   setHug(on) {
     if (on && !this.venue.walk) { this.toast('الضمّة برّا السيارة 🙂 — بس تقدرون تمسكون يد بعض', 3200); return; }
-    if (on && !this.on) { this.toast('الضمّة تحتاج شريكك يكون معك'); return; }
-    const was = this.myHug > performance.now(); this.myHug = on ? performance.now() + 12000 : 0; this.hugT = 0; this.askOff('hug');
+    if (on && !this.on && !this.botOn) { this.toast('الضمّة تحتاج شريكك يكون معك'); return; }
+    const was = this.myHug > performance.now(); this.myHug = on ? performance.now() + 12000 : 0; this.hugT = 0; this.askOff('hug'); if (this.botOn) this.talk.accept('hug', on);
     if (on) { if (this.me.sit || this.me.floor) this.stand(true); this.walk = null; if (!(this.oHug > performance.now())) this.toast('طلبت ضمّة — ننتظر ' + (this.other ? this.other.name : 'شريكك') + ' يوافق'); }
     if (on || was) this.send({ t: 'g', k: 'hug', on: on ? 1 : 0 }); this.emoUI();
   }
   setHold(on) {
-    if (on && !this.on) { this.toast('مسك اليد يحتاج شريكك يكون معك'); return; }
-    const was = this.myHold; this.myHold = !!on; this.askOff('hold');
+    if (on && !this.on && !this.botOn) { this.toast('مسك اليد يحتاج شريكك يكون معك'); return; }
+    const was = this.myHold; this.myHold = !!on; this.askOff('hold'); if (this.botOn) this.talk.accept('hold', on);
     if (on && !this.oHold) this.toast('طلبت تمسك يده — ننتظر ' + (this.other ? this.other.name : 'شريكك') + ' يوافق');
     if (on !== was) this.send({ t: 'g', k: 'hold', on: on ? 1 : 0 }); this.emoUI();
   }
-  ask(kind) { this._ask = kind; this.$('#lgAskT').textContent = (this.other ? this.other.name : 'شريكك') + (kind === 'hug' ? ' يبي يضمّك' : ' يبي يمسك يدك'); this.$('#lgAskY').innerHTML = pic(kind) + '<span>' + (kind === 'hug' ? 'ضمّة' : 'امسك') + '</span>'; this.$('#lgAsk').hidden = false; if (this.vr && this.vr.on) this.vr.ask(kind); }
+  ask(kind) { this._ask = kind; const f = this.other && this.other.bot; this.$('#lgAskT').textContent = (this.other ? this.other.name : 'شريكك') + (kind === 'hug' ? (f ? ' تبي تضمّك' : ' يبي يضمّك') : (f ? ' تبي تمسك يدك' : ' يبي يمسك يدك')); this.$('#lgAskY').innerHTML = pic(kind) + '<span>' + (kind === 'hug' ? 'ضمّة' : 'امسك') + '</span>'; this.$('#lgAsk').hidden = false; if (this.vr && this.vr.on) this.vr.ask(kind); }
   askOff(kind) { if (!kind || this._ask === kind) { this.$('#lgAsk').hidden = true; this._ask = null; if (this.vr && this.vr.on) this.vr.askOff(); } }
   /* «تعابيري»: الكاميرا تقرا ملامحك وتحرّك وجه شخصيتك. ما تروح أي صورة — بس ١٢ رقم لحركة الوجه */
   async toggleExpr() {
@@ -1006,7 +1010,9 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       if (e.type === 'keyup') { this.keys[e.code] = false; return; }
       if (typing) {
         const inPanel = this.$('#lgPanel').contains(e.target);
-        if (e.key === 'Enter') { const b = inPanel ? this.$('#lgPB .lgBtn.pri') : this.$('#lgCard .lgBtn.pri'); if (b && (inPanel || this.sheetOn)) b.click(); }
+        if (e.key === 'Enter' && e.target.id === 'lgTkIn') { e.preventDefault(); if (!e.isComposing) this.talk.submit(); return; }
+        if (e.key === 'Escape' && e.target.id === 'lgTkIn') { e.target.blur(); return; }
+        if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { const b = inPanel ? this.$('#lgPB .lgBtn.pri') : this.$('#lgCard .lgBtn.pri'); if (b && (inPanel || this.sheetOn)) b.click(); }
         if (e.key === 'Escape' && inPanel) e.target.blur();
         return;
       }
@@ -1255,7 +1261,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   /* يرجع true لو انفتح الحين بعد ما كان مقفول */
   async vxCheck() {
     let own = false, pass = false; try { own = await DM.isOwner(); pass = await DM.hasPass(); } catch (e) {}
-    const was = this.vxOK; this.isOwn = own; this.vxOK = (own && DM.getFlag('vx') !== false) || pass;
+    const was = this.vxOK; this.isOwn = own; if (this.alive) { this.$('#lgTalk').hidden = !own; if (!own && this.talk && this.talk.on) this.talk.stop(true); } this.vxOK = (own && DM.getFlag('vx') !== false) || pass;
     if (!this.alive) return false;
     /* لو الصوت مثبّت، الزر يبقى عشان تقدر تفك التثبيت حتى لو الميزة انقفلت */
     this.$('#lgVox').hidden = !this.vxOK && !this.S.vlk;
@@ -1467,6 +1473,9 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     if (this.shareOut) setTimeout(() => this.callShare(), 600);
   }
   deny() { const p = this.pending; if (!p) return; this.pending = null; try { p.cn.send({ t: 'no' }); } catch (e) {} setTimeout(() => { try { p.cn.close(); } catch (e) {} }, 400); this.closeSheet(); }
+  /* رفيقة القصة (lounge-talk.js): نفس مكان شريكك، بس يحرّكها الجهاز مو الشبكة */
+  spawnBot(name, col, look) { if (this.other) this.other.dispose(); const o = this.other = new Avatar(this, name, col, look); o.bot = true; o.buf = null; o.netS = null; o.netF = false; this.oHug = 0; this.oHold = false; this.oFace = false; return o; }
+  get botOn() { return !!(this.other && this.other.bot && this.talk && this.talk.on); }
   spawnOther(name, col, look) { if (this.other) this.other.dispose(); this.other = new Avatar(this, name, col, look); this.other.pos.set(0.8, 0, 3); this.other.buf = new NetBuf(120); this.other.netS = null; this.other.netF = false; this.oHug = 0; this.oHold = false; this.oFace = false; }
   lost() {
     if (this.walking) this.walkBack(false); this._wkOut = null;
@@ -1858,6 +1867,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       }
       o.sit = o.netS && this.seatOk(o.netS[0]) ? o.netS : null; o.floor = !o.sit && !!o.netF;
     }
+    if (this.talk) this.talk.update(dt);
     const [cm, co] = this.presence(dt);
     const nowE = performance.now(); this.me.expr = this.expr.fresh() ? this.expr.v : null; if (o) o.expr = o.netE && nowE - o.netEAt < 700 ? o.netE : null;
     this.me.animate(dt, cm); if (o) o.animate(dt, co);
@@ -2043,6 +2053,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     if (!this.alive) return;
     if (this.vr && this.vr.on) this.vr.stop();
     if (this.walking) this.walkBack(false); if (this._wb) { this._wb.remove(); this._wb = null; this._wbM = null; }
+    if (this.talk) this.talk.stop(true);
     this.send({ t: 'bye' }); this.alive = false; cancelAnimationFrame(this.raf); clearTimeout(this._rt); clearTimeout(this._svT);
     if (this.role === 'host') { this.S.objs = [...this.objs.values()].map((r) => r.o); this.persist(); }
     const st = (s) => s && s.getTracks().forEach((t) => t.stop());

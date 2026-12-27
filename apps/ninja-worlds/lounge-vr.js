@@ -158,7 +158,7 @@ class Card {
   /* spec: { title, sub, rows: [[{k, t, on}]] , grid } */
   draw(spec) {
     this.spec = spec || this.spec; const S = this.spec, g = this.g, W = 1024;
-    const rows = S.rows || [], rh = 118, top = (S.title ? 104 : 30) + (S.sub ? 64 : 0), H = Math.max(200, top + rows.length * (rh + 16) + 26);
+    const rows = S.rows || [], rh = 118, ln = S.lines || [], top = (S.title ? 104 : 30) + (S.sub ? 64 : 0) + (ln.length ? ln.length * 52 + 10 : 0), H = Math.max(200, top + rows.length * (rh + 16) + 26);
     if (this.c.height !== H) { this.c.height = H; this.tex.dispose(); this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.mesh.material.map = this.tex; }
     g.clearRect(0, 0, W, H);
     g.fillStyle = 'rgba(12,14,24,.86)'; rr(g, 6, 6, W - 12, H - 12, 46); g.fill(); g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 4; g.stroke();
@@ -166,6 +166,7 @@ class Card {
     g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
     if (S.title) { g.font = `800 58px ${FONT}`; g.fillText(S.title, W / 2, 66); }
     if (S.sub) { g.font = `500 40px ${FONT}`; g.fillStyle = 'rgba(226,232,240,.86)'; g.fillText(S.sub, W / 2, (S.title ? 104 : 30) + 26); }
+    if (ln.length) { g.font = `500 40px ${FONT}`; g.fillStyle = 'rgba(253,242,248,.92)'; ln.forEach((l, i) => g.fillText(l, W / 2, (S.title ? 104 : 30) + (S.sub ? 64 : 0) + 30 + i * 52)); }
     this.btns = [];
     rows.forEach((row, ri) => {
       const n = row.length, gap = 16, bw = (W - 60 - gap * (n - 1)) / n, y = top + ri * (rh + 16);
@@ -306,7 +307,13 @@ export class PhoneVR {
   hide(id) { const c = this.cards[id]; if (c) { c.mesh.visible = false; c.hov = -1; } }
   top() { for (const id of ['ask', 'calib', 'places', 'mate', 'menu']) if (this.cards[id] && this.cards[id].mesh.visible) return id; return ''; }
   say(t, ms = 3200) { if (!this.on || !this.cam) return; const c = this.card('say'); c.follow = true; this.show('say', { sub: String(t).slice(0, 60), rows: [] }, 1.5, 0.42, ms / 1000); }
-  ask(kind) { const L = this.L, nm = L.other ? L.other.name : 'شريكك'; this.show('ask', { title: nm + (kind === 'hug' ? ' يبي يضمّك 🤗' : ' يبي يمسك يدك 🤝'), rows: [[{ k: 'askY', t: kind === 'hug' ? 'إيه، ضمّني' : 'إيه، امسك يدي' }, { k: 'askN', t: 'مو الحين' }]] }, 1.25, 0.1); }
+  /* كلام طويل (رد رفيقة القصة): لين ٥ سطور */
+  sayLong(title, t, ms = 9000) {
+    if (!this.on || !this.cam) return; const c = this.card('say'); c.follow = true; const lines = []; let cur = '';
+    for (const w of String(t).split(/\s+/)) { if (!w) continue; if ((cur + ' ' + w).trim().length > 34 && cur) { lines.push(cur); cur = w; if (lines.length >= 5) break; } else cur = (cur + ' ' + w).trim(); }
+    if (cur && lines.length < 5) lines.push(cur); this.show('say', { title: String(title).slice(0, 20), lines, rows: [] }, 1.5, 0.42, ms / 1000);
+  }
+  ask(kind) { const L = this.L, nm = L.other ? L.other.name : 'شريكك'; this.show('ask', { title: nm + (L.other && L.other.bot ? (kind === 'hug' ? ' تبي تضمّك 🤗' : ' تبي تمسك يدك 🤝') : (kind === 'hug' ? ' يبي يضمّك 🤗' : ' يبي يمسك يدك 🤝')), rows: [[{ k: 'askY', t: kind === 'hug' ? 'إيه، ضمّني' : 'إيه، امسك يدي' }, { k: 'askN', t: 'مو الحين' }]] }, 1.25, 0.1); }
   askOff() { this.hide('ask'); }
   menu() {
     const L = this.L, m = L.me, sit = !!(m.sit || m.floor), car = !L.venue.walk;
@@ -314,6 +321,7 @@ export class PhoneVR {
       [{ k: 'sit', t: sit ? '🧍 قوم' : '🛋️ اجلس' }, { k: 'wave', t: '👋 لوّح' }, { k: 'heart', t: '💗 قلب' }, { k: 'laugh', t: '😄 ضحكة' }],
       [{ k: 'hug', t: '🤗 ضمّة', on: L.myHug > performance.now() }, { k: 'hold', t: '🤝 امسك يده', on: !!L.myHold }, { k: 'cin', t: '🎬 سينما', on: !!L.cinT }, { k: 'places', t: '🗺️ المكان' }],
       [{ k: 'center', t: '🎯 وسّط النظرة' }, { k: 'calib', t: '👓 ضبط العدسة' }, { k: 'close', t: '✕ سكّر' }, { k: 'exit', t: '🚪 اطلع' }],
+      ...(L.botOn ? [[{ k: 'talk', t: '🎙️ كلّم ' + L.other.name + ' بصوتك' }]] : []),
     ] }, 1.3, 0.16);
     if (car) for (const b of this.cards.menu.btns) if (b.k === 'sit') b.k = 'noop';
   }
@@ -332,6 +340,7 @@ export class PhoneVR {
 
   /* أمر من زر لوحة أو زر النظارة */
   act(k) {
+    if (k === 'talk') { this.hide('menu'); if (this.L.talk) this.L.talk.listen(); return; }
     const L = this.L, P = this.P;
     const chg = (f) => { f(); vrSave(P); this.calib(); this.lensDirty = true; };
     if (k === 'noop' || !k) return;
