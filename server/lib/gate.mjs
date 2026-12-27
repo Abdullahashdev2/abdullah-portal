@@ -1,7 +1,8 @@
 import { saSecret } from './gcp.mjs';
 /* =====================================================================
    🚪 باب الملفات الخاصة: تذاكر يوقّعها السيرفر بس
-   - المفتاح مشتق من سر موجود أصلاً بلوحة Cloudflare (FIREBASE_SERVICE_ACCOUNT)، فما يطلع للمتصفح ولا يدخل المستودع.
+   - المفتاح مشتق من سر بلوحة Cloudflare (أول واحد موجود: LOUNGE_GATE_KEY، FIREBASE_SERVICE_ACCOUNT، HYPERBEAM_API_KEY، GEMINI_API_KEY)،
+     فما يطلع للمتصفح ولا يدخل المستودع.
      تغيير LOUNGE_GATE_EPOCH (متغيّر عادي بلوحة Cloudflare) يلغي كل التذاكر القديمة مرة وحدة.
    - نوعين: p = تصريح دعوة (يطلبه صاحب المساحة لشريكه، يعيش مثل الدعوة)، c = كوكي الملفات (يعيش ٢٤ ساعة بالأكثر)
    - الصيغة: <نوع>1.<دور o|g>.<انتهاء بالدقايق base36>.<توقيع HMAC-SHA256 أول ١٦ بايت base64url>
@@ -14,9 +15,16 @@ export const COOKIE = 'nw_lg';
 export const DAY = 1440;
 
 const E = (env, k) => String((env && env[k]) || (typeof process !== 'undefined' && process.env && process.env[k]) || '');
+/* أسرار قوية بس (طويلة وعشوائية). الإيميل وغيره ما ينفع مفتاح */
+function material(env) {
+  const own = E(env, 'LOUNGE_GATE_KEY'); if (own.length >= 32) return 'k|' + own;
+  const sa = saSecret(E(env, 'FIREBASE_SERVICE_ACCOUNT')); if (sa.length >= 100) return 's|' + sa;
+  for (const k of ['HYPERBEAM_API_KEY', 'GEMINI_API_KEY']) { const v = E(env, k); if (v.length >= 24) return k[0] + '|' + v; }
+  return '';
+}
 const KEYS = new Map();
 async function key(env) {
-  const pk = saSecret(); if (!pk || pk.length < 100) return null;
+  const pk = material(env); if (!pk) return null;
   const id = E(env, 'LOUNGE_GATE_EPOCH') || '1', ck = id + '|' + pk.length + '|' + pk.slice(-48);
   if (!KEYS.has(ck)) {
     KEYS.clear();

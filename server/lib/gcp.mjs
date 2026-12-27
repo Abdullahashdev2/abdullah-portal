@@ -15,15 +15,15 @@ export function newCode(prefix = 'NW') {
   return `${prefix}-${s.slice(0, 5)}-${s.slice(5)}`;
 }
 
-export function serviceAccount() {
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT; if (!raw) return null;
+export function serviceAccount(raw = process.env.FIREBASE_SERVICE_ACCOUNT) {
+  if (!raw) return null;
   try { const sa = JSON.parse(raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8')); return sa.client_email && sa.private_key ? sa : null; } catch (e) { return null; }
 }
 
 const DS = 'https://www.googleapis.com/auth/datastore';
 const toks = new Map(); /* رمز لكل «نطاق» (scope): Firestore أو الحسابات */
 /* سر للتوقيع بالسيرفر بس (تذاكر باب الملفات الخاصة): من نفس حساب الخدمة */
-export const saSecret = () => { const sa = serviceAccount(); return sa ? String(sa.private_key || '') : ''; };
+export const saSecret = (raw) => { const sa = serviceAccount(raw || process.env.FIREBASE_SERVICE_ACCOUNT); return sa ? String(sa.private_key || '') : ''; };
 export async function accessToken(sa, fetchFn = fetch, scope = DS) {
   const tok = toks.get(scope);
   if (tok && tok.exp - 60 > Date.now() / 1000) return tok.value;
