@@ -23,6 +23,7 @@ import { myFace, faceObj, faceChunks, FaceRx } from './lounge-myface.js';
 import { Wardrobe } from './lounge-wardrobe.js';
 import { PhoneVR, vrLoad } from './lounge-vr.js';
 import { Talk, TALK_CSS, TALK_HTML } from './lounge-talk.js';
+import { ZONE_N, cleanTouch, startTouch, tickTouch, touchSide, pickZone } from './lounge-touch.js';
 import { ownerOk, pwMake, pwCheck, pwShape, pwWait, PW_MIN, newKey, invMake, invCheck, invFrom, INV_DAYS, normPw as gNorm } from './lounge-lock.js';
 
 const V3 = THREE.Vector3, _hp = new THREE.Vector3();
@@ -1053,10 +1054,32 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     const p = this.floorAt(x, y);
     if (this.place) { if (p) this.commitPlace(p); return; }
     if (this.cinT) return;
+    /* لمسة: ضغطت على شعرها أو خدها أو كتفها أو ظهرها أو يدها */
+    const zt = this.other && this.other.real ? pickZone(this.cam, this.cv.getBoundingClientRect(), x, y, this.other, this.me) : null;
+    if (zt) { this.select(null); this.touchAt(zt); return; }
     const id = this.pickObj(x, y);
     if (id) { this.select(this.sel === id ? null : id); return; }
     this.select(null);
     if (p) { if (this.me.sit || this.me.floor) this.stand(true); if (this.myHug) this.setHug(false); this.sitTr = null; const q = this.venue.clampPos({ x: p.x, z: p.z }); this.walk = { x: q.x, z: q.z }; this.tapFx(p); }
+  }
+  touchAt(zt) {
+    const m = this.me, o = this.other; if (!o) return;
+    if (zt.k === 'hand') { this.setHold(!this.myHold); return; }
+    if (m.touch || this.hugOn) return;
+    if (!this.on && !this.botOn) return;
+    const d = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z), same = m.sit && o.sit && m.sit[0] === o.sit[0];
+    if (d > 1.05 && !same && this.venue.walk) {
+      /* بعيد: نمشي لها أول (قدّامها لو جالسة، أو جنبها لو واقفة) وبعدين نلمس */
+      if (m.sit || m.floor) this.stand(true); this.sitTr = null;
+      const f = (o.sit || o.floor) ? { x: Math.sin(o.yaw), z: Math.cos(o.yaw) } : { x: (m.pos.x - o.pos.x) / d, z: (m.pos.z - o.pos.z) / d }, r0 = zt.k === 'hair' || zt.k === 'cheek' ? 0.42 : 0.48, q = this.venue.clampPos({ x: o.pos.x + f.x * r0, z: o.pos.z + f.z * r0 });
+      this.walk = { x: q.x, z: q.z }; this.touchQ = { z: zt.k, g: zt.s || 0, at: performance.now() }; return;
+    }
+    this.doTouch(zt.k, zt.s || 0);
+  }
+  doTouch(z, g) {
+    const m = this.me, o = this.other; if (!o || m.touch) return;
+    const s = touchSide(m, o); startTouch(m, z, s); m.touch.g = g; this.send({ t: 'tc', z, s });
+    if (this.botOn) this.talk.touched(z);
   }
   tapFx(p) {
     if (!this.mark) { this.mark = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 32), new THREE.MeshBasicMaterial({ color: 0xfef3c7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.mark.rotation.x = -Math.PI / 2; this.scene.add(this.mark); }
@@ -1606,6 +1629,11 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
         else if (g.k === 'hold') { this.oHold = !!g.on; if (g.on && !this.myHold) this.ask('hold'); if (!g.on) this.askOff('hold'); }
         break;
       }
+      case 'tc': {
+        /* لمسة من شريكك: المكان والجهة بس (من قائمة ثابتة)، مرة كل ثانية بالأكثر */
+        const c = cleanTouch(d), o = this.other, now = performance.now(); if (!c || !o || o.touch || (this._tcAt && now - this._tcAt < 1000)) break; this._tcAt = now;
+        startTouch(o, c.z, c.s); this.toast('🤍 ' + o.name + ' لمس ' + ZONE_N[c.z], 2200); break;
+      }
       case 'fv': this.oFace = !!d.on; this.remoteFace(); break;
       case 'cb': this.cloud.net(d); break;
       case 'web': {
@@ -1868,6 +1896,10 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       o.sit = o.netS && this.seatOk(o.netS[0]) ? o.netS : null; o.floor = !o.sit && !!o.netF;
     }
     if (this.talk) this.talk.update(dt);
+    if (this.touchQ) { const q = this.touchQ, n = performance.now(); if (!o || n - q.at > 9000 || (this.walk && this.walk.sit)) this.touchQ = null; else if (!this.walk && Math.hypot(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z) < 0.7) { this.touchQ = null; this.me.yaw = Math.atan2(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z); this.doTouch(q.z, q.g); } }
+    tickTouch(this.me, dt); if (o) tickTouch(o, dt);
+    /* على نفس الكنبة: يقرّب لها شوي وهو يلمسها (ويرجع مكانه بعدين) */
+    { const m = this.me, T = m.touch; if (m.sit && o && o.sit && o.sit[0] === m.sit[0] && !this.sitTr) { const st = this.seatOf(m.sit[0], m.sit[1]), so = this.seatOf(o.sit[0], o.sit[1]); if (st && so) { this._scoot = (this._scoot || 0) + (((T ? T.w : 0) > 0.05 ? 1 : 0) - (this._scoot || 0)) * ease(T && T.w > 0.05 ? 5 : 3, dt); const dx = so.x - st.x, dz = so.z - st.z, dl = Math.hypot(dx, dz) || 1, k = 0.3 * this._scoot; m.pos.x = st.x + (dx / dl) * k; m.pos.z = st.z + (dz / dl) * k; } } else this._scoot = 0; }
     const [cm, co] = this.presence(dt);
     const nowE = performance.now(); this.me.expr = this.expr.fresh() ? this.expr.v : null; if (o) o.expr = o.netE && nowE - o.netEAt < 700 ? o.netE : null;
     this.me.animate(dt, cm); if (o) o.animate(dt, co);

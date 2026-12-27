@@ -657,10 +657,11 @@ export class RealBody {
     /* المشي: نسرّع أو نبطّئ اللقطة على سرعته الحقيقية عشان الرجل ما تزحلق */
     if (this.grp === 'walk' && this.cur) this.cur.setEffectiveTimeScale(Math.min(2.4, Math.max(0.55, spd / SPD[this.g].walk)));
     /* كم ناخذ من حركة اللمس (الشخصية العادية) لكل مجموعة عظام */
+    const tw = av.touch ? av.touch.w : 0, ts = av.touch ? av.touch.s : '';
     const hug = av.hugW || 0, hold = av.holdW || 0, fl = av.life ? av.life.floorW || 0 : 0, hk = g && g.k === 'heart' ? clamp01(g.t / 0.35) * clamp01((g.d - g.t) / 0.45) : 0;
     const vrMe = L && L.vr && L.vr.on && L.me === av;
     const sitW = av.sit ? 1 : 0, hs = L && L.me === av ? L.holdSideM : L && L.holdSideO;
-    const T = { leg: Math.max(sitW, fl, hug * 0.35), sp: Math.max(sitW * 0.8, fl, hug), hd: vrMe ? 1 : this.grp === 'walk' ? 0.55 : 0.8, aL: Math.max(fl, hug, hk, hold * (hs === 'R' ? 0 : 1)), aR: Math.max(fl, hug, hk, hold * (hs === 'L' ? 0 : 1)), eye: 1 };
+    const T = { leg: Math.max(sitW, fl, hug * 0.35), sp: Math.max(sitW * 0.8, fl, hug), hd: vrMe ? 1 : this.grp === 'walk' ? 0.55 : 0.8, aL: Math.max(fl, hug, hk, hold * (hs === 'R' ? 0 : 1), ts === 'L' ? tw : 0), aR: Math.max(fl, hug, hk, hold * (hs === 'L' ? 0 : 1), ts === 'R' ? tw : 0), eye: 1 };
     for (const k in T) this.W[k] += (T[k] - this.W[k]) * ease(k === 'hd' ? 4 : 7, dt);
   }
   /* كل فريم بعد ما الشخصية العادية تخلص حركتها ولمسها */
@@ -705,9 +706,10 @@ export class RealBody {
     }
     /* اللمس: كف الحقيقي يوصل لنفس مكان كف العادية (مسك اليد، الضمة، القلب، الجلسة على الأرض) — والضحكة بالحركة الحقيقية لو موجودة */
     const g = av.gest, hk = g && g.k === 'heart' ? clamp01(g.t / 0.35) * clamp01((g.d - g.t) / 0.45) : 0;
-    const cw = clamp01(Math.max(av.holdW || 0, av.hugW || 0, hk, mix ? 0 : (av.laughW || 0) * 0.9, av.life.floorW || 0));
+    const tw = av.touch ? av.touch.w : 0;
+    const cw = clamp01(Math.max(av.holdW || 0, av.hugW || 0, hk, mix ? 0 : (av.laughW || 0) * 0.9, av.life.floorW || 0, tw));
     if (cw > 0.01) {
-      const selfK = clamp01(1 - Math.max(av.holdW || 0, av.hugW || 0) * 1.5);
+      const selfK = clamp01(1 - Math.max(av.holdW || 0, av.hugW || 0, tw) * 1.5);
       if (selfK > 0) { this.bones.Bip01_Spine2.getWorldPosition(_dl); _dl.sub(h.chest.getWorldPosition(_x0)); }
       for (const sd of ['L', 'R']) {
         const aw = mix ? this.W['a' + sd] : 1; if (aw < 0.02) continue;

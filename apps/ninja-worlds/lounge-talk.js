@@ -176,6 +176,13 @@ export class Talk {
     else if (a === 'shy') this.shyT = 2.2;
     else if (a === 'nod') o.life.nodV += 1.4;
   }
+  /* لمستها: تبتسم وتستحي، وأحياناً تقول شي */
+  touched(z) {
+    if (!this.av) return; this.mood = 'loving'; this.moodT = 6; if (z === 'cheek') this.shyT = 2;
+    const now = performance.now(); if (this.busy || this.say > 0 || (this._tl && now - this._tl < 25000) || Math.random() < 0.4) return; this._tl = now;
+    const W = { hair: ['😊 تحب تلعب بشعري؟', 'شعري صار لك 🤍'], cheek: ['🙈 خجلتني…', 'يدك دافية 🤍'], shoulder: ['🤍 أنا هنا جنبك', 'همم… حلو كذا'], back: ['مرتاحة كذا 😌', '🤍 لا توقف'] }[z] || ['🤍'];
+    const t = W[(Math.random() * W.length) | 0]; setTimeout(() => { if (this.on && !this.busy) { this.push('a', t); this.speak(t); } }, 900);
+  }
   /* لما توافق على ضمّة أو مسكة يد منك */
   accept(kind, on) { const L = this.L; if (kind === 'hug') L.oHug = on ? L.myHug : 0; if (kind === 'hold') L.oHold = !!on; if (on && this.av && this.av.sit && kind === 'hug') this.standUp(); }
   seatFor() {
@@ -227,7 +234,8 @@ export class Talk {
       else if (L.holdOn && !m.sit && !m.floor) { if (!this.side) { const lx = Math.cos(m.yaw), lz = -Math.sin(m.yaw); this.side = (o.pos.x - m.pos.x) * lx + (o.pos.z - m.pos.z) * lz > 0 ? 1 : -1; } if (m.spd > 0.25 || dme > 0.9) { tx = m.pos.x + Math.cos(m.yaw) * this.side * 0.62; tz = m.pos.z - Math.sin(m.yaw) * this.side * 0.62; stop = 0.04; } }
       else if (this.goal && this.goal.sit) { tx = this.goal.x; tz = this.goal.z; }
       else if (this.goal && this.goal.come) { const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1; tx = m.pos.x + (ux / ul) * 0.85; tz = m.pos.z + (uz / ul) * 0.85; if (Math.hypot(tx - o.pos.x, tz - o.pos.z) < 0.08) this.goal = null; }
-      else if (dme > 2.3 || (m.spd > 0.3 && dme > 1.6)) { this.goal = null; const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1; tx = m.pos.x + (ux / ul) * 1.15; tz = m.pos.z + (uz / ul) * 1.15; }
+      else if (dme < 0.38 && !L.holdOn && !m.touch && !L.touchQ) { const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1; tx = m.pos.x + (ux / ul) * 0.48; tz = m.pos.z + (uz / ul) * 0.48; }
+      else if (!L.touchQ && !m.touch && (dme > 2.3 || (m.spd > 0.3 && dme > 1.6))) { this.goal = null; const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1; tx = m.pos.x + (ux / ul) * 1.15; tz = m.pos.z + (uz / ul) * 1.15; }
       if (!L.holdOn) this.side = 0;
       if (tx != null) {
         const ex = tx - o.pos.x, ez = tz - o.pos.z, d = Math.hypot(ex, ez);

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
 import { armIK } from './hero.js';
+import { zonePoint, towardOf } from './lounge-touch.js';
 import { cleanReal } from './lounge-real.js';
 
 const V3 = THREE.Vector3;
@@ -44,7 +45,7 @@ export function cleanLook(o) {
 }
 
 /* قطعة ملوّنة بالرؤوس */
-const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
+const _tv = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
 function part(geo, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   _m4.compose(new V3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), new V3(sx, sy, sz)); g.applyMatrix4(_m4);
@@ -252,11 +253,12 @@ export class Life {
     /* ابتسامة الرد: شريكك يضحك (ضحكته تعدي) أو يلوّح لك أو يرسل قلب. تجي متأخرة شوي مثل الإنسان */
     const mg = mate && mate.gest, mgk = mg && (mg.k === 'wave' || mg.k === 'heart') ? sstep(0.25, 0.7, mg.t) * (1 - sstep(mg.d - 0.3, mg.d + 0.6, mg.t)) : 0;
     const jt = Math.max(mate ? (mate.laughW || 0) * 0.8 : 0, mgk * 0.65); this.joy += (jt - this.joy) * ease(jt > this.joy ? 3.2 : 1.4, dt);
-    this.smile += (Math.max(gk, av.hugW || 0, (av.holdW || 0) * 0.5, E[2] * xw, lw, this.joy) - this.smile) * ease(xw > 0.3 || lw > 0.3 ? 14 : 5, dt);
+    const mt = mate && mate.touch, tw = mt ? mt.w : 0;
+    this.smile += (Math.max(gk, av.hugW || 0, (av.holdW || 0) * 0.5, E[2] * xw, lw, this.joy, tw * 0.75) - this.smile) * ease(xw > 0.3 || lw > 0.3 ? 14 : 5, dt);
     h.neck.rotation.set(-pit * 0.35, rel * 0.38, 0);
     h.head.rotation.x += -pit * 0.6 + this.nod;
     h.head.rotation.y += rel * 0.5;
-    h.head.rotation.z = roll + (g && g.k === 'wave' ? 0.1 * gk : 0) - 0.16 * (av.hugW || 0) + 0.06 * this.joy;
+    h.head.rotation.z = roll + (g && g.k === 'wave' ? 0.1 * gk : 0) - 0.16 * (av.hugW || 0) + 0.06 * this.joy + (mt && (mt.z === 'cheek' || mt.z === 'hair') ? tw * 0.14 * ((mt.g || towardOf(av, mate)) >= 0 ? 1 : -1) : 0);
     /* الراس يرجع لورا شوي مع الضحكة ويهتز معها */
     if (lw > 0.01) h.head.rotation.x -= lw * (0.12 + 0.05 * Math.sin(this.lPh + 0.6));
     h.spine.rotation.y += rel * 0.12;
@@ -327,6 +329,8 @@ export class Life {
       armIK(h, 'L', tL, av.hugW); armIK(h, 'R', tR, av.hugW); used = Math.max(used, av.hugW);
     }
     if (av.holdW > 0.01 && ctx.holdPt) { armIK(h, ctx.holdSide, ctx.holdPt, av.holdW * (1 - used)); }
+    /* لمسة حنونة (شعر، خد، كتف، ظهر): الكف يوصل لنفس النقطة بجسمها */
+    const T = av.touch; if (T && T.w > 0.01 && mate && av.hugW < 0.1) { const P = zonePoint(mate, T.z, T.g || towardOf(mate, av), T.t, _tv); if (P) { armIK(h, T.s, P, T.w * (1 - used)); used = Math.max(used, T.w); } }
     /* ضحكة قوية: يده على بطنه (الكف يوصل للبطن فعلاً)، إلا لو يده مشغولة بشي ثاني */
     const lw = av.laughW || 0, side = av.holdW > 0.1 && ctx.holdSide === 'L' ? 'R' : 'L';
     if (lw > 0.02 && !(g && (g.k === 'wave' || g.k === 'heart')) && av.hugW < 0.1) {
