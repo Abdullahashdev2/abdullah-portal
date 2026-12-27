@@ -43,8 +43,13 @@ export const OUTFITS = {
   f_gown_halter: { n: 'فستان زمردي بربطة رقبة', b: 'فستان بربطة رقبة', g: 'f', c: 'eve', s: '#165c4a', r: 0.36, m: 'o_f_dress', lg: 'o_f_party', tx: 'f_gown_halter', legs: 1, dc: [0.026, 0.603, 0.0667] },
   f_gown_straps: { n: 'فستان شمبانيا بحمّالات', b: 'فستان بحمّالات', g: 'f', c: 'eve', s: '#d6be96', r: 0.36, m: 'o_f_dress', lg: 'o_f_party', tx: 'f_gown_straps', legs: 1, dc: [0.472, 0.33, 0.3571] },
   f_gown_boat: { n: 'فستان كحلي بأكمام', b: 'فستان بأكمام', g: 'f', c: 'eve', s: '#1c284e', r: 0.38, m: 'o_f_dress', lg: 'o_f_party', tx: 'f_gown_boat', legs: 1, dc: [0.079, 0.172, 0.0188] },
+  /* لبس البحر (sw): جذع وورك من جسم ضيّق اللبس (o_f_green)، والرجول والأقدام الحقيقية من فوق الفخذ (lg)، ملتحمة على سطح واحد */
+  f_bikini: { n: 'بكيني مرجاني', b: 'بكيني', g: 'f', c: 'sea', s: '#ba3a46', r: 0.5, m: 'o_f_green', lg: 'o_f_party', tx: 'f_bikini', cx: 'f_green_chest_sw', sw: 1, ov: 'f_beach', dc: [0.838, 0.065, 0.1786] },
+  /* فستان بحر فوق البكيني: تلبسه أو تخلعه (un = اللي تحته) */
+  f_beach: { n: 'فستان بحر أبيض', b: 'فستان بحر', g: 'f', c: 'sea', s: '#ece6d8', r: 0.82, m: 'o_f_dress', lg: 'o_f_party', tx: 'f_beach', legs: 1, un: 'f_bikini', dc: [0.362, 0.341, 0.4336] },
+  f_swim: { n: 'مايوه كحلي قطعة وحدة', b: 'مايوه قطعة وحدة', g: 'f', c: 'sea', s: '#1e2c56', r: 0.5, m: 'o_f_green', lg: 'o_f_party', tx: 'f_swim', cx: 'f_green_chest_sw', sw: 1, dc: [0.074, 0.172, 0.0254] },
 };
-export const CATS = { smart: 'أنيق', eve: 'سهرة', casual: 'كاجوال', home: 'البيت والبجايم' };
+export const CATS = { smart: 'أنيق', eve: 'سهرة', casual: 'كاجوال', home: 'البيت والبجايم', sea: 'البحر' };
 /* الإكسسوار (للبنات): قلب ذهبي وردي على سلسال فضي، حجر ألماس، سلسال ذهب */
 export const JEWEL = ['بدون', 'قلب وردي', 'ألماسة', 'سلسال ذهب'];
 /* طول فستان السهرة: نقص الطرف من تحت (ارتفاع الحافة كنسبة بين الركبة والورك) */
@@ -60,6 +65,8 @@ export const COLORS = {
 };
 export const COLORS_K = Object.keys(COLORS);
 /* اسم اللبس مع لونه (لو اللون متغيّر نشيل لونه الأصلي من الاسم) */
+/* فستان فوق البكيني: اللبس البديل (يلبسه فوقه أو يخلعه) واسم الزر */
+export const overSwap = (po) => { const O = OUTFITS[po]; return !O ? null : O.un && OUTFITS[O.un] ? { po: O.un, n: '👙 شيل فستان البحر — يبان البكيني' } : O.ov && OUTFITS[O.ov] ? { po: O.ov, n: '👗 البس فستان البحر فوقه' } : null; };
 export const outfitName = (po, oc) => (OUTFITS[po] ? (COLORS[oc] ? (OUTFITS[po].b || OUTFITS[po].n) + ' ' + COLORS[oc].n : OUTFITS[po].n) : '');
 /* القوام: البنات (خصر أنحف وورك أعرض)، والرجال (أكتاف أعرض وخصر أنحف) */
 export const FIGS = { f: ['طبيعي', 'ممشوق', 'أنثوي', 'منحني'], m: ['طبيعي', 'رياضي', 'عريض'] };
@@ -83,7 +90,7 @@ const glb = (f) => (GL[f] = GL[f] || new GLTFLoader().setMeshoptDecoder(MeshoptD
 /* رقم نسخة الخامات لحالها (عامل الخدمة يحفظ ملفات models للأبد) */
 const TX = {}, TXV = 2;
 const txLoad = (f) => (TX[f] = TX[f] || new THREE.TextureLoader().loadAsync(DIR + 'tx/' + f + '.webp?v=' + TXV).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch((e) => { delete TX[f]; throw e; }));
-export const preloadReal = (pp, po) => { const O = OUTFITS[po] || {}; return Promise.all([glb('p_' + pp), glb(O.m || 'o_' + po), O.tx ? txLoad(O.tx) : null, O.lg ? glb(O.lg) : null, O.lg ? txLoad('f_legs') : null]); };
+export const preloadReal = (pp, po) => { const O = OUTFITS[po] || {}; return Promise.all([glb('p_' + pp), glb(O.m || 'o_' + po), O.tx ? txLoad(O.tx) : null, O.lg ? glb(O.lg) : null, O.lg ? txLoad('f_legs') : null, O.cx ? txLoad(O.cx) : null]); };
 
 /* البشرة بجسم اللبس: الخامة فيها قناع للبشرة (قناة الشفافية) ومضبوطة على لون مرجعي (200,145,108 = سطوع 0.356)، ونلوّنها بلون بشرة الشخص */
 /* البشرة بلون الشخص نفسه: نأخذ من الخامة تفاصيل خفيفة بس (الخامة من شخص ثاني، وتفاوتها يطلع بقع وخطوط على الرقبة والصدر)
@@ -205,18 +212,19 @@ export function cloneMat(m) {
 /* نركّب الشخص على اللبس: نفس هيكل العظام (Bip01) لكل الرجال ولكل النساء، فالراس يركب على رقبة اللبس بالضبط */
 export async function composeReal(pp, po, opt) {
   const fg = opt && opt.fg ? opt.fg : 0, oc = opt && COLORS[opt.oc] ? opt.oc : '', face = opt && opt.face && opt.face.base === pp && opt.face.tex ? opt.face : null;
-  const [P, O, TXM, LGO, TXL] = await preloadReal(pp, po); const OD = OUTFITS[po], jw = opt && opt.jw > 0 && PEOPLE[pp].g === 'f' ? opt.jw : 0, ln = OD.legs && opt && opt.ln > 0 ? opt.ln : 0;
+  const [P, O, TXM, LGO, TXL, CXT] = await preloadReal(pp, po); const OD = OUTFITS[po], jw = opt && opt.jw > 0 && PEOPLE[pp].g === 'f' ? opt.jw : 0, ln = OD.legs && opt && opt.ln > 0 ? opt.ln : 0;
   const obj = skClone(O.scene); obj.name = 'real';
   const bones = {}; let body = null, chest = null;
   obj.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { if (/_body$/.test(o.name)) body = o; else if (/_chest$/.test(o.name)) chest = o; } });
   const host = (body || chest).parent, sc = new THREE.Color('#' + PEOPLE[pp].t), skin = new THREE.Vector3(sc.r, sc.g, sc.b), mats = [], skels = [], geos = [];
   let cloth = null; if (oc && OUTFITS[po].dc) { const c = new THREE.Color(COLORS[oc].h), d = OUTFITS[po].dc; cloth = { c: new THREE.Vector4(c.r, c.g, c.b, 1), d: new THREE.Vector3(d[0], d[1], d[2]) }; }
-  const skR = PEOPLE[pp].g === 'f' ? 0.6 : 0.7;
+  const skR = PEOPLE[pp].g === 'f' ? 0.6 : 0.7; let SWJ = null;
   if (body) {
     const m = body.material.clone(); m.roughness = OD.r || 0.85;
     /* قصّة فستان: خامتها، وساتان ناعم بدون تفاصيل الصوف، والرجول بدون شكل الجزمة */
     if (TXM) { m.map = TXM; m.normalMap = null; }
     if (OD.legs) smoothLegs(body, OD.m, ln, !!LGO);
+    if (OD.sw && LGO) { SWJ = swimJoin(body, LGO, OD.m + '/' + OD.lg, chest); body.geometry = SWJ.body; }
     skinTint(m, skin, false, cloth, skR); body.material = m; mats.push(m); skels.push(body.skeleton); const sg = shapeBody(body, PEOPLE[pp].g, FIG_K[PEOPLE[pp].g][fg] || 0, (OD.m || 'o_' + po) === 'o_f_dress'); if (sg) geos.push(sg);
   }
   /* رجول حقيقية (قدم بأصابع وصندل بكعب) من جسم ثاني بنفس الهيكل، تحت التنورة */
@@ -224,13 +232,15 @@ export async function composeReal(pp, po, opt) {
     let s0 = null; LGO.scene.traverse((o) => { if (o.isSkinnedMesh && /_body$/.test(o.name)) s0 = o; });
     if (s0) {
       const m = s0.material.clone(); m.map = TXL; m.color.setRGB(1, 1, 1); m.roughness = skR; skinTint(m, skin, false, null, skR);
-      const hem = Math.max(0.24, LEN_T[ln]), sm = new THREE.SkinnedMesh(legsGeo(s0, OD.lg, hem), m); sm.name = 'legs'; sm.position.copy(s0.position); sm.quaternion.copy(s0.quaternion); sm.scale.copy(s0.scale);
+      const hem = OD.sw ? 0 : Math.max(0.24, LEN_T[ln]), sm = new THREE.SkinnedMesh(SWJ ? SWJ.legs : legsGeo(s0, OD.lg, hem), m); sm.name = 'legs'; sm.position.copy(s0.position); sm.quaternion.copy(s0.quaternion); sm.scale.copy(s0.scale);
       const sk = new THREE.Skeleton(s0.skeleton.bones.map((b) => bones[b.name] || bones.Bip01_Pelvis), s0.skeleton.boneInverses.map((q) => q.clone()));
+      /* جسم البحر فوق القدم يغلب عند الالتحام */
+      if (SWJ) { m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 2; }
       host.add(sm); sm.bind(sk, s0.bindMatrix.clone()); skels.push(sk); mats.push(m);
-      const lg2 = shapeBody(sm, 'f', FIG_K.f[fg] || 0, false, hem); if (lg2) geos.push(lg2);
+      const lg2 = shapeBody(sm, 'f', FIG_K.f[fg] || 0, false, hem || undefined); if (lg2) geos.push(lg2);
     }
   }
-  if (chest) { const m = chest.material.clone(); m.color.setRGB(1, 1, 1); skinTint(m, skin, true, null, skR); m.roughness = skR; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 2; chest.material = m; mats.push(m); skels.push(chest.skeleton); }
+  if (chest) { const m = chest.material.clone(); m.color.setRGB(1, 1, 1); if (CXT) m.map = CXT; skinTint(m, skin, true, null, skR); m.roughness = skR; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 2; chest.material = m; mats.push(m); skels.push(chest.skeleton); }
   P.scene.traverse((s) => {
     if (!s.isSkinnedMesh) return;
     const mt = /_head$/.test(s.name) ? beautyHead(s.material, PEOPLE[pp].g === 'f') : /_lash$/.test(s.name) ? hairMat(s.material) : s.material; if (mt !== s.material) mats.push(mt);
@@ -256,12 +266,22 @@ function legFrame(mesh) {
   const f = (P, i) => { v.fromBufferAttribute(P, i); return [(v.dot(up) - kH) / tc, Math.abs(w.copy(v).sub(pel).dot(side)) / tc]; };
   f.up = up; f.tc = tc; f.pel = pel; f.side = side; f.fwd = new THREE.Vector3().crossVectors(up, side); return f;
 }
+/* جزر الخامة (مثلثات متصلة بنفس النقاط): لكل نقطة أوطى ارتفاع بجزيرتها. الرجول تبدأ من القدم (تحت الصفر)، وتنورة جسم البحر تبدأ عند حافتها (0.47) */
+function islandLow(g, fr) {
+  const P = g.attributes.position, n = P.count, par = Int32Array.from({ length: n }, (_, i) => i), ix = g.index.array, lo = new Float32Array(n).fill(9), out = new Float32Array(n);
+  const fd = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+  for (let t = 0; t < ix.length; t += 3) { const a = fd(ix[t]), b = fd(ix[t + 1]); par[b] = a; par[fd(ix[t + 2])] = a; }
+  for (let i = 0; i < n; i++) { const r = fd(i), [h] = fr(P, i); if (h < lo[r]) lo[r] = h; }
+  for (let i = 0; i < n; i++) out[i] = lo[fd(i)];
+  return out;
+}
 /* مثلثات الرجول بس (جزر الرجول بالخامة، تحت مفصل الفخذ) */
 const LGG = {};
 function legsGeo(src, key, hem) {
   const kk = key + '/' + hem; if (LGG[kk]) return LGG[kk];
   const g = src.geometry.clone(), fr = legFrame(src), P = g.attributes.position, UV = g.attributes.uv, n = P.count, ok = new Uint8Array(n);
-  for (let i = 0; i < n; i++) { const [h, x] = fr(P, i), u = UV.getX(i); ok[i] = h < 0.83 && x < 0.6 && (u < 0.3 || u > 0.7) ? 1 : 0; }
+  const lo = islandLow(g, fr);
+  for (let i = 0; i < n; i++) { const [h, x] = fr(P, i), u = UV.getX(i); ok[i] = h < 0.83 && x < 0.6 && (u < 0.3 || u > 0.7) && lo[i] < 0 ? 1 : 0; }
   /* اللي تحت التنورة من الفخذ ينسحب شوي لداخل (حول محور الفخذ) عشان ما يطلع من القماش بأي وضعية */
   const sk = src.skeleton, B = sk.bones, inv = src.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
   const at = (nm) => { const i = B.findIndex((b) => b.name === nm); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(_m4.copy(sk.boneInverses[i]).invert()).applyMatrix4(inv); };
@@ -275,6 +295,120 @@ function legsGeo(src, key, hem) {
   P.needsUpdate = true;
   const ix = g.index.array, keep = []; for (let t = 0; t < ix.length; t += 3) if (ok[ix[t]] && ok[ix[t + 1]] && ok[ix[t + 2]]) keep.push(ix[t], ix[t + 1], ix[t + 2]);
   g.setIndex(keep); g.computeBoundingSphere(); return (LGG[kk] = g);
+}
+/* لبس البحر: جسم ضيّق اللبس (رجوله بشكل الرجل الحقيقي) + قدم حقيقية من الجسم الثاني تحت حزام الصندل.
+   القطع عند الكاحل؛ أسفل الساق يتشكّل على نفس شكل الرجل الحقيقية (نفس البعد عن محور الساق بكل زاوية) فيلتحمون بدون خط،
+   وطرف القدم اللي تحت الجسم ينضغط مليمتر لداخل. وحافة البلوزة القديمة عند الخصر تنسحب على سطح الورك (بدون عتبة) */
+const SWG = {}, SW_CUT = -0.9;
+function radialSnap(P, N, O, D, list, refs, eps, ds) {
+  const e1 = new THREE.Vector3(1, 0, 0); if (Math.abs(e1.dot(D)) > 0.9) e1.set(0, 0, 1); e1.addScaledVector(D, -e1.dot(D)).normalize(); const e2 = new THREE.Vector3().crossVectors(D, e1);
+  const q = new THREE.Vector3(), v = new THREE.Vector3(), nn = new THREE.Vector3();
+  const pol = (p) => { q.copy(p).sub(O); const s = q.dot(D); q.addScaledVector(D, -s); return [s, Math.atan2(q.dot(e2), q.dot(e1)), q.length()]; };
+  const R = refs.map((r) => { const [s, a, rr] = pol(r[0]); return [s, a, rr, r[1]]; });
+  for (const [i, t] of list) {
+    if (t <= 0) continue; v.fromBufferAttribute(P, i); const [s, a, r] = pol(v); let ws = 0, rs = 0; nn.set(0, 0, 0);
+    for (const S of R) { let da = Math.abs(a - S[1]); if (da > Math.PI) da = 2 * Math.PI - da; const dh = (s - S[0]) / ds, dd = da / 0.32, w = Math.exp(-dd * dd - dh * dh); ws += w; rs += w * S[2]; nn.addScaledVector(S[3], w); }
+    if (ws < 1e-5) continue; const k = 1 + ((rs / ws + eps) / Math.max(r, 1e-6) - 1) * t;
+    q.copy(v).sub(O); const s2 = q.dot(D); q.addScaledVector(D, -s2); v.copy(O).addScaledVector(D, s2).addScaledVector(q, k); P.setXYZ(i, v.x, v.y, v.z);
+    if (N) { q.fromBufferAttribute(N, i).lerp(nn.normalize(), t).normalize(); N.setXYZ(i, q.x, q.y, q.z); }
+  }
+  P.needsUpdate = true; if (N) N.needsUpdate = true;
+}
+function swimJoin(body, LGO, key, CH) {
+  if (SWG[key]) return SWG[key];
+  let s0 = null; LGO.scene.traverse((o) => { if (o.isSkinnedMesh && /_body$/.test(o.name)) s0 = o; });
+  const g = body.geometry.clone(), fb = legFrame(body), P = g.attributes.position, N = g.attributes.normal, n = P.count, lo = islandLow(g, fb), H = new Float32Array(n);
+  for (let i = 0; i < n; i++) H[i] = fb(P, i)[0];
+  const sk = body.skeleton, B = sk.bones, inv = body.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
+  const at = (nm) => { const i = B.findIndex((b) => b.name === nm); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(_m4.copy(sk.boneInverses[i]).invert()).applyMatrix4(inv); };
+  const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const tc = fb.tc, v = new THREE.Vector3();
+  /* (١) حافة البلوزة على سطح الورك: نقاط الجذع اللي تحت أعلى الورك (+٨٪) تنسحب لسطحه، أبعد منه بنص مليمتر */
+  const hip = [], jTop = new Float32Array(12).fill(-9), sec = (x, z) => ((Math.round(Math.atan2(x, z) / (Math.PI / 6)) % 12) + 12) % 12;
+  for (let i = 0; i < n; i++) { if (lo[i] >= 0 || H[i] < 0.9 || H[i] > 1.3) continue; v.fromBufferAttribute(P, i).sub(fb.pel); const x = v.dot(fb.side), z = v.dot(fb.fwd); if (Math.hypot(x, z) > 0.55 * tc) continue; const k = sec(x, z); jTop[k] = Math.max(jTop[k], H[i]); hip.push([new THREE.Vector3().fromBufferAttribute(P, i), new THREE.Vector3().fromBufferAttribute(N, i)]); }
+  const tee = [];
+  for (let i = 0; i < n; i++) { if (lo[i] < 0.8 || H[i] > 1.35) continue; v.fromBufferAttribute(P, i).sub(fb.pel); const x = v.dot(fb.side), z = v.dot(fb.fwd); if (Math.hypot(x, z) > 0.55 * tc) continue; const jt = jTop[sec(x, z)]; if (jt < 0) continue; tee.push([i, 1 - sst(jt, jt + 0.08, H[i])]); }
+  radialSnap(P, N, fb.pel, fb.up, tee, hip, 0.0012 * tc, 0.06 * tc);
+  /* (١ب) طرف الكم القديم على سطح الذراع (بدون خط عند الكتف) */
+  const UV = g.attributes.uv;
+  for (const [an, fn2] of [['Bip01_L_UpperArm', 'Bip01_L_Forearm'], ['Bip01_R_UpperArm', 'Bip01_R_Forearm']]) {
+    const A0 = at(an), F0 = at(fn2); if (!A0 || !F0) continue; const D = F0.clone().sub(A0), len = D.length(); D.divideScalar(len);
+    const near = (p) => { const q = p.clone().sub(A0), s2 = q.dot(D); q.addScaledVector(D, -s2); return [s2 / len, q.length() / tc]; };
+    const refs = [], list = [];
+    for (let i = 0; i < n; i++) { const u = UV.getX(i), vv = UV.getY(i); if (vv < 0.5 || vv > 0.72) continue; v.fromBufferAttribute(P, i); const [s2, r] = near(v); if (r > 0.3 || s2 < -0.05 || s2 > 0.75) continue;
+      if (u < 0.28 || u > 0.72) refs.push([v.clone(), new THREE.Vector3().fromBufferAttribute(N, i)]); else if (u < 0.4 || u > 0.6) list.push([i, sst(0.02, 0.14, s2)]); }
+    if (refs.length) radialSnap(P, N, A0, D, list, refs, 0.0008 * tc, 0.08 * len);
+  }
+  /* (٢) أسفل الساق على شكل الرجل الحقيقية */
+  const lg = s0.geometry.clone(), fl = legFrame(s0), LP = lg.attributes.position, LN = lg.attributes.normal, LU = lg.attributes.uv, lol = islandLow(lg, fl), nL = LP.count;
+  const toB = body.bindMatrix.clone().invert().multiply(s0.bindMatrix), toBN = new THREE.Matrix3().getNormalMatrix(toB), toL = toB.clone().invert();
+  const okL = new Uint8Array(nL); for (let i = 0; i < nL; i++) { const [h, x] = fl(LP, i), u = LU.getX(i); okL[i] = h < SW_CUT + 0.05 && x < 0.6 && (u < 0.3 || u > 0.7) && lol[i] < 0 ? 1 : 0; }
+  for (const [cn, fn, sg] of [['Bip01_L_Calf', 'Bip01_L_Foot', 1], ['Bip01_R_Calf', 'Bip01_R_Foot', -1]]) {
+    const C = at(cn), F = at(fn); if (!C || !F) continue; const D = F.clone().sub(C).normalize(), side = (p) => p.clone().sub(fb.pel).dot(fb.side) * sg > 0;
+    const refs = []; for (let i = 0; i < nL; i++) { if (!(lol[i] < 0)) continue; const [h, x] = fl(LP, i); if (x > 0.6 || h < SW_CUT - 0.12 || h > SW_CUT + 0.45) continue; const p = new THREE.Vector3().fromBufferAttribute(LP, i).applyMatrix4(toB); if (!side(p)) continue; refs.push([p, new THREE.Vector3().fromBufferAttribute(LN, i).applyMatrix3(toBN).normalize()]); }
+    const list = []; for (let i = 0; i < n; i++) { if (lo[i] >= 0 || H[i] > SW_CUT + 0.4 || H[i] < SW_CUT - 0.12) continue; v.fromBufferAttribute(P, i); if (!side(v)) continue; list.push([i, 1 - sst(SW_CUT + 0.1, SW_CUT + 0.4, H[i])]); }
+    radialSnap(P, N, C, D, list, refs, 0, 0.05 * tc);
+    /* أعلى القدم يدخل تحت طرف الجسم بمليمتر (الجسم ينزل تحت الخط بشوي) */
+    const Cl = C.clone().applyMatrix4(toL), Fl = F.clone().applyMatrix4(toL), Dl = Fl.clone().sub(Cl).normalize(), q = new THREE.Vector3();
+    for (let i = 0; i < nL; i++) { if (!okL[i]) continue; v.fromBufferAttribute(LP, i); if (!side(v.clone().applyMatrix4(toB))) continue; const t = sst(SW_CUT - 0.07, SW_CUT - 0.04, fl(LP, i)[0]); if (t <= 0) continue; q.copy(v).sub(Cl); const s = q.dot(Dl); q.addScaledVector(Dl, -s); const r = q.length(); v.copy(Cl).addScaledVector(Dl, s).addScaledVector(q, Math.max(0.5, 1 - (0.003 * fl.tc * t) / Math.max(r, 1e-6))); LP.setXYZ(i, v.x, v.y, v.z); }
+  }
+  LP.needsUpdate = true;
+  /* القص: رجول الجسم (والجزمة) تحت الكاحل تنشال بقص دقيق على نفس الارتفاع (المثلث اللي يقطعه الخط ينقسم)، والقدم الحقيقية من الكاحل لتحت */
+  const gc = clipGeo(g, (i) => (lo[i] < 0 ? H[i] - (SW_CUT - 0.035) : 1));
+  const il = lg.index.array, kl = []; for (let t = 0; t < il.length; t += 3) if (okL[il[t]] && okL[il[t + 1]] && okL[il[t + 2]]) kl.push(il[t], il[t + 1], il[t + 2]);
+  lg.setIndex(kl); const HL = new Float32Array(nL); for (let i = 0; i < nL; i++) HL[i] = fl(LP, i)[0];
+  /* القدم تنقص على نفس الخط (مع تداخل نص مليمتر)، فما يطلع منها شي فوق الجسم */
+  const lc2 = clipGeo(lg, (i) => SW_CUT + 0.004 - HL[i]);
+  /* (٣) حافة الرقبة القديمة (ياقة البلوزة) على سطح قطعة الصدر */
+  if (CH && CH.geometry) collarSnap(gc, body, CH);
+  return (SWG[key] = { body: gc, legs: lc2 });
+}
+/* نقاط الجسم القريبة من حافة قطعة الصدر (فوق الصدر) تنسحب لسطحها، أبعد بنص مليمتر، فما تبان ياقة */
+function collarSnap(g, body, ch) {
+  const P = g.attributes.position, N = g.attributes.normal, CP = ch.geometry.attributes.position, CN = ch.geometry.attributes.normal;
+  const M = body.bindMatrix.clone().invert().multiply(ch.bindMatrix), NM = new THREE.Matrix3().getNormalMatrix(M), fb = legFrame(body); if (!fb) return;
+  const cp = [], cn = []; for (let i = 0; i < CP.count; i++) { cp.push(new THREE.Vector3().fromBufferAttribute(CP, i).applyMatrix4(M)); cn.push(new THREE.Vector3().fromBufferAttribute(CN, i).applyMatrix3(NM).normalize()); }
+  const v = new THREE.Vector3(), d = new THREE.Vector3(), tc = fb.tc, R = 0.06 * tc;
+  const hMin = Math.min(...cp.map((p) => (p.dot(fb.up) - (fb.up.dot(fb.pel)))));
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i); if (v.dot(fb.up) - fb.up.dot(fb.pel) < hMin - 0.02 * tc) continue;
+    let bj = -1, bd = R; for (let j = 0; j < cp.length; j++) { const dd = v.distanceTo(cp[j]); if (dd < bd) { bd = dd; bj = j; } } if (bj < 0) continue;
+    /* المسافة على اتجاه سطح الصدر عند أقرب نقطة: لو الجسم بارز عنه نرجعه */
+    const nrm = cn[bj], off = d.copy(v).sub(cp[bj]).dot(nrm), t = Math.min(1, (1 - bd / R) * 1.6);
+    if (off > 0.001 * tc) { v.addScaledVector(nrm, -(off - 0.001 * tc) * t); P.setXYZ(i, v.x, v.y, v.z); }
+    /* الإضاءة نفسها: اتجاه السطح مثل قطعة الصدر */
+    d.fromBufferAttribute(N, i).lerp(nrm, t).normalize(); N.setXYZ(i, d.x, d.y, d.z);
+  }
+  P.needsUpdate = true; N.needsUpdate = true;
+}
+/* قص جسم بخط (f >= 0 يبقى): المثلث اللي يعبر الخط ينقسم، والنقاط الجديدة تاخذ كل خصائصها بالنسبة (والأوزان على العظام تنجمع وتتوزّع) */
+function clipGeo(g, f) {
+  const A = g.attributes, names = Object.keys(A), n0 = A.position.count, ix = g.index.array, F = new Float32Array(n0);
+  for (let i = 0; i < n0; i++) F[i] = f(i);
+  const out = {}; for (const k of names) { const a = A[k], arr = []; const gt = ['getX', 'getY', 'getZ', 'getW']; for (let i = 0; i < n0; i++) for (let c = 0; c < a.itemSize; c++) arr.push(a[gt[c]](i)); out[k] = arr; }
+  let n = n0; const edge = new Map(), tri = [];
+  const mid = (i, j) => {
+    const key = i < j ? i + '_' + j : j + '_' + i; if (edge.has(key)) return edge.get(key);
+    const t = F[i] / (F[i] - F[j]);
+    for (const k of names) {
+      const sz = A[k].itemSize, o = out[k];
+      if (k === 'skinIndex' || k === 'skinWeight') continue;
+      for (let c = 0; c < sz; c++) o.push(o[i * sz + c] * (1 - t) + o[j * sz + c] * t);
+    }
+    if (out.skinIndex) { const w = new Map(); for (const [v, s] of [[i, 1 - t], [j, t]]) for (let c = 0; c < 4; c++) { const b = out.skinIndex[v * 4 + c], x = out.skinWeight[v * 4 + c] * s; if (x > 0) w.set(b, (w.get(b) || 0) + x); }
+      const top = [...w.entries()].sort((p, q) => q[1] - p[1]).slice(0, 4), sum = top.reduce((a2, e) => a2 + e[1], 0) || 1;
+      for (let c = 0; c < 4; c++) { out.skinIndex.push(top[c] ? top[c][0] : 0); out.skinWeight.push(top[c] ? top[c][1] / sum : 0); } }
+    edge.set(key, n); return n++;
+  };
+  for (let t = 0; t < ix.length; t += 3) {
+    const v = [ix[t], ix[t + 1], ix[t + 2]], inn = v.map((i) => F[i] >= 0);
+    if (inn[0] && inn[1] && inn[2]) { tri.push(...v); continue; } if (!inn[0] && !inn[1] && !inn[2]) continue;
+    const poly = []; for (let e = 0; e < 3; e++) { const a = v[e], b = v[(e + 1) % 3]; if (F[a] >= 0) poly.push(a); if ((F[a] >= 0) !== (F[b] >= 0)) poly.push(mid(a, b)); }
+    for (let e = 1; e + 1 < poly.length; e++) tri.push(poly[0], poly[e], poly[e + 1]);
+  }
+  const g2 = new THREE.BufferGeometry();
+  for (const k of names) { const a = A[k]; g2.setAttribute(k, k === 'skinIndex' ? new THREE.Uint16BufferAttribute(out[k], 4) : new THREE.Float32BufferAttribute(out[k], a.itemSize)); }
+  g2.setIndex(tri); g2.computeBoundingSphere(); return g2;
 }
 function smoothLegs(mesh, m0, ln, real) {
   const key = m0 + '/' + (ln || 0) + (real ? 'r' : ''); if (SMG[key]) { mesh.geometry = SMG[key]; return; }

@@ -18,7 +18,7 @@ import * as DM from './devmode.js';
 import { ExprCam, packExpr, cleanExpr } from './lounge-expr.js';
 import { Venue, PLACES, PLACE_K, CAR_ID, placeOf } from './lounge-places.js';
 import { LaughEar } from './lounge-laugh.js';
-import { RealBody, composeReal, cleanReal, PEOPLE, OUTFITS, outfitName } from './lounge-real.js';
+import { RealBody, composeReal, cleanReal, PEOPLE, OUTFITS, outfitName, overSwap } from './lounge-real.js';
 import { myFace, faceObj, faceChunks, FaceRx } from './lounge-myface.js';
 import { Wardrobe } from './lounge-wardrobe.js';
 import { PhoneVR, vrLoad } from './lounge-vr.js';
@@ -808,13 +808,15 @@ class Lounge {
   }
   lookHTML(pre) {
     const sw = (id, list, lab) => `<div class="lgLab">${lab}</div><div class="lgCols" id="${pre}${id}">${list.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="${lab}"></button>`).join('')}</div>`;
-    return `<div class="lgLab">الشخصية</div><button class="lgBtn pri" id="${pre}Wd">👗 <span>غرفة اللبس</span></button><div class="lgNote" id="${pre}WdN"></div><div class="lgLab">الشكل البسيط</div><div class="lgSt" id="${pre}St">${STYLES.map((x) => `<button data-s="${x}">${STYLE_N[x]}</button>`).join('')}</div>` + sw('Hc', HAIR, 'لون الشعر أو الغطاء') + sw('Sk', SKIN, 'لون البشرة');
+    return `<div class="lgLab">الشخصية</div><button class="lgBtn pri" id="${pre}Wd">👗 <span>غرفة اللبس</span></button><button class="lgBtn" id="${pre}Ov" hidden></button><div class="lgNote" id="${pre}WdN"></div><div class="lgLab">الشكل البسيط</div><div class="lgSt" id="${pre}St">${STYLES.map((x) => `<button data-s="${x}">${STYLE_N[x]}</button>`).join('')}</div>` + sw('Hc', HAIR, 'لون الشعر أو الغطاء') + sw('Sk', SKIN, 'لون البشرة');
   }
   lookWire(pre) {
     const $ = (s) => this.$('#' + pre + s);
-    const paint = () => { const L = this.lookObj(); $('WdN').textContent = L.pp ? 'لابس الحين: ' + (L.cf ? 'وجهي الخاص' : PEOPLE[L.pp].n) + ' · ' + outfitName(L.po, L.oc) : 'الحين بالشكل البسيط (الأشكال تحت).'; $('St').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === L.st)); $('Hc').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.hc)); $('Sk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.sk)); };
+    const paint = () => { const L = this.lookObj(); $('WdN').textContent = L.pp ? 'لابس الحين: ' + (L.cf ? 'وجهي الخاص' : PEOPLE[L.pp].n) + ' · ' + outfitName(L.po, L.oc) : 'الحين بالشكل البسيط (الأشكال تحت).'; $('St').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === L.st)); $('Hc').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.hc)); $('Sk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.sk)); const ov = L.pp ? overSwap(L.po) : null; $('Ov').hidden = !ov; if (ov) $('Ov').textContent = ov.n; };
     const on = (id, key, attr) => { $(id).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.setMyLook({ [key]: b.dataset[attr] }); paint(); }; };
     on('St', 'st', 's'); on('Hc', 'hc', 'c'); on('Sk', 'sk', 'c'); paint();
+    /* فستان البحر: يلبسه فوق البكيني أو يشيله، وشريكه يشوف التبديل على طول */
+    $('Ov').onclick = () => { const L = this.lookObj(), ov = L.pp ? overSwap(L.po) : null; if (!ov) return; this.setMyLook({ po: ov.po }); this.toast(OUTFITS[ov.po].un ? '👗 لبست فستان البحر' : '👙 شلت فستان البحر', 2200); paint(); };
     $('Wd').onclick = () => { if (this.vr && this.vr.on) { this.toast('اطلع من النظارة أول، وبعدين افتح غرفة اللبس'); return; } this.onWardrobeClose = paint; this.wd.open(); };
   }
   lookPanel() {

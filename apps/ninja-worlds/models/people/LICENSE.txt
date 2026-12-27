@@ -8,6 +8,7 @@ Patches: the upper back of o_m_thobe is filled with cloth from Male_Adult_02, an
 (the source meshes leave a hole there under the hair). p_leen keeps the painted hair shell below the neck cut; hair textures are padded so seams don't show black.
 Evening dress textures (v3/tx/f_gown_*.webp) are repainted from the o_f_dress body texture (new necklines, satin shading) and used on that same mesh.
 o_f_party.glb is the Female_Party_02 outfit body; the gowns use only its legs and feet (heeled sandals) under the skirt, with tx/f_legs.webp (its texture, thighs repainted as skin).
+Swimwear (tx/f_bikini.webp, tx/f_swim.webp) is painted on the o_f_green body texture (Female_Adult_17), whose lower legs are joined to the o_f_party feet at the ankle; tx/f_green_chest_sw.webp is its chest texture with the necklace removed. tx/f_beach.webp is repainted from the o_f_dress texture.
 Files were converted for the web: split per material, 33 selected face blendshapes kept on the head, WebP textures (1024 colour, 512 normal), quantized meshopt meshes and animations.
 
 MIT License

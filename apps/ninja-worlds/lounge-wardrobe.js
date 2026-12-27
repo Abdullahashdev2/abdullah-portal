@@ -2,7 +2,7 @@
 // تلفّه بإصبعك، تقرّب على وجهه، وتضغط عليه يتفاعل (يلوّح، يضحك، يلتفت). «البسه» ينقله لشخصيتك وشريكك يشوفه على طول.
 // يرسم بنفس رسّام المساحة (ما نفتح سياق رسم ثاني)، والمساحة تكمل شغلها (الصوت والاتصال) وهو مفتوح.
 import * as THREE from 'three';
-import { PEOPLE, OUTFITS, CATS, PEOPLE_K, OUTFITS_K, DEF_OUT, COLORS, COLORS_K, FIGS, JEWEL, LENS, outfitName, composeReal, loadMotion } from './lounge-real.js';
+import { PEOPLE, OUTFITS, CATS, PEOPLE_K, OUTFITS_K, DEF_OUT, COLORS, COLORS_K, FIGS, JEWEL, LENS, outfitName, overSwap, composeReal, loadMotion } from './lounge-real.js';
 import { faceFromFile, readFaceFile, clearFace, vaultOpen, vaultSave, vaultDel, VPW_MIN } from './lounge-myface.js';
 
 const CSS = `
@@ -247,6 +247,7 @@ export class Wardrobe {
       h += '<div class="lgWdSec">اللون' + (sel.oc ? ': ' + COLORS[sel.oc].n : ': الأصلي') + '</div><div class="lgWdO"><button data-k="" class="org' + (sel.oc ? '' : ' on') + '" aria-label="اللون الأصلي"></button>' + COLORS_K.map((k) => `<button data-k="${k}" class="${k === sel.oc ? 'on' : ''}" style="background:${COLORS[k].h}" aria-label="${COLORS[k].n}"></button>`).join('') + '</div>';
     }
     if (this.tab === 'o' && OUTFITS[sel.po].legs) h += '<div class="lgWdSec">الطول</div><div class="lgWdK">' + LENS.map((n, i) => `<button data-n="${i}" class="${i === (sel.ln || 0) ? 'on' : ''}">${n}</button>`).join('') + '</div>';
+    const ovs = this.tab === 'o' ? overSwap(sel.po) : null; if (ovs) h += '<div class="lgWdSec">فستان البحر</div><div class="lgWdK"><button data-ov="' + ovs.po + '">' + ovs.n + '</button></div>';
     if (this.tab === 'o' && PEOPLE[sel.pp].g === 'f') h += '<div class="lgWdSec">الإكسسوار</div><div class="lgWdK">' + JEWEL.map((n, i) => `<button data-j="${i}" class="${i === (sel.jw || 0) ? 'on' : ''}">${['', '💗 ', '💎 ', '✨ '][i]}${n}</button>`).join('') + '</div>';
     $('#lgWdL').innerHTML = h;
     $('#lgWdNm').textContent = (sel.cf ? 'وجهي الخاص' : sel.cv ? 'وجهها الخاص' : PEOPLE[sel.pp].n) + ' · ' + outfitName(sel.po, sel.oc);
@@ -264,6 +265,7 @@ export class Wardrobe {
     else if (b.dataset.cfx) { clearFace(); this.L.setMyFace(null); if (this.sel.cf) this.sel = { ...this.sel, cf: 0 }; if (this.L.lookObj().cf) this.L.setMyLook({ cf: 0 }); this.L.toast('انشال ملف الوجه من هذا الجهاز', 2600); }
     else if (b.dataset.cf && this.L.myFaceO) { const fo = this.L.myFaceO, g = PEOPLE[fo.base].g; let o = this.sel.po; if (OUTFITS[o].g !== g) o = DEF_OUT[g]; this.sel = { ...this.sel, pp: fo.base, po: o, cf: 1 }; this.cat = OUTFITS[o].c; }
     else if (b.dataset.o && OUTFITS[b.dataset.o]) this.sel = { ...this.sel, po: b.dataset.o };
+    else if (b.dataset.ov && OUTFITS[b.dataset.ov]) this.sel = { ...this.sel, po: b.dataset.ov };
     else if (b.dataset.f !== undefined && FIGS.f[+b.dataset.f]) this.sel = { ...this.sel, fg: +b.dataset.f };
     else if (b.dataset.k !== undefined && (b.dataset.k === '' || COLORS[b.dataset.k])) this.sel = { ...this.sel, oc: b.dataset.k };
     else if (b.dataset.j !== undefined && JEWEL[+b.dataset.j]) this.sel = { ...this.sel, jw: +b.dataset.j };
