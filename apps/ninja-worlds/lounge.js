@@ -9,7 +9,7 @@ import { buildHero, blendPose, BASE } from './hero.js';
 import { textSprite, glowSprite } from './fx.js';
 import { icon } from './icons.js';
 import { TV_W, TV_H, TV_Y, ScreenFx, bezelGeo, BEZEL_MAT, screenGeo } from './lounge-screen.js';
-import { dressAvatar, applyLook, cleanLook, Life, NetBuf, Hearts, Gyro, Pad, holdPoint, cleanGest, GEST, pic, STYLES, STYLE_N, HAIR, SKIN } from './lounge-presence.js';
+import { dressAvatar, applyLook, cleanLook, Life, NetBuf, Hearts, Gyro, Pad, holdPoint, cleanGest, GEST, pic, STYLES, STYLE_N, HAIR, SKIN, BED_TOP, LIE1, LIE2 } from './lounge-presence.js';
 import { FaceCam, FaceHolo, blankVideoTrack, tuneFaceSender } from './lounge-face.js';
 import { WebView, WEB_CSS, routeAddress, cleanWebUrl, cleanSites, siteName, wic } from './lounge-web.js';
 import { CloudLink, CLOUD_CSS } from './lounge-cloud.js';
@@ -31,6 +31,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v, a, b, d = 0) => { v = Number(v); return Number.isFinite(v) ? clamp(v, a, b) : d; };
 const r2 = (v) => Math.round(v * 100) / 100;
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const wrapA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 const loadScript = (src, ready) => new Promise((res, rej) => { if (ready && ready()) return res(); const s = document.createElement('script'); s.src = src; s.onload = () => res(); s.onerror = rej; document.head.appendChild(s); });
 const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
@@ -149,6 +150,21 @@ const BUILD = {
     }
     return merged(p);
   },
+  /* سرير مزدوج: قدّامه +z والمخدات عند -z، وعلى جنبيه كومدينة وأباجورة (رسمة وحدة) */
+  bed: () => {
+    const wood = '#6e4d38', dark = '#3a2a20', sheet = '#f6f2ea', duv = '#cdbfd9', duv2 = '#b8a8c8', pil = '#fbf8f1', p = [];
+    for (const [x, z] of [[-0.82, -0.98], [0.82, -0.98], [-0.82, 1.0], [0.82, 1.0]]) p.push(P(Cyl(0.035, 0.03, 0.12, 8), dark, x, 0.06, z));
+    p.push(P(Box(1.78, 0.2, 2.16), wood, 0, 0.22, 0));
+    p.push(P(Box(1.68, 0.2, 2.06), sheet, 0, BED_TOP - 0.1, 0.01));
+    p.push(P(Box(1.72, 0.075, 0.8), duv, 0, BED_TOP + 0.03, 0.64)); p.push(P(Cyl(0.05, 0.05, 1.72, 10), duv2, 0, BED_TOP + 0.03, 0.24, 0, 0, Math.PI / 2));
+    for (const sd of [-1, 1]) p.push(P(Box(0.6, 0.13, 0.36), pil, sd * 0.42, BED_TOP + 0.07, -0.8, -0.18));
+    p.push(P(Box(1.88, 1.02, 0.08), wood, 0, 0.62, -1.1)); p.push(P(Box(1.66, 0.58, 0.05), '#d9cbb8', 0, 0.86, -1.06));
+    for (const sd of [-1, 1]) {
+      p.push(P(Box(0.46, 0.5, 0.4), wood, sd * 1.2, 0.25, -0.88)); p.push(P(Box(0.4, 0.012, 0.01), dark, sd * 1.2, 0.36, -0.675));
+      p.push(P(Cyl(0.06, 0.08, 0.26, 12), '#e9e2d6', sd * 1.2, 0.63, -0.92)); p.push(P(Cyl(0.11, 0.16, 0.18, 16, true), '#f3e6cf', sd * 1.2, 0.84, -0.92));
+    }
+    return merged(p);
+  },
   rug: () => merged([P(Cyl(1.6, 1.6, 0.012, 48), '#262a38', 0, 0.006), P(Cyl(1.46, 1.46, 0.016, 48), '#8a7a62', 0, 0.008), P(Cyl(1.4, 1.4, 0.02, 48), '#2c3142', 0, 0.01), P(Cyl(0.5, 0.5, 0.022, 32), '#3a3550', 0, 0.011)]),
 };
 const KINDS = {
@@ -159,6 +175,7 @@ const KINDS = {
   table: { n: 'قهوة', ic: 'cups', max: 4 },
   plant: { n: 'نبتة', ic: 'plant', max: 16 },
   rug: { n: 'سجادة', ic: 'rug', max: 4 },
+  bed: { n: 'سرير', pic: 'bed', max: 1 },
 };
 const MAX_LIGHTS = 4, MAX_OBJS = 60, ROOM_R = 30;
 const GEO = {};
@@ -187,7 +204,7 @@ class Avatar {
     /* وجه إنسان حي بدل العصابة، وتسريحة/غطاء راس على ذوقه (lounge-presence.js) */
     this.pos = new V3(); this.yaw = Math.PI; this.spd = 0; this.phase = 0; this.t = Math.random() * 9; this.sit = null; this.floor = false; this.level = 0; this.muted = false;
     this.face = dressAvatar(h); applyLook(this.face, look); this.life = new Life(this); this.real = null; this.realK = ''; this.setReal(look);
-    this.look = null; this.gest = null; this.hugW = 0; this.kissW = 0; this.holdW = 0; this.laughIn = 0; this.laughW = 0;
+    this.look = null; this.gest = null; this.hugW = 0; this.kissW = 0; this.holdW = 0; this.lie = 0; this.lieK = 0; this.laughIn = 0; this.laughW = 0;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.012; L.scene.add(this.ring);
     /* ظل ناعم تحت الشخص (يبان بالأماكن المنوّرة) */
@@ -228,8 +245,8 @@ class Avatar {
     blendPose(this.h, p, dt, r.rate, r.fast);
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
     this.life.post(dt, this, ctx);
-    this.ring.position.set(this.pos.x, 0.012, this.pos.z); this.ring.visible = !this.sit && !this.floor;
-    { const V = this.L.venue; this.shd.visible = V.shOp > 0 && V.furn && !this.sit; this.shd.position.set(this.pos.x, 0.026, this.pos.z); this.shd.material.opacity = Math.min(0.6, V.shOp * 1.15); }
+    this.ring.position.set(this.pos.x, 0.012, this.pos.z); this.ring.visible = !this.sit && !this.floor && !(this.lieK > 0);
+    { const V = this.L.venue; this.shd.visible = V.shOp > 0 && V.furn && !this.sit && !(this.lieK > 0); this.shd.position.set(this.pos.x, 0.026, this.pos.z); this.shd.material.opacity = Math.min(0.6, V.shOp * 1.15); }
     const lv = this.muted ? 0 : this.level; this.spk.material.opacity += ((lv > 0.04 ? 0.95 : 0) - this.spk.material.opacity) * ease(12, dt);
     this.spk.scale.setScalar(0.26 + Math.min(0.3, lv * 1.6)); this.mute.visible = this.muted;
   }
@@ -485,7 +502,7 @@ class Lounge {
     this.media = null; this.src = null; this.shareOut = null; this.shareIn = null; this.rtt = 0.12; this.syncT = 0; this.pingT = 0; this.sendT = 0; this.suppress = 0; this.seekHold = 0; this.t = 0;
     this.orbit = { yaw: 0, pitch: 0.42, dist: 7.5 }; this.tgt = new V3(0, 1.1, 3);
     /* الحضور: نظرة، إيماءات، ضمّة/مسك يد (لازم الاثنين يوافقون)، يد تحكم، جيروسكوب، وكاميرا الوجه */
-    this.sitTr = null; this.standHold = 0; this.myHug = 0; this.oHug = 0; this.hugT = 0; this.myKiss = 0; this.oKiss = 0; this.kissT = 0; this.myHold = false; this.oHold = false; this.oFace = false; this.turnT = 0;
+    this.sitTr = null; this.standHold = 0; this.myHug = 0; this.oHug = 0; this.hugT = 0; this.myKiss = 0; this.oKiss = 0; this.kissT = 0; this.myBed = 0; this.oBed = 0; this.bedId = ''; this.myHold = false; this.oHold = false; this.oFace = false; this.turnT = 0;
     this.pad = new Pad(); this.gyro = new Gyro(); this._smp = {};
     /* مغيّر الصوت مقفول: يفتحه رمز المطور، أو تصريح موقّع من صاحب اللعبة (devmode.js) */
     this.vxOK = false; this.isOwn = false; this.oDid = ''; this.oVp = false; this._vlkN = 0;
@@ -512,7 +529,7 @@ class Lounge {
     this.$ = (s) => r.querySelector(s); this.cv = r.querySelector('canvas'); this.ov = this.$('#lgOv');
     for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'click', 'dblclick', 'wheel', 'contextmenu', 'mousedown', 'mouseup']) r.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'contextmenu') e.preventDefault(); }, { passive: ev !== 'contextmenu' && ev !== 'wheel' });
     const tray = this.$('#lgTray');
-    tray.innerHTML = Object.entries(KINDS).map(([k, d]) => `<button data-k="${k}">${icon(d.ic)}<span>${d.n}</span></button>`).join('') + `<button data-k="x">${icon('close')}<span>إغلاق</span></button>`;
+    tray.innerHTML = Object.entries(KINDS).map(([k, d]) => `<button data-k="${k}">${d.pic ? pic(d.pic) : icon(d.ic)}<span>${d.n}</span></button>`).join('') + `<button data-k="x">${icon('close')}<span>إغلاق</span></button>`;
     tray.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.tray(false); if (b.dataset.k !== 'x') this.startPlace(b.dataset.k); };
     this.$('#lgAdd').onclick = () => { if (!this.venue.furn) { this.toast('القطع تبان بالأماكن الثانية، مو بالسيارة 🙂', 2800); return; } this.cancelPlace(); this.tray(this.$('#lgTray').hidden); };
     this.$('#lgPlc').onclick = () => { if (this.panelOn && this._panel === 'place') this.closePanel(); else this.placePanel(); };
@@ -521,11 +538,11 @@ class Lounge {
     this.$('#lgFace').onclick = () => this.toggleFace();
     this.$('#lgPX').onclick = () => this.closePanel();
     this.$('#lgAskN').onclick = () => { if (this._ask === 'walk') this.send({ t: 'wkN' }); if (this._ask === 'face') this.faceAccept(false); this.askOff(); };
-    this.$('#lgAskY').onclick = () => { const k = this._ask, w = this._askW; this.askOff(); if (k === 'face') this.faceAccept(true); else if (k === 'hug') this.setHug(true); else if (k === 'kiss') this.setKiss(true); else if (k === 'hold') this.setHold(true); else if (k === 'walk' && WALK_K.includes(w) && this.on) { this.send({ t: 'wkY', w }); this.walkStart('guest', w); } };
+    this.$('#lgAskY').onclick = () => { const k = this._ask, w = this._askW; this.askOff(); if (k === 'face') this.faceAccept(true); else if (k === 'hug') this.setHug(true); else if (k === 'kiss') this.setKiss(true); else if (k === 'bed') this.setBed(true, this.bedId); else if (k === 'hold') this.setHold(true); else if (k === 'walk' && WALK_K.includes(w) && this.on) { this.send({ t: 'wkY', w }); this.walkStart('guest', w); } };
     const emo = this.$('#lgEmoT');
-    emo.innerHTML = `<button data-g="wave">${icon('hand')}<span>لوّح</span></button><button data-g="heart">${pic('heart')}<span>قلب</span></button><button data-g="laugh">${pic('laugh')}<span>ضحكة</span></button><button data-g="hug">${pic('hug')}<span>ضمّة</span></button><button data-g="kiss">${pic('kiss')}<span>بوسة</span></button><button data-g="hold">${pic('hold')}<span>امسك يدي</span></button>`
+    emo.innerHTML = `<button data-g="wave">${icon('hand')}<span>لوّح</span></button><button data-g="heart">${pic('heart')}<span>قلب</span></button><button data-g="laugh">${pic('laugh')}<span>ضحكة</span></button><button data-g="hug">${pic('hug')}<span>ضمّة</span></button><button data-g="kiss">${pic('kiss')}<span>بوسة</span></button><button data-g="bed">${pic('bed')}<span>السرير</span></button><button data-g="hold">${pic('hold')}<span>امسك يدي</span></button>`
       + `<button data-g="look">${pic('face')}<span>شكلي</span></button><button data-g="expr">${pic('smile')}<span>تعابيري</span></button>` + (Gyro.ok() ? `<button data-g="gyro">${pic('gyro')}<span>راسي بالجوال</span></button>` : '') + (PhoneVR.ok() ? `<button data-g="vr">${pic('vr')}<span>النظارة</span></button>` : '') + `<button data-g="x">${icon('close')}<span>إغلاق</span></button>`;
-    emo.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g !== 'hug' && g !== 'kiss' && g !== 'hold' && g !== 'gyro' && g !== 'expr') this.emoTray(false); if (g === 'look') this.lookPanel(); else if (g === 'vr') this.vrSheet(); else if (g === 'gyro') this.toggleGyro(); else if (g === 'expr') this.toggleExpr(); else if (g !== 'x') this.doGest(g); };
+    emo.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g; if (g !== 'hug' && g !== 'kiss' && g !== 'bed' && g !== 'hold' && g !== 'gyro' && g !== 'expr') this.emoTray(false); if (g === 'look') this.lookPanel(); else if (g === 'vr') this.vrSheet(); else if (g === 'gyro') this.toggleGyro(); else if (g === 'expr') this.toggleExpr(); else if (g !== 'x') this.doGest(g); };
     this.face = new FaceCam(r, icon('close'), () => this.faceOff());
     /* «تعابيري»: علامة حمرا طول ما الكاميرا تقرا ملامحك، وتطفيها بضغطة */
     this.expr = new ExprCam(() => this.exprOff(true));
@@ -560,7 +577,7 @@ class Lounge {
     const t = this.$('#lgEmoT'), tk = this.$('#lgTk'); if (!t) return; t.hidden = !on; this.$('#lgEmo').classList.toggle('on', !!on); t.style.bottom = ''; if (tk) tk.classList.remove('lgUnder');
     if (on) { this.$('#lgTray').hidden = true; this.$('#lgAdd').classList.remove('on'); this.emoUI(); if (tk && !tk.hidden) { const r = tk.getBoundingClientRect(); if (r.top - t.offsetHeight - 8 > 64) t.style.bottom = (innerHeight - r.top + 8) + 'px'; else tk.classList.add('lgUnder'); } }
   }
-  emoUI() { const t = this.$('#lgEmoT'); if (!t) return; const on = { hug: this.myHug > performance.now(), kiss: this.myKiss > performance.now(), hold: this.myHold, gyro: this.gyro.on, expr: this.expr && this.expr.on }; t.querySelectorAll('button[data-g]').forEach((b) => b.classList.toggle('on', !!on[b.dataset.g])); }
+  emoUI() { const t = this.$('#lgEmoT'); if (!t) return; const on = { hug: this.myHug > performance.now(), kiss: this.myKiss > performance.now(), bed: this.myBed > performance.now(), hold: this.myHold, gyro: this.gyro.on, expr: this.expr && this.expr.on }; t.querySelectorAll('button[data-g]').forEach((b) => b.classList.toggle('on', !!on[b.dataset.g])); }
   /* لوحة جانبية ما تقفل الحركة: تقدر تمشي وتلف وتجلس وهي مفتوحة (وبالجوال الطولي تطلع من تحت) */
   panel(kind, title, html, esc) { this.$('#lgPT').innerHTML = title; this.$('#lgPB').innerHTML = html; this.$('#lgPanel').classList.add('on'); this._panel = kind; this._panelEsc = esc || null; this.tray(false); this.emoTray(false); this.select(null); }
   closePanel() { const P = this.$('#lgPanel'); if (!P) return; const a = document.activeElement; if (a && P.contains(a)) a.blur(); P.classList.remove('on'); const f = this._panelEsc; this._panel = null; this._panelEsc = null; if (f) f(); }
@@ -680,12 +697,13 @@ class Lounge {
     this.sel = id; const el = this.$('#lgSel'); if (!el) return;
     if (!id || !this.objs.get(id)) { el.hidden = true; this.sel = null; return; }
     const k = this.objs.get(id).o.k;
-    el.innerHTML = (k === 'sofa' ? `<button data-a="sit">${icon('sofa')}<span>اجلس</span></button>` : '') + `<button data-a="rot">${icon('rotate')}<span>دوّر</span></button><button data-a="mov">${icon('move')}<span>انقل</span></button><button data-a="del" class="dng">${icon('trash')}<span>شيل</span></button>`;
+    el.innerHTML = (k === 'sofa' ? `<button data-a="sit">${icon('sofa')}<span>اجلس</span></button>` : '') + (k === 'bed' ? `<button data-a="bed">${pic('bed')}<span>حضن السرير</span></button>` : '') + `<button data-a="rot">${icon('rotate')}<span>دوّر</span></button><button data-a="mov">${icon('move')}<span>انقل</span></button><button data-a="del" class="dng">${icon('trash')}<span>شيل</span></button>`;
     el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const r = this.objs.get(id); if (!r) return this.select(null);
       if (b.dataset.a === 'rot') this.addObj({ ...r.o, r: wrapA(r.o.r + Math.PI / 4) });
       if (b.dataset.a === 'mov') this.startPlace(r.o.k, id);
       if (b.dataset.a === 'del') this.delObj(id);
-      if (b.dataset.a === 'sit') { this.goSit(id); this.select(null); } };
+      if (b.dataset.a === 'sit') { this.goSit(id); this.select(null); }
+      if (b.dataset.a === 'bed') { this.select(null); this.setBed(!(this.myBed > performance.now()), id); } };
     el.hidden = false;
   }
 
@@ -695,6 +713,7 @@ class Lounge {
   seatRot(id) { if (id === CAR_ID) return Math.PI; const r = this.objs.get(id); return r ? r.o.r : 0; }
   seatOf(id, i) { if (id === CAR_ID) return this.venue.seat(i); const r = this.objs.get(id); if (!r) return null; const o = r.o, sx = i ? 0.48 : -0.48, sz = 0.06, c = Math.cos(o.r), s = Math.sin(o.r); return { x: o.x + sx * c + sz * s, z: o.z - sx * s + sz * c, yaw: o.r, fx: o.x + sx * c + 0.95 * s, fz: o.z - sx * s + 0.95 * c }; }
   goSit(id, idx) {
+    if (this.me.lie || this.myBed > performance.now()) this.setBed(false);
     const oth = this.other && this.other.sit;
     if (idx == null) { const a = this.seatOf(id, 0), b = this.seatOf(id, 1); idx = oth && oth[0] === id ? 1 - oth[1] : (Math.hypot(a.x - this.me.pos.x, a.z - this.me.pos.z) <= Math.hypot(b.x - this.me.pos.x, b.z - this.me.pos.z) ? 0 : 1); }
     if (oth && oth[0] === id && oth[1] === idx) idx = 1 - idx;
@@ -721,6 +740,8 @@ class Lounge {
   }
   /* زر «اجلس / قوم»: أقرب مكان فاضي بالكنبة (لين ٣٫٥ متر)، وإذا ما فيه كنبة قريبة يجلس على الأرض بمكانه */
   toggleSit() {
+    /* بالسرير: «قوم» يقومك من السرير */
+    if (this.me.lie || this.myBed > performance.now()) { this.setBed(false); return; }
     if (!this.venue.walk) { this.toast('إنتو بالسيارة 🚗 — تنزلون لما تختارون مكان ثاني من «المكان»', 3200); return; }
     const m = this.me; this.select(null);
     if (m.sit || m.floor || (this.walk && this.walk.sit)) { if (this.walk && this.walk.sit) this.walk = null; this.stand(); return; }
@@ -745,6 +766,7 @@ class Lounge {
       if (mag && !this._carHi) { this._carHi = true; this.toast('إنتو بالسيارة 🚗 — اختار مكان ثاني من «المكان» عشان تنزلون', 3800); }
       m.spd = 0; this.walk = null; return;
     }
+    if (this.bedTick(m, dt)) { if (mag && this.myBed) this.setBed(false); return; }
     if (this.sitTr) {
       const T = this.sitTr; T.t = Math.min(1, T.t + dt / T.d); const k = T.t * T.t * (3 - 2 * T.t);
       m.pos.x = T.ax + (T.bx - T.ax) * k; m.pos.z = T.az + (T.bz - T.az) * k; if (T.yaw != null) m.yaw += wrapA(T.yaw - m.yaw) * ease(10, dt);
@@ -843,6 +865,7 @@ class Lounge {
     if (k === 'wave' || k === 'heart' || k === 'laugh') { if (this.me.gest) return; this.me.gesture(k); this.send({ t: 'g', k }); return; }
     if (k === 'hug') this.setHug(!(this.myHug > performance.now()));
     if (k === 'kiss') this.setKiss(!(this.myKiss > performance.now()));
+    if (k === 'bed') this.setBed(!(this.myBed > performance.now()));
     if (k === 'hold') this.setHold(!this.myHold);
   }
   get hugOn() { const n = performance.now(), o = this.other; return !!(o && this.myHug > n && this.oHug > n && Math.hypot(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z) < 3.4); }
@@ -854,6 +877,7 @@ class Lounge {
     return !m.sit && !o.sit && !m.floor && !o.floor && Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z) < 1.25;
   }
   setHug(on) {
+    if (on && this.me.lie) { this.toast('إنتو بحضن بعض بالسرير 🤍', 2600); return; }
     if (on && !this.venue.walk) { this.toast('الضمّة برّا السيارة 🙂 — بس تقدرون تمسكون يد بعض', 3200); return; }
     if (on && !this.on && !this.botOn) { this.toast('الضمّة تحتاج شريكك يكون معك'); return; }
     const was = this.myHug > performance.now(); this.myHug = on ? performance.now() + 12000 : 0; this.hugT = 0; this.askOff('hug'); if (this.botOn) this.talk.accept('hug', on);
@@ -866,17 +890,84 @@ class Lounge {
     if (on && this.botOn && this.talk.faceT) { this.toast('وجهها الخاص على الرفيقة للتجربة بس 💗 البوسة بوجهها تكون معها هي لما توافق — جرّب البوسة بشخصية ثانية', 4600); return; }
     const now = performance.now(), was = this.myKiss > now, kissed = was && this.kissT > 0.5; this.myKiss = on ? now + 15000 : 0; this.kissT = 0; this.askOff('kiss'); if (this.botOn) this.talk.accept('kiss', on);
     /* بعد البوسة: خطوة صغيرة لورا وهو لسا يطالع فيها (ما يلف ظهره) */
-    if (!on && kissed && this.other && !this.me.sit && !this.me.floor) { const m = this.me, o = this.other, ux = m.pos.x - o.pos.x, uz = m.pos.z - o.pos.z, ul = Math.hypot(ux, uz); if (ul > 0.05 && ul < 0.5) { const q = this.venue.clampPos({ x: o.pos.x + (ux / ul) * 0.46, z: o.pos.z + (uz / ul) * 0.46 }); this.walk = { x: q.x, z: q.z, face: Math.atan2(-ux, -uz) }; } }
-    if (on) { if (this.me.sit || this.me.floor) this.stand(true); this.walk = null; if (!(this.oKiss > now)) this.toast('طلبت بوسة 💋 — ننتظر ' + (this.other ? this.other.name : 'شريكك') + ' يوافق'); }
+    if (!on && kissed && this.other && !this.me.sit && !this.me.floor && !this.me.lie) { const m = this.me, o = this.other, ux = m.pos.x - o.pos.x, uz = m.pos.z - o.pos.z, ul = Math.hypot(ux, uz); if (ul > 0.05 && ul < 0.5) { const q = this.venue.clampPos({ x: o.pos.x + (ux / ul) * 0.46, z: o.pos.z + (uz / ul) * 0.46 }); this.walk = { x: q.x, z: q.z, face: Math.atan2(-ux, -uz) }; } }
+    if (on) { if ((this.me.sit || this.me.floor) && !this.me.lie) this.stand(true); this.walk = null; if (!(this.oKiss > now)) this.toast('طلبت بوسة 💋 — ننتظر ' + (this.other ? this.other.name : 'شريكك') + ' يوافق'); }
     if (on || was) this.send({ t: 'g', k: 'kiss', on: on ? 1 : 0 }); this.emoUI();
   }
   setHold(on) {
+    if (on && this.me.lie) { this.toast('إنتو بحضن بعض بالسرير 🤍', 2600); return; }
     if (on && !this.on && !this.botOn) { this.toast('مسك اليد يحتاج شريكك يكون معك'); return; }
     const was = this.myHold; this.myHold = !!on; this.askOff('hold'); if (this.botOn) this.talk.accept('hold', on);
     if (on && !this.oHold) this.toast('طلبت تمسك يده — ننتظر ' + (this.other ? this.other.name : 'شريكك') + ' يوافق');
     if (on !== was) this.send({ t: 'g', k: 'hold', on: on ? 1 : 0 }); this.emoUI();
   }
-  ask(kind) { this._ask = kind; const f = this.other && this.other.bot, A = { hug: [' تبي تضمّك', ' يبي يضمّك', 'ضمّة'], kiss: [' تبي تبوسك', ' يبي يبوسك 💋', 'بوسة'], hold: [' تبي تمسك يدك', ' يبي يمسك يدك', 'امسك'] }[kind] || ['', '', '']; this.$('#lgAskT').textContent = (this.other ? this.other.name : 'شريكك') + (f ? A[0] : A[1]); this.$('#lgAskY').innerHTML = pic(kind) + '<span>' + A[2] + '</span>'; this.$('#lgAsk').hidden = false; if (this.vr && this.vr.on) this.vr.ask(kind); }
+  /* حضن السرير: نفس الموافقة (الاثنين لازم يوافقون، وأي واحد يقدر يقوم). لو ما فيه سرير نحط واحد قدّامك */
+  get bedOn() { const n = performance.now(), o = this.other, b = this.bedId && this.objs.get(this.bedId); return !!(o && b && b.o.k === 'bed' && this.venue.walk && this.myBed > n && this.oBed > n); }
+  setBed(on, id) {
+    if (on && !this.venue.walk) { this.toast('السرير برّا السيارة 🙂', 3000); return; }
+    if (on && !this.on && !this.botOn) { this.toast('حضن السرير يحتاج شريكك يكون معك 💗', 3200); return; }
+    if (on && this.botOn && this.talk.faceT) { this.toast('وجهها الخاص على الرفيقة للتجربة بس 💗 حضن السرير بوجهها يكون معها هي لما توافق — جرّب بشخصية ثانية', 4600); return; }
+    const now = performance.now(), was = this.myBed > now;
+    if (on) {
+      let b = id && this.objs.get(id); if (!b || b.o.k !== 'bed') b = (this.bedId && this.objs.get(this.bedId)) || this.findK('bed');
+      if (!b || b.o.k !== 'bed') {
+        const m = this.me, f = this.camFwd(), q = this.venue.clampPos({ x: m.pos.x + f.x * 2.8, z: m.pos.z + f.z * 2.8 });
+        if (this.objs.size >= MAX_OBJS) { this.toast('الغرفة مليانة قطع — شيل قطعة وحط سرير', 3200); return; }
+        this.addObj({ id: this.newId(), k: 'bed', x: q.x, z: q.z, r: wrapA(Math.atan2(m.pos.x - q.x, m.pos.z - q.z)) }); b = this.findK('bed'); if (!b) return;
+      }
+      this.bedId = b.o.id;
+    }
+    this.myBed = on ? now + 15000 : 0; this.askOff('bed'); if (this.botOn) this.talk.accept('bed', on);
+    /* لو قمت: موافقته القديمة ما تنحسب (المرة الجاية لازم يوافق من جديد) */
+    if (!on) this.oBed = 0;
+    if (on) { if (this.me.sit || this.me.floor) this.stand(true); this.walk = null; if (this.myHug) this.setHug(false); if (!(this.oBed > now)) this.toast('طلبت حضن بالسرير 🛏️ — ننتظر ' + (this.other ? this.other.name : 'شريكك') + ' يوافق'); }
+    else if (was && this.myKiss) this.setKiss(false);
+    if (on || was) this.send({ t: 'g', k: 'bed', on: on ? 1 : 0, id: this.bedId || '' }); this.emoUI();
+  }
+  /* مين على ظهره (١) ومين على جنبه وراسه على صدره (٢): الرجّال على ظهره؛ لو نفس النوع صاحب المساحة (الاثنين يحسبونها نفس الشي) */
+  bedRoles() {
+    const o = this.other, gm = (PEOPLE[this.lookObj().pp] || {}).g, go = o && o.lastLook ? (PEOPLE[o.lastLook.pp] || {}).g : '';
+    if (gm === 'm' && go !== 'm') return [1, 2]; if (go === 'm' && gm !== 'm') return [2, 1];
+    return this.role === 'guest' ? [2, 1] : [1, 2];
+  }
+  /* مكان كل واحد: جنب السرير (يوقف فيه قبل ما يستلقي)، ومكان حوضه وهو مستلقي، واتجاهه */
+  bedPt(role) {
+    const r = this.bedId && this.objs.get(this.bedId); if (!r || r.o.k !== 'bed') return null;
+    const o = r.o, c = Math.cos(o.r), s = Math.sin(o.r), W = (lx, lz) => ({ x: o.x + lx * c + lz * s, z: o.z - lx * s + lz * c });
+    if (role === 1) { const a = W(-1.16, -0.12), b = W(-0.3, -0.18); return { sx: a.x, sz: a.z, x: b.x, z: b.z, yaw: o.r }; }
+    const a = W(1.16, -0.1), b = W(0.07, -0.19), h = W(-0.22, -0.64), k = W(0.17, -0.4);
+    /* kx/kz: وقت البوسة تطلع لفوق شوي لين وجهها يصير مقابل وجهه */
+    return { sx: a.x, sz: a.z, x: b.x, z: b.z, kx: k.x - b.x, kz: k.z - b.z, yaw: Math.atan2(h.z - b.z, -(h.x - b.x)) };
+  }
+  /* الحوض يبعد عن نقطة دوران الجسم: لما يميل (ميلة p للخلف، r للجنب) يتحرك الحوض بهالمقدار، فنحسب مكان الجسم من مكان الحوض */
+  lieShift(av, w, out) {
+    const B = av.lie === 1 ? LIE1 : LIE2, p = B.rootPitch * w, r = B.rootRoll * w, bs = (av.h && av.h.bs) || 1, off = av.real && av.real.hipOff ? av.real.hipOff(bs) : 0.4 * bs;
+    const lx = -off * Math.sin(r), lz = off * Math.cos(r) * Math.sin(p), c = Math.cos(av.yaw), s = Math.sin(av.yaw);
+    out.x = lx * c + lz * s; out.z = -lx * s + lz * c; return out;
+  }
+  /* يمشي لجنب السرير، بعدها يستلقي بنعومة (ثانية ونص)، ولما ينتهي يقوم لنفس الجنب. يرجع true لو السرير ماسك الحركة */
+  bedTick(av, dt) {
+    const on = this.bedOn, R = this.bedRoles(), role = av === this.me ? R[0] : R[1], P = (on || av.lieK > 0) && this.bedPt(av.lie || role);
+    if (!P) { if (av.lieK > 0 || av.lie) { av.lieK = 0; av.lie = 0; } return false; }
+    if (on && !(av.lieK > 0)) {
+      av.lie = role; const ex = P.sx - av.pos.x, ez = P.sz - av.pos.z, d = Math.hypot(ex, ez);
+      if (d > 0.08) { const want = Math.min(d > 5 ? 2.8 : 1.4, d * 2.6 + 0.2); av.spd += (want - av.spd) * ease(want > av.spd ? 6 : 10, dt); av.pos.x += (ex / d) * Math.min(d, av.spd * dt); av.pos.z += (ez / d) * Math.min(d, av.spd * dt); av.yaw = wrapA(av.yaw + wrapA(Math.atan2(ex, ez) - av.yaw) * ease(10, dt)); return true; }
+      av.lieK = 0.001;
+    }
+    if (!(av.lieK > 0)) return false;
+    av.lieK = Math.max(0, Math.min(1, av.lieK + (on ? dt / 1.6 : -dt / 1.3))); av.spd = 0;
+    /* الحوض يمشي من جنب السرير لمكانه، والجسم يميل بنفس المنحنى (نفس اللي بوضعية Life) */
+    const kk = av.lieK * av.lieK * (3 - 2 * av.lieK), S = this.lieShift(av, kk, this._ls || (this._ls = { x: 0, z: 0 }));
+    av.yaw = wrapA(av.yaw + wrapA(P.yaw - av.yaw) * ease(on ? 6 : 4, dt));
+    /* البوسة بالسرير: هي تطلع لفوق لين فمها يوصل فمه (نقيس الفرق بين الفمين قبل ما ينحنون ونقرّبها شوي شوي) */
+    const kq = P.kx != null ? sstep(0, 1, av.kissW || 0) : 0, ko = av._ko || (av._ko = { x: 0, z: 0, r: 0 }), mt = av === this.me ? this.other : this.me, A = av.real, B = mt && mt.real;
+    if (kq > 0.3 && A && A.m0k && B && B.m0k) { const e = ease(4, dt); ko.x = clamp(ko.x + (B.m0.x - A.m0.x) * e, -0.3, 0.3); ko.z = clamp(ko.z + (B.m0.z - A.m0.z) * e, -0.3, 0.3); ko.r = clamp(ko.r - (B.m0.y - A.m0.y) * e * 2.2, -0.6, 0.3); }
+    else if (!(av.kissW > 0.01)) { const e = 1 - ease(3, dt); ko.x *= e; ko.z *= e; ko.r *= e; }
+    av.pos.x = P.sx + (P.x + (kq ? P.kx * kq : 0) + ko.x - P.sx) * kk - S.x; av.pos.z = P.sz + (P.z + (kq ? P.kz * kq : 0) + ko.z - P.sz) * kk - S.z;
+    if (av.lieK <= 0) av.lie = 0;
+    return true;
+  }
+  ask(kind) { this._ask = kind; const f = this.other && this.other.bot, A = { hug: [' تبي تضمّك', ' يبي يضمّك', 'ضمّة'], kiss: [' تبي تبوسك', ' يبي يبوسك 💋', 'بوسة'], bed: [' تبي تنام بحضنك 🛏️', ' يبيكم تنامون بحضن بعض 🛏️', 'إيه 🛏️'], hold: [' تبي تمسك يدك', ' يبي يمسك يدك', 'امسك'] }[kind] || ['', '', '']; this.$('#lgAskT').textContent = (this.other ? this.other.name : 'شريكك') + (f ? A[0] : A[1]); this.$('#lgAskY').innerHTML = pic(kind) + '<span>' + A[2] + '</span>'; this.$('#lgAsk').hidden = false; if (this.vr && this.vr.on) this.vr.ask(kind); }
   askOff(kind) { if (!kind || this._ask === kind) { this.$('#lgAsk').hidden = true; this._ask = null; if (this.vr && this.vr.on) this.vr.askOff(); } }
   /* «تعابيري»: الكاميرا تقرا ملامحك وتحرّك وجه شخصيتك. ما تروح أي صورة — بس ١٢ رقم لحركة الوجه */
   async toggleExpr() {
@@ -985,12 +1076,15 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     const m = this.me, o = this.other, now = performance.now();
     if (this.myHug && this.myHug < now) this.setHug(false);
     if (this.myKiss && this.myKiss < now) this.setKiss(false);
+    if (this.myBed && (this.myBed < now || !this.other || !this.venue.walk || !(this.bedId && this.objs.get(this.bedId)))) this.setBed(false);
+    /* الاثنين وافقوا على السرير: يبقون لين واحد منهم يقوم */
+    if (this.bedOn && this.myBed - now < 3e6) { this.myBed = now + 3.6e6; this.oBed = now + 3.6e6; }
     let hugW = 0, kissW = 0, holdW = 0, ctxM = { mate: o, mateTalk: !!(o && o.level > 0.035 && !o.muted) }, ctxO = { mate: m, mateTalk: m.level > 0.035 && !m.muted };
     if (o) {
       const d = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z);
       if (this.hugOn && d < 0.6) { hugW = 1; this.hugT += dt; if (this.hugT > 4.6) this.setHug(false); }
       /* البوسة: يقربون بهدوء (ثانية ونص)، العيون تتسكر، الشفايف تلتقي، وبعد ٥ ثواني يبتعدون بنعومة */
-      if (this.kissOn && d < 0.6) { kissW = 1; this.kissT += dt; if (this.kissT > 6.4) this.setKiss(false); }
+      if (this.kissOn && (d < 0.6 || (m.lieK > 0.9 && o.lieK > 0.9))) { kissW = 1; this.kissT += dt; if (this.kissT > 6.4) this.setKiss(false); }
       if (this.holdOn) {
         holdW = 1;
         if (!this.holdSide) { const lx = Math.cos(o.yaw), lz = -Math.sin(o.yaw); this.holdSide = (m.pos.x - o.pos.x) * lx + (m.pos.z - o.pos.z) * lz > 0 ? 1 : -1; }
@@ -1638,6 +1732,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
         o.buf.push(ts, { x: num(d.x, -ROOM_R, ROOM_R), z: num(d.z, -ROOM_R, ROOM_R), y: num(d.y, -7, 7), v: num(d.v, 0, 5), ha: d.ha == null ? null : num(d.ha, -7, 7), hp: d.hp == null ? null : num(d.hp, -1.6, 1.6) }, performance.now());
         if (d.e != null) { const e = cleanExpr(d.e); if (e) { o.netE = e; o.netEAt = performance.now(); } }
         o.netS = Array.isArray(d.s) && typeof d.s[0] === 'string' && this.seatOk(d.s[0]) ? [d.s[0], d.s[1] ? 1 : 0] : null; o.netF = !!d.f;
+        o.netB = d.lb === 1 || d.lb === 2 ? d.lb : 0; o.netK = o.netB ? num(d.lk, 0, 1) : 0; o.netR = o.netB ? num(d.kr, -0.6, 0.3) : 0;
         break;
       }
       case 'lk': if (this.other) { const o = this.other, nm = cleanName(d.nm) || o.name, col = cleanCol(d.col, o.col); o.setStyle(cleanLook(d)); if (nm !== o.name || col !== o.col) { o.setLook(nm, col); this.stat('ok', (this.role === 'host' ? 'معك: ' : 'أنت في مساحة ') + nm); } } break;
@@ -1651,6 +1746,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
         if (g.k === 'wave' || g.k === 'heart' || g.k === 'laugh') o.gesture(g.k);
         else if (g.k === 'hug') { this.oHug = g.on ? now + 12000 : 0; if (g.on && !(this.myHug > now)) this.ask('hug'); if (!g.on) { this.askOff('hug'); if (this.myHug > now && this.hugT > 0.5) this.setHug(false); } }
         else if (g.k === 'kiss') { this.oKiss = g.on && !o.bot ? now + 15000 : 0; if (this.oKiss && !(this.myKiss > now)) this.ask('kiss'); if (!g.on) { this.askOff('kiss'); if (this.myKiss > now && this.kissT > 0.5) this.setKiss(false); } }
+        else if (g.k === 'bed') { if (g.on && g.id && this.objs.get(g.id) && this.objs.get(g.id).o.k === 'bed') this.bedId = g.id; this.oBed = g.on && this.bedId ? now + 15000 : 0; if (this.oBed && !(this.myBed > now)) this.ask('bed'); if (!g.on) { this.askOff('bed'); if (this.myBed > now) this.setBed(false); } }
         else if (g.k === 'hold') { this.oHold = !!g.on; if (g.on && !this.myHold) this.ask('hold'); if (!g.on) this.askOff('hold'); }
         break;
       }
@@ -1919,6 +2015,8 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
         if (sm.ha == null) o.look = null; else { o.look = o.look || {}; o.look.y = sm.ha; o.look.p = sm.hp || 0; }
       }
       o.sit = o.netS && this.seatOk(o.netS[0]) ? o.netS : null; o.floor = !o.sit && !!o.netF;
+      /* شريكك بالسرير: وضعيته من رسالته (أي جنب وكم نزل)، ونمشّيها بنعومة */
+      if (o.netB) o.lie = o.netB; o.lieK += ((o.netK || 0) - o.lieK) * ease(10, dt); { const ko = o._ko || (o._ko = { x: 0, z: 0, r: 0 }); ko.r += ((o.netR || 0) - ko.r) * ease(10, dt); } if (!o.netB && o.lieK < 0.01) { o.lie = 0; o.lieK = 0; }
     }
     if (this.talk) this.talk.update(dt);
     if (this.touchQ) { const q = this.touchQ, n = performance.now(); if (!o || n - q.at > 9000 || (this.walk && this.walk.sit)) this.touchQ = null; else if (!this.walk && Math.hypot(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z) < 0.7) {
@@ -1935,7 +2033,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     this.me.contact(dt, cm); if (o) o.contact(dt, co);
     for (const av of [this.me, o]) if (av && av.gest && av.gest.k === 'heart' && !av.gest.fx && av.gest.t > 0.75) { av.gest.fx = true; av.h.chest.getWorldPosition(_hp); _hp.x += Math.sin(av.yaw) * 0.3; _hp.z += Math.cos(av.yaw) * 0.3; _hp.y += 0.2; this.hearts.burst(_hp); }
     this.hearts.update(dt); this.sitUI(); if (this.web.on && (this._wuT = (this._wuT || 0) - dt) <= 0) { this._wuT = 0.25; this.web.ui(); }
-    { const tagOn = this.cin < 0.5; for (const av of [this.me, o]) if (av) { av.tag.visible = tagOn; if (!tagOn) av.spk.material.opacity = Math.min(av.spk.material.opacity, 0.35); } }
+    { const tagOn = this.cin < 0.5; for (const av of [this.me, o]) if (av) { av.tag.visible = tagOn && !(av.lieK > 0.3); if (!tagOn) av.spk.material.opacity = Math.min(av.spk.material.opacity, 0.35); } }
     if (this.mark && this.mark.visible) { const t = (this.mark.userData.t += dt); this.mark.scale.setScalar(1 + t * 2.5); this.mark.material.opacity = Math.max(0, 1 - t * 1.6); if (t > 0.7 || !this.walk) this.mark.visible = false; }
     /* السينما: نطفي الأنوار شوي شوي، والشاشة تكبر */
     this.cin += (this.cinT - this.cin) * ease(2.6, dt); const ci = this.cin, dim = 1 - 0.88 * ci;
@@ -1969,7 +2067,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     const wall = performance.now() / 1000, wdt = Math.max(0, Math.min(1, wall - (this._wall || wall))); this._wall = wall;
     if (this.on) {
       /* ١٥ مرة بالثانية: مكاني واتجاهي ونظرة راسي + وقتي (عشان التنعيم عند الثاني) */
-      if ((this.sendT -= wdt) <= 0) { this.sendT = 1 / 15; const lk = m.look; this.send({ t: 'p', x: r2(m.pos.x), z: r2(m.pos.z), y: r2(wrapA(m.yaw)), v: r2(m.spd), s: m.sit || 0, f: m.floor ? 1 : 0, ha: lk ? r2(lk.y) : null, hp: lk ? r2(lk.p) : null, q: Math.round(performance.now()), ...(this.expr.fresh() ? { e: packExpr(this.expr.v) } : {}) }); }
+      if ((this.sendT -= wdt) <= 0) { this.sendT = 1 / 15; const lk = m.look; this.send({ t: 'p', x: r2(m.pos.x), z: r2(m.pos.z), y: r2(wrapA(m.yaw)), v: r2(m.spd), s: m.sit || 0, f: m.floor ? 1 : 0, lb: m.lie || 0, lk: m.lie ? r2(m.lieK) : 0, kr: m.lie && m._ko ? r2(m._ko.r) : 0, ha: lk ? r2(lk.y) : null, hp: lk ? r2(lk.p) : null, q: Math.round(performance.now()), ...(this.expr.fresh() ? { e: packExpr(this.expr.v) } : {}) }); }
       if ((this.pingT -= wdt) <= 0) { this.pingT = 3; this.send({ t: 'pi', a: performance.now() }); }
       if (this.role === 'host' && this.media && (this.syncT -= wdt) <= 0) { this.syncT = 2; const st = this.vState(); if (st) this.send({ t: 'vs', ...st }); }
     }

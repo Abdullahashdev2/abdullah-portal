@@ -1363,6 +1363,9 @@ const _qf = new THREE.Quaternion();
 const _km1 = new THREE.Vector3(), _km2 = new THREE.Vector3(), _kt = new THREE.Vector3(), _kd = new THREE.Vector3(), _kp = new THREE.Vector3(), _ka = new THREE.Vector3(), _kb = new THREE.Vector3();
 const _kq = new THREE.Quaternion(), _kq2 = new THREE.Quaternion(), _kw0 = new THREE.Quaternion(), _kpq = new THREE.Quaternion(), _kf = new THREE.Vector3();
 const KCH = ['Bip01_Spine1', 'Bip01_Spine2', 'Bip01_Neck', 'Bip01_Head'], KCW = [0.5, 0.55, 0.7, 0], _khq = new THREE.Quaternion(), _kq0 = KCH.map(() => new THREE.Quaternion()), _khL = new THREE.Vector3(), _khR = new THREE.Vector3(), _kmf = new THREE.Vector3(), _kml = new THREE.Vector3();
+const _bhL = new THREE.Vector3(), _bhR = new THREE.Vector3(), _bn = new THREE.Vector3(), _bf = new THREE.Vector3(), _bt = new THREE.Vector3(), _bq = new THREE.Quaternion();
+/* السرير: مفصل راسها فوق صدره بهالمسافة (نص سماكة الصدر + جنب الراس) */
+const BED_REST_N = 0.21;
 /* مسافة الحوض فوق المقعد وهو جالس (مقاسة من الجلسة على الأرض) */
 const SEAT_G = 0.15;
 const acs = (x) => Math.acos(x < -1 ? -1 : x > 1 ? 1 : x), wq = (o, out) => { o.updateWorldMatrix(true, false); return o.getWorldQuaternion(out); };
@@ -1479,7 +1482,8 @@ export class RealBody {
     const hug = Math.max(av.hugW || 0, (av.kissW || 0) * 0.85), hold = av.holdW || 0, fl = av.life ? av.life.floorW || 0 : 0, hk = g && g.k === 'heart' ? clamp01(g.t / 0.35) * clamp01((g.d - g.t) / 0.45) : 0;
     const vrMe = L && L.vr && L.vr.on && L.me === av;
     const sitW = av.sit ? 1 : 0, hs = L && L.me === av ? L.holdSideM : L && L.holdSideO;
-    const T = { leg: Math.max(sitW, fl, hug * 0.35), sp: Math.max(sitW * 0.8, fl, hug), hd: vrMe || (av.kissW || 0) > 0.05 ? 1 : this.grp === 'walk' ? 0.55 : 0.8, aL: Math.max(fl, hug, hk, hold * (hs === 'R' ? 0 : 1), ts === 'L' ? tw : 0), aR: Math.max(fl, hug, hk, hold * (hs === 'L' ? 0 : 1), ts === 'R' ? tw : 0), eye: 1 };
+    const lw = av.lie ? av.lieK || 0 : 0;
+    const T = { leg: Math.max(sitW, fl, hug * 0.35, lw), sp: Math.max(sitW * 0.8, fl, hug, lw), hd: vrMe || (av.kissW || 0) > 0.05 || lw > 0.02 ? 1 : this.grp === 'walk' ? 0.55 : 0.8, aL: Math.max(fl, hug, hk, hold * (hs === 'R' ? 0 : 1), ts === 'L' ? tw : 0, lw), aR: Math.max(fl, hug, hk, hold * (hs === 'L' ? 0 : 1), ts === 'R' ? tw : 0, lw), eye: 1 };
     for (const k in T) this.W[k] += (T[k] - this.W[k]) * ease(k === 'hd' ? 4 : 7, dt);
   }
   /* كل فريم بعد ما الشخصية العادية تخلص حركتها ولمسها */
@@ -1521,7 +1525,8 @@ export class RealBody {
         const P = B.parent; P.updateWorldMatrix(true, false);
         const hy = hp.y; _v.copy(this.pelW0).addScaledVector(hp.sub(this.hip0), this.k);
         /* u: واقف 1، جالس 0. وهو جالس: نفس ارتفاع الحوض القديم، ناقص اللي صغر من سماكة الجسم تحته (الجسم أصغر شوي) */
-        if (this.lq) { const u = this.u = clamp01((hy / Math.max(0.3, this.hip0.y) - 0.62) / 0.3); this.pelOldY = this.k0 * hy; _v.y = this.k0 * hy + (this.pelW0.y - this.k0 * this.hip0.y) * u - (1 - this.lq.sh) * SEAT_G * (1 - u); }
+        if (this.lq && av.lie && av.lieK > 0.001) this.u = 1;
+        else if (this.lq) { const u = this.u = clamp01((hy / Math.max(0.3, this.hip0.y) - 0.62) / 0.3); this.pelOldY = this.k0 * hy; _v.y = this.k0 * hy + (this.pelW0.y - this.k0 * this.hip0.y) * u - (1 - this.lq.sh) * SEAT_G * (1 - u); }
         _v.applyMatrix4(h.root.matrixWorld); P.worldToLocal(_v);
         if (mix) B.position.lerpVectors(this.pel0, _v, w); else B.position.copy(_v);
       }
@@ -1548,18 +1553,22 @@ export class RealBody {
     const tw = av.touch ? av.touch.w : 0;
     const kw = av.kissW || 0;
     /* البوسة أول (الصدر والراس يميلون)، بعدها الكفوف توصل لمكانها */
+    const lw = av.lie ? av.lieK || 0 : 0;
+    /* السرير: راسها يرتاح على صدره قبل أي شي */
+    if (lw > 0.3 && av.lie === 2 && kw < 0.98) { const x = clamp01((lw - 0.3) / 0.7); this.restHead(av, x * x * (3 - 2 * x) * (1 - kw)); }
     if (kw > 0.01 && !(av.L && av.L.vr && av.L.vr.on && av.L.me === av)) this.kissAim(av, kw); else this.m0k = 0;
-    const cw = clamp01(Math.max(av.holdW || 0, av.hugW || 0, kw * 0.85, hk, mix ? 0 : (av.laughW || 0) * 0.9, av.life.floorW || 0, tw));
+    const cw = clamp01(Math.max(av.holdW || 0, av.hugW || 0, kw * 0.85, hk, mix ? 0 : (av.laughW || 0) * 0.9, av.life.floorW || 0, tw, lw));
     if (cw > 0.01) {
-      const selfK = clamp01(1 - Math.max(av.holdW || 0, av.hugW || 0, kw, tw) * 1.5);
+      const selfK = clamp01(1 - Math.max(av.holdW || 0, av.hugW || 0, kw, tw, lw) * 1.5);
       if (selfK > 0) { this.bones.Bip01_Spine2.getWorldPosition(_dl); _dl.sub(h.chest.getWorldPosition(_x0)); }
-      const kh = kw > 0.01 && this.kissHands(av);
+      const kh = kw > 0.01 && this.kissHands(av), bh = lw > 0.01 && this.bedHands(av);
       for (const sd of ['L', 'R']) {
         const aw = mix ? this.W['a' + sd] : 1; if (aw < 0.02) continue;
-        const hand = this.bones['Bip01_' + sd + '_Hand'], kn = this.bones['Bip01_' + sd + '_Finger2']; _bk.set(-Math.sin(av.yaw), 0, -Math.cos(av.yaw)); this.src['hand' + sd].getWorldPosition(_tg);
+        const hand = this.bones['Bip01_' + sd + '_Hand'], kn = this.bones['Bip01_' + sd + '_Finger2']; _bk.set(-Math.sin(av.yaw), 0, -Math.cos(av.yaw)); if (lw > 0.01) { this.h.body.getWorldQuaternion(_bq); _bn.set(0, 0, -1).applyQuaternion(_bq); _bk.lerp(_bn, lw).normalize(); } this.src['hand' + sd].getWorldPosition(_tg);
         if (selfK > 0) _tg.addScaledVector(_dl, selfK);
         if (hk > 0) _tg.y -= 0.06 * hk * selfK;
         if (kh) _tg.lerp(sd === 'L' ? _khL : _khR, kw);
+        if (bh) _tg.lerp(sd === 'L' ? _bhL : _bhR, lw);
         ik2(this.bones['Bip01_' + sd + '_UpperArm'], this.bones['Bip01_' + sd + '_Forearm'], (o) => { hand.getWorldPosition(o); if (kn) o.lerp(kn.getWorldPosition(_x1), 0.6); return o; }, _tg, _bk, cw * aw);
       }
     }
@@ -1580,6 +1589,52 @@ export class RealBody {
     c.multiplyScalar(1 / k); if (dir.lengthSq() > 0) c.addScaledVector(dir.normalize(), 0.003);
     const sk = hm.skeleton, bi = sk ? sk.bones.indexOf(hb) : -1; if (bi < 0) return null;
     return c.applyMatrix4(hm.bindMatrix).applyMatrix4(sk.boneInverses[bi]);
+  }
+  /* السرير: كم ننزّل حوض الشخصية العادية عشان حوض الحقيقي يصير على ارتفاع y (الحقيقي = pelW0 + k × فرق العادية) */
+  hipYFor(y, bs, cp) { bs = bs || 1; return (this.hip0.y + (y - this.pelW0.y) / Math.max(0.3, this.k) - (this.hip0.y - 0.55 * bs) * cp) / bs - 0.55; }
+  /* بُعد الحوض عن نقطة دوران الجسم (لما يميل الجسم الحوض يتحرك بهالمقدار) */
+  hipOff(bs) { return this.k * (this.hip0.y - 0.55 * (bs || 1)); }
+  /* الكفوف بالسرير: هو يده اليسار حولها على ظهرها واليمين على خدها؛ هي يدها اللي فوق على صدره، والثانية قريب من وجهها */
+  bedHands(av) {
+    const L = av.L; if (!L) return false; const mate = L.me === av ? L.other : L.me; if (!mate || !mate.lie || !(mate.lieK > 0.3) || !mate.h) return false;
+    const MB = mate.real ? mate.real.bones : null, mc = MB && MB.Bip01_Spine2 ? MB.Bip01_Spine2 : mate.h.chest, mh = MB && MB.Bip01_Head ? MB.Bip01_Head : mate.h.head;
+    if (av.lie === 1) {
+      _bf.set(Math.sin(mate.yaw), 0, Math.cos(mate.yaw));
+      mc.getWorldPosition(_bhL); _bhL.addScaledVector(_bf, -0.11); _bhL.y += 0.04;
+      mh.getWorldPosition(_bhR); _bhR.addScaledVector(_bf, 0.05); _bhR.y += 0.07;
+      /* وقت البوسة يده تنزل على ذراعها اللي على صدره (لو بقت على راسها تطلع لفوق) */
+      const kw = av.kissW || 0, fa = MB && MB.Bip01_L_Forearm; if (kw > 0.01) { if (fa) { fa.getWorldPosition(_bt); _bt.y += 0.05; } else { mc.getWorldPosition(_bt); _bt.y += 0.12; } _bhR.lerp(_bt, kw); }
+    } else {
+      mate.h.body.getWorldQuaternion(_bq); _bn.set(0, 0, 1).applyQuaternion(_bq); _bt.set(0, 1, 0).applyQuaternion(_bq); _bf.set(Math.cos(mate.yaw), 0, -Math.sin(mate.yaw));
+      mc.getWorldPosition(_bhL); _bhL.addScaledVector(_bf, -0.13).addScaledVector(_bn, 0.12);
+      mc.getWorldPosition(_bhR); _bhR.addScaledVector(_bf, 0.03).addScaledVector(_bn, 0.13).addScaledVector(_bt, 0.14);
+    }
+    return true;
+  }
+  /* راسها على صدره: مفصل راسها يوصل لنقطة فوق صدره (الصدر والرقبة ينثنون، والراس يبقى مايل مثل ما هو) */
+  restHead(av, w) {
+    const L = av.L; if (!L) return; const mate = L.me === av ? L.other : L.me; if (!mate || mate.lie !== 1 || !(mate.lieK > 0.3) || !mate.h) return;
+    const MB = mate.real ? mate.real.bones : null, mc = MB && MB.Bip01_Spine2 ? MB.Bip01_Spine2 : mate.h.chest;
+    mate.h.body.getWorldQuaternion(_bq); _bn.set(0, 0, 1).applyQuaternion(_bq); _bt.set(0, 1, 0).applyQuaternion(_bq); _bf.set(Math.cos(mate.yaw), 0, -Math.sin(mate.yaw));
+    mc.getWorldPosition(_kt); _kt.addScaledVector(_bn, BED_REST_N).addScaledVector(_bf, 0.07).addScaledVector(_bt, 0.04);
+    this.ccdHead(_kt, w, 0.35);
+  }
+  /* يحرك مفصل الراس لنقطة T بثني الصدر والرقبة (CCD)، والراس يبقى بنفس ميلته بالعالم؛ kb = كم ناخذ من الحل */
+  ccdHead(T, kb, maxD) {
+    const HB = this.bones.Bip01_Head; if (!HB || !HB.parent) return;
+    if (maxD && HB.getWorldPosition(_kp).distanceTo(T) > maxD) return;
+    for (let i = 0; i < KCH.length; i++) { const B = this.bones[KCH[i]]; if (B) _kq0[i].copy(B.quaternion); }
+    HB.getWorldQuaternion(_khq);
+    for (let it = 0, e = 1; it < 10 && e > 0.001; it++) for (let i = 0; i < KCH.length; i++) {
+      const B = this.bones[KCH[i]]; if (!B || !B.parent || B === HB) continue;
+      HB.getWorldPosition(_km1); B.getWorldPosition(_kp); _ka.subVectors(_km1, _kp); _kb.subVectors(T, _kp);
+      if (_ka.lengthSq() < 1e-8 || _kb.lengthSq() < 1e-8) continue;
+      _kq.setFromUnitVectors(_ka.normalize(), _kb.normalize()); _kq2.identity().slerp(_kq, KCW[i]);
+      B.getWorldQuaternion(_kw0); _kw0.premultiply(_kq2); B.parent.getWorldQuaternion(_kpq); B.quaternion.copy(_kpq.invert().multiply(_kw0)); B.updateMatrixWorld(true);
+      HB.parent.getWorldQuaternion(_kpq); HB.quaternion.copy(_kpq.invert().multiply(_khq)); HB.updateMatrixWorld(true);
+      e = HB.getWorldPosition(_km1).distanceTo(T);
+    }
+    if (kb < 0.999) for (let i = 0; i < KCH.length; i++) { const B = this.bones[KCH[i]]; if (!B) continue; _kq.copy(B.quaternion); B.quaternion.slerpQuaternions(_kq0[i], _kq, kb); B.updateMatrixWorld(true); }
   }
   mouthW(out) { if (this.mouthL === undefined) this.mouthL = this.findMouth(); if (!this.mouthL) return null; return out.copy(this.mouthL).applyMatrix4(this.bones.Bip01_Head.matrixWorld); }
   /* الكفوف بالبوسة: الأقصر يحط يدينه ورا رقبة الثاني، والأطول على ظهره عند الخصر */
@@ -1603,23 +1658,14 @@ export class RealBody {
     /* نقطة الفم ٣ ملم قدّام الشفايف، فلما النقطتين يلتقون بالنص الشفايف تلمس بعض بدون ما تدخل.
        الارتفاع: عند فم الأقصر وأوطى شوي (الميلان لقدّام ينزّل الراس، وما أحد يقدر يرتفع بالانحناء) */
     _kt.addVectors(_km1, _km2).multiplyScalar(0.5); _kt.y = Math.min(_km1.y, _km2.y) - 0.012;
-    for (let i = 0; i < KCH.length; i++) { const B = this.bones[KCH[i]]; if (B) _kq0[i].copy(B.quaternion); }
-    /* ميلة الراس (للجنب وللدوران) تبقى مثل ما هي بالعالم: الصدر والرقبة يوصلون الفم، فالوجهين يتقاطعون مثل X وما يدخلون ببعض */
-    const HB = this.bones.Bip01_Head; HB.getWorldQuaternion(_khq);
-    /* الفم بعيد عن مفصل الراس بمسافة ثابتة (الراس ما يلف)، فنحرك مفصل الراس لمكانه: الهدف ناقص هالمسافة */
-    HB.getWorldPosition(_kp); _kf.subVectors(this.mouthW(_km1), _kp); _kt.sub(_kf);
-    for (let it = 0, e = 1; it < 10 && e > 0.001; it++) for (let i = 0; i < KCH.length; i++) {
-      const B = this.bones[KCH[i]]; if (!B || !B.parent || B === HB) continue;
-      HB.getWorldPosition(_km1); B.getWorldPosition(_kp); _ka.subVectors(_km1, _kp); _kb.subVectors(_kt, _kp);
-      if (_ka.lengthSq() < 1e-8 || _kb.lengthSq() < 1e-8) continue;
-      _kq.setFromUnitVectors(_ka.normalize(), _kb.normalize()); _kq2.identity().slerp(_kq, KCW[i]);
-      B.getWorldQuaternion(_kw0); _kw0.premultiply(_kq2); B.parent.getWorldQuaternion(_kpq); B.quaternion.copy(_kpq.invert().multiply(_kw0)); B.updateMatrixWorld(true);
-      HB.parent.getWorldQuaternion(_kpq); HB.quaternion.copy(_kpq.invert().multiply(_khq)); HB.updateMatrixWorld(true);
-      e = HB.getWorldPosition(_km1).distanceTo(_kt);
-    }
+    /* بالسرير: هي ترتفع له (هو راسه على المخدة)، فالنقطة قريبة من فمه */
+    if (av.lie && mate.lie && av.lieK > 0.9 && mate.lieK > 0.9) { if (av.lie === 1) _kt.copy(_km1).lerp(_km2, 0.06); else _kt.copy(_km2).lerp(_km1, 0.06); }
+    /* ميلة الراس (للجنب وللدوران) تبقى مثل ما هي بالعالم: الصدر والرقبة يوصلون الفم، فالوجهين يتقاطعون مثل X وما يدخلون ببعض.
+       الفم بعيد عن مفصل الراس بمسافة ثابتة (الراس ما يلف)، فنحرك مفصل الراس لمكانه: الهدف ناقص هالمسافة */
+    const HB = this.bones.Bip01_Head; HB.getWorldPosition(_kp); _kf.subVectors(this.mouthW(_km1), _kp); _kt.sub(_kf);
     /* الشفايف تلتقي لما اللحظة توصل ٨٠٪ (حوالي ثانية)، وتبقى ملتصقة لين يبدون يبتعدون */
-    const kx = clamp01(kw / 0.8), kb = kx * kx * (3 - 2 * kx);
-    if (kb < 0.999) for (let i = 0; i < KCH.length; i++) { const B = this.bones[KCH[i]]; if (!B) continue; _kq.copy(B.quaternion); B.quaternion.slerpQuaternions(_kq0[i], _kq, kb); B.updateMatrixWorld(true); }
+    const kx = clamp01(kw / 0.8);
+    this.ccdHead(_kt, kx * kx * (3 - 2 * kx));
   }
   /* الوجه من حالة الشخصية العادية: رمش، ضحكة، ابتسامة، كلام، حواجب، وتعابيرك من الكاميرا */
   face(dt, av) {
@@ -1630,7 +1676,8 @@ export class RealBody {
     const talk = av.muted ? 0 : clamp01((av.level - 0.02) * 8);
     /* ابتسامة هادية (زوايا الفم والخدود) — والضحكة ابتسامة عريضة والسنون تبان */
     const soft = sm * (1 - lw), kw = av.kissW || 0, kc = clamp01((kw - 0.55) / 0.3);
-    set('AK_09_EyeBlinkLeft', Math.max(bl + lw * 0.12, kc)); set('AK_10_EyeBlinkRight', Math.max(bl + lw * 0.12, kc));
+    const rx = av.lie === 2 ? (av.lieK || 0) * 0.38 : 0;
+    set('AK_09_EyeBlinkLeft', Math.max(bl + lw * 0.12, kc, rx)); set('AK_10_EyeBlinkRight', Math.max(bl + lw * 0.12, kc, rx));
     set('AK_19_EyeSquintLeft', lw * 0.45 + sm * 0.3 + joy * 0.2 + E[11] * xw * 0.6); set('AK_20_EyeSquintRight', lw * 0.45 + sm * 0.3 + joy * 0.2 + E[11] * xw * 0.6);
     set('AU_12_LipCornerPuller', soft * 0.9 + lw * 0.45); set('AU_06_CheekRaiser', sm * 0.6 + lw * 0.6);
     set('HB_07_MouthSmile', lw * 0.8); set('AK_44_MouthSmileLeft', sm * 0.3); set('AK_45_MouthSmileRight', sm * 0.3);

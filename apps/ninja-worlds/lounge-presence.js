@@ -20,6 +20,7 @@ const IC = {
   heart: '<path d="M32 53S9 39 9 23a11 11 0 0 1 23-5 11 11 0 0 1 23 5c0 16-23 30-23 30z"/>',
   hug: '<circle cx="24" cy="15" r="6"/><circle cx="40" cy="15" r="6"/><path d="M12 54c0-14 5-24 12-26 4 2 6 4 8 8 2-4 4-6 8-8 7 2 12 12 12 26"/><path d="M18 36c6 6 22 6 28 0" opacity=".7"/>',
   kiss: '<path d="M9 32c6-9 13-12 23-6 10-6 17-3 23 6-6 9-13 13-23 13S15 41 9 32z"/><path d="M9 32c8 3 15 4 23 4s15-1 23-4" opacity=".7"/>',
+  bed: '<path d="M6 48V16"/><path d="M6 38h52v10"/><path d="M58 38v-6a6 6 0 0 0-6-6H27v12"/><circle cx="16" cy="30" r="5"/>',
   hold: '<circle cx="18" cy="13" r="6"/><circle cx="46" cy="13" r="6"/><path d="M18 22v16M46 22v16M18 38l-6 16M18 38l5 16M46 38l6 16M46 38l-5 16"/><path d="M18 27l14 8 14-8"/>',
   sit: '<circle cx="26" cy="12" r="6"/><path d="M26 20v18h16l4 16"/><path d="M26 28h12"/><path d="M14 30v24M14 44h22" opacity=".6"/>',
   stand: '<circle cx="32" cy="11" r="6"/><path d="M32 19v20M32 39l-7 15M32 39l7 15M20 30l12-6 12 6"/>',
@@ -162,6 +163,10 @@ export function applyLook(F, look) {
 }
 
 /* ---------- الحياة: كل فريم لكل شخص ---------- */
+/* وضعيات السرير (نفس مفاتيح BASE) وارتفاع الحوض فوق الأرض */
+export const LIE1 = { rootPitch: -1.5708, rootRoll: 0, hipX: 0, hipYaw: 0, spineX: 0.26, spineY: 0, chestX: 0.08, headX: 0.34, headY: 0.3, shLx: 0.25, shLz: 0.55, elL: 0.9, shRx: 0.7, shRz: 0.2, elR: 1.3, thLx: 0.02, thLz: 0.07, knL: 0.06, thRx: 0.22, thRz: 0.05, knR: 0.42 };
+export const LIE2 = { rootPitch: 0, rootRoll: 1.5, hipX: 0, hipYaw: 0, spineX: 0.2, spineY: 0, chestX: 0.06, headX: -0.28, headY: 0, shLx: 1.1, shLz: 0.25, elL: 0.5, shRx: 0.9, shRz: 0.1, elR: 1.7, thLx: 1.15, thLz: -0.25, knL: 1.0, thRx: 0.6, thRz: 0.1, knR: 1.1 };
+export const BED_TOP = 0.52, BED_HIP1 = 0.61, BED_HIP2 = 0.7;
 export class Life {
   constructor(av) {
     const y0 = Number.isFinite(av.yaw) ? av.yaw : 0; this.av = av; this.t = Math.random() * 10; this.lastYaw = y0;
@@ -230,6 +235,21 @@ export class Life {
       p.chestX += lw * (0.05 + 0.045 * b); p.spineX += lw * 0.07; p.shLz += lw * 0.05 * up; p.shRz += lw * 0.05 * up; p.hipY -= lw * 0.006 * up;
       fast = Object.assign(fast || {}, { chestX: 26, shLz: 26, shRz: 26, hipY: 26 });
     } else this.lPh = 0;
+    /* السرير: هو على ظهره ومخدّة تحت كتوفه (صدره مرفوع شوي وراسه لها)، وهي على جنبها مقابله وراسها على صدره ورجولها مثنية.
+       lieK: كم نزل على السرير (٠ واقف، ١ مستلقي)، والارتفاع محسوب على طول الجسم عشان الظهر أو الجنب يلمس الفراش */
+    const lk = av.lie ? av.lieK || 0 : 0;
+    if (lk > 0.001) {
+      const w = sstep(0, 1, lk), B = av.lie === 1 ? LIE1 : LIE2, Y = av.lie === 1 ? BED_HIP1 : BED_HIP2, bs = (av.h && av.h.bs) || 1;
+      for (const k in B) p[k] = lerp(p[k], B[k], w);
+      /* وقت البوسة هي ترفع صدرها وراسها (أو تنزّله) لين فمها يوصل فمه (ko.r يجي من السرير) */
+      if (av.lie === 2 && av._ko) p.rootRoll += av._ko.r * w;
+      /* بوسة بالسرير: هو يلف راسه لها، وهي ترفع وجهها له */
+      const kb = av.kissW || 0; if (kb > 0.01) { if (av.lie === 1) { p.headY = lerp(p.headY, 0.95, kb); p.headX = lerp(p.headX, 0.1, kb); } else p.headX = lerp(p.headX, -0.05, kb); }
+      /* الحوض فوق نقطة دوران الجسم بـ0.4، فلما يميل الجسم ينزل الحوض: نحسب الارتفاع على الميلة الحالية */
+      const cp = Math.cos(p.rootPitch) * Math.cos(p.rootRoll), hy = av.real && av.real.hipYFor ? av.real.hipYFor(Y, bs, cp) : (Y - 0.4 * bs * cp) / bs - 0.55;
+      p.hipY = lerp(p.hipY, hy, w); p.chestX += br * 0.018 * w;
+      rate = 14; fast = null;
+    }
     return { rate, fast };
   }
   /* بعد المزج: الراس والعيون والجفون والفم والحواجب */
@@ -243,7 +263,7 @@ export class Life {
     if (!Number.isFinite(this.look.y) || !Number.isFinite(this.look.p)) { this.look.y = av.yaw; this.look.p = 0; }
     this.lookW += ((av.look ? 1 : 0) - this.lookW) * ease(3, dt);
     /* بالضمّة والبوسة الراس ما يلحق نظرة الكاميرا: يبقى على شريكك */
-    const emb = 1 - Math.max(av.hugW || 0, av.kissW || 0);
+    const emb = 1 - Math.max(av.hugW || 0, av.kissW || 0, av.lie ? av.lieK || 0 : 0);
     const rel = (clamp(wrapA(this.look.y - av.yaw), -1.25, 1.25) * this.lookW + Math.sin(t * 0.41) * 0.16 * (1 - this.lookW) * this.idleW) * emb;
     const pit = clamp(this.look.p, -0.5, 0.42) * this.lookW * emb;
     /* الكلام: هزّات راس على مقاطع الكلام، وهزّة استماع لما الثاني يتكلم */
@@ -466,5 +486,6 @@ export function cleanGest(d) {
   if (!d || typeof d.k !== 'string') return null;
   if (d.k === 'wave' || d.k === 'heart' || d.k === 'laugh') return { k: d.k };
   if (d.k === 'hug' || d.k === 'hold' || d.k === 'kiss') return { k: d.k, on: d.on ? 1 : 0 };
+  if (d.k === 'bed') return { k: 'bed', on: d.on ? 1 : 0, id: typeof d.id === 'string' && /^[a-z0-9]{1,16}$/i.test(d.id) ? d.id : '' };
   return null;
 }
