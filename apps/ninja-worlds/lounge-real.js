@@ -34,9 +34,9 @@ export const OUTFITS = {
   f_blouse: { n: 'بلوزة وتنورة', g: 'f', c: 'smart', s: '#efefea', dc: [0.346, 0.35, 0.4769] },
   f_cardigan: { n: 'كارديغان', g: 'f', c: 'casual', s: '#7a6a58', lo: 1, dc: [0.448, 0.329, 0.0784] },
   f_green: { n: 'بلوزة خضراء وجينز', b: 'بلوزة وجينز', g: 'f', c: 'casual', s: '#4fae7f', dc: [0.141, 0.583, 0.1681] },
-  f_pjrose: { n: 'بجامة ساتان وردي', b: 'بجامة ساتان', g: 'f', c: 'home', s: '#c0848e', r: 0.42, dc: [0.513, 0.224, 0.3349] },
-  f_pjnavy: { n: 'بجامة ساتان كحلي', b: 'بجامة ساتان', g: 'f', c: 'home', s: '#283258', r: 0.42, dc: [0.141, 0.211, 0.0347] },
-  f_lounge: { n: 'لبس بيت ناعم', g: 'f', c: 'home', s: '#9c92a8', r: 0.9, dc: [0.329, 0.284, 0.3083] },
+  f_pjrose: { n: 'بجامة ساتان وردي', b: 'بجامة ساتان', g: 'f', c: 'home', lo: 2, s: '#c0848e', r: 0.42, dc: [0.513, 0.224, 0.3349] },
+  f_pjnavy: { n: 'بجامة ساتان كحلي', b: 'بجامة ساتان', g: 'f', c: 'home', lo: 2, s: '#283258', r: 0.42, dc: [0.141, 0.211, 0.0347] },
+  f_lounge: { n: 'لبس بيت ناعم', g: 'f', c: 'home', lo: 2, s: '#9c92a8', r: 0.9, dc: [0.329, 0.284, 0.3083] },
   /* فساتين السهرة: نفس جسم الفستان (m)، وخامة ساتان لكل قصّة (tx)، والرجول ناعمة بكعب (legs) */
   f_gown_off: { n: 'فستان أسود بكتوف مكشوفة', b: 'فستان بكتوف مكشوفة', g: 'f', c: 'eve', s: '#18171b', r: 0.36, m: 'o_f_dress', lg: 'o_f_party', tx: 'f_gown_off', legs: 1, dc: [0.312, 0.284, 0.0049] },
   f_gown_one: { n: 'فستان عنابي بكتف واحد', b: 'فستان بكتف واحد', g: 'f', c: 'eve', s: '#701626', r: 0.36, m: 'o_f_dress', lg: 'o_f_party', tx: 'f_gown_one', legs: 1, dc: [0.896, 0.024, 0.0489] },
@@ -408,8 +408,14 @@ function dropHidden(geo, pr, zTol) {
 }
 const smax = (a, b, r) => { const q = Math.max(r - Math.abs(a - b), 0) / r; return Math.max(a, b) + q * q * r * 0.25; };
 /* lo = لبس واسع (كارديغان): ما يلتصق على الورك ولا يطلع ورا مثل الجسم */
+/* شكل جسم البنات، مقاس على المرجع (صور بلبس البحر من قدّام وجنب وورا): نسب الخصر للورك، ارتفاع الخصر، انحناء أسفل الظهر، بروز الورك من ورا،
+   امتلاء الصدر فوق، الركبة وبطة الساق والكاحل. القيم بوحدة طول الجذع (L) أو نسبة من القوام k.
+   wu ارتفاع الخصر، wx/wz نحف الخصر عرض/عمق، hx عرض الورك، gz/gu/gp استدارة الورك من ورا (مقدار/ارتفاع/دفع)، lu أسفل الظهر،
+   wdu ارتفاع أنحف عمق، ue/ru انحدار الصدر فوق ونصف قطره، tf/tt امتلاء الفخذ فوق واستدقاقه، kn الركبة، cf بطة الساق، an فوق الكاحل، cd عمق الساق تحت */
+const BODY_Q = { wu: 0.0375, wx: 0.085, wz: 0.08, hx: 0.0325, gz: 0.05, gu: -0.02, gp: 0.04, lu: 0.02, wdu: 0.0, ue: 1.55, ru: 0.03, tf: 0.055, tt: 0.02, kn: 0.145, cf: 0.08, an: 0.04, cd: 0.04 };
 function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm, lo) {
-  const lf = lo ? 0.35 : 1;
+  const Q = BODY_Q;
+  const lf = lo & 1 ? 0.35 : 1, lb = lo & 2 ? 0.3 : 1;
   if (!k && !(sw && g === 'f')) return null;
   const geo = mesh.geometry.clone(); mesh.geometry = geo; ownPos(geo);
   const sk = mesh.skeleton, B = sk.bones, inv = mesh.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
@@ -419,7 +425,7 @@ function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm, lo) {
   const up = nk.clone().sub(pel).normalize(), L = nk.distanceTo(pel), side = lt.clone().sub(rt); side.addScaledVector(up, -side.dot(up)).normalize(); const fwd = new THREE.Vector3().crossVectors(up, side);
   const sp = at('Bip01_Spine') || sp1, v = new THREE.Vector3(), d = new THREE.Vector3();
   /* الارتفاعات من العظام: الخصر فوق عظمة الظهر الأولى بشوي، الورك عند الحوض، الصدر تحت عظمة الظهر الثالثة */
-  const hW = sp.clone().sub(pel).dot(up) + 0.06 * L, hH = lt.clone().sub(pel).dot(up) - 0.03 * L, hB = sp2.clone().sub(pel).dot(up) - 0.07 * L, hC = sp2.clone().sub(pel).dot(up) + 0.12 * L;
+  const hW = sp.clone().sub(pel).dot(up) + 0.06 * L, hWf = hW + Q.wu * L, hH = lt.clone().sub(pel).dot(up) - 0.03 * L, hG = hH + Q.gu * L, hB = sp2.clone().sub(pel).dot(up) - 0.07 * L, hC = sp2.clone().sub(pel).dot(up) + 0.12 * L;
   /* الأمام: الجهة اللي فيها الصدر أبرز */
   { const P1 = geo.attributes.position; let fz = 0; for (let i = 0; i < P1.count; i++) { v.fromBufferAttribute(P1, i).sub(pel); const h = v.dot(up); if (Math.abs(h - hB) < 0.05 * L) fz += v.dot(fwd); } if (fz < 0) fwd.negate(); }
   /* شبكة أنعم بمنطقة الصدر قبل الشكل، عشان الاستدارة تطلع ناعمة بدون زوايا */
@@ -438,7 +444,7 @@ function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm, lo) {
     let fw = 0, bo = 0;
     if (g === 'f') {
       /* الخصر يضيق والورك يتسع بانتقال ناعم (بدون عتبة عند الخصر) */
-      const up2 = 1 - sst0(hW - 0.05 * L, hW + 0.05 * L, h), w = bell(h, hW, 0.085 * L), hp = bell(h, hH, 0.1 * L) * (0.3 + 0.7 * up2), bb = bell(h, hB, 0.06 * L); sx = (-0.115 * w * (lo ? 0.45 : 1) + 0.075 * hp * lf) * k; sz = (-0.07 * w * (lo ? 0.45 : 1) + (z - cz < 0 ? 0.05 * hp * lf : 0.02 * bb)) * k;
+      const up2 = 1 - sst0(hWf - 0.05 * L, hWf + 0.05 * L, h), w = bell(h, hWf, 0.085 * L), hp = bell(h, hH, 0.1 * L) * (0.3 + 0.7 * up2), bb = bell(h, hB, 0.06 * L), gb = bell(h, hG, 0.1 * L) * (0.3 + 0.7 * up2), wd = bell(h, hWf + Q.wdu * L, 0.085 * L); sx = (-Q.wx * w * (lo & 1 ? 0.45 : 1) + Q.hx * hp * lf) * k; sz = (-Q.wz * wd * (lo & 1 ? 0.45 : 1) + (z - cz < 0 ? Q.gz * gb * lf : 0.02 * bb)) * k;
       const zf = z - cz;
       /* الصدر: شكلين طبيعيين على الجنبين (مو تكبير للقفص كله)، تحت القماش.
          مثل الحقيقة: أملى تحت ومنحدر هادي فوق لين عظمة الترقوة، ويميلون شوي للبرّا.
@@ -459,12 +465,12 @@ function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm, lo) {
      القيم بوحدة طول الجذع، والارتفاع من مركز الصدر */
   if (g === 'f' && cal) {
     const N = geo.attributes.normal, hc = hB + 0.012 * L, nn = new THREE.Vector3(), kk = Math.max(0, k); AM = new Float32Array(P.count).fill(0.7);
-    const D = (sw ? 0.085 : 0.05) + (sw ? 0.022 : 0.024) * kk, xc = 0.116 + 0.004 * kk, rx = 0.122 + 0.008 * kk, rd = 0.083, ru = 0.2 + 0.01 * kk, hg = -0.006;
+    const D = (sw ? 0.085 : 0.05) + (sw ? 0.022 : 0.024) * kk, xc = 0.116 + 0.004 * kk, rx = 0.122 + 0.008 * kk, rd = 0.083, ru = 0.2 + Q.ru + 0.01 * kk, hg = -0.006;
     const kc = sw ? 0.006 : bm === 'open' ? 0.02 : 0.045, push = (sw ? 0.02 : bm === 'open' ? 0.012 : 0.006) * (0.6 + 0.2 * kk);
     const zw = (x, h) => { const q = Math.min(1, Math.max(0, (h - cal.hd) / (cal.hu - cal.hd))); return cal.zd + (cal.zu - cal.zd) * q - (cal.ad + (cal.au - cal.ad) * q) * x * x; };
     /* med = الجهة اللي صوب النص: أكمل وأقرب للثاني. فوق ينحدر بهدوء (أس أكبر)، وتحت دائري لين الطية (أس نص) */
     /* صوب النص الكرة أعرض شوي (يتلاقون لين تحت)، وتنزل بهدوء بدل حافة حادة */
-    const globe = (dx, med, dh) => { const a = dx / (med ? rx * 1.12 : rx), b = dh / (dh > 0 ? ru : rd), r2 = a * a + b * b; if (r2 >= 1) return 0; const s2 = (b * b) / Math.max(1e-9, r2), es = med ? 0.55 : 1.0, e = es + ((dh > 0 ? 2.0 : med ? 0.8 : 0.5) - es) * s2; return D * Math.pow(1 - r2, e); };
+    const globe = (dx, med, dh) => { const a = dx / (med ? rx * 1.12 : rx), b = dh / (dh > 0 ? ru : rd), r2 = a * a + b * b; if (r2 >= 1) return 0; const s2 = (b * b) / Math.max(1e-9, r2), es = med ? 0.55 : 1.0, e = es + ((dh > 0 ? Q.ue : med ? 0.8 : 0.5) - es) * s2; return D * Math.pow(1 - r2, e); };
     /* النقاط اللي بنفس المكان (حدود قطع الجسم) تتحرك نفس الحركة بالضبط، وإلا تنفتح فتحة أو تتداخل القطع */
     const WK = new Map(), wq = (i) => Math.round(P.getX(i) * 1e5) + ',' + Math.round(P.getY(i) * 1e5) + ',' + Math.round(P.getZ(i) * 1e5), TW = new Float32Array(P.count), FW = new Float32Array(P.count);
     for (let i = 0; i < P.count; i++) {
@@ -498,22 +504,37 @@ function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm, lo) {
       let t = 0; for (let q = 0; q < 4; q++) if (hb.has(SI.getComponent(i, q))) t += SW.getComponent(i, q); if (t < 0.05) continue;
       v.fromBufferAttribute(P, i); d.copy(v).sub(pel); const h = d.dot(up), x = d.dot(side), cz = czH * Math.max(0, Math.min(1, h / Math.max(1e-6, sp2.clone().sub(pel).dot(up)))), zf = d.dot(fwd) - cz; if (zf >= 0) continue;
       const bk = Math.min(1, -zf / (0.07 * L)), cxw = bell(x, 0, 0.13 * L);
-      /* fwd لقدّام: أسفل الظهر يتحرك لقدّام (يدخل)، والورك لورا (يطلع) */ const f = (0.022 * bell(h, hW + 0.02 * L, 0.085 * L) - 0.04 * bell(h, hH - 0.03 * L, 0.1 * L)) * L * k * bk * cxw * Math.min(1, t) * lf;
+      /* fwd لقدّام: أسفل الظهر يتحرك لقدّام (يدخل)، والورك لورا (يطلع) */ const f = (0.022 * bell(h, hWf + Q.lu * L, 0.085 * L) - Q.gp * bell(h, hG - 0.03 * L, 0.1 * L)) * L * k * bk * cxw * Math.min(1, t) * lf;
       if (Math.abs(f) > 1e-6) { v.addScaledVector(fwd, f); P.setXYZ(i, v.x, v.y, v.z); }
     }
   }
   /* الفخذ: امتلاء طبيعي فوق (يزيد مع القوام)، وما يلمس التنورة (الشريط النص بالخامة) */
   const lc = at('Bip01_L_Calf'), rc = at('Bip01_R_Calf'), UV = geo.attributes.uv;
   if (g === 'f' && lc && rc) {
-    const legs = [[B.findIndex((b) => b.name === 'Bip01_L_Thigh'), lt, lc], [B.findIndex((b) => b.name === 'Bip01_R_Thigh'), rt, rc]], ax = new THREE.Vector3();
-    for (const [bi, A, C] of legs) {
+    const kq = Math.min(1, Math.max(0, k) / 1.5), lfo = at('Bip01_L_Foot'), rfo = at('Bip01_R_Foot'), ax = new THREE.Vector3(), sL = new THREE.Vector3(), fL = new THREE.Vector3(), bx = (n) => B.findIndex((b) => b.name === n);
+    const legs = [[bx('Bip01_L_Thigh'), lt, lc, 0], [bx('Bip01_R_Thigh'), rt, rc, 0]];
+    if (lfo && rfo) legs.push([bx('Bip01_L_Calf'), lc, lfo, 1], [bx('Bip01_R_Calf'), rc, rfo, 1]);
+    for (const [bi, A, C, sh] of legs) {
       if (bi < 0) continue; ax.copy(C).sub(A); const len = ax.length(); ax.divideScalar(len);
+      sL.copy(side).addScaledVector(ax, -side.dot(ax)).normalize(); fL.copy(fwd).addScaledVector(ax, -fwd.dot(ax)).normalize();
       for (let i = 0; i < P.count; i++) {
         let tw = 0; for (let q = 0; q < 4; q++) if (SI.getComponent(i, q) === bi) tw += SW.getComponent(i, q); if (tw < 0.05) continue;
         if (skirtUV && UV) { const u = UV.getX(i); if (u > 0.355 && u < 0.645) continue; }
-        v.fromBufferAttribute(P, i); d.copy(v).sub(A); const s = d.dot(ax) / len; if (s < -0.15 || s > 0.95) continue;
-        d.addScaledVector(ax, -d.dot(ax)); /* فوق ممتلئ، ويستدق الفخذ شوي لين الركبة (مثل الحقيقة، مو عمود) */ const gain = (0.055 * k * bell(s, 0.25, 0.22) - 0.07 * Math.max(0, k) * bell(s, 0.72, 0.14)) * lf * tw * (hem ? Math.min(1, Math.max(0, (hem - 0.02 - (1 - s)) / 0.06)) : 1);
-        v.addScaledVector(d, gain); P.setXYZ(i, v.x, v.y, v.z);
+        v.fromBufferAttribute(P, i); d.copy(v).sub(A); const s = d.dot(ax) / len; if (s < -0.15 || s > (sh ? 1.0 : 1.15)) continue;
+        d.addScaledVector(ax, -d.dot(ax)); const sd = d.dot(sL), fd = d.dot(fL);
+        let gain = 0, wg = 0, dg = 0;
+        if (!sh) {
+          /* الفخذ: فوق ممتلئ، ويستدق شوي لين الركبة (مثل الحقيقة، مو عمود). تحت التنورة ما يكبر (ما يطلع منها) */
+          const hm = hem ? Math.min(1, Math.max(0, (hem - 0.02 - (1 - s)) / 0.06)) : 1;
+          if (s <= 0.95) gain = (Q.tf * k * bell(s, 0.25, 0.22) - Q.tt * Math.max(0, k) * bell(s, 0.72, 0.14) * lb) * lf * hm;
+          /* الركبة أنحف من الجنب (عرض بس) */
+          wg = -Q.kn * bell(s, 1.0, 0.12) * lb * kq;
+        } else {
+          /* الساق: الركبة نحيفة، بعدها بطة الساق، وتستدق لين الكاحل (مثل المرجع) */
+          wg = (-Q.kn * bell(s, 0.0, 0.12) + Q.cf * bell(s, 0.27, 0.12) * (hem ? 0 : 1) - Q.an * bell(s, 0.74, 0.14)) * lb * kq;
+          dg = -Q.cd * bell(s, 0.55, 0.18) * lb * kq;
+        }
+        v.addScaledVector(d, gain * tw).addScaledVector(sL, sd * wg * tw).addScaledVector(fL, fd * dg * tw); P.setXYZ(i, v.x, v.y, v.z);
       }
     }
   }
