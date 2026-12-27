@@ -225,6 +225,17 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0) {
   m.customProgramCacheKey = () => 'nwHead3';
   return m;
 }
+/* الوجه الخاص بشكل راسه: نفس الراس، بس كل نقطة تتحرك شوي (الإزاحة من ملف الوجه). نسخة وحدة لكل وجه، والباقي مشترك.
+   الحركات (morph) نسبية فتشتغل فوقه مثل ما هي، والرقبة ما تتحرك (الإزاحة صفر هناك) */
+function faceShape(g0, face) {
+  const P0 = g0.attributes.position, G = face.geo; if (!P0 || !G || G.n !== P0.count) return g0;
+  const FF = g0.userData.nwF || (g0.userData.nwF = new Map()); if (FF.has(face.id)) return FF.get(face.id);
+  const g = new THREE.BufferGeometry(); g.index = g0.index; for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]);
+  g.morphAttributes = g0.morphAttributes; g.morphTargetsRelative = g0.morphTargetsRelative; for (const gr of g0.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  const n = P0.count, a = new Float32Array(n * 3), D = G.d; for (let i = 0; i < n; i++) { a[i * 3] = P0.getX(i) + D[i * 3]; a[i * 3 + 1] = P0.getY(i) + D[i * 3 + 1]; a[i * 3 + 2] = P0.getZ(i) + D[i * 3 + 2]; }
+  g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.computeBoundingBox(); g.computeBoundingSphere();
+  if (FF.size > 4) FF.clear(); FF.set(face.id, g); return g;
+}
 /* وزن أسفل الرقبة لكل نقطة براس الشخص: صفر فوق عظمة الرقبة بشوي، وواحد تحتها (مرة وحدة لكل راس) */
 function neckFade(s, body, cover, key, ch) {
   /* نسخة خفيفة لكل جسم ولبس (نفس بيانات الراس مشتركة، بس علامات الرقبة تختلف) */
@@ -553,7 +564,7 @@ export async function composeReal(pp, po, opt) {
   const obj = skClone(O.scene); obj.name = 'real';
   const bones = {}; let body = null, chest = null;
   obj.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { if (/_body$/.test(o.name)) body = o; else if (/_chest$/.test(o.name)) chest = o; } });
-  const host = (body || chest).parent, sc = new THREE.Color('#' + PEOPLE[pp].t), skin = new THREE.Vector3(sc.r, sc.g, sc.b), mats = [], skels = [], geos = [];
+  const host = (body || chest).parent, sc = new THREE.Color('#' + (face && face.sk ? face.sk : PEOPLE[pp].t)), skin = new THREE.Vector3(sc.r, sc.g, sc.b), mats = [], skels = [], geos = [];
   let cloth = null; if (oc && OUTFITS[po].dc) { const c = new THREE.Color(COLORS[oc].h), d = OUTFITS[po].dc; cloth = { c: new THREE.Vector4(c.r, c.g, c.b, 1), d: new THREE.Vector3(d[0], d[1], d[2]) }; }
   const skR = PEOPLE[pp].g === 'f' ? 0.6 : 0.7, fab = OD.sw && opt && opt.fb === 1 ? 1 : 0, open = !!chest && ((OD.m === 'o_f_dress' && !!OD.tx) || po === 'f_green' || po === 'f_dress'); let SWJ = null, BF = null;
   if (body) {
@@ -590,11 +601,13 @@ export async function composeReal(pp, po, opt) {
   P.scene.traverse((s) => {
     if (!s.isSkinnedMesh) return;
     const cov = PEOPLE[pp].g === 'f' && !OD.sw;
-    const hg = /_head$/.test(s.name) ? neckFade(s, body, cov, (OD.m || 'o_' + po) + '/' + fg + '/' + (cov ? 'c' : ''), chest) : s.geometry;
+    const hg0 = /_head$/.test(s.name) ? neckFade(s, body, cov, (OD.m || 'o_' + po) + '/' + fg + '/' + (cov ? 'c' : ''), chest) : s.geometry;
+    const hg = face && face.geo && /_head$/.test(s.name) ? faceShape(hg0, face) : hg0;
     if (/_head$/.test(s.name) && chest && PEOPLE[pp].g === 'f' && (OD.sw || open)) chest.geometry = chestUnder(chest, s, hg, OD.sw ? 0.6 : cov ? 0.58 : 99, pp + '/' + fg + '/' + (OD.m || po), body);
     const mt = /_head$/.test(s.name) ? beautyHead(s.material, PEOPLE[pp].g === 'f', skin, skR, OD.sw ? 0.6 : cov ? 0.58 : 0) : /_lash$/.test(s.name) ? hairMat(s.material) : s.material; if (mt !== s.material) mats.push(mt);
-    /* الوجه الخاص: نفس قالب الراس، بس خامة وجهه (الخامة مشتركة ومحفوظة، ما تنحذف مع الخامة) */
-    if (face && /_head$/.test(s.name)) { mt.map = face.tex; mt.needsUpdate = true; }
+    /* الوجه الخاص: نفس قالب الراس، بس خامة وجهه (الخامة مشتركة ومحفوظة، ما تنحذف مع الخامة).
+       ومع شكل راسه: تجاعيد القالب المرسومة (خط الابتسامة) أخف، لأن الوجه الجديد ناعم */
+    if (face && /_head$/.test(s.name)) { mt.map = face.tex; if (face.geo) mt.normalScale.set(0.3, 0.3); mt.needsUpdate = true; }
     const sm = new THREE.SkinnedMesh(hg, mt); sm.name = s.name; sm.position.copy(s.position); sm.quaternion.copy(s.quaternion); sm.scale.copy(s.scale);
     const sk = new THREE.Skeleton(s.skeleton.bones.map((b) => bones[b.name] || bones.Bip01_Head), s.skeleton.boneInverses.map((m) => m.clone()));
     host.add(sm); sm.bind(sk, s.bindMatrix.clone()); if (s.morphTargetDictionary) sm.updateMorphTargets(); skels.push(sk);

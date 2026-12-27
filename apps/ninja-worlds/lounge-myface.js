@@ -7,23 +7,41 @@ import * as THREE from 'three';
 import { PEOPLE } from './lounge-real.js';
 import { ownerToken } from './cloud-screen.js';
 
-const DB = 'nwLoungeFace', ST = 'kv', MAX = 900000, CH = 30000;
+const DB = 'nwLoungeFace', ST = 'kv', MAX = 900000, GMAX = 200000, CH = 30000;
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(ST); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 async function op(mode, fn) { const db = await idb(); try { return await new Promise((res, rej) => { const tx = db.transaction(ST, mode), q = fn(tx.objectStore(ST)); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); }); } finally { db.close(); } }
 
-/* الملف: { k: 'nw-face', v: 1, base: اسم الشخص اللي انبنى عليه، tex: صورة WebP/JPEG/PNG مضمّنة } — أي شي ثاني نرفضه */
+/* الملف: { k: 'nw-face', v: 1 أو 2, base: اسم الشخص اللي انبنى عليه، tex: صورة WebP/JPEG/PNG مضمّنة،
+   geo (v2 بس، اختياري): شكل الراس { n: عدد نقاط الراس، s: حجم الخطوة، d: إزاحة كل نقطة xyz أرقام Int16 بـ base64 }،
+   sk (v2 بس، اختياري): لون جلد الجسم عشان يركب على الوجه 'rrggbb' } — أي شي ثاني نرفضه */
+const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+function checkGeo(g) {
+  if (!g || typeof g !== 'object' || !Number.isInteger(g.n) || g.n < 1 || g.n > 20000) return null;
+  if (typeof g.s !== 'number' || !Number.isFinite(g.s) || !(g.s > 0) || g.s > 1e-3) return null;
+  if (typeof g.d !== 'string' || g.d.length > GMAX || g.d.length !== Math.ceil(g.n * 6 / 3) * 4 || !B64.test(g.d)) return null;
+  return { n: g.n, s: g.s, d: g.d };
+}
 export function checkFace(o) {
-  if (!o || typeof o !== 'object' || o.k !== 'nw-face' || o.v !== 1) return null;
+  if (!o || typeof o !== 'object' || o.k !== 'nw-face' || (o.v !== 1 && o.v !== 2)) return null;
   if (typeof o.base !== 'string' || !Object.prototype.hasOwnProperty.call(PEOPLE, o.base)) return null;
-  if (typeof o.tex !== 'string' || o.tex.length > MAX || !/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(o.tex)) return null;
-  return { k: 'nw-face', v: 1, base: o.base, tex: o.tex };
+  if (typeof o.tex !== 'string' || o.tex.length > MAX || !/^data:image\/(webp|jpeg|png);base64,/.test(o.tex) || !B64.test(o.tex.slice(o.tex.indexOf(',') + 1))) return null;
+  if (o.v === 1) return { k: 'nw-face', v: 1, base: o.base, tex: o.tex };
+  const geo = o.geo === undefined ? null : checkGeo(o.geo); if (o.geo !== undefined && !geo) return null;
+  if (o.sk !== undefined && (typeof o.sk !== 'string' || !/^[0-9a-f]{6}$/.test(o.sk))) return null;
+  const f = { k: 'nw-face', v: 2, base: o.base, tex: o.tex }; if (geo) f.geo = geo; if (o.sk) f.sk = o.sk; return f;
+}
+/* شكل الراس: نفكه مرة وحدة لأرقام (Float32 لكل نقطة xyz) */
+function geoOf(g) {
+  if (!g) return null; const b = atob(g.d), n3 = g.n * 3; if (b.length !== n3 * 2) return null;
+  const out = new Float32Array(n3); for (let i = 0; i < n3; i++) { let v = b.charCodeAt(2 * i) | (b.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; out[i] = v * g.s; }
+  return { n: g.n, d: out };
 }
 const idOf = async (s) => { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); return [...h.slice(0, 6)].map((b) => b.toString(16).padStart(2, '0')).join(''); };
 
 /* الخامة: نفكّها مرة وحدة لكل ملف (نفس الخامة للمانيكان وللشخصية) */
 const TEX = new Map();
 export async function faceObj(f) {
-  const id = await idOf(f.tex);
+  const id = await idOf(f.tex + (f.geo ? '|' + f.geo.s + '|' + f.geo.d : '') + (f.sk ? '|' + f.sk : ''));
   if (!TEX.has(id)) {
     TEX.set(id, (async () => {
       const bm = await createImageBitmap(await (await fetch(f.tex)).blob());
@@ -31,7 +49,7 @@ export async function faceObj(f) {
       const t = new THREE.Texture(bm); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t;
     })().catch((e) => { TEX.delete(id); throw e; }));
   }
-  return { id, base: f.base, tex: await TEX.get(id), raw: f };
+  return { id, base: f.base, tex: await TEX.get(id), geo: geoOf(f.geo), sk: f.sk || '', raw: f };
 }
 
 /* وجهي أنا (من جهازي) */
@@ -40,7 +58,7 @@ export async function saveFace(f) { await op('readwrite', (s) => s.put(f, 'face'
 export async function clearFace() { try { await op('readwrite', (s) => s.delete('face')); } catch (e) {} }
 /* من ملف يختاره صاحبه: نقرأه ونتأكد منه (والصورة تنفك فعلاً) */
 export async function readFaceFile(file) {
-  if (!file || file.size > MAX + 4096) return null;
+  if (!file || file.size > MAX + GMAX + 4096) return null;
   let o = null; try { o = JSON.parse(await file.text()); } catch (e) { return null; }
   const f = checkFace(o); if (!f) return null;
   try { return await faceObj(f); } catch (e) { return null; }
@@ -48,18 +66,21 @@ export async function readFaceFile(file) {
 export async function faceFromFile(file) { const fo = await readFaceFile(file); return fo ? saveFace(fo.raw) : null; }
 
 /* الإرسال للشريك: قطع صغيرة، وكل قطعة رسالة */
-export function faceChunks(fo, extra) { const s = fo.raw.tex, n = Math.ceil(s.length / CH), out = []; for (let i = 0; i < n; i++) out.push({ t: 'fc', id: fo.id, b: fo.base, i, n, d: s.slice(i * CH, (i + 1) * CH), ...(extra || {}) }); return out; }
+/* v2 بشكل راس: النص كله JSON (الخامة + الشكل)، وإلا الخامة بس مثل قبل */
+export function faceChunks(fo, extra) { const s = fo.raw.v === 2 ? JSON.stringify({ tex: fo.raw.tex, geo: fo.raw.geo, sk: fo.raw.sk }) : fo.raw.tex, n = Math.ceil(s.length / CH), out = []; for (let i = 0; i < n; i++) out.push({ t: 'fc', id: fo.id, b: fo.base, i, n, d: s.slice(i * CH, (i + 1) * CH), ...(extra || {}) }); return out; }
 /* الاستقبال: نجمع القطع لملف واحد بس بنفس الوقت، بحد للحجم، والنتيجة تنفحص مثل الملف */
 export class FaceRx {
   constructor() { this.id = ''; this.parts = null; this.got = 0; }
   take(d) {
     if (typeof d.id !== 'string' || !/^[0-9a-f]{12}$/.test(d.id) || typeof d.b !== 'string' || typeof d.d !== 'string' || d.d.length > CH) return null;
-    const n = d.n, i = d.i; if (!Number.isInteger(n) || n < 1 || n > Math.ceil(MAX / CH) || !Number.isInteger(i) || i < 0 || i >= n) return null;
+    const n = d.n, i = d.i; if (!Number.isInteger(n) || n < 1 || n > Math.ceil((MAX + GMAX + 64) / CH) || !Number.isInteger(i) || i < 0 || i >= n) return null;
     if (d.id !== this.id || !this.parts || this.parts.length !== n) { this.id = d.id; this.parts = new Array(n).fill(null); this.got = 0; }
     if (this.parts[i] === null) { this.parts[i] = d.d; this.got++; }
     if (this.got < n) return null;
-    const tex = this.parts.join(''); this.parts = null; this.got = 0;
-    return checkFace({ k: 'nw-face', v: 1, base: d.b, tex });
+    const s = this.parts.join(''); this.parts = null; this.got = 0;
+    if (s[0] !== '{') return checkFace({ k: 'nw-face', v: 1, base: d.b, tex: s });
+    let o = null; try { o = JSON.parse(s); } catch (e) { return null; }
+    return o && typeof o === 'object' ? checkFace({ k: 'nw-face', v: 2, base: d.b, tex: o.tex, geo: o.geo, sk: o.sk }) : null;
   }
 }
 
