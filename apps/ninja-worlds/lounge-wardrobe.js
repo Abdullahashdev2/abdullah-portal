@@ -3,6 +3,7 @@
 // يرسم بنفس رسّام المساحة (ما نفتح سياق رسم ثاني)، والمساحة تكمل شغلها (الصوت والاتصال) وهو مفتوح.
 import * as THREE from 'three';
 import { PEOPLE, OUTFITS, CATS, PEOPLE_K, OUTFITS_K, DEF_OUT, COLORS, COLORS_K, FIGS, outfitName, composeReal, loadMotion } from './lounge-real.js';
+import { faceFromFile, clearFace } from './lounge-myface.js';
 
 const CSS = `
 .lgWd{position:absolute;inset:0;z-index:40;display:none}
@@ -34,6 +35,11 @@ const CSS = `
 .lgWdK button{height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font-weight:800;font-size:14px;cursor:pointer}
 .lgWdK button.on{background:#e2e8f0;color:#0f172a}
 .lgWdSec{font-size:13px;font-weight:800;color:#cbd5e1;margin:10px 2px 6px}
+.lgWdMf{display:flex;gap:8px;align-items:stretch;margin-bottom:4px}
+.lgWdMf>button{flex:1;min-height:54px;border-radius:14px;border:1px dashed rgba(251,191,36,.55);background:rgba(251,191,36,.08);color:#fde68a;font-weight:900;font-size:15px;cursor:pointer;padding:6px 12px}
+.lgWdMf>button.on{border-style:solid;background:rgba(251,191,36,.2);box-shadow:0 0 0 2px rgba(251,191,36,.35) inset}
+.lgWdMf>button.x{flex:0 0 auto;border-style:solid;border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font-size:13px}
+.lgWdMf small{display:block;font-size:12px;font-weight:700;color:#e2e8f0;opacity:.8}
 .lgWdO{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
 .lgWdO button{width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.22);cursor:pointer;padding:0;position:relative}
 .lgWdO button.on{border-color:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.45)}
@@ -138,7 +144,7 @@ export class Wardrobe {
   open() {
     const L = this.L; if (this.on) return;
     if (!document.getElementById('lgWdCSS')) { const st = document.createElement('style'); st.id = 'lgWdCSS'; st.textContent = CSS; document.head.appendChild(st); }
-    const cur = L.lookObj(); this.sel = { pp: cur.pp || 'sultan', po: cur.po || DEF_OUT[PEOPLE[cur.pp || 'sultan'].g], fg: cur.fg || 0, oc: cur.oc || '' };
+    const cur = L.lookObj(); this.sel = { pp: cur.pp || 'sultan', po: cur.po || DEF_OUT[PEOPLE[cur.pp || 'sultan'].g], fg: cur.fg || 0, oc: cur.oc || '', cf: cur.cf && L.myFaceO ? 1 : 0 };
     this.cat = OUTFITS[this.sel.po] ? OUTFITS[this.sel.po].c : 'home';
     let el = this.el = L.root.querySelector('#lgWd');
     if (!el) {
@@ -147,13 +153,23 @@ export class Wardrobe {
 <div class="lgWdTop"><button class="lgB lgGl" id="lgWdX" aria-label="رجوع">${X}</button><div class="lgWdT lgGl"><b>غرفة اللبس</b><span id="lgWdNm"></span></div><button class="lgB lgGl" id="lgWdZ" aria-label="قرّب على الوجه">${ZOOM}</button></div>
 <div class="lgWdH lgGl" id="lgWdH">اسحب عشان تلفّه · اضغط عليه يتفاعل</div><div class="lgWdW lgGl" id="lgWdW">لحظة…</div>
 <div class="lgWdP lgGl" id="lgWdP"><div class="lgWdTabs" id="lgWdTb"><button data-t="p">الشخص</button><button data-t="o">اللبس</button></div><div class="lgWdL" id="lgWdL"></div>
-<div class="lgWdF"><button class="lgBtn pri" id="lgWdOk">البسه ✓</button><button class="lgBtn" id="lgWdNo">رجوع</button></div></div>`;
+<div class="lgWdF"><button class="lgBtn pri" id="lgWdOk">البسه ✓</button><button class="lgBtn" id="lgWdNo">رجوع</button></div></div>
+<input type="file" id="lgWdFile" accept=".json,application/json" hidden>`;
       L.root.appendChild(el);
       const $ = (s) => el.querySelector(s);
       $('#lgWdX').onclick = () => this.close(); $('#lgWdNo').onclick = () => this.close(); $('#lgWdOk').onclick = () => this.apply();
       $('#lgWdZ').onclick = () => { this.zT = this.zT > 0.5 ? 0 : 1; };
       $('#lgWdTb').onclick = (e) => { const b = e.target.closest('button'); if (b) { this.tab = b.dataset.t; this.list(); } };
       $('#lgWdL').onclick = (e) => this.pickFrom(e);
+      /* ملف الوجه الخاص: يتحمّل ويتخزّن على هذا الجهاز بس */
+      $('#lgWdFile').onchange = async (e) => {
+        const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+        const fo = await faceFromFile(f).catch(() => null);
+        if (!fo) { L.toast('😕 الملف هذا مو ملف وجه صحيح', 3200); return; }
+        L.setMyFace(fo); const g = PEOPLE[fo.base].g, o = OUTFITS[this.sel.po] && OUTFITS[this.sel.po].g === g ? this.sel.po : DEF_OUT[g];
+        this.sel = { ...this.sel, pp: fo.base, po: o, cf: 1 }; this.list(); this.show();
+        L.toast('✨ وجهك الخاص انحفظ على جهازك بس — ما يطلع لأي مكان غير شريكك وقت الجلسة', 4200);
+      };
       this.stage($('#lgWdS'));
     }
     this.$ = (s) => el.querySelector(s);
@@ -209,8 +225,10 @@ export class Wardrobe {
     let h = '';
     if (this.tab === 'p') {
       for (const [g, lab] of [['m', 'رجال'], ['f', 'نساء']]) {
-        h += `<div class="lgWdG">${lab}</div><div class="lgWdC">` + PEOPLE_K.filter((k) => PEOPLE[k].g === g).map((k) => `<button data-p="${k}" class="${k === sel.pp ? 'on' : ''}"><i style="background:#${PEOPLE[k].t}"></i><span><b>${PEOPLE[k].n}</b><small>${PEOPLE[k].d}</small></span></button>`).join('') + '</div>';
+        h += `<div class="lgWdG">${lab}</div><div class="lgWdC">` + PEOPLE_K.filter((k) => PEOPLE[k].g === g).map((k) => `<button data-p="${k}" class="${k === sel.pp && !sel.cf ? 'on' : ''}"><i style="background:#${PEOPLE[k].t}"></i><span><b>${PEOPLE[k].n}</b><small>${PEOPLE[k].d}</small></span></button>`).join('') + '</div>';
       }
+      const L = this.L, fo = L.myFaceO;
+      h = '<div class="lgWdSec">وجهي الخاص</div><div class="lgWdMf">' + (fo ? `<button data-cf="1" class="${sel.cf ? 'on' : ''}">✨ وجهي الخاص<small>محفوظ على جهازك بس</small></button><button class="x" data-cfx="1">شيل الملف</button>` : '<button data-cfl="1">＋ حمّل ملف وجهك<small>يتخزّن على جهازك بس</small></button>') + '</div>' + h;
       h += '<div class="lgWdSec">القوام</div><div class="lgWdK">' + FIGS[PEOPLE[sel.pp].g].map((n, i) => `<button data-f="${i}" class="${i === sel.fg ? 'on' : ''}">${n}</button>`).join('') + '</div>';
     } else {
       const g = PEOPLE[sel.pp].g;
@@ -219,12 +237,15 @@ export class Wardrobe {
       h += '<div class="lgWdSec">اللون' + (sel.oc ? ': ' + COLORS[sel.oc].n : ': الأصلي') + '</div><div class="lgWdO"><button data-k="" class="org' + (sel.oc ? '' : ' on') + '" aria-label="اللون الأصلي"></button>' + COLORS_K.map((k) => `<button data-k="${k}" class="${k === sel.oc ? 'on' : ''}" style="background:${COLORS[k].h}" aria-label="${COLORS[k].n}"></button>`).join('') + '</div>';
     }
     $('#lgWdL').innerHTML = h;
-    $('#lgWdNm').textContent = PEOPLE[sel.pp].n + ' · ' + outfitName(sel.po, sel.oc);
+    $('#lgWdNm').textContent = (sel.cf ? 'وجهي الخاص' : PEOPLE[sel.pp].n) + ' · ' + outfitName(sel.po, sel.oc);
   }
   pickFrom(e) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.c) { this.cat = b.dataset.c; this.list(); return; }
-    if (b.dataset.p && PEOPLE[b.dataset.p]) { const p = b.dataset.p, g = PEOPLE[p].g; let o = this.sel.po; if (OUTFITS[o].g !== g) { const same = OUTFITS_K.find((k) => OUTFITS[k].g === g && OUTFITS[k].c === OUTFITS[o].c); o = same || DEF_OUT[g]; } this.sel = { ...this.sel, pp: p, po: o }; this.cat = OUTFITS[o].c; }
+    if (b.dataset.p && PEOPLE[b.dataset.p]) { const p = b.dataset.p, g = PEOPLE[p].g; let o = this.sel.po; if (OUTFITS[o].g !== g) { const same = OUTFITS_K.find((k) => OUTFITS[k].g === g && OUTFITS[k].c === OUTFITS[o].c); o = same || DEF_OUT[g]; } this.sel = { ...this.sel, pp: p, po: o, cf: 0 }; this.cat = OUTFITS[o].c; }
+    else if (b.dataset.cfl) { this.$('#lgWdFile').click(); return; }
+    else if (b.dataset.cfx) { clearFace(); this.L.setMyFace(null); if (this.sel.cf) this.sel = { ...this.sel, cf: 0 }; if (this.L.lookObj().cf) this.L.setMyLook({ cf: 0 }); this.L.toast('انشال ملف الوجه من هذا الجهاز', 2600); }
+    else if (b.dataset.cf && this.L.myFaceO) { const fo = this.L.myFaceO, g = PEOPLE[fo.base].g; let o = this.sel.po; if (OUTFITS[o].g !== g) o = DEF_OUT[g]; this.sel = { ...this.sel, pp: fo.base, po: o, cf: 1 }; this.cat = OUTFITS[o].c; }
     else if (b.dataset.o && OUTFITS[b.dataset.o]) this.sel = { ...this.sel, po: b.dataset.o };
     else if (b.dataset.f !== undefined && FIGS.f[+b.dataset.f]) this.sel = { ...this.sel, fg: +b.dataset.f };
     else if (b.dataset.k !== undefined && (b.dataset.k === '' || COLORS[b.dataset.k])) this.sel = { ...this.sel, oc: b.dataset.k };
@@ -233,9 +254,9 @@ export class Wardrobe {
   }
   /* نركّب الاختيار ونبدّله على المنصة مع حلقة ضوء */
   show() {
-    const { pp, po, fg, oc } = this.sel, tok = (this.tok = (this.tok || 0) + 1), w = this.$('#lgWdW');
+    const { pp, po, fg, oc, cf } = this.sel, tok = (this.tok = (this.tok || 0) + 1), w = this.$('#lgWdW'), face = cf ? this.L.myFaceO : null;
     clearTimeout(this._wT); this._wT = setTimeout(() => { if (tok === this.tok) w.classList.add('on'); }, 250);
-    Promise.all([composeReal(pp, po, { fg, oc }), loadMotion(PEOPLE[pp].g).catch(() => null)]).then(([c, C]) => {
+    Promise.all([composeReal(pp, po, { fg, oc, face }), loadMotion(PEOPLE[pp].g).catch(() => null)]).then(([c, C]) => {
       if (tok !== this.tok || !this.on) { for (const m of c.mats) m.dispose(); for (const s of c.skels) s.dispose(); for (const g of c.geos || []) g.dispose(); return; }
       w.classList.remove('on'); clearTimeout(this._wT);
       if (this.mq) this.mq.dispose();
@@ -243,9 +264,9 @@ export class Wardrobe {
     }).catch((e) => { console.warn('wardrobe', e); if (tok === this.tok) { w.textContent = 'ما قدرنا نحمّله — جرّب مرة ثانية'; w.classList.add('on'); } });
   }
   apply() {
-    const L = this.L, { pp, po, fg, oc } = this.sel; L.setMyLook({ pp, po, fg, oc });
+    const L = this.L, { pp, po, fg, oc } = this.sel, cf = this.sel.cf && L.myFaceO ? 1 : 0; L.setMyLook({ pp, po, fg, oc, cf });
     if (this.mq) this.mq.react();
-    L.toast('✨ لبست «' + outfitName(po, oc) + '» — ' + PEOPLE[pp].n + (L.other ? '، وشريكك يشوفه الحين' : ''), 3200);
+    L.toast('✨ لبست «' + outfitName(po, oc) + '» — ' + (cf ? 'بوجهك الخاص' : PEOPLE[pp].n) + (L.other ? '، وشريكك يشوفه الحين' : ''), 3200);
     setTimeout(() => this.close(), 650);
   }
   key(e) {

@@ -19,6 +19,7 @@ import { ExprCam, packExpr, cleanExpr } from './lounge-expr.js';
 import { Venue, PLACES, PLACE_K, CAR_ID, placeOf } from './lounge-places.js';
 import { LaughEar } from './lounge-laugh.js';
 import { RealBody, composeReal, cleanReal, PEOPLE, OUTFITS, outfitName } from './lounge-real.js';
+import { myFace, faceObj, faceChunks, FaceRx } from './lounge-myface.js';
 import { Wardrobe } from './lounge-wardrobe.js';
 import { PhoneVR, vrLoad } from './lounge-vr.js';
 import { ownerOk, pwMake, pwCheck, pwShape, pwWait, PW_MIN, newKey, invMake, invCheck, invFrom, INV_DAYS, normPw as gNorm } from './lounge-lock.js';
@@ -204,14 +205,17 @@ class Avatar {
   /* شخصية بشرية واقعية: شخص (وجه وشعر) + لبس، تلبس حركة حقيقية وحركة الشخصية العادية للمس (lounge-real.js).
      القديمة تبقى ظاهرة لين الجديدة تجهز، فما يختفي فجأة */
   setReal(look) {
-    const r = cleanReal(look), k = r.pp ? r.pp + '/' + r.po + '/' + r.fg + '/' + r.oc : ''; if (k === this.realK) return; this.realK = k;
+    this.lastLook = look;
+    const r = cleanReal(look), fo = r.cf && this.faceO && this.faceO.base === r.pp ? this.faceO : null, k = r.pp ? r.pp + '/' + r.po + '/' + r.fg + '/' + r.oc + '/' + (fo ? fo.id : '') : ''; if (k === this.realK) return; this.realK = k;
     if (!k) { if (this.real) { this.real.dispose(); this.real = null; } return; }
-    composeReal(r.pp, r.po, r).then((c) => {
+    composeReal(r.pp, r.po, { ...r, face: fo }).then((c) => {
       if (this.realK !== k || this.gone) { for (const m of c.mats) m.dispose(); for (const x of c.skels) x.dispose(); for (const g of c.geos || []) g.dispose(); return; }
       if (this.real) this.real.dispose();
       this.real = new RealBody(c, this.h, this.face);
     }).catch(() => { if (this.realK === k) this.realK = ''; });
   }
+  /* وجه خاص (لي من جهازي، أو لشريكي من رسالته) */
+  setFace(fo) { this.faceO = fo; if (this.lastLook) this.setReal(this.lastLook); }
   gesture(k) { if (GEST[k]) this.gest = { k, t: 0, d: GEST[k] }; }
   animate(dt, ctx) {
     const p = { ...BASE }; this.t += dt;
@@ -579,6 +583,8 @@ class Lounge {
     /* 👗 غرفة اللبس (مانيكان على منصة عرض) */
     this.wd = new Wardrobe(this);
     this.me = new Avatar(this, this.name, this.col, this.lookObj()); this.me.pos.set(-0.8, 0, 3);
+    /* وجهي الخاص إذا محفوظ على هذا الجهاز */
+    this.faceRx = new FaceRx(); myFace().then((fo) => { if (!fo || !this.alive) return; this.myFaceO = fo; this.me.setFace(fo); this.myFaceSend(); });
     this.other = null; this.hearts = new Hearts(S); this.holo = new FaceHolo(S);
   }
   resize() {
@@ -771,14 +777,17 @@ class Lounge {
   }
   /* ================= الحضور ================= */
   lookObj() { return cleanLook(this.S.look); }
-  setMyLook(o) { this.S.look = cleanLook({ ...this.S.look, ...o }); this.persist(); this.me.setStyle(this.S.look); this.send({ t: 'lk', ...this.S.look, col: this.col, nm: this.name }); }
+  setMyLook(o) { const was = this.S.look && this.S.look.cf; this.S.look = cleanLook({ ...this.S.look, ...o }); this.persist(); this.me.setStyle(this.S.look); this.send({ t: 'lk', ...this.S.look, col: this.col, nm: this.name }); if (this.S.look.cf && !was) this.myFaceSend(); }
+  /* وجهي الخاص للشريك: بس إذا لابسه، عبر القناة المباشرة (مشفّرة)، قطع صغيرة */
+  myFaceSend() { const fo = this.myFaceO; if (!fo || !this.lookObj().cf || !(this.conn && this.conn.open && this.accepted)) return; for (const m of faceChunks(fo)) this.send(m); }
+  setMyFace(fo) { this.myFaceO = fo; this.me.setFace(fo); if (fo) this.myFaceSend(); }
   lookHTML(pre) {
     const sw = (id, list, lab) => `<div class="lgLab">${lab}</div><div class="lgCols" id="${pre}${id}">${list.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="${lab}"></button>`).join('')}</div>`;
     return `<div class="lgLab">الشخصية</div><button class="lgBtn pri" id="${pre}Wd">👗 <span>غرفة اللبس</span></button><div class="lgNote" id="${pre}WdN"></div><div class="lgLab">الشكل البسيط</div><div class="lgSt" id="${pre}St">${STYLES.map((x) => `<button data-s="${x}">${STYLE_N[x]}</button>`).join('')}</div>` + sw('Hc', HAIR, 'لون الشعر أو الغطاء') + sw('Sk', SKIN, 'لون البشرة');
   }
   lookWire(pre) {
     const $ = (s) => this.$('#' + pre + s);
-    const paint = () => { const L = this.lookObj(); $('WdN').textContent = L.pp ? 'لابس الحين: ' + PEOPLE[L.pp].n + ' · ' + outfitName(L.po, L.oc) : 'الحين بالشكل البسيط (الأشكال تحت).'; $('St').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === L.st)); $('Hc').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.hc)); $('Sk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.sk)); };
+    const paint = () => { const L = this.lookObj(); $('WdN').textContent = L.pp ? 'لابس الحين: ' + (L.cf ? 'وجهي الخاص' : PEOPLE[L.pp].n) + ' · ' + outfitName(L.po, L.oc) : 'الحين بالشكل البسيط (الأشكال تحت).'; $('St').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.s === L.st)); $('Hc').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.hc)); $('Sk').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.c === L.sk)); };
     const on = (id, key, attr) => { $(id).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.setMyLook({ [key]: b.dataset[attr] }); paint(); }; };
     on('St', 'st', 's'); on('Hc', 'hc', 'c'); on('Sk', 'sk', 'c'); paint();
     $('Wd').onclick = () => { if (this.vr && this.vr.on) { this.toast('اطلع من النظارة أول، وبعدين افتح غرفة اللبس'); return; } this.onWardrobeClose = paint; this.wd.open(); };
@@ -1425,7 +1434,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     const p = this.pending; if (!p) return; this.pending = null; this.conn = p.cn; this.accepted = true; this.closeSheet();
     this.spawnOther(p.name, p.col, p.lk);
     p.cn.send({ t: 'ok', name: this.name, col: this.col, lk: this.lookObj(), objs: [...this.objs.values()].map((r) => r.o), src: this.src, web: this.web.on ? this.web.url : 0, cb: this.cloud.hello(), vs: this.vState(), cin: this.cinT, pl: this.venueK, mu: this.me.muted ? 1 : 0, share: this.shareOut ? 1 : 0 });
-    this.stat('ok', 'معك: ' + p.name); this.toast(p.name + ' دخل مساحتك'); this.idSend();
+    this.stat('ok', 'معك: ' + p.name); this.toast(p.name + ' دخل مساحتك'); this.idSend(); this.myFaceSend();
     if (this.shareOut) setTimeout(() => this.callShare(), 600);
   }
   deny() { const p = this.pending; if (!p) return; this.pending = null; try { p.cn.send({ t: 'no' }); } catch (e) {} setTimeout(() => { try { p.cn.close(); } catch (e) {} }, 400); this.closeSheet(); }
@@ -1520,7 +1529,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
         if (!this.me.sit && Math.hypot(this.me.pos.x + 0.8, this.me.pos.z - 3) < 0.05) { this.me.pos.set(0.8, 0, 3); this.me.yaw = -Math.PI + 0.5; }
         this.loadLayout(d.objs); if (PLACE_K.includes(d.pl) && d.pl !== this.venueK) this.setPlace(d.pl, true, true); this.stat('ok', 'أنت في مساحة ' + this.other.name); this.toast('دخلت مساحة ' + this.other.name);
         this.stopAll(false); if (d.src) this.setSource(d.src, true); else if (typeof d.web === 'string') this.openWeb(d.web, true); else if (d.cb) this.cloud.net({ e: d.cb }); if (d.vs) this.onVS(d.vs);
-        this.setCinema(!!d.cin, true); this.callVoice(); this.send({ t: 'mu', on: this.me.muted ? 1 : 0 }); this.idSend();
+        this.setCinema(!!d.cin, true); this.callVoice(); this.send({ t: 'mu', on: this.me.muted ? 1 : 0 }); this.idSend(); this.myFaceSend();
         return;
       }
       case 'no': if (cn === this._knock) { this.stat('err', d.why === 'old' || d.why === 'bad' ? 'الرابط انتهى أو انلغى — اطلب رابط جديد' : 'صاحب المساحة ما سمح'); try { this.peer.destroy(); } catch (e) {} } return;
@@ -1547,6 +1556,8 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
         break;
       }
       case 'lk': if (this.other) { const o = this.other, nm = cleanName(d.nm) || o.name, col = cleanCol(d.col, o.col); o.setStyle(cleanLook(d)); if (nm !== o.name || col !== o.col) { o.setLook(nm, col); this.stat('ok', (this.role === 'host' ? 'معك: ' : 'أنت في مساحة ') + nm); } } break;
+      /* وجه شريكي الخاص: قطع، نجمعها ونفحصها، ويبقى بالذاكرة بس */
+      case 'fc': { if (!this.other) break; const f = this.faceRx.take(d); if (f) faceObj(f).then((fo) => { if (this.other && this.alive) this.other.setFace(fo); }).catch(() => {}); break; }
       case 'wd': if (this.other && d.on === 1 && !(this._wdT > performance.now())) { this._wdT = performance.now() + 30000; this.toast('👗 ' + this.other.name + ' يختار لبسه بغرفة اللبس…', 2600); } break;
       case 'g': {
         const g = cleanGest(d), o = this.other; if (!g || !o) break;

@@ -56,10 +56,11 @@ const OLD = { m07: ['sultan', 'm_jacket'], f12: ['reem', 'f_dress'], m21: ['fais
 export function cleanReal(o) {
   let pp = o && typeof o.pp === 'string' ? o.pp : '', po = o && typeof o.po === 'string' ? o.po : '';
   if (!PEOPLE[pp] && o && OLD[o.rb]) [pp, po] = OLD[o.rb];
-  if (!PEOPLE[pp]) return { pp: '', po: '', fg: 0, oc: '' };
+  if (!PEOPLE[pp]) return { pp: '', po: '', fg: 0, oc: '', cf: 0 };
   const g = PEOPLE[pp].g; if (!OUTFITS[po] || OUTFITS[po].g !== g) po = DEF_OUT[g];
   const fg = o && Number.isInteger(o.fg) && o.fg >= 0 && o.fg <= 2 ? o.fg : 0, oc = o && typeof o.oc === 'string' && COLORS[o.oc] ? o.oc : '';
-  return { pp, po, fg, oc };
+  /* cf = يلبس وجهه الخاص (الخامة نفسها تجي من جهاز صاحبها بس، lounge-myface.js) */
+  return { pp, po, fg, oc, cf: o && o.cf === 1 ? 1 : 0 };
 }
 
 const V = 4, DIR = 'models/people/v3/';
@@ -164,7 +165,7 @@ export function cloneMat(m) {
 }
 /* نركّب الشخص على اللبس: نفس هيكل العظام (Bip01) لكل الرجال ولكل النساء، فالراس يركب على رقبة اللبس بالضبط */
 export async function composeReal(pp, po, opt) {
-  const fg = opt && opt.fg ? opt.fg : 0, oc = opt && COLORS[opt.oc] ? opt.oc : '';
+  const fg = opt && opt.fg ? opt.fg : 0, oc = opt && COLORS[opt.oc] ? opt.oc : '', face = opt && opt.face && opt.face.base === pp && opt.face.tex ? opt.face : null;
   const [P, O] = await preloadReal(pp, po);
   const obj = skClone(O.scene); obj.name = 'real';
   const bones = {}; let body = null, chest = null;
@@ -176,6 +177,8 @@ export async function composeReal(pp, po, opt) {
   P.scene.traverse((s) => {
     if (!s.isSkinnedMesh) return;
     const mt = /_head$/.test(s.name) ? beautyHead(s.material, PEOPLE[pp].g === 'f') : /_lash$/.test(s.name) ? hairMat(s.material) : s.material; if (mt !== s.material) mats.push(mt);
+    /* الوجه الخاص: نفس قالب الراس، بس خامة وجهه (الخامة مشتركة ومحفوظة، ما تنحذف مع الخامة) */
+    if (face && /_head$/.test(s.name)) { mt.map = face.tex; mt.needsUpdate = true; }
     const sm = new THREE.SkinnedMesh(s.geometry, mt); sm.name = s.name; sm.position.copy(s.position); sm.quaternion.copy(s.quaternion); sm.scale.copy(s.scale);
     const sk = new THREE.Skeleton(s.skeleton.bones.map((b) => bones[b.name] || bones.Bip01_Head), s.skeleton.boneInverses.map((m) => m.clone()));
     host.add(sm); sm.bind(sk, s.bindMatrix.clone()); if (s.morphTargetDictionary) sm.updateMorphTargets(); skels.push(sk);
