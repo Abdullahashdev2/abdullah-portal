@@ -4,18 +4,19 @@
    - تكلّمها كتابة أو بصوتك (لو الجوال يدعم)، وترد عليك بالتفصيل بنص وصوت عربي
    - القصة والشخصية تكتبها أنت، وهي تتذكر (ملاحظات قصيرة) — كله محفوظ بجهازك بس
    - الرد من /api/talk-ai (لصاحب الحساب بس، بحصة يومية). هي شخصية من قصة، مو شخص حقيقي
-   - ما تستخدم أبداً وجه خاص من الخزنة: شخص جاهز من مكتبتنا بس
+   - شكلها تختاره من غرفة اللبس (نفس الأشخاص واللبس). وجهها الخاص من الخزنة يتجرّب عليها بس: بالذاكرة، بهذا الجهاز،
+     وينشال أول ما تنقفل الخزنة. والبوسة والسرير بوجهها الخاص تكون معها هي بس لما توافق
    - لما يدخل شريكك الحقيقي: تطلع وتخليكم براحتكم
    ===================================================================== */
 import { ownerToken } from './cloud-screen.js';
-import { PEOPLE, OUTFITS } from './lounge-real.js';
+import { PEOPLE, OUTFITS, COLORS, JEWEL, LENS } from './lounge-real.js';
 import { startTouch, towardOf } from './lounge-touch.js';
 
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const T_PP = Object.keys(PEOPLE).filter((k) => PEOPLE[k].g === 'f');
-export const T_PO = Object.keys(OUTFITS).filter((k) => OUTFITS[k].g === 'f' && !OUTFITS[k].un);
+export const T_PO = Object.keys(OUTFITS).filter((k) => OUTFITS[k].g === 'f');
 const ACTS = ['none', 'wave', 'heart', 'laugh', 'hug', 'hold', 'sit', 'stand', 'come', 'shy', 'nod'];
 const MOOD_E = { calm: [0.22, 0, 0], happy: [0.6, 0.15, 0], shy: [0.38, 0, 0.25], playful: [0.65, 0.3, 0.1], thinking: [0.05, 0, 0.3], sad: [0, 0.35, 0], loving: [0.5, 0.1, 0.15] };
 const s = (x, n) => String(x == null ? '' : x).replace(/[<>\u0000-\u001f]/g, ' ').slice(0, n);
@@ -33,6 +34,7 @@ export function cleanTalk(o) {
   o = o && typeof o === 'object' ? o : {};
   const hist = (Array.isArray(o.hist) ? o.hist : []).slice(-24).map((h) => (h && typeof h === 'object' ? { r: h.r === 'a' ? 'a' : 'u', t: s(h.t, 600).trim() } : null)).filter((h) => h && h.t);
   return { nm: s(o.nm, 16).trim() || 'ريم', pp: T_PP.includes(o.pp) ? o.pp : 'reem', po: T_PO.includes(o.po) ? o.po : 'f_lounge', fg: [1, 2, 3].includes(o.fg) ? o.fg : 2,
+    oc: typeof o.oc === 'string' && COLORS[o.oc] ? o.oc : '', jw: Number.isInteger(o.jw) && JEWEL[o.jw] ? o.jw : 0, ln: Number.isInteger(o.ln) && LENS[o.ln] ? o.ln : 0, fb: o.fb === 1 ? 1 : 0,
     story: s(o.story, 1500).trim() || STORIES[0].t, sk: STORIES.some((x) => x.k === o.sk) ? o.sk : (o.story ? '' : 'home'), mem: s(o.mem, 900).trim(), hist, vo: o.vo === 0 ? 0 : 1 };
 }
 
@@ -75,7 +77,9 @@ export class Talk {
   }
   get S() { const L = this.L; if (!L.S.talk || typeof L.S.talk !== 'object') L.S.talk = cleanTalk(null); return L.S.talk; }
   get on() { return !!(this.av && this.L.other === this.av); }
-  look() { const S = cleanTalk(this.S); return { st: 'long', hc: '#1f1a17', sk: '#e8bf9f', pp: S.pp, po: S.po, fg: S.fg, oc: '', cf: 0 }; }
+  look() { const S = cleanTalk(this.S), f = this.faceT && this.faceT.base === S.pp ? 1 : 0; return { st: 'long', hc: '#1f1a17', sk: '#e8bf9f', pp: S.pp, po: S.po, fg: S.fg, oc: S.oc, jw: S.jw, ln: S.ln, fb: S.fb, cf: f }; }
+  /* بعد غرفة اللبس أو الإعدادات: نلبّسها الشكل الجديد (ووجهها الخاص للتجربة لو مختار) */
+  restyle() { const L = this.L; if (this.on) { this.av.setLook(this.S.nm, COL); this.av.faceO = this.faceT || null; this.av.setStyle(this.look()); this.paint(); } else if (!L.on) this.start(); }
   bind() {
     const L = this.L, $ = (q) => L.$(q);
     $('#lgTkGo').onclick = () => this.submit();
@@ -95,7 +99,7 @@ export class Talk {
   start() {
     const L = this.L, S = cleanTalk(this.S); L.S.talk = S;
     const m = L.me, f = L.camFwd(), p = { x: m.pos.x + f.x * 2.4, z: m.pos.z + f.z * 2.4 };
-    this.av = L.spawnBot(S.nm, COL, this.look()); this.av.pos.set(p.x, 0, p.z); L.venue.clampPos(this.av.pos); this.av.yaw = Math.atan2(m.pos.x - this.av.pos.x, m.pos.z - this.av.pos.z);
+    this.av = L.spawnBot(S.nm, COL, this.look()); if (this.faceT) this.av.setFace(this.faceT); this.av.pos.set(p.x, 0, p.z); L.venue.clampPos(this.av.pos); this.av.yaw = Math.atan2(m.pos.x - this.av.pos.x, m.pos.z - this.av.pos.z);
     this.goal = null; this.tw = null; this.mood = 'happy'; this.moodT = 6;
     setTimeout(() => { if (this.on) this.av.gesture('wave'); }, 700);
     this.showDock(true);
@@ -285,7 +289,7 @@ export class Talk {
     const st = STORIES.map((x) => `<button data-ts="${x.k}" class="${S.sk === x.k ? 'on' : ''}">${x.n}</button>`).join('');
     L.panel('talk', '💬 <span>رفيقة القصة</span>', `<p>شخصية ذكاء اصطناعي تعيش معك هنا لما تكون لحالك: تسولف معك، تتذكر قصتكم، وتجلس جنبك. هي شخصية من قصة تكتبها أنت، مو شخص حقيقي.</p>
 <div class="lgTkSec">اسمها</div><input id="lgTkNm" maxlength="16" value="${esc(S.nm)}">
-<div class="lgTkSec">شكلها</div><div class="lgTkOpt">${pp}</div><div class="lgTkOpt">${po}</div>
+<div class="lgTkSec">شكلها</div><div class="lgTkOpt"><button data-tw="1">👗 غرفة اللبس — اختار شكلها ولبسها</button></div><div class="lgTkOpt">${pp}</div><div class="lgTkOpt">${po}</div>
 <div class="lgTkSec">القصة</div><div class="lgTkOpt">${st}</div>
 <textarea class="lgTkSt" id="lgTkSt" maxlength="1500" placeholder="اكتب القصة: وين إنتو، وش علاقتكم، وش شخصيتها…">${esc(S.story)}</textarea>
 <div class="lgTkOpt"><button data-tv="1" class="${S.vo ? 'on' : ''}">🔊 صوتها ${S.vo ? 'شغّال' : 'مطفي'}</button><button data-tc="1">🧹 امسح الذاكرة والمحادثة</button>${this.on ? '<button data-te="1">👋 خلها ترتاح</button>' : ''}</div>
@@ -300,12 +304,13 @@ export class Talk {
       else if (b.dataset.tv) { T.vo = T.vo ? 0 : 1; b.classList.toggle('on', !!T.vo); b.textContent = '🔊 صوتها ' + (T.vo ? 'شغّال' : 'مطفي'); if (!T.vo) this.hush(); L.persist(); }
       else if (b.dataset.tc) { T.hist = []; T.mem = ''; L.persist(); this.paint(); L.toast('🧹 انمسحت الذاكرة والمحادثة'); }
       else if (b.dataset.te) { L.closePanel(); this.stop(); }
+      else if (b.dataset.tw) { T.nm = s(L.$('#lgTkNm').value, 16).trim() || T.nm; T.story = s(L.$('#lgTkSt').value, 1500).trim() || T.story; L.S.talk = cleanTalk(T); L.persist(); L.closePanel(); L.wd.open('bot'); }
     };
     L.$('#lgTkSt').addEventListener('input', () => { this.S.sk = ''; B.querySelectorAll('[data-ts]').forEach((y) => y.classList.remove('on')); });
     L.$('#lgTkOk').onclick = () => {
       const T = this.S; T.nm = s(L.$('#lgTkNm').value, 16).trim() || 'ريم'; T.story = s(L.$('#lgTkSt').value, 1500).trim() || STORIES[0].t;
-      L.S.talk = cleanTalk(T); L.persist(); L.closePanel();
-      if (this.on) { this.av.setLook(L.S.talk.nm, COL); this.av.setStyle(this.look()); this.paint(); } else if (!L.on) this.start();
+      L.S.talk = cleanTalk(T); L.persist(); L.closePanel(); if (this.faceT && this.faceT.base !== L.S.talk.pp) this.faceT = null;
+      this.restyle();
     };
   }
 }

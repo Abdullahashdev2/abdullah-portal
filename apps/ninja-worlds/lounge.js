@@ -863,6 +863,7 @@ class Lounge {
   setKiss(on) {
     if (on && !this.venue.walk) { this.toast('البوسة برّا السيارة 🙂', 3000); return; }
     if (on && !this.on && !this.botOn) { this.toast('البوسة تحتاج شريكك يكون معك 💗', 3200); return; }
+    if (on && this.botOn && this.talk.faceT) { this.toast('وجهها الخاص على الرفيقة للتجربة بس 💗 البوسة بوجهها تكون معها هي لما توافق — جرّب البوسة بشخصية ثانية', 4600); return; }
     const now = performance.now(), was = this.myKiss > now, kissed = was && this.kissT > 0.5; this.myKiss = on ? now + 15000 : 0; this.kissT = 0; this.askOff('kiss'); if (this.botOn) this.talk.accept('kiss', on);
     /* بعد البوسة: خطوة صغيرة لورا وهو لسا يطالع فيها (ما يلف ظهره) */
     if (!on && kissed && this.other && !this.me.sit && !this.me.floor) { const m = this.me, o = this.other, ux = m.pos.x - o.pos.x, uz = m.pos.z - o.pos.z, ul = Math.hypot(ux, uz); if (ul > 0.05 && ul < 0.5) { const q = this.venue.clampPos({ x: o.pos.x + (ux / ul) * 0.46, z: o.pos.z + (uz / ul) * 0.46 }); this.walk = { x: q.x, z: q.z, face: Math.atan2(-ux, -uz) }; } }
