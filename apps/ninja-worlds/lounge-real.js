@@ -116,7 +116,13 @@ function bustFrame(mesh) {
   const side = lt.clone().sub(rt); side.addScaledVector(up, -side.dot(up)).normalize(); const fwd = new THREE.Vector3().crossVectors(up, side);
   const hB = sp2.clone().sub(pel).dot(up) - 0.07 * L, P = mesh.geometry.attributes.position, v = new THREE.Vector3(); let fz = 0;
   for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).sub(pel); if (Math.abs(v.dot(up) - hB) < 0.05 * L) fz += v.dot(fwd); } if (fz < 0) fwd.negate();
-  return { o: pel, x: side, u: up, f: fwd, h: hB + 0.012 * L, L, k: 1, a: new THREE.Vector4(0.15, 0, 0, 0) };
+  /* جدار الصدر (تحت الصدر وفوقه، بالنص وعلى بعد ١٢٪): منه يطلع شكل الصدر الجديد. القيم بوحدة طول الجذع */
+  const hc = hB + 0.012 * L, mx = [-1, -1, -1, -1];
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).sub(pel); const x = Math.abs(v.dot(side)) / L, h = (v.dot(up) - hc) / L, z = v.dot(fwd) / L; if (z <= 0) continue;
+    const c = x < 0.025 ? 0 : Math.abs(x - 0.12) < 0.02 ? 1 : -1; if (c < 0) continue; if (h > 0.12 && h < 0.17) mx[c] = Math.max(mx[c], z); else if (h > -0.3 && h < -0.17) mx[2 + c] = Math.max(mx[2 + c], z); }
+  const zu = mx[0] > 0 ? mx[0] : 0.165, zd = mx[2] > 0 ? mx[2] : 0.205, cl = (a, lo, hi) => Math.min(hi, Math.max(lo, a));
+  const cal = { hu: 0.145, hd: -0.235, zu, zd, au: cl(mx[1] > 0 ? (zu - mx[1]) / 0.0144 : 0.3, -0.5, 1.5), ad: cl(mx[3] > 0 ? (zd - mx[3]) / 0.0144 : 1.3, 0, 2.5) };
+  return { o: pel, x: side, u: up, f: fwd, h: hc, L, k: 1, a: new THREE.Vector4(0.15, 0, 0, 0), cal };
 }
 /* قمة كل صدر (أبرز نقطة، بعد شكل القوام): حدود الصدر تنحسب حولها */
 function bustApex(bf, mesh) {
@@ -150,7 +156,7 @@ function skinTint(m, skin, all, cloth, skR = 0.62, fab = 0, sdf = 0, flat = 0, b
     sh.uniforms.uSkin = { value: skin }; sh.uniforms.uSkR = { value: skR }; sh.uniforms.uCloth = { value: cloth ? cloth.c : new THREE.Vector4(1, 1, 1, 0) }; sh.uniforms.uDom = { value: cloth ? cloth.d : new THREE.Vector3(0.33, 0.33, 0.1) };
     sh.fragmentShader = 'uniform vec3 uSkin;\nuniform vec4 uCloth;\nuniform vec3 uDom;\nuniform float uSkR;\n' + (bust ? 'uniform float uBk;\nuniform vec4 uBA;\nvarying vec4 vNwB;\nvarying vec3 vNwS;\nvarying vec3 vNwU;\n' : '') + sh.fragmentShader.replace('void main() {', 'void main() {\n float nwSk = 0.0, nwCl = 0.0, nwBx = 0.0, nwBl = 0.0;').replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
- { float l = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114)), lk = l;${sdf ? NW_SDF : ''}${flat ? ' lk = 0.356;' : ''} vec3 sk = uSkin * pow(clamp(lk / 0.356, 0.55, 1.5), 0.35);
+ { float l = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114)), lk = l;${sdf ? NW_SDF : ''}${flat ? ' lk = ' + flat.toFixed(3) + ';' : ''} vec3 sk = uSkin * pow(clamp(lk / 0.356, 0.55, 1.5), 0.35);
    nwSk = ${all ? '1.0' : sdf ? 'clamp(0.5 + (sampledDiffuseColor.a - 0.5) / clamp(fwidth(sampledDiffuseColor.a) * 1.2, 1e-3, 1.0), 0.0, 1.0)' : 'sampledDiffuseColor.a'};
    /* لون اللبس: بس النقاط القريبة من لون القماش الأساسي (اللون والسطوع)، ونحافظ على ظلاله وتفاصيله.
       الجينز تحت البلوزة والجوارب والأزرار تبقى على لونها. الغامق لونه أقل ثبات فنسمح له بفرق أكبر */
@@ -170,7 +176,7 @@ ${fab ? FAB_GLSL : ''}
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.09 * nwSk;' + (fab ? FAB_SHEEN : ''));
   };
   if (sdf) m.extensions = { ...(m.extensions || {}), derivatives: true };
-  m.customProgramCacheKey = () => 'nwRealSkin5' + (all ? 'A' : 'M') + (fab ? 'F' : '') + (sdf ? 'S' : '') + (flat ? 'L' : '') + (bust ? 'B' : '');
+  m.customProgramCacheKey = () => 'nwRealSkin5' + (all ? 'A' : 'M') + (fab ? 'F' : '') + (sdf ? 'S' : '') + (flat ? 'L' + flat.toFixed(3) : '') + (bust ? 'B' : '');
 }
 /* لمسة الجمال على خامة الراس (كل الأشخاص بنفس ترتيب الخامة): الشعر مطفي بدل لمعة البلاستيك، والعيون تلمع،
    والبنات: بشرة أنعم ودافية، شفايف وردية بلمعة خفيفة، وحمرة خدود هادية */
@@ -323,14 +329,14 @@ function weldN(P, ix, q) {
   return out;
 }
 /* بعد تغيير الشكل: اتجاه السطح الأصلي يلف بنفس مقدار ما تغيّر الشكل، فالضوء والظل يتبعون الشكل الجديد (استدارة الصدر وحدوده) */
-function reNormal(geo, P0, amt = 0.7) {
+function reNormal(geo, P0, amt = 0.7, AM = null) {
   const P = geo.attributes.position, N = geo.attributes.normal; if (!N || !geo.index) return;
   geo.computeBoundingBox(); const bb = geo.boundingBox, q = Math.max(1e-6, (bb.max.y - bb.min.y) * 2e-4), ix = geo.index.array;
   const n0 = weldN(P0, ix, q), n1 = weldN(P, ix, q), a = new THREE.Vector3(), b = new THREE.Vector3(), w = new THREE.Vector3(), qt = new THREE.Quaternion();
   for (let i = 0; i < P.count; i++) {
     a.set(n0[i * 3], n0[i * 3 + 1], n0[i * 3 + 2]); b.set(n1[i * 3], n1[i * 3 + 1], n1[i * 3 + 2]); if (a.lengthSq() < 0.5 || b.lengthSq() < 0.5 || a.dot(b) > 0.99999) continue;
     /* مو كامل (٧٠٪): الوادي بين الصدرين كان يصير بقعة غامقة */
-    qt.setFromUnitVectors(a, b); qt.slerp(I_Q, 1 - amt); w.fromBufferAttribute(N, i).applyQuaternion(qt).normalize(); N.setXYZ(i, w.x, w.y, w.z);
+    const am = AM ? AM[i] : amt; if (am <= 0) continue; qt.setFromUnitVectors(a, b); qt.slerp(I_Q, 1 - am); w.fromBufferAttribute(N, i).applyQuaternion(qt).normalize(); N.setXYZ(i, w.x, w.y, w.z);
   }
   N.needsUpdate = true;
 }
@@ -340,23 +346,86 @@ function ownPos(geo) {
   const a = new Float32Array(P.count * 3), v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z; }
   geo.setAttribute('position', new THREE.BufferAttribute(a, 3));
 }
-function shapeBody(mesh, g, k, skirtUV, hem, sw) {
+/* تنعيم الشبكة بمنطقة: كل ضلع أطول من الحد (ونصه داخل المنطقة) ينقسم بالنص، والمثلثات اللي حوله تنقسم معه (ما فيه شقوق).
+   النقطة الجديدة تاخذ معدل طرفي الضلع: المكان، الاتجاه، الخامة، والعظام (أقوى ٤) */
+function refine(geo, inR, maxE, iters) {
+  if (!geo.index) return;
+  const G4 = ['getX', 'getY', 'getZ', 'getW'], A = {};
+  for (const [k, a] of Object.entries(geo.attributes)) { const arr = []; for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) arr.push(a[G4[c]](i)); A[k] = { s: a.itemSize, d: arr }; }
+  let ix = Array.from(geo.index.array), n = geo.attributes.position.count, done = false; const p = new THREE.Vector3(), q = new THREE.Vector3(), mid = new THREE.Vector3(), PA = A.position.d;
+  for (let it = 0; it < iters && !done; it++) {
+    const wm = new Map(), wid = new Int32Array(n), qq = 1e-5; let nw = 0;
+    for (let i = 0; i < n; i++) { const kk = Math.round(PA[i * 3] / qq) + ',' + Math.round(PA[i * 3 + 1] / qq) + ',' + Math.round(PA[i * 3 + 2] / qq); let w = wm.get(kk); if (w === undefined) { w = nw++; wm.set(kk, w); } wid[i] = w; }
+    const mark = new Set(), ek = (a, b) => (wid[a] < wid[b] ? wid[a] * nw + wid[b] : wid[b] * nw + wid[a]);
+    for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) { const a = ix[t + e], b = ix[t + (e + 1) % 3]; p.fromArray(PA, a * 3); q.fromArray(PA, b * 3); if (p.distanceTo(q) <= maxE) continue; mid.addVectors(p, q).multiplyScalar(0.5); if (inR(mid)) mark.add(ek(a, b)); }
+    if (!mark.size) { done = true; break; }
+    const mids = new Map(), mv = (a, b) => { const key = a < b ? a * n + b : b * n + a; let m = mids.get(key); if (m !== undefined) return m; m = n + mids.size; mids.set(key, m);
+      for (const [k, o] of Object.entries(A)) { if (k === 'skinIndex' || k === 'skinWeight') continue; for (let c = 0; c < o.s; c++) o.d.push((o.d[a * o.s + c] + o.d[b * o.s + c]) / 2); if (k === 'normal') { const j = m * 3; p.fromArray(o.d, j).normalize(); o.d[j] = p.x; o.d[j + 1] = p.y; o.d[j + 2] = p.z; } }
+      if (A.skinIndex && A.skinWeight) { const bw = new Map(); for (const u of [a, b]) for (let c = 0; c < 4; c++) { const bi = A.skinIndex.d[u * 4 + c], w = A.skinWeight.d[u * 4 + c] / 2; if (w > 0) bw.set(bi, (bw.get(bi) || 0) + w); }
+        const top = [...bw].sort((x, y) => y[1] - x[1]).slice(0, 4), sum = top.reduce((s0, e) => s0 + e[1], 0) || 1; for (let c = 0; c < 4; c++) { A.skinIndex.d.push(top[c] ? top[c][0] : 0); A.skinWeight.d.push(top[c] ? top[c][1] / sum : 0); } }
+      return m; };
+    const out = [];
+    for (let t = 0; t < ix.length; t += 3) {
+      let v0 = ix[t], v1 = ix[t + 1], v2 = ix[t + 2], m0 = mark.has(ek(v0, v1)), m1 = mark.has(ek(v1, v2)), m2 = mark.has(ek(v2, v0)); const c = m0 + m1 + m2;
+      if (!c) { out.push(v0, v1, v2); continue; }
+      if (c === 3) { const a = mv(v0, v1), b = mv(v1, v2), e = mv(v2, v0); out.push(v0, a, e, a, v1, b, e, b, v2, a, b, e); continue; }
+      /* نلف المثلث: ضلع واحد مقسوم يصير الأول، ولو ضلعين فاللي ما ينقسم يصير الأخير */
+      if (c === 1) { if (m1) [v0, v1, v2] = [v1, v2, v0]; else if (m2) [v0, v1, v2] = [v2, v0, v1]; const a = mv(v0, v1); out.push(v0, a, v2, a, v1, v2); continue; }
+      if (!m0) [v0, v1, v2] = [v1, v2, v0]; else if (!m1) [v0, v1, v2] = [v2, v0, v1];
+      const a = mv(v0, v1), b = mv(v1, v2); out.push(a, v1, b, v0, a, b, v0, b, v2);
+    }
+    ix = out; n += mids.size;
+  }
+  for (const [k, o] of Object.entries(A)) geo.setAttribute(k, new THREE.BufferAttribute(k === 'skinIndex' ? new Uint16Array(o.d) : new Float32Array(o.d), o.s));
+  geo.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(ix) : new Uint16Array(ix), 1));
+}
+/* في جسم المايوه قطعة جلد ثانية تحت الجلد الأساسي عند أعلى الصدر (مخفية). التشكيل يحط الثنتين على نفس السطح فيتداخلون:
+   نشيل مثلثات القطعة المخفية اللي الجلد الأساسي مغطيها (ما كانت تبين أصلاً) */
+function dropHidden(geo, pr, zTol) {
+  const P = geo.attributes.position, ix = geo.index.array, n = P.count, par = new Int32Array(n), X = new Float32Array(n), H = new Float32Array(n), Z = new Float32Array(n), q = [0, 0, 0];
+  for (let i = 0; i < n; i++) { par[i] = i; pr(i, q); X[i] = q[0]; H[i] = q[1]; Z[i] = q[2]; }
+  const fd = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+  for (let k = 0; k < ix.length; k += 3) { const a = fd(ix[k]); par[fd(ix[k + 1])] = a; par[fd(ix[k + 2])] = a; }
+  const reg = [], cnt = new Map();
+  for (let k = 0; k < ix.length; k += 3) { const a = ix[k], b = ix[k + 1], c = ix[k + 2], cx = (X[a] + X[b] + X[c]) / 3, ch = (H[a] + H[b] + H[c]) / 3; if (Z[a] > 0.05 && Z[b] > 0.05 && Z[c] > 0.05 && Math.abs(cx) < 0.2 && ch > -0.1 && ch < 0.3) { reg.push(k); const r = fd(a); cnt.set(r, (cnt.get(r) || 0) + 1); } }
+  let main = -1, best = 0; for (const [r, c] of cnt) if (c > best) { best = c; main = r; } if (cnt.size < 2) return 0;
+  const G = new Map(), cs = 0.01, ck = (i, j) => i * 4096 + j;
+  for (const k of reg) { if (fd(ix[k]) !== main) continue; const a = ix[k], b = ix[k + 1], c = ix[k + 2];
+    for (let i = Math.floor(Math.min(X[a], X[b], X[c]) / cs); i <= Math.floor(Math.max(X[a], X[b], X[c]) / cs); i++) for (let j = Math.floor(Math.min(H[a], H[b], H[c]) / cs); j <= Math.floor(Math.max(H[a], H[b], H[c]) / cs); j++) { const key = ck(i, j); let l = G.get(key); if (!l) G.set(key, (l = [])); l.push(k); } }
+  /* نقطة مغطاة = تحتها مثلث من الجلد الأساسي على نفس العمق تقريباً */
+  const cov = (cx, ch, cz) => { const l = G.get(ck(Math.floor(cx / cs), Math.floor(ch / cs))); if (!l) return false;
+    for (const m of l) { const p0 = ix[m], p1 = ix[m + 1], p2 = ix[m + 2], den = (H[p1] - H[p2]) * (X[p0] - X[p2]) + (X[p2] - X[p1]) * (H[p0] - H[p2]); if (Math.abs(den) < 1e-12) continue;
+      const u = ((H[p1] - H[p2]) * (cx - X[p2]) + (X[p2] - X[p1]) * (ch - H[p2])) / den, w = ((H[p2] - H[p0]) * (cx - X[p2]) + (X[p0] - X[p2]) * (ch - H[p2])) / den, t = 1 - u - w;
+      if (u < -1e-3 || w < -1e-3 || t < -1e-3) continue; if (Math.abs(u * Z[p0] + w * Z[p1] + t * Z[p2] - cz) < zTol) return true; }
+    return false; };
+  const VC = new Int8Array(n), vc = (i) => { if (!VC[i]) VC[i] = cov(X[i], H[i], Z[i]) ? 1 : 2; return VC[i] === 1; }, drop = new Set();
+  /* نشيل المثلث بس إذا هو كله مغطى (رؤوسه الثلاثة ونصه)، عشان ما تنفتح فتحات على الحافة */
+  for (const k of reg) { if (fd(ix[k]) === main) continue; const a = ix[k], b = ix[k + 1], c = ix[k + 2];
+    if (vc(a) && vc(b) && vc(c) && cov((X[a] + X[b] + X[c]) / 3, (H[a] + H[b] + H[c]) / 3, (Z[a] + Z[b] + Z[c]) / 3)) drop.add(k); }
+  if (!drop.size) return 0;
+  const out = []; for (let k = 0; k < ix.length; k += 3) if (!drop.has(k)) out.push(ix[k], ix[k + 1], ix[k + 2]);
+  geo.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(out, 1) : new THREE.Uint16BufferAttribute(out, 1)); return drop.size;
+}
+const smax = (a, b, r) => { const q = Math.max(r - Math.abs(a - b), 0) / r; return Math.max(a, b) + q * q * r * 0.25; };
+function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm) {
   if (!k && !(sw && g === 'f')) return null;
   const geo = mesh.geometry.clone(); mesh.geometry = geo; ownPos(geo);
-  const P0 = g === 'f' ? new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3) : null;
-  if (P0) { const v0 = new THREE.Vector3(), PP = geo.attributes.position; for (let i = 0; i < PP.count; i++) { v0.fromBufferAttribute(PP, i); P0.setXYZ(i, v0.x, v0.y, v0.z); } }
   const sk = mesh.skeleton, B = sk.bones, inv = mesh.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
   const at = (n) => { const i = B.findIndex((b) => b.name === n); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(_m4.copy(sk.boneInverses[i]).invert()).applyMatrix4(inv); };
   const pel = at('Bip01_Pelvis'), sp1 = at('Bip01_Spine1'), sp2 = at('Bip01_Spine2'), nk = at('Bip01_Neck'), lt = at('Bip01_L_Thigh'), rt = at('Bip01_R_Thigh');
   if (!pel || !sp1 || !sp2 || !nk || !lt || !rt) return geo;
   const up = nk.clone().sub(pel).normalize(), L = nk.distanceTo(pel), side = lt.clone().sub(rt); side.addScaledVector(up, -side.dot(up)).normalize(); const fwd = new THREE.Vector3().crossVectors(up, side);
-  const P = geo.attributes.position, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, tb = new Set(TORSO.map((n) => B.findIndex((b) => b.name === n)).filter((i) => i >= 0));
   const sp = at('Bip01_Spine') || sp1, v = new THREE.Vector3(), d = new THREE.Vector3();
   /* الارتفاعات من العظام: الخصر فوق عظمة الظهر الأولى بشوي، الورك عند الحوض، الصدر تحت عظمة الظهر الثالثة */
   const hW = sp.clone().sub(pel).dot(up) + 0.06 * L, hH = lt.clone().sub(pel).dot(up) - 0.03 * L, hB = sp2.clone().sub(pel).dot(up) - 0.07 * L, hC = sp2.clone().sub(pel).dot(up) + 0.12 * L;
   /* الأمام: الجهة اللي فيها الصدر أبرز */
-  let fz = 0; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).sub(pel); const h = v.dot(up); if (Math.abs(h - hB) < 0.05 * L) fz += v.dot(fwd); } if (fz < 0) fwd.negate();
-  const bell = (h, c, w) => Math.exp(-((h - c) * (h - c)) / (2 * w * w));
+  { const P1 = geo.attributes.position; let fz = 0; for (let i = 0; i < P1.count; i++) { v.fromBufferAttribute(P1, i).sub(pel); const h = v.dot(up); if (Math.abs(h - hB) < 0.05 * L) fz += v.dot(fwd); } if (fz < 0) fwd.negate(); }
+  /* شبكة أنعم بمنطقة الصدر قبل الشكل، عشان الاستدارة تطلع ناعمة بدون زوايا */
+  if (g === 'f' && cal) { const hc0 = hB + 0.012 * L; dropHidden(geo, (i, q) => { d.fromBufferAttribute(geo.attributes.position, i).sub(pel); q[0] = d.dot(side) / L; q[1] = (d.dot(up) - hc0) / L; q[2] = d.dot(fwd) / L; }, 0.02); refine(geo, (p) => { d.copy(p).sub(pel); const h = (d.dot(up) - hc0) / L, x = Math.abs(d.dot(side)) / L, z = d.dot(fwd) / L; return z > 0.05 && x < 0.33 && h > -0.1 && h < 0.27; }, 0.016 * L, 3); }
+  const P0 = g === 'f' ? new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3) : null;
+  if (P0) { const v0 = new THREE.Vector3(), PP = geo.attributes.position; for (let i = 0; i < PP.count; i++) { v0.fromBufferAttribute(PP, i); P0.setXYZ(i, v0.x, v0.y, v0.z); } }
+  const P = geo.attributes.position, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, tb = new Set(TORSO.map((n) => B.findIndex((b) => b.name === n)).filter((i) => i >= 0));
+  const bell = (h, c, w) => Math.exp(-((h - c) * (h - c)) / (2 * w * w)); let AM = null;
   for (let i = 0; i < P.count; i++) {
     let t = 0; for (let q = 0; q < 4; q++) if (tb.has(SI.getComponent(i, q))) t += SW.getComponent(i, q); if (t < 0.02) continue;
     v.fromBufferAttribute(P, i); d.copy(v).sub(pel); const h = d.dot(up), x = d.dot(side), z = d.dot(fwd);
@@ -365,12 +434,12 @@ function shapeBody(mesh, g, k, skirtUV, hem, sw) {
     let fw = 0, bo = 0;
     if (g === 'f') {
       /* الخصر يضيق والورك يتسع بانتقال ناعم (بدون عتبة عند الخصر) */
-      const up2 = 1 - sst0(hW - 0.05 * L, hW + 0.05 * L, h), w = bell(h, hW, 0.085 * L), hp = bell(h, hH, 0.1 * L) * (0.3 + 0.7 * up2), bb = bell(h, hB, 0.06 * L); sx = (-0.09 * w + 0.066 * hp) * k; sz = (-0.06 * w + (z - cz < 0 ? 0.05 * hp : 0.02 * bb)) * k;
+      const up2 = 1 - sst0(hW - 0.05 * L, hW + 0.05 * L, h), w = bell(h, hW, 0.085 * L), hp = bell(h, hH, 0.1 * L) * (0.3 + 0.7 * up2), bb = bell(h, hB, 0.06 * L); sx = (-0.115 * w + 0.075 * hp) * k; sz = (-0.07 * w + (z - cz < 0 ? 0.05 * hp : 0.02 * bb)) * k;
       const zf = z - cz;
       /* الصدر: شكلين طبيعيين على الجنبين (مو تكبير للقفص كله)، تحت القماش.
          مثل الحقيقة: أملى تحت ومنحدر هادي فوق لين عظمة الترقوة، ويميلون شوي للبرّا.
          بلبس البحر: بينهم وادي خفيف، وتحت خط الحزام انثناءة ناعمة */
-      if (zf > 0) {
+      if (zf > 0 && !(cal)) {
         const hc = hB + 0.012 * L, dh = h - hc, sg2 = dh < 0 ? 0.052 * L : 0.095 * L, vt = Math.exp(-(dh * dh) / (2 * sg2 * sg2)) * (1 - sst0(hc + 0.09 * L, hc + 0.135 * L, h)), ax2 = Math.abs(x - cx);
         const kb = sw ? 0.55 + k : k, zr = Math.min(1, zf / (0.08 * L)), amp = (sw ? 0.034 : 0.03) * L * kb * vt * bell(ax2, 0.165 * L, 0.08 * L) * zr;
         fw = amp; if (sw) { fw -= 0.012 * L * (0.6 + 0.4 * kb) * vt * bell(ax2, 0, 0.04 * L) * zr; fw -= 0.006 * L * (0.5 + 0.5 * kb) * bell(h, hc - 0.105 * L, 0.018 * L) * bell(ax2, 0.165 * L, 0.1 * L) * zr; }
@@ -381,6 +450,42 @@ function shapeBody(mesh, g, k, skirtUV, hem, sw) {
     /* bo: الصدر يميل شوي للبرّا مثل الطبيعي */
     v.addScaledVector(side, ((x - cx) * sx + Math.sign(x - cx) * 0.2 * bo) * t).addScaledVector(fwd, ((z - cz) * sz + fw) * t); P.setXYZ(i, v.x, v.y, v.z);
   }
+  /* الصدر مثل الحقيقة (مرجع بلبس البحر): كرتين ناعمتين قريبتين من بعض فوق جدار الصدر، بدل الانتفاخ العريض الأصلي.
+     تحت: استدارة كاملة لين طية واضحة عند الحزام. فوق: انحدار هادي لين الترقوة. بينهم خط عميق (لبس البحر)، أو قماش يجسّر بينهم (الفساتين والقمصان).
+     القيم بوحدة طول الجذع، والارتفاع من مركز الصدر */
+  if (g === 'f' && cal) {
+    const N = geo.attributes.normal, hc = hB + 0.012 * L, nn = new THREE.Vector3(), kk = Math.max(0, k); AM = new Float32Array(P.count).fill(0.7);
+    const D = (sw ? 0.085 : 0.05) + (sw ? 0.022 : 0.024) * kk, xc = 0.116 + 0.004 * kk, rx = 0.122 + 0.008 * kk, rd = 0.083, ru = 0.2 + 0.01 * kk, hg = -0.006;
+    const kc = sw ? 0.006 : bm === 'open' ? 0.02 : 0.045, push = (sw ? 0.02 : bm === 'open' ? 0.012 : 0.006) * (0.6 + 0.2 * kk);
+    const zw = (x, h) => { const q = Math.min(1, Math.max(0, (h - cal.hd) / (cal.hu - cal.hd))); return cal.zd + (cal.zu - cal.zd) * q - (cal.ad + (cal.au - cal.ad) * q) * x * x; };
+    /* med = الجهة اللي صوب النص: أكمل وأقرب للثاني. فوق ينحدر بهدوء (أس أكبر)، وتحت دائري لين الطية (أس نص) */
+    /* صوب النص الكرة أعرض شوي (يتلاقون لين تحت)، وتنزل بهدوء بدل حافة حادة */
+    const globe = (dx, med, dh) => { const a = dx / (med ? rx * 1.12 : rx), b = dh / (dh > 0 ? ru : rd), r2 = a * a + b * b; if (r2 >= 1) return 0; const s2 = (b * b) / Math.max(1e-9, r2), es = med ? 0.55 : 1.0, e = es + ((dh > 0 ? 2.0 : med ? 0.8 : 0.5) - es) * s2; return D * Math.pow(1 - r2, e); };
+    /* النقاط اللي بنفس المكان (حدود قطع الجسم) تتحرك نفس الحركة بالضبط، وإلا تنفتح فتحة أو تتداخل القطع */
+    const WK = new Map(), wq = (i) => Math.round(P.getX(i) * 1e5) + ',' + Math.round(P.getY(i) * 1e5) + ',' + Math.round(P.getZ(i) * 1e5), TW = new Float32Array(P.count), FW = new Float32Array(P.count);
+    for (let i = 0; i < P.count; i++) {
+      let t = 0; for (let q = 0; q < 4; q++) if (tb.has(SI.getX ? [SI.getX(i), SI.getY(i), SI.getZ(i), SI.getW(i)][q] : 0)) t += [SW.getX(i), SW.getY(i), SW.getZ(i), SW.getW(i)][q];
+      let fm = 1; if (N) { nn.fromBufferAttribute(N, i); fm = sst0(0.05, 0.35, nn.dot(fwd)); }
+      const k0 = wq(i); let e = WK.get(k0); if (!e) WK.set(k0, (e = [0, 0, 0])); e[0] += t; e[1] += fm; e[2]++;
+    }
+    for (let i = 0; i < P.count; i++) { const e = WK.get(wq(i)); TW[i] = e[0] / e[2]; FW[i] = e[1] / e[2]; }
+    for (let i = 0; i < P.count; i++) {
+      const t = TW[i]; if (t < 0.02) continue;
+      v.fromBufferAttribute(P, i); d.copy(v).sub(pel); const h = (d.dot(up) - hc) / L, x0 = d.dot(side) / L, z = d.dot(fwd) / L; if (h < -0.32 || h > 0.3 || z < 0.05) continue;
+      const fm = FW[i]; if (fm <= 0) continue;
+      const ax0 = Math.abs(x0), u = ax0 / 0.09, vb = Math.exp(-((h - hg) * (h - hg)) / (2 * 0.09 * 0.09)), ax = ax0 - push * u * Math.exp((1 - u * u) / 2) * vb;
+      /* تحت بالنص: الصدرين ينزلون بهدوء لين نص الحزام (مثل الحقيقة)، بدل حفرة بينهم */
+      const cen = Math.exp(-(ax * ax) / (2 * 0.045 * 0.045)) * sst0(-0.015, -0.075, h);
+      const core = (1 - sst0(0.2, 0.3, ax)) * sst0(-0.125, -0.088, h) * (1 - sst0(0.15, 0.23, h)) * (1 - 0.7 * cen * sst0(-0.075, -0.058, h)), fl = z - core * Math.max(0, z - zw(ax, h)), dh = h - hg;
+      /* فوق الخط بين الصدرين وادي ناعم، ويصير حاد بس تحت (لما يلتقون) */
+      /* كل كرة تطلع من سطح الجسم نفسه (فأطرافها تلتقي فيه بدون درج)، والثنتين يلتقون بالنص بخط */
+      const g1 = globe(ax - xc, ax < xc, dh), g2 = globe(ax + xc, true, dh), gm = (g1 > 0 && g2 > 0 ? smax(g1, g2, kc + 0.022 * sst0(0.0, 0.075, h)) : Math.max(g1, g2)) * (1 - 0.65 * cen), T = fl + gm;
+      const lat = gm > 0 ? 0.22 * gm * sst0(0, 0.8, (ax - xc) / rx) : 0, sx = Math.sign(x0) * (ax - ax0 + lat), w = t * fm;
+      v.addScaledVector(side, sx * L * w).addScaledVector(fwd, (T - z) * L * w); P.setXYZ(i, v.x, v.y, v.z);
+      /* تحت الطية (البطن): اتجاه السطح الأصلي، وإلا المثلثات الكبيرة هناك تاخذ ظل الطية وتطلع خطوط غامقة (إلا نص الحزام: شكله تغيّر) */
+      if (AM && h < -0.03 && gm < 0.002 && !(ax < 0.05 && h > -0.097)) AM[i] = 0;
+    }
+  }
   /* من الجنب مثل الإنسان (للنساء): أسفل الظهر يدخل شوي، وتحته استدارة الورك من ورا، وتنزل ناعمة على الفخذ.
      العظام هنا: الحوض والظهر والفخذين (أغلب نقاط الورك معلّقة بالفخذ) */
   if (g === 'f') {
@@ -389,7 +494,7 @@ function shapeBody(mesh, g, k, skirtUV, hem, sw) {
       let t = 0; for (let q = 0; q < 4; q++) if (hb.has(SI.getComponent(i, q))) t += SW.getComponent(i, q); if (t < 0.05) continue;
       v.fromBufferAttribute(P, i); d.copy(v).sub(pel); const h = d.dot(up), x = d.dot(side), cz = czH * Math.max(0, Math.min(1, h / Math.max(1e-6, sp2.clone().sub(pel).dot(up)))), zf = d.dot(fwd) - cz; if (zf >= 0) continue;
       const bk = Math.min(1, -zf / (0.07 * L)), cxw = bell(x, 0, 0.13 * L);
-      const f = (-0.016 * bell(h, hW + 0.03 * L, 0.07 * L) + 0.036 * bell(h, hH - 0.03 * L, 0.075 * L)) * L * k * bk * cxw * Math.min(1, t);
+      const f = (-0.022 * bell(h, hW + 0.03 * L, 0.07 * L) + 0.045 * bell(h, hH - 0.03 * L, 0.075 * L)) * L * k * bk * cxw * Math.min(1, t);
       if (Math.abs(f) > 1e-6) { v.addScaledVector(fwd, f); P.setXYZ(i, v.x, v.y, v.z); }
     }
   }
@@ -408,7 +513,7 @@ function shapeBody(mesh, g, k, skirtUV, hem, sw) {
       }
     }
   }
-  P.needsUpdate = true; if (P0) reNormal(geo, P0); geo.computeBoundingSphere(); return geo;
+  P.needsUpdate = true; if (P0) reNormal(geo, P0, 0.7, AM); geo.computeBoundingSphere(); return geo;
 }
 /* نسخة خامة تحتفظ بتلوين البشرة (نظارة الواقع الافتراضي تنسخ الخامات) */
 export function cloneMat(m) {
@@ -433,10 +538,10 @@ export async function composeReal(pp, po, opt) {
     if (OD.legs) smoothLegs(body, OD.m, ln, !!LGO);
     if (OD.sw && LGO) { SWJ = swimJoin(body, LGO, OD.m + '/' + OD.lg + '/' + (OD.rf || ''), chest, RFO); body.geometry = SWJ.body; if (SWJ.chest && chest) chest.geometry = SWJ.chest; }
     BF = PEOPLE[pp].g === 'f' ? bustFrame(body) : null; if (BF) BF.k = OD.sw ? 1 : 0.85;
-    skinTint(m, skin, false, cloth, skR, fab, OD.sw ? 1 : 0, 0, BF); body.material = m; mats.push(m); skels.push(body.skeleton); const sg = shapeBody(body, PEOPLE[pp].g, FIG_K[PEOPLE[pp].g][fg] || 0, (OD.m || 'o_' + po) === 'o_f_dress', undefined, !!OD.sw); if (sg) geos.push(sg);
+    skinTint(m, skin, false, cloth, skR, fab, OD.sw ? 1 : 0, 0, BF); body.material = m; mats.push(m); skels.push(body.skeleton); const bm = OD.sw ? 'sw' : open ? 'open' : 'closed', sg = shapeBody(body, PEOPLE[pp].g, FIG_K[PEOPLE[pp].g][fg] || 0, (OD.m || 'o_' + po) === 'o_f_dress', undefined, !!OD.sw, OD.sw && BF ? BF.cal : null, bm); if (sg) geos.push(sg);
     /* فتحات الصدر اللي تحتها جلد (فساتين السهرة والبحر، التيشيرت الأخضر، الفستان البني؛ مو قمصان البيجامة بياقتها): طرف الجسم عند قطعة الصدر (حافة الياقة الأصلية) يلتصق بها وياخذ اتجاه سطحها، فما يبان خط */
     /* قطعة الصدر تاخذ نفس شكل الجسم بالضبط (نفس الحساب من نفس العظام)، فما يصير درج ولا خط عند التقائهم */
-    let chOwn = false; if (chest && PEOPLE[pp].g === 'f') { const cs = shapeBody(chest, 'f', FIG_K.f[fg] || 0, false, undefined, !!OD.sw); if (cs) { geos.push(cs); chOwn = true; }
+    let chOwn = false; if (chest && PEOPLE[pp].g === 'f') { const cs = shapeBody(chest, 'f', FIG_K.f[fg] || 0, false, undefined, !!OD.sw, OD.sw && BF ? BF.cal : null, bm); if (cs) { geos.push(cs); chOwn = true; }
       if (OD.sw && sg && cs) jointN(body, chest, 0.006 * (BF ? BF.L : 0.7)); }
     if (BF) bustApex(BF, body);
     if (open && chest && BF) { if (!chOwn) { chest.geometry = chest.geometry.clone(); ownPos(chest.geometry); geos.push(chest.geometry); } chestSkirt(chest, body, BF.L); }
@@ -456,7 +561,7 @@ export async function composeReal(pp, po, opt) {
     }
   }
   /* قطعة الصدر بفساتين السهرة والبحر: نفس درجة جلد الجسم بالضبط (خامتها القديمة كانت أفتح وأغمق بأماكن، فيبان شكل V) */
-  if (chest) { const m = chest.material.clone(); m.color.setRGB(1, 1, 1); if (CXT) m.map = CXT; skinTint(m, skin, !OD.sw, OD.sw ? cloth : null, skR, fab, OD.sw ? 1 : 0, (OD.m === 'o_f_dress' && OD.tx) || OD.sw ? 1 : 0, BF && body ? frameTo(BF, meshTo(body, chest)) : null); m.roughness = skR; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 2; chest.material = m; mats.push(m); skels.push(chest.skeleton); }
+  if (chest) { const m = chest.material.clone(); m.color.setRGB(1, 1, 1); if (CXT) m.map = CXT; skinTint(m, skin, !OD.sw, OD.sw ? cloth : null, skR, fab, OD.sw ? 1 : 0, /* لون جلد ثابت بنفس سطوع الجلد اللي حوله (جسم المايوه أغمق من جسم الفستان) */ OD.sw ? 0.274 : OD.m === 'o_f_dress' && OD.tx ? 0.356 : 0, BF && body ? frameTo(BF, meshTo(body, chest)) : null); m.roughness = skR; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 2; chest.material = m; mats.push(m); skels.push(chest.skeleton); }
   P.scene.traverse((s) => {
     if (!s.isSkinnedMesh) return;
     const cov = PEOPLE[pp].g === 'f' && !OD.sw;
