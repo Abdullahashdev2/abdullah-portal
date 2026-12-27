@@ -32,7 +32,7 @@ export const OUTFITS = {
   m_lounge: { n: 'لبس بيت مريح', g: 'm', c: 'home', s: '#c4b8a4', r: 0.9, dc: [0.394, 0.342, 0.4887] },
   f_dress: { n: 'فستان بني', b: 'فستان', g: 'f', c: 'smart', s: '#6a4430', dc: [0.57, 0.263, 0.0194] },
   f_blouse: { n: 'بلوزة وتنورة', g: 'f', c: 'smart', s: '#efefea', dc: [0.346, 0.35, 0.4769] },
-  f_cardigan: { n: 'كارديغان', g: 'f', c: 'casual', s: '#7a6a58', dc: [0.448, 0.329, 0.0784] },
+  f_cardigan: { n: 'كارديغان', g: 'f', c: 'casual', s: '#7a6a58', lo: 1, dc: [0.448, 0.329, 0.0784] },
   f_green: { n: 'بلوزة خضراء وجينز', b: 'بلوزة وجينز', g: 'f', c: 'casual', s: '#4fae7f', dc: [0.141, 0.583, 0.1681] },
   f_pjrose: { n: 'بجامة ساتان وردي', b: 'بجامة ساتان', g: 'f', c: 'home', s: '#c0848e', r: 0.42, dc: [0.513, 0.224, 0.3349] },
   f_pjnavy: { n: 'بجامة ساتان كحلي', b: 'بجامة ساتان', g: 'f', c: 'home', s: '#283258', r: 0.42, dc: [0.141, 0.211, 0.0347] },
@@ -407,7 +407,9 @@ function dropHidden(geo, pr, zTol) {
   geo.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(out, 1) : new THREE.Uint16BufferAttribute(out, 1)); return drop.size;
 }
 const smax = (a, b, r) => { const q = Math.max(r - Math.abs(a - b), 0) / r; return Math.max(a, b) + q * q * r * 0.25; };
-function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm) {
+/* lo = لبس واسع (كارديغان): ما يلتصق على الورك ولا يطلع ورا مثل الجسم */
+function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm, lo) {
+  const lf = lo ? 0.35 : 1;
   if (!k && !(sw && g === 'f')) return null;
   const geo = mesh.geometry.clone(); mesh.geometry = geo; ownPos(geo);
   const sk = mesh.skeleton, B = sk.bones, inv = mesh.bindMatrix.clone().invert(), _m4 = new THREE.Matrix4();
@@ -421,7 +423,9 @@ function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm) {
   /* الأمام: الجهة اللي فيها الصدر أبرز */
   { const P1 = geo.attributes.position; let fz = 0; for (let i = 0; i < P1.count; i++) { v.fromBufferAttribute(P1, i).sub(pel); const h = v.dot(up); if (Math.abs(h - hB) < 0.05 * L) fz += v.dot(fwd); } if (fz < 0) fwd.negate(); }
   /* شبكة أنعم بمنطقة الصدر قبل الشكل، عشان الاستدارة تطلع ناعمة بدون زوايا */
-  if (g === 'f' && cal) { const hc0 = hB + 0.012 * L; dropHidden(geo, (i, q) => { d.fromBufferAttribute(geo.attributes.position, i).sub(pel); q[0] = d.dot(side) / L; q[1] = (d.dot(up) - hc0) / L; q[2] = d.dot(fwd) / L; }, 0.02); refine(geo, (p) => { d.copy(p).sub(pel); const h = (d.dot(up) - hc0) / L, x = Math.abs(d.dot(side)) / L, z = d.dot(fwd) / L; return z > 0.05 && x < 0.33 && h > -0.1 && h < 0.27; }, 0.016 * L, 3); }
+  if (g === 'f' && cal) { const hc0 = hB + 0.012 * L; dropHidden(geo, (i, q) => { d.fromBufferAttribute(geo.attributes.position, i).sub(pel); q[0] = d.dot(side) / L; q[1] = (d.dot(up) - hc0) / L; q[2] = d.dot(fwd) / L; }, 0.02); refine(geo, (p) => { d.copy(p).sub(pel); const h = (d.dot(up) - hc0) / L, x = Math.abs(d.dot(side)) / L, z = d.dot(fwd) / L; return z > 0.05 && x < 0.33 && h > -0.1 && h < 0.27; }, 0.016 * L, 3);
+    /* ورا الورك: مثلثات أنعم، عشان الاستدارة تطلع منحنى مو زوايا */
+    refine(geo, (p) => { d.copy(p).sub(pel); const h = (d.dot(up) - hc0) / L, x = Math.abs(d.dot(side)) / L, z = d.dot(fwd) / L; return z < -0.03 && x < 0.3 && h > -1.0 && h < -0.3; }, 0.022 * L, 2); }
   const P0 = g === 'f' ? new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3) : null;
   if (P0) { const v0 = new THREE.Vector3(), PP = geo.attributes.position; for (let i = 0; i < PP.count; i++) { v0.fromBufferAttribute(PP, i); P0.setXYZ(i, v0.x, v0.y, v0.z); } }
   const P = geo.attributes.position, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, tb = new Set(TORSO.map((n) => B.findIndex((b) => b.name === n)).filter((i) => i >= 0));
@@ -434,7 +438,7 @@ function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm) {
     let fw = 0, bo = 0;
     if (g === 'f') {
       /* الخصر يضيق والورك يتسع بانتقال ناعم (بدون عتبة عند الخصر) */
-      const up2 = 1 - sst0(hW - 0.05 * L, hW + 0.05 * L, h), w = bell(h, hW, 0.085 * L), hp = bell(h, hH, 0.1 * L) * (0.3 + 0.7 * up2), bb = bell(h, hB, 0.06 * L); sx = (-0.115 * w + 0.075 * hp) * k; sz = (-0.07 * w + (z - cz < 0 ? 0.05 * hp : 0.02 * bb)) * k;
+      const up2 = 1 - sst0(hW - 0.05 * L, hW + 0.05 * L, h), w = bell(h, hW, 0.085 * L), hp = bell(h, hH, 0.1 * L) * (0.3 + 0.7 * up2), bb = bell(h, hB, 0.06 * L); sx = (-0.115 * w * (lo ? 0.45 : 1) + 0.075 * hp * lf) * k; sz = (-0.07 * w * (lo ? 0.45 : 1) + (z - cz < 0 ? 0.05 * hp * lf : 0.02 * bb)) * k;
       const zf = z - cz;
       /* الصدر: شكلين طبيعيين على الجنبين (مو تكبير للقفص كله)، تحت القماش.
          مثل الحقيقة: أملى تحت ومنحدر هادي فوق لين عظمة الترقوة، ويميلون شوي للبرّا.
@@ -494,7 +498,7 @@ function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm) {
       let t = 0; for (let q = 0; q < 4; q++) if (hb.has(SI.getComponent(i, q))) t += SW.getComponent(i, q); if (t < 0.05) continue;
       v.fromBufferAttribute(P, i); d.copy(v).sub(pel); const h = d.dot(up), x = d.dot(side), cz = czH * Math.max(0, Math.min(1, h / Math.max(1e-6, sp2.clone().sub(pel).dot(up)))), zf = d.dot(fwd) - cz; if (zf >= 0) continue;
       const bk = Math.min(1, -zf / (0.07 * L)), cxw = bell(x, 0, 0.13 * L);
-      const f = (-0.022 * bell(h, hW + 0.03 * L, 0.07 * L) + 0.045 * bell(h, hH - 0.03 * L, 0.075 * L)) * L * k * bk * cxw * Math.min(1, t);
+      /* fwd لقدّام: أسفل الظهر يتحرك لقدّام (يدخل)، والورك لورا (يطلع) */ const f = (0.022 * bell(h, hW + 0.02 * L, 0.085 * L) - 0.04 * bell(h, hH - 0.03 * L, 0.1 * L)) * L * k * bk * cxw * Math.min(1, t) * lf;
       if (Math.abs(f) > 1e-6) { v.addScaledVector(fwd, f); P.setXYZ(i, v.x, v.y, v.z); }
     }
   }
@@ -508,7 +512,7 @@ function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm) {
         let tw = 0; for (let q = 0; q < 4; q++) if (SI.getComponent(i, q) === bi) tw += SW.getComponent(i, q); if (tw < 0.05) continue;
         if (skirtUV && UV) { const u = UV.getX(i); if (u > 0.355 && u < 0.645) continue; }
         v.fromBufferAttribute(P, i); d.copy(v).sub(A); const s = d.dot(ax) / len; if (s < -0.15 || s > 0.95) continue;
-        d.addScaledVector(ax, -d.dot(ax)); const gain = 0.055 * k * bell(s, 0.25, 0.22) * tw * (hem ? Math.min(1, Math.max(0, (hem - 0.02 - (1 - s)) / 0.06)) : 1);
+        d.addScaledVector(ax, -d.dot(ax)); /* فوق ممتلئ، ويستدق الفخذ شوي لين الركبة (مثل الحقيقة، مو عمود) */ const gain = (0.055 * k * bell(s, 0.25, 0.22) - 0.07 * Math.max(0, k) * bell(s, 0.72, 0.14)) * lf * tw * (hem ? Math.min(1, Math.max(0, (hem - 0.02 - (1 - s)) / 0.06)) : 1);
         v.addScaledVector(d, gain); P.setXYZ(i, v.x, v.y, v.z);
       }
     }
@@ -538,7 +542,7 @@ export async function composeReal(pp, po, opt) {
     if (OD.legs) smoothLegs(body, OD.m, ln, !!LGO);
     if (OD.sw && LGO) { SWJ = swimJoin(body, LGO, OD.m + '/' + OD.lg + '/' + (OD.rf || ''), chest, RFO); body.geometry = SWJ.body; if (SWJ.chest && chest) chest.geometry = SWJ.chest; }
     BF = PEOPLE[pp].g === 'f' ? bustFrame(body) : null; if (BF) BF.k = OD.sw ? 1 : 0.85;
-    skinTint(m, skin, false, cloth, skR, fab, OD.sw ? 1 : 0, 0, BF); body.material = m; mats.push(m); skels.push(body.skeleton); const bm = OD.sw ? 'sw' : open ? 'open' : 'closed', sg = shapeBody(body, PEOPLE[pp].g, FIG_K[PEOPLE[pp].g][fg] || 0, (OD.m || 'o_' + po) === 'o_f_dress', undefined, !!OD.sw, OD.sw && BF ? BF.cal : null, bm); if (sg) geos.push(sg);
+    skinTint(m, skin, false, cloth, skR, fab, OD.sw ? 1 : 0, 0, BF); body.material = m; mats.push(m); skels.push(body.skeleton); const bm = OD.sw ? 'sw' : open ? 'open' : 'closed', sg = shapeBody(body, PEOPLE[pp].g, FIG_K[PEOPLE[pp].g][fg] || 0, (OD.m || 'o_' + po) === 'o_f_dress', undefined, !!OD.sw, OD.sw && BF ? BF.cal : null, bm, OD.lo); if (sg) geos.push(sg);
     /* فتحات الصدر اللي تحتها جلد (فساتين السهرة والبحر، التيشيرت الأخضر، الفستان البني؛ مو قمصان البيجامة بياقتها): طرف الجسم عند قطعة الصدر (حافة الياقة الأصلية) يلتصق بها وياخذ اتجاه سطحها، فما يبان خط */
     /* قطعة الصدر تاخذ نفس شكل الجسم بالضبط (نفس الحساب من نفس العظام)، فما يصير درج ولا خط عند التقائهم */
     let chOwn = false; if (chest && PEOPLE[pp].g === 'f') { const cs = shapeBody(chest, 'f', FIG_K.f[fg] || 0, false, undefined, !!OD.sw, OD.sw && BF ? BF.cal : null, bm); if (cs) { geos.push(cs); chOwn = true; }
