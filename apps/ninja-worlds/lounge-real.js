@@ -241,6 +241,43 @@ function faceShape(g0, face) {
   const out = smoothHead(g); out.computeBoundingBox(); out.computeBoundingSphere();
   if (FF.size > 4) FF.clear(); FF.set(face.id, out); return out;
 }
+/* الراس الأدق من ملف الوجه: نقاطه ومثلثاته من الملف، وكل شي ثاني (الخامة، العظام، الحركات، تدرّج الرقبة) ياخذه من مكانه
+   على الراس الأصلي (رقم المثلث + مكانه داخله)، فيمشي مع نفس الهيكل والتعابير. نسخة وحدة لكل وجه ولكل لبس */
+function hdShape(g0, face) {
+  const H = face.hd, I0 = g0.index; if (!H || !I0 || H.nt * 3 !== I0.count) return null;
+  const FF = g0.userData.nwH || (g0.userData.nwH = new Map()); if (FF.has(face.id)) return FF.get(face.id);
+  const n = H.n, gc = (A, i, c) => (c === 0 ? A.getX(i) : c === 1 ? A.getY(i) : c === 2 ? A.getZ(i) : A.getW(i));
+  const vi = new Uint32Array(n * 3); for (let k = 0; k < n; k++) for (let c = 0; c < 3; c++) vi[k * 3 + c] = I0.getX(H.t[k] * 3 + c);
+  const lerp = (A) => { const s2 = A.itemSize, r = new Float32Array(n * s2);
+    for (let k = 0; k < n; k++) for (let c = 0; c < s2; c++) r[k * s2 + c] = gc(A, vi[k * 3], c) * H.b[k * 3] + gc(A, vi[k * 3 + 1], c) * H.b[k * 3 + 1] + gc(A, vi[k * 3 + 2], c) * H.b[k * 3 + 2];
+    return new THREE.BufferAttribute(r, s2); };
+  const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(H.i, 1)); g.setAttribute('position', new THREE.BufferAttribute(H.p, 3));
+  for (const k in g0.attributes) if (!['position', 'normal', 'skinIndex', 'skinWeight'].includes(k)) g.setAttribute(k, lerp(g0.attributes[k]));
+  const SI = g0.attributes.skinIndex, SW = g0.attributes.skinWeight;
+  if (SI && SW) { const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), acc = new Map();
+    for (let k = 0; k < n; k++) { acc.clear();
+      for (let c = 0; c < 3; c++) { const v = vi[k * 3 + c], bw = H.b[k * 3 + c]; if (bw <= 0) continue; for (let j = 0; j < 4; j++) { const w = gc(SW, v, j); if (w > 0) { const bo = gc(SI, v, j); acc.set(bo, (acc.get(bo) || 0) + w * bw); } } }
+      const top = [...acc].sort((x, y) => y[1] - x[1]).slice(0, 4), tot = top.reduce((z, e) => z + e[1], 0) || 1;
+      top.forEach((e, j) => { si[k * 4 + j] = e[0]; sw[k * 4 + j] = e[1] / tot; }); }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }
+  g.morphTargetsRelative = g0.morphTargetsRelative;
+  for (const k in g0.morphAttributes) g.morphAttributes[k] = g0.morphAttributes[k].map((A) => { const r = lerp(A); r.name = A.name; return r; });
+  g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+  /* copies of one point (split where the texture changes) share one normal, so no shading line shows there */
+  { const Pn = g.attributes.position.array, Nn = g.attributes.normal.array, mp = new Map();
+    for (let k = 0; k < n; k++) { const key = Math.round(Pn[k * 3] * 2e4) + ',' + Math.round(Pn[k * 3 + 1] * 2e4) + ',' + Math.round(Pn[k * 3 + 2] * 2e4); const l = mp.get(key); if (l) l.push(k); else mp.set(key, [k]); }
+    for (const l of mp.values()) { if (l.length < 2) continue; let x = 0, y = 0, z = 0; for (const k of l) { x += Nn[k * 3]; y += Nn[k * 3 + 1]; z += Nn[k * 3 + 2]; } const m = Math.hypot(x, y, z) || 1; for (const k of l) { Nn[k * 3] = x / m; Nn[k * 3 + 1] = y / m; Nn[k * 3 + 2] = z / m; } } }
+  if (FF.size > 4) FF.clear(); FF.set(face.id, g); return g;
+}
+/* الرموش مع الراس الأدق: نفس القطعة بس نقاط الرموش تتحرك للجفن الجديد (نسخة وحدة لكل وجه) */
+function hdLash(g0, face) {
+  const L = face.hd && face.hd.l, P0 = g0.attributes.position; if (!L || !P0 || L.length !== P0.count * 3) return g0;
+  const FF = g0.userData.nwL || (g0.userData.nwL = new Map()); if (FF.has(face.id)) return FF.get(face.id);
+  const g = new THREE.BufferGeometry(); g.index = g0.index; for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); for (const gr of g0.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  const a = new Float32Array(P0.count * 3); for (let i = 0; i < P0.count; i++) { a[i * 3] = P0.getX(i) + L[i * 3]; a[i * 3 + 1] = P0.getY(i) + L[i * 3 + 1]; a[i * 3 + 2] = P0.getZ(i) + L[i * 3 + 2]; }
+  g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.computeBoundingBox(); g.computeBoundingSphere();
+  if (FF.size > 4) FF.clear(); FF.set(face.id, g); return g;
+}
 /* راس أنعم: كل مثلث يصير ٤، والنقطة الجديدة على السطح المنحني (مو على الخط المستقيم بين النقطتين)، فتختفي الزوايا.
    النقاط الأصلية ما تتحرك (المقاسات نفسها). نفس المكان = نفس النقطة حتى لو الخامة مقسومة هناك، فما يصير شق.
    الحركات (morph) ووزن العظام والعلامات تنقسم بالنص */
@@ -648,12 +685,12 @@ export async function composeReal(pp, po, opt) {
     if (!s.isSkinnedMesh) return;
     const cov = PEOPLE[pp].g === 'f' && !OD.sw;
     const hg0 = /_head$/.test(s.name) ? neckFade(s, body, cov, (OD.m || 'o_' + po) + '/' + fg + '/' + (cov ? 'c' : ''), chest) : s.geometry;
-    const hg = face && face.geo && /_head$/.test(s.name) ? faceShape(hg0, face) : hg0;
+    const hg = face && /_head$/.test(s.name) ? (face.hd && hdShape(hg0, face)) || (face.geo ? faceShape(hg0, face) : hg0) : face && face.hd && /_lash$/.test(s.name) ? hdLash(hg0, face) : hg0;
     if (/_head$/.test(s.name) && chest && PEOPLE[pp].g === 'f' && (OD.sw || open)) chest.geometry = chestUnder(chest, s, hg, OD.sw ? 0.6 : cov ? 0.58 : 99, pp + '/' + fg + '/' + (OD.m || po), body);
     const mt = /_head$/.test(s.name) ? beautyHead(s.material, PEOPLE[pp].g === 'f', skin, skR, OD.sw ? 0.6 : cov ? 0.58 : 0) : /_lash$/.test(s.name) ? hairMat(s.material) : s.material; if (mt !== s.material) mats.push(mt);
     /* الوجه الخاص: نفس قالب الراس، بس خامة وجهه (الخامة مشتركة ومحفوظة، ما تنحذف مع الخامة).
        ومع شكل راسه: تجاعيد القالب المرسومة (خط الابتسامة) أخف، لأن الوجه الجديد ناعم */
-    if (face && /_head$/.test(s.name)) { mt.map = face.tex; if (face.geo) mt.normalScale.set(0.3, 0.3); mt.needsUpdate = true; }
+    if (face && /_head$/.test(s.name)) { mt.map = face.tex; if (face.hd) mt.normalScale.set(0.12, 0.12); else if (face.geo) mt.normalScale.set(0.3, 0.3); mt.needsUpdate = true; }
     const sm = new THREE.SkinnedMesh(hg, mt); sm.name = s.name; sm.position.copy(s.position); sm.quaternion.copy(s.quaternion); sm.scale.copy(s.scale);
     const sk = new THREE.Skeleton(s.skeleton.bones.map((b) => bones[b.name] || bones.Bip01_Head), s.skeleton.boneInverses.map((m) => m.clone()));
     host.add(sm); sm.bind(sk, s.bindMatrix.clone()); if (s.morphTargetDictionary) sm.updateMorphTargets(); skels.push(sk);
