@@ -412,7 +412,7 @@ const smax = (a, b, r) => { const q = Math.max(r - Math.abs(a - b), 0) / r; retu
    امتلاء الصدر فوق، الركبة وبطة الساق والكاحل. القيم بوحدة طول الجذع (L) أو نسبة من القوام k.
    wu ارتفاع الخصر، wx/wz نحف الخصر عرض/عمق، hx عرض الورك، gz/gu/gp استدارة الورك من ورا (مقدار/ارتفاع/دفع)، lu أسفل الظهر،
    wdu ارتفاع أنحف عمق، ue/ru انحدار الصدر فوق ونصف قطره، tf/tt امتلاء الفخذ فوق واستدقاقه، kn الركبة، cf بطة الساق، an فوق الكاحل، cd عمق الساق تحت */
-const BODY_Q = { wu: 0.0375, wx: 0.085, wz: 0.08, hx: 0.0325, gz: 0.05, gu: -0.02, gp: 0.04, lu: 0.02, wdu: 0.0, ue: 1.55, ru: 0.03, tf: 0.055, tt: 0.02, kn: 0.145, cf: 0.08, an: 0.04, cd: 0.04 };
+const BODY_Q = { wu: 0.0375, wx: 0.085, wz: 0.08, hx: 0.0325, gz: 0.05, gu: -0.02, gp: 0.04, lu: 0.02, wdu: 0.0, ue: 1.55, ru: 0.03, tf: 0.02, tt: 0.02, kn: 0.145, cf: 0.08, an: 0.04, cd: 0.04 };
 function shapeBody(mesh, g, k, skirtUV, hem, sw, cal, bm, lo) {
   const Q = BODY_Q;
   const lf = lo & 1 ? 0.35 : 1, lb = lo & 2 ? 0.3 : 1;
@@ -600,8 +600,78 @@ export async function composeReal(pp, po, opt) {
     host.add(sm); sm.bind(sk, s.bindMatrix.clone()); if (s.morphTargetDictionary) sm.updateMorphTargets(); skels.push(sk);
   });
   if (jw && body) { const j = jewel(obj, body, chest, bones, jw); if (j) { mats.push(...j.mats); geos.push(...j.geos); } }
-  return { obj, mats, skels, geos, g: PEOPLE[pp].g };
+  const lg = PEOPLE[pp].g === 'f' ? legLen(obj, geos) : null;
+  return { obj, mats, skels, geos, g: PEOPLE[pp].g, ry: lg ? lg.ry : null, dp: lg ? lg.dp : 0, lq: lg ? lg.lq : null };
 }
+
+/* طول الرجل مثل الصور المرجعية (مقاسة من الأمام والخلف والجنبين): الفخذ أطول بـ t والساق بـ c من طولها.
+   العظام تنزل، والجلد واللبس ينمطّون على طول العظمة (العرض نفسه)، والجسم كله يصغر شوي عشان الرقبة تبقى بنفس الارتفاع (نفس الطول تقريباً).
+   ry: كم نرفع جذر الهيكل (بإحداثيات أبوه) عشان القدم تبقى على الأرض مع كل لقطة حركة. dp: كم ارتفع الحوض */
+const LEG_Q = { t: 0.265, c: 0.022 };
+function legLen(obj, geos) {
+  const Q = LEG_Q; if (!(Q.t > 0 || Q.c > 0)) return null;
+  const bn = {}; obj.traverse((o) => { if (o.isBone) bn[o.name] = o; });
+  const S = ['L', 'R'].map((s) => ({ th: bn['Bip01_' + s + '_Thigh'], ca: bn['Bip01_' + s + '_Calf'], ft: bn['Bip01_' + s + '_Foot'] }));
+  const root = obj.getObjectByName('Bip01'), nk = bn.Bip01_Neck, pel = bn.Bip01_Pelvis;
+  if (!root || !nk || !pel || S.some((x) => !x.th || !x.ca || !x.ft)) return null;
+  for (const x of S) { x.chain = new Set(); x.th.traverse((o) => { if (o.isBone) x.chain.add(o.name); }); }
+  obj.updateMatrixWorld(true);
+  const wy = (b) => b.getWorldPosition(_lv).y, f0 = Math.min(wy(S[0].ft), wy(S[1].ft)), n0 = wy(nk), p0 = wy(pel);
+  const m4 = new THREE.Matrix4(), tm = new THREE.Matrix4(), v = new THREE.Vector3(), n = new THREE.Vector3(), d = new THREE.Vector3(), done = new Map();
+  /* إزاحة نقطة (بإحداثيات الربط) على رجل: الفخذ ينمط من مفصل الورك للركبة، والساق من الركبة للكاحل، وتحت الكاحل ينزل كله */
+  const field = (L, p, out) => {
+    const sT = clamp01(_lv.subVectors(p, L.H).dot(L.T) / L.T2), sC = clamp01(_lv.subVectors(p, L.K).dot(L.C) / L.C2);
+    return out.copy(L.T).multiplyScalar(Q.t * sT).addScaledVector(L.C, Q.c * sC);
+  };
+  obj.traverse((m) => {
+    if (!m.isSkinnedMesh) return;
+    const sk = m.skeleton, B = sk.bones, bp = (i) => new THREE.Vector3().setFromMatrixPosition(m4.copy(sk.boneInverses[i]).invert());
+    /* قياس الرجلين مرة وحدة لكل هيكل، قبل ما نحرّك عظامه (لو جسمين يتشاركون نفس الهيكل) */
+    let legs = done.get(sk);
+    if (!legs) {
+      legs = S.map((x) => { const ih = B.indexOf(x.th), ik = B.indexOf(x.ca), ia = B.indexOf(x.ft); if (ih < 0 || ik < 0 || ia < 0) return null;
+        const H = bp(ih), K = bp(ik), A = bp(ia), T = K.clone().sub(H), C = A.clone().sub(K);
+        return { H, K, T, C, T2: T.lengthSq(), C2: C.lengthSq(), aT: T.clone().normalize(), aC: C.clone().normalize(), on: B.map((b) => x.chain.has(b.name)) }; });
+      done.set(sk, legs); if (legs.some((l) => !l)) return;
+      /* العظام: كل عظمة بالرجل تنزل بنفس إزاحة مكانها (نسخة من المصفوفات لأنها مشتركة مع القالب) */
+      const P0 = B.map((b, i) => bp(i)); sk.boneInverses = sk.boneInverses.map((q) => q.clone());
+      for (let i = 0; i < B.length; i++) for (const L of legs) if (L.on[i]) { field(L, P0[i], d); if (d.lengthSq() > 1e-12) sk.boneInverses[i].multiply(tm.makeTranslation(-d.x, -d.y, -d.z)); }
+    }
+    if (legs.some((l) => !l)) return;
+    const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight; if (!SI || !SW) return;
+    const bmI = m.bindMatrix.clone().invert(), nb = new THREE.Matrix3().getNormalMatrix(m.bindMatrix), nbI = nb.clone().invert();
+    const np = new Float32Array(P.count * 3), nn = N ? new Float32Array(N.count * 3) : null; let any = false;
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix); if (nn) n.fromBufferAttribute(N, i).applyMatrix3(nb);
+      for (const L of legs) {
+        let w = 0; for (let j = 0; j < 4; j++) { const bi = SI.getComponent(i, j); if (L.on[bi]) w += SW.getComponent(i, j); }
+        if (w < 1e-4) continue;
+        const sT = _lv.subVectors(v, L.H).dot(L.T) / L.T2, sC = _lv.subVectors(v, L.K).dot(L.C) / L.C2;
+        field(L, v, d); const dd = d.clone().multiplyScalar(w);
+        /* الاتجاه العمودي على السطح: التمطيط على محور العظمة يميّل الاتجاه شوي */
+        if (nn) { if (sT > 0 && sT < 1) { const l = Q.t * w; n.addScaledVector(L.aT, -(l / (1 + l)) * n.dot(L.aT)); } else if (sT >= 1 && sC > 0 && sC < 1) { const l = Q.c * w; n.addScaledVector(L.aC, -(l / (1 + l)) * n.dot(L.aC)); } }
+        v.add(dd); any = true;
+      }
+      v.applyMatrix4(bmI); np[i * 3] = v.x; np[i * 3 + 1] = v.y; np[i * 3 + 2] = v.z;
+      if (nn) { n.applyMatrix3(nbI).normalize(); nn[i * 3] = n.x; nn[i * 3 + 1] = n.y; nn[i * 3 + 2] = n.z; }
+    }
+    if (!any) return;
+    const g2 = new THREE.BufferGeometry(); g2.index = g.index; for (const k in g.attributes) g2.setAttribute(k, g.attributes[k]);
+    g2.setAttribute('position', new THREE.BufferAttribute(np, 3)); if (nn) g2.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
+    for (const gr of g.groups) g2.addGroup(gr.start, gr.count, gr.materialIndex);
+    g2.computeBoundingBox(); g2.computeBoundingSphere(); m.geometry = g2; geos.push(g2);
+  });
+  /* العظام نفسها: الركبة تبعد عن الورك، والكاحل عن الركبة */
+  for (const x of S) { x.ca.position.multiplyScalar(1 + Q.t); x.ft.position.multiplyScalar(1 + Q.c); }
+  obj.updateMatrixWorld(true);
+  const df = f0 - Math.min(wy(S[0].ft), wy(S[1].ft)), r0 = root.position.clone();
+  root.getWorldPosition(_lv); _lv.y += df; root.position.copy(root.parent ? root.parent.worldToLocal(_lv) : _lv);
+  const ry = root.position.clone().sub(r0);
+  /* نفس ارتفاع الرقبة: الجسم كله يصغر بنفس النسبة */
+  const sh = n0 / (n0 + df); obj.scale.multiplyScalar(sh); obj.updateMatrixWorld(true);
+  return { ry, dp: wy(pel) - p0, lq: { t: Q.t, c: Q.c, sh } };
+}
+const _lv = new THREE.Vector3();
 
 /* رجول ناعمة: نمسح شكل الجزمة (الحافة عند الركبة) بتنعيم النقاط بين الكاحل وفوق الركبة. مرة وحدة لكل جسم، ومشتركة */
 const SMG = {};
@@ -1192,6 +1262,9 @@ const _ri = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Qu
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), ease = (k, dt) => 1 - Math.exp(-k * dt);
 const _dl = new THREE.Vector3(), _bk = new THREE.Vector3(), _tg = new THREE.Vector3(), _nb = new THREE.Vector3(), _rA = new THREE.Quaternion(), _qn = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _x0 = new THREE.Vector3(), _x1 = new THREE.Vector3(), _d1 = new THREE.Vector3(), _d2 = new THREE.Vector3();
 const _r0 = new THREE.Quaternion(), _r1 = new THREE.Quaternion(), _r2 = new THREE.Quaternion(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qo = new THREE.Quaternion(), _qo2 = new THREE.Quaternion();
+const _qf = new THREE.Quaternion();
+/* مسافة الحوض فوق المقعد وهو جالس (مقاسة من الجلسة على الأرض) */
+const SEAT_G = 0.15;
 const acs = (x) => Math.acos(x < -1 ? -1 : x > 1 ? 1 : x), wq = (o, out) => { o.updateWorldMatrix(true, false); return o.getWorldQuaternion(out); };
 /* ذراع بعظمتين: الكف (نقطة ثابتة باليد) يوصل للهدف، والكوع ينثني بنفس اتجاهه الحالي (أو لورا لو الذراع مفرودة) */
 function ik2(A, B, palm, t, back, w) {
@@ -1215,7 +1288,7 @@ function ik2(A, B, palm, t, back, w) {
 export class RealBody {
   /* c = نتيجة composeReal (لكل شخصية نسختها)، h = الشخصية العادية المخفية، F = وجهها */
   constructor(c, h, F) {
-    this.h = h; this.F = F; this.obj = c.obj; this.mats = c.mats; this.skels = c.skels; this.geos = c.geos || []; this.g = c.g;
+    this.h = h; this.F = F; this.obj = c.obj; this.mats = c.mats; this.skels = c.skels; this.geos = c.geos || []; this.g = c.g; this.ry = c.ry || null; this.dp = c.dp || 0; this.lq = c.lq || null; this.u = 1; this.pelOldY = 0;
     this.bones = {}; this.obj.traverse((o) => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; if (o.morphTargetDictionary) this.head = o;
       /* الشعر: حواف أنعم مع التنعيم (MSAA) */
       if (/_lash$/.test(o.name) && o.material.alphaTest > 0) o.material.alphaToCoverage = true; } });
@@ -1255,6 +1328,8 @@ export class RealBody {
     for (const n in this.bones) { const f = FINGERS.exec(n); if (f) { const b = this.bones[n]; b.rotateZ(CURL[+f[1]] * SEG[f[2]]); b.updateMatrixWorld(true); } }
     for (const m of this.map) rq(m.b, m.qt);
     this.pel0 = this.pel.position.clone(); this.pelW0 = rp(this.pel); this.k = this.pelW0.y / Math.max(0.3, this.hip0.y);
+    /* الرجل الأطول رفعت الحوض وهو واقف بس؛ وهو جالس الحوض يبقى على المقعد مثل قبل */
+    this.k0 = (this.pelW0.y - this.dp) / Math.max(0.3, this.hip0.y);
     h.cur = save; applyPose(h, save);
     for (const [k, r, p] of keep) { h[k].rotation.copy(r); h[k].position.copy(p); }
     this.src.eyeL.rotation.copy(ey); this.src.eyeR.rotation.copy(ey2); h.root.updateMatrixWorld(true);
@@ -1318,6 +1393,8 @@ export class RealBody {
       this.drive(dt, av); mix.update(dt);
       for (let i = 0; i < this.anim.length; i++) this.svQ[i].copy(this.anim[i].quaternion);
       if (this.svP) this.svP.copy(this.root.position);
+      /* الرجل أطول من رجل اللقطة: نرفع الجذر بنفس الفرق */
+      if (this.ry && this.root) this.root.position.add(this.ry);
     }
     h.root.updateMatrixWorld(true);
     const ri = _ri.copy(h.root.matrixWorld).invert();
@@ -1342,10 +1419,29 @@ export class RealBody {
       if (mix && w < 0.999) B.quaternion.slerpQuaternions(_qc, _q2.copy(B.quaternion), w);
       if (B === this.pel) {
         const P = B.parent; P.updateWorldMatrix(true, false);
-        _v.copy(this.pelW0).addScaledVector(hp.sub(this.hip0), this.k).applyMatrix4(h.root.matrixWorld); P.worldToLocal(_v);
+        const hy = hp.y; _v.copy(this.pelW0).addScaledVector(hp.sub(this.hip0), this.k);
+        /* u: واقف 1، جالس 0. وهو جالس: نفس ارتفاع الحوض القديم، ناقص اللي صغر من سماكة الجسم تحته (الجسم أصغر شوي) */
+        if (this.lq) { const u = this.u = clamp01((hy / Math.max(0.3, this.hip0.y) - 0.62) / 0.3); this.pelOldY = this.k0 * hy; _v.y = this.k0 * hy + (this.pelW0.y - this.k0 * this.hip0.y) * u - (1 - this.lq.sh) * SEAT_G * (1 - u); }
+        _v.applyMatrix4(h.root.matrixWorld); P.worldToLocal(_v);
         if (mix) B.position.lerpVectors(this.pel0, _v, w); else B.position.copy(_v);
       }
       B.updateMatrixWorld(true);
+    }
+    /* الجلسة: الفخذ أطول من قبل، فالركبة تنثني على قدها عشان القدم تبقى على أرضها مثل قبل */
+    if (this.lq && this.W.leg > 0.05 && this.u < 0.98) {
+      const Q = this.lq, wk = this.W.leg * (1 - this.u), rT = 1 / ((1 + Q.t) * Q.sh), rC = 1 / ((1 + Q.c) * Q.sh);
+      _bk.set(Math.sin(av.yaw), 0, Math.cos(av.yaw)); const pl = _x0.setFromMatrixPosition(this.pel.matrixWorld).applyMatrix4(ri), py = pl.y;
+      const LG = this.legIK || (this.legIK = ['L', 'R'].map((sd) => { const b = (n) => this.bones['Bip01_' + sd + '_' + n], ft = b('Foot'); return { th: b('Thigh'), ca: b('Calf'), ft, palm: (o) => ft.getWorldPosition(o) }; }).filter((x) => x.th && x.ca && x.ft));
+      for (let li = 0; li < LG.length; li++) {
+        const { th, ca, ft, palm } = LG[li];
+        /* وين كان الكاحل بالرجل القديمة (نفس الزوايا من نفس الحوض)، ناقص اللي صغر من القدم؛ ومكانه الأفقي من الرجل الجديدة (القدم قدّام شوي مع الفخذ الأطول) */
+        const hy0 = _v3.setFromMatrixPosition(th.matrixWorld).applyMatrix4(ri).y, ky = _x1.setFromMatrixPosition(ca.matrixWorld).applyMatrix4(ri).y;
+        _tg.setFromMatrixPosition(ft.matrixWorld).applyMatrix4(ri);
+        _tg.y = this.pelOldY + (hy0 - py) / Q.sh + (ky - hy0) * rT + (_tg.y - ky) * rC - this.ank0 * (1 / Q.sh - 1); _tg.applyMatrix4(h.root.matrixWorld);
+        ft.getWorldQuaternion(_qf);
+        ik2(th, ca, palm, _tg, _bk, wk);
+        ca.updateWorldMatrix(true, false); ca.getWorldQuaternion(_q2); ft.quaternion.copy(_q2.invert().multiply(_qf)); ft.updateMatrixWorld(true);
+      }
     }
     /* اللمس: كف الحقيقي يوصل لنفس مكان كف العادية (مسك اليد، الضمة، القلب، الجلسة على الأرض) — والضحكة بالحركة الحقيقية لو موجودة */
     const g = av.gest, hk = g && g.k === 'heart' ? clamp01(g.t / 0.35) * clamp01((g.d - g.t) / 0.45) : 0;

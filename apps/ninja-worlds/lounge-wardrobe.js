@@ -115,6 +115,8 @@ class Manq {
       this.mix.update(dt);
       for (let i = 0; i < this.anim.length; i++) this.svQ[i].copy(this.anim[i].quaternion);
       this.svP.copy(this.root.position);
+      /* الرجل أطول من رجل اللقطة: نرفع الجذر بنفس الفرق */
+      if (this.c.ry) this.root.position.add(this.c.ry);
       /* الرجلين على المنصة */
       this.obj.updateMatrixWorld(true); const oy = this.obj.getWorldPosition(_v2).y;
       const ya = this.bones.Bip01_L_Foot.getWorldPosition(_v).y - oy, yb = this.bones.Bip01_R_Foot.getWorldPosition(_v).y - oy;
