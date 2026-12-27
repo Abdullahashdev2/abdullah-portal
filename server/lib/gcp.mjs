@@ -22,6 +22,8 @@ export function serviceAccount() {
 
 const DS = 'https://www.googleapis.com/auth/datastore';
 const toks = new Map(); /* رمز لكل «نطاق» (scope): Firestore أو الحسابات */
+/* سر للتوقيع بالسيرفر بس (تذاكر باب الملفات الخاصة): من نفس حساب الخدمة */
+export const saSecret = () => { const sa = serviceAccount(); return sa ? String(sa.private_key || '') : ''; };
 export async function accessToken(sa, fetchFn = fetch, scope = DS) {
   const tok = toks.get(scope);
   if (tok && tok.exp - 60 > Date.now() / 1000) return tok.value;

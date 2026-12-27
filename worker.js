@@ -15,6 +15,8 @@
 
    /api/talk-ai → شخصية تكلّمها وترد عليك (لصاحب الحساب بس، بحصة يومية)
 
+   /api/lounge-gate + ملفات المساحة (lounge*.js و models/people) → ما تنعطى إلا بكوكي nw_lg موقّع من السيرفر (server/lib/gate.mjs)
+
    /docs/__owner → يرد {owner:true|false} عشان البوابة تعرف تظهر زر «خارطة الطريق» أو لا
 
    🧹 scheduled() → تنظيف يومي (Cloudflare Cron بـ wrangler.jsonc): الطلبات اللي ما كملت بعد سنة + عدّادات الحصة القديمة */
@@ -27,9 +29,11 @@ import cloudBrowser from "./server/functions/cloud-browser.mjs";
 import loungeOwner from "./server/functions/lounge-owner.mjs";
 import ownerVault from "./server/functions/owner-vault.mjs";
 import talkAi from "./server/functions/talk-ai.mjs";
+import loungeGate from "./server/functions/lounge-gate.mjs";
+import { GATED, check as gateCheck, readCookie as gateCookie } from "./server/lib/gate.mjs";
 import { runCleanup } from "./server/functions/cleanup.mjs";
 
-const API = { "/api/redeem": redeem, "/api/ali-ai": aliAi, "/api/delete-me": deleteMe, "/api/rawqan-ai": rawqanAi, "/api/cloud-browser": cloudBrowser, "/api/lounge-owner": loungeOwner, "/api/owner-vault": ownerVault, "/api/talk-ai": talkAi };
+const API = { "/api/redeem": redeem, "/api/ali-ai": aliAi, "/api/delete-me": deleteMe, "/api/rawqan-ai": rawqanAi, "/api/cloud-browser": cloudBrowser, "/api/lounge-owner": loungeOwner, "/api/owner-vault": ownerVault, "/api/talk-ai": talkAi, "/api/lounge-gate": loungeGate };
 const PROJECT = "abdullah-apps-dev2";
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const COOKIE = "nw_owner";
@@ -100,6 +104,16 @@ export default {
       const priv = { "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow", vary: "cookie" };
       if (url.pathname === "/docs/__owner") return new Response(JSON.stringify({ owner }), { headers: { ...priv, "content-type": "application/json" } });
       if (!owner) return new Response(NOPE, { status: 403, headers: { ...priv, "content-type": "text/html; charset=utf-8" } });
+      const r = await env.ASSETS.fetch(req);
+      const out = new Response(r.body, r);
+      for (const [k, v] of Object.entries(priv)) out.headers.set(k, v);
+      return out;
+    }
+    /* ملفات المساحة: بس لصاحبها وشريكه المدعو (كوكي nw_lg من /api/lounge-owner أو /api/lounge-gate). غير كذا: كأنها مو موجودة */
+    if (GATED.test(url.pathname)) {
+      const g = await gateCheck(env, gateCookie(req), "c").catch(() => null);
+      const priv = { "cache-control": "private, no-cache", "x-robots-tag": "noindex, nofollow", vary: "cookie" };
+      if (!g || g === "old") return new Response("Not found", { status: 404, headers: { ...priv, "cache-control": "no-store", "content-type": "text/plain" } });
       const r = await env.ASSETS.fetch(req);
       const out = new Response(r.body, r);
       for (const [k, v] of Object.entries(priv)) out.headers.set(k, v);

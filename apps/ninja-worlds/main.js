@@ -928,7 +928,7 @@ $('#pCtl').onclick = () => $('#ctlSheet').classList.add('on');
   const msg = (t, c) => { const m = $('#codeMsg'); m.textContent = t; m.style.color = c; };
   const off = () => { dropCheatCar(); CHEAT.on = false; CHEAT.speed = 1; CHEAT.fly = false; CHEAT.used = []; document.body.classList.remove('cheat'); };
   const tryCode = () => { const v = $('#codeIn').value.trim().toLowerCase().replace(/[\u064B-\u0652]/g, ''); const c = CODES[v];
-    if (!c) { const raw = $('#codeIn').value; import('./lounge.js').then((m) => { if (!m.tryKey(raw)) return msg('❌ كلمة سر غلط', '#fca5a5'); $('#codeIn').value = ''; msg('', ''); $('#codeSheet').classList.remove('on'); }).catch(() => msg('❌ كلمة سر غلط', '#fca5a5')); return; }
+    if (!c) { const raw = $('#codeIn').value; import('./nw-door.js').then((m) => { if (!m.tryKey(raw)) return msg('❌ كلمة سر غلط', '#fca5a5'); $('#codeIn').value = ''; msg('', ''); $('#codeSheet').classList.remove('on'); }).catch(() => msg('❌ كلمة سر غلط', '#fca5a5')); return; }
     c[1](); CHEAT.on = true; if (!CHEAT.used.includes(v)) CHEAT.used.push(v); document.body.classList.add('cheat'); msg(c[0] + ' — والعالم صار أصعب 😈', '#fde68a'); $('#codeIn').value = ''; say(c[0] + ' 😈 صعوبة فائقة: الأعداء أسرع ويشوفون أبعد وضربتهم ضعف'); };
   $('#pCode').onclick = () => { msg(CHEAT.on ? '😈 مفعّل الحين: ' + CHEAT.used.join('، ') : '', '#fde68a'); $('#codeSheet').classList.add('on'); };
   $('#codeOk').onclick = tryCode; $('#codeClose').onclick = () => $('#codeSheet').classList.remove('on');
@@ -1964,7 +1964,7 @@ function frame(now, xrf) {
   if (fm) FM.end();
 }
 rafId = requestAnimationFrame(frame);
-if (/[?&]lounge(=|&|$)/.test(location.search)) import('./lounge.js').then((m) => m.openLounge()).catch(() => {});
+if (/[?&]lounge(=|&|$)/.test(location.search)) import('./nw-door.js').then((m) => m.enter()).catch(() => {});
 
 /* ---------------- debug / test hooks ---------------- */
 let clockReal = 0;

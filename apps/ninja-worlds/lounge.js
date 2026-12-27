@@ -24,7 +24,7 @@ import { Wardrobe } from './lounge-wardrobe.js';
 import { PhoneVR, vrLoad } from './lounge-vr.js';
 import { Talk, TALK_CSS, TALK_HTML } from './lounge-talk.js';
 import { ZONE_N, cleanTouch, startTouch, tickTouch, touchSide, pickZone } from './lounge-touch.js';
-import { ownerOk, pwMake, pwCheck, pwShape, pwWait, PW_MIN, newKey, invMake, invCheck, invFrom, INV_DAYS, normPw as gNorm } from './lounge-lock.js';
+import { ownerOk, pwMake, pwCheck, pwShape, pwWait, PW_MIN, newKey, invMake, invCheck, invFrom, INV_DAYS, gatePass, normPw as gNorm } from './lounge-lock.js';
 
 const V3 = THREE.Vector3, _hp = new THREE.Vector3();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1437,9 +1437,11 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   unlockAudio() { if (this.ac && this.ac.state !== 'running') this.ac.resume().catch(() => {}); if (this.rAud && this.rAud.paused && this.rAud.srcObject) this.rAud.play().catch(() => {}); }
 
   /* ================= الاتصال ================= */
-  link() { return location.origin + location.pathname + '?lounge=' + this.room + (this._inv ? '#inv=' + this._inv : ''); }
+  link() { return location.origin + location.pathname + '?lounge=' + this.room + (this._inv ? '#inv=' + this._inv + (this._gp ? '&gp=' + this._gp : '') : ''); }
   /* دعوة موقّعة لهالغرفة، تنتهي بعد يوم أو أسبوع أو شهر */
-  async invNew() { const d = INV_DAYS.includes(this.S.invD) ? this.S.invD : 7; try { this._inv = await invMake(this.S.ik, this.room, d); } catch (e) { this._inv = ''; } return this._inv; }
+  async invNew() { const d = INV_DAYS.includes(this.S.invD) ? this.S.invD : 7; try { this._inv = await invMake(this.S.ik, this.room, d); } catch (e) { this._inv = ''; }
+    /* ومعها تصريح من السيرفر عشان جهاز شريكك ينزّل ملفات المساحة (لو ما قدرنا نجيبه، الرابط يشتغل بس لصاحب المساحة) */
+    this._gp = this._inv ? await gatePass(d) : ''; return this._inv; }
   host(fresh) {
     if (!window.Peer) return;
     this.role = 'host'; this.$('#lgInv').hidden = false;

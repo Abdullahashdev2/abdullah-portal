@@ -147,4 +147,56 @@ function fakeDb() {
   ok('رفيقة: التنظيف', cleanIn({ text: 'a', nm: 'x'.repeat(50) }).nm.length === 16 && cleanIn({ text: '' }) === null && cleanOut({ say: '' }) === null && cleanOut([]) === null);
   ok('رفيقة: GET مرفوض', (await talkAi(new Request('https://x/api/talk-ai'), env, good, deps)).status === 405); }
 
+// 6) باب ملفات المساحة: تذاكر يوقّعها السيرفر بس، وبدون كوكي سليم الملفات «مو موجودة»
+{ const { mint, check, GATED, COOKIE } = await import('../server/lib/gate.mjs');
+  const loungeGate = (await import('../server/functions/lounge-gate.mjs')).default, loungeOwner = (await import('../server/functions/lounge-owner.mjs')).default;
+  const worker = (await import('../worker.js')).default;
+  const SA0 = process.env.FIREBASE_SERVICE_ACCOUNT;
+  const fakeSA = JSON.stringify({ client_email: 'gate@test.invalid', ['private' + '_key']: 'TEST-' + 'k'.repeat(160) });
+  process.env.FIREBASE_SERVICE_ACCOUNT = fakeSA;
+  const env = { OWNER_EMAIL: 'boss@test.invalid' }, nowM = () => Math.floor(Date.now() / 60000);
+  const users = (email, verified = true) => async () => ({ ok: true, json: async () => ({ users: [{ localId: 'u1', email, emailVerified: verified }] }) });
+  const post = (fn, body, fetchFn, hdr = {}) => fn(new Request('https://x/api/x', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '10.0.0.' + Math.floor(Math.random() * 250), ...hdr }, body: JSON.stringify(body) }), env, fetchFn);
+  const ckOf = (r) => { const m = /nw_lg=([^;]+)/.exec(r.headers.get('set-cookie') || ''); return m ? m[1] : ''; };
+  const assets = { fetch: async (req) => new Response('FILE ' + new URL(req.url).pathname, { headers: { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=31536000' } }) };
+  const get = (path, ck) => worker.fetch(new Request('https://x' + path, { headers: ck ? { cookie: COOKIE + '=' + ck } : {} }), { ...env, ASSETS: assets });
+
+  const c = await mint(env, 'c', 'o', { mins: 60 }), p = await mint(env, 'p', 'g', { mins: 60 });
+  ok('الباب: تذكرة سليمة تنقرا', (await check(env, c, 'c')).role === 'o' && (await check(env, p, 'p')).role === 'g');
+  ok('الباب: تصريح الدعوة ما يشتغل ككوكي، ولا العكس', (await check(env, p, 'c')) === null && (await check(env, c, 'p')) === null);
+  ok('الباب: تذكرة منتهية = old', (await check(env, await mint(env, 'c', 'o', { exp: nowM() - 1 }), 'c')) === 'old');
+  const f = c.slice(0, -2) + (c.endsWith('AA') ? 'BB' : 'AA');
+  ok('الباب: توقيع مزوّر مرفوض', (await check(env, f, 'c')) === null && (await check(env, c.replace('.o.', '.g.'), 'c')) === null);
+  ok('الباب: تمديد الانتهاء بدون توقيع مرفوض', (await check(env, c.replace(/\.([0-9a-z]+)\.(?=[^.]+$)/, (m, e) => '.' + (parseInt(e, 36) + 9999).toString(36) + '.'), 'c')) === null);
+  ok('الباب: تغيير LOUNGE_GATE_EPOCH يلغي كل التذاكر', (await check({ ...env, LOUNGE_GATE_EPOCH: '2' }, c, 'c')) === null);
+  ok('الباب: الملفات المقفولة', GATED.test('/apps/ninja-worlds/lounge.js') && GATED.test('/apps/ninja-worlds/lounge-real.js') && GATED.test('/apps/ninja-worlds/models/people/v3/p_leen.glb') && !GATED.test('/apps/ninja-worlds/main.js') && !GATED.test('/apps/ninja-worlds/nw-door.js') && !GATED.test('/apps/ninja-worlds/models/hero.glb'));
+
+  ok('الباب: ملف خاص بدون كوكي = ٤٠٤', (await get('/apps/ninja-worlds/lounge.js')).status === 404 && (await get('/apps/ninja-worlds/models/people/v3/mo_f.glb')).status === 404);
+  ok('الباب: بكوكي مزوّر أو منتهي = ٤٠٤', (await get('/apps/ninja-worlds/lounge.js', f)).status === 404 && (await get('/apps/ninja-worlds/lounge.js', await mint(env, 'c', 'o', { exp: nowM() - 1 }))).status === 404);
+  ok('الباب: تصريح الدعوة نفسه ما يفتح الملفات', (await get('/apps/ninja-worlds/lounge.js', p)).status === 404);
+  { const r = await get('/apps/ninja-worlds/lounge.js', c);
+    ok('الباب: بكوكي سليم يعطي الملف، خاص وما ينحفظ عند غيرك', r.status === 200 && (await r.text()).includes('lounge.js') && /private/.test(r.headers.get('cache-control')) && r.headers.get('vary') === 'cookie'); }
+  ok('الباب: الملفات العامة تمشي عادي', (await get('/apps/ninja-worlds/main.js')).status === 200 && (await get('/apps/ninja-worlds/nw-door.js')).status === 200);
+
+  ok('الباب: حالة بدون كوكي = لا', (await (await loungeGate(new Request('https://x/api/lounge-gate'), env)).json()).ok === false);
+  ok('الباب: حالة بكوكي = نعم', (await (await loungeGate(new Request('https://x/api/lounge-gate', { headers: { cookie: COOKIE + '=' + c } }), env)).json()).ok === true);
+  { const r = await post(loungeGate, { pass: p }), sc = r.headers.get('set-cookie') || '', k = ckOf(r), got = await check(env, k, 'c');
+    ok('الباب: تصريح سليم → كوكي HttpOnly وSecure وSameSite=Strict', r.status === 200 && /HttpOnly/.test(sc) && /Secure/.test(sc) && /SameSite=Strict/.test(sc) && got && got.role === 'g');
+    ok('الباب: الكوكي ما يعيش أكثر من التصريح', got && got.exp <= (await check(env, p, 'p')).exp); }
+  { const r = await post(loungeGate, { pass: await mint(env, 'p', 'g', { exp: nowM() - 1 }) }); ok('الباب: تصريح منتهي → old بدون كوكي', r.status === 403 && (await r.json()).code === 'old' && !r.headers.get('set-cookie')); }
+  { const r = await post(loungeGate, { pass: c }); ok('الباب: كوكي ما يتحوّل تصريح', r.status === 403 && !r.headers.get('set-cookie')); }
+  { const r = await post(loungeGate, { pass: 'x'.repeat(500) }); ok('الباب: تصريح طويل مرفوض', r.status === 400); }
+  { const r = await post(loungeGate, { idToken: 't', days: 7 }, users('boss@test.invalid')), d = await r.json();
+    ok('الباب: صاحب المساحة ياخذ تصريح دعوة', r.status === 200 && (await check(env, d.pass, 'p')).role === 'g'); }
+  ok('الباب: حساب ثاني ما ياخذ تصريح', (await post(loungeGate, { idToken: 't', days: 7 }, users('other@test.invalid'))).status === 403);
+  ok('الباب: إيميل مو موثّق ما ياخذ تصريح', (await post(loungeGate, { idToken: 't', days: 7 }, users('boss@test.invalid', false))).status === 403);
+  ok('الباب: مدة غريبة مرفوضة', (await post(loungeGate, { idToken: 't', days: 365 }, users('boss@test.invalid'))).status === 400);
+  { const r = await post(loungeOwner, { idToken: 't' }, users('boss@test.invalid')), k = ckOf(r), got = await check(env, k, 'c');
+    ok('الباب: صاحب المساحة ياخذ كوكي ٢٤ ساعة بالأكثر', r.status === 200 && got && got.role === 'o' && got.exp <= nowM() + 1440); }
+  ok('الباب: حساب ثاني ما ياخذ كوكي', !(await post(loungeOwner, { idToken: 't' }, users('other@test.invalid'))).headers.get('set-cookie'));
+  { const ip = { 'cf-connecting-ip': '10.9.9.9' }; let last = 0; for (let i = 0; i < 32; i++) last = (await post(loungeGate, { pass: 'p1.g.1.AAAAAAAAAAAAAAAAAAAAAA' }, null, ip)).status; ok('الباب: محاولات كثيرة → ٤٢٩', last === 429); }
+  process.env.FIREBASE_SERVICE_ACCOUNT = '';
+  ok('الباب: بدون سر السيرفر كل شي مقفول', (await get('/apps/ninja-worlds/lounge.js', c)).status === 404 && (await post(loungeGate, { pass: p })).status === 503);
+  if (SA0 === undefined) delete process.env.FIREBASE_SERVICE_ACCOUNT; else process.env.FIREBASE_SERVICE_ACCOUNT = SA0; }
+
 console.log(fail ? `\n❌ ${fail} فشل` : '\n✅ كل فحوصات الأمان نجحت'); process.exit(fail ? 1 : 0);
