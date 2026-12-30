@@ -154,7 +154,7 @@ export class Talk {
     const ss = window.speechSynthesis; if (!this.S.vo || !ss || typeof SpeechSynthesisUtterance === 'undefined') { this.say = Math.min(9, 1 + t.length / 14); return; }
     this.hush(); const v = this.voice = this.voice || this.pickVoice();
     const clean = t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').trim(); if (!clean) return;
-    const u = new SpeechSynthesisUtterance(clean); u.lang = v ? v.lang : 'ar-SA'; if (v) u.voice = v; u.rate = 0.98; u.pitch = 1.12;
+    const u = new SpeechSynthesisUtterance(clean); u.lang = v ? v.lang : 'ar-SA'; if (v) u.voice = v; u.rate = 0.98; u.pitch = 1.12; u.volume = this.L.mateVol;
     u.onstart = () => { this.say = 60; }; u.onend = u.onerror = () => { this.say = 0; };
     this.say = Math.min(12, 1 + clean.length / 12);
     try { ss.speak(u); } catch (e) { this.say = 0; }

@@ -68,6 +68,10 @@ export const COLORS_K = Object.keys(COLORS);
 /* اسم اللبس مع لونه (لو اللون متغيّر نشيل لونه الأصلي من الاسم) */
 /* فستان فوق البكيني: اللبس البديل (يلبسه فوقه أو يخلعه) واسم الزر */
 export const overSwap = (po) => { const O = OUTFITS[po]; return !O ? null : O.un && OUTFITS[O.un] ? { po: O.un, n: '👙 شيل فستان البحر — يبان البكيني' } : O.ov && OUTFITS[O.ov] ? { po: O.ov, n: '👗 البس فستان البحر فوقه' } : null; };
+/* مكان الكف فوق عظم الركبة بالجلسة على الأرض (متر): لفوق، ولورا على الفخذ */
+const LAP_Y = 0.09, LAP_B = 0.02, _lA = new THREE.Vector3(), _lB = new THREE.Vector3(), _lC = new THREE.Vector3(), _lD = new THREE.Vector3(), _lQ = new THREE.Quaternion(), _lP = new THREE.Quaternion(), _lR = new THREE.Quaternion(), _l0 = new THREE.Quaternion();
+/* نلف عظمة بإحداثيات العالم */
+const turnW = (b, q) => { b.parent.getWorldQuaternion(_lP); b.getWorldQuaternion(_lR); b.quaternion.copy(_lP.invert().multiply(q).multiply(_lR)); b.updateMatrixWorld(true); };
 export const outfitName = (po, oc) => (OUTFITS[po] ? (COLORS[oc] ? (OUTFITS[po].b || OUTFITS[po].n) + ' ' + COLORS[oc].n : OUTFITS[po].n) : '');
 /* القوام: البنات (خصر أنحف وورك أعرض)، والرجال (أكتاف أعرض وخصر أنحف) */
 export const FIGS = { f: ['طبيعي', 'ممشوق', 'أنثوي', 'منحني'], m: ['طبيعي', 'رياضي', 'عريض'] };
@@ -1741,6 +1745,8 @@ export class RealBody {
         const aw = mix ? this.W['a' + sd] : 1; if (aw < 0.02) continue;
         const hand = this.bones['Bip01_' + sd + '_Hand'], kn = this.bones['Bip01_' + sd + '_Finger2']; _bk.set(-Math.sin(av.yaw), 0, -Math.cos(av.yaw)); if (lw > 0.01) { this.h.body.getWorldQuaternion(_bq); _bn.set(0, 0, -1).applyQuaternion(_bq); _bk.lerp(_bn, lw).normalize(); } this.src['hand' + sd].getWorldPosition(_tg);
         if (selfK > 0) _tg.addScaledVector(_dl, selfK);
+        /* الجلسة على الأرض: الكف فوق قماش الركبة (كان على عظمها، فتغوص الأصابع بالثوب وتطلع بقع جلد) */
+        const fw = selfK > 0 ? (av.life.floorW || 0) * selfK : 0; if (fw > 0.01) { const cf = this.bones['Bip01_' + sd + '_Calf']; if (cf) { cf.getWorldPosition(_cz); _cz.y += LAP_Y; _cz.addScaledVector(_bk, LAP_B); _tg.lerp(_cz, fw); } }
         if (hk > 0) _tg.y -= 0.06 * hk * selfK;
         if (kh) _tg.lerp(sd === 'L' ? _khL : _khR, kw);
         if (bh) _tg.lerp(sd === 'L' ? _bhL : _bhR, lw);
@@ -1761,7 +1767,9 @@ export class RealBody {
           this.swivel(sd, C, sw * aw, dt); this.palm(sd, C, sw * aw, true); this.twist(sd, C, sw * aw, dt);
           /* بعد ما يلف الكف: نرجّع نقطة الكف لمكانها على سطحه (اللف يحركها شوي)، ونعدّل الكف مرة ثانية، والأصابع تلتف من أبعد (كانت تطلع ١٠ سم بالهوا فوق كتفه) */
           ik2(this.bones['Bip01_' + sd + '_UpperArm'], this.bones['Bip01_' + sd + '_Forearm'], palmPt, _tg, _bk, cw * aw); this.palm(sd, C, sw * aw * 0.6, true); this.curl(sd, C, sw * aw, 0.13);
-        } else { if (this.swA) this.swA[sd] = 0; if (this.twA) this.twA[sd] = 0; }
+        } else { if (this.swA) this.swA[sd] = 0; if (this.twA) this.twA[sd] = 0;
+          if (fw > 0.01 && this.lapPalm(sd, fw * aw, av.yaw)) { _pfH = hand; _pfK = kn; ik2(this.bones['Bip01_' + sd + '_UpperArm'], this.bones['Bip01_' + sd + '_Forearm'], palmPt, _tg, _bk, cw * aw); }
+        }
         /* بوسة السرير: باطن الكف ينطبق على جسمه (كانت الكفوف واقفة وأصابعها مفرودة لفوق)، بعدين نرجّع الكف لمكانه على سطحه.
            يده هو (تحت) تبقى أصابعها على ثنيتها الطبيعية. يده اليسار تحت ظهرها: نلف الكف بس وما نحرّك الذراع (تحريكه يدخّله بجسمها) */
         if (sw <= 0.01 && C && lw > 0.01 && kw > 0.01) { const bw = lw * kw * aw, nf = av.lie === 1;
@@ -1772,6 +1780,15 @@ export class RealBody {
       if (C) C.MV.full = false;
     }
     this.face(dt, av);
+  }
+  /* الجلسة على الأرض: باطن الكف لتحت على الركبة. نص اللفة من الساعد ونصها من الرسغ (الرسغ لحاله يلتوي) */
+  lapPalm(sd, w, yaw) {
+    if (!this.volume() || !this.pn || !this.pn[sd]) return false;
+    const F = this.bones['Bip01_' + sd + '_Forearm'], H = this.bones['Bip01_' + sd + '_Hand'], N = this.pn[sd], want = _lB.set(Math.sin(yaw) * -0.25, -1, Math.cos(yaw) * -0.25).normalize();
+    H.getWorldPosition(_lA); F.getWorldPosition(_lC); const ax = _lA.sub(_lC).normalize(), cur = _lC.copy(N).applyQuaternion(H.getWorldQuaternion(_cq));
+    const a = _lD.copy(cur).addScaledVector(ax, -cur.dot(ax)).normalize(), bx = want.x - ax.x * want.dot(ax), by = want.y - ax.y * want.dot(ax), bz = want.z - ax.z * want.dot(ax), c = a.x * bx + a.y * by + a.z * bz, sx = a.y * bz - a.z * by, sy = a.z * bx - a.x * bz, sz = a.x * by - a.y * bx;
+    turnW(F, _lQ.setFromAxisAngle(ax, Math.atan2(sx * ax.x + sy * ax.y + sz * ax.z, c) * 0.5 * w));
+    cur.copy(N).applyQuaternion(H.getWorldQuaternion(_cq)); _lQ.setFromUnitVectors(cur, want); if (w < 1) _lQ.slerp(_l0, 1 - w); turnW(H, _lQ); return true;
   }
   /* حجم الجسم للمس: نبنيه مرة وحدة بعد ما تبدأ الحركة (من جلده ولبسه بدون الشعر)، ومعه اتجاه باطن الكف وأصابعه */
   volume() {

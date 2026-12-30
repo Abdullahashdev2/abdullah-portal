@@ -11,6 +11,7 @@ Claude Code loads every `<name>/SKILL.md` here automatically; the `description` 
 | `game-ui-motion` | touch menus, HUD, pause/title screens, navigation (gamepad/TV remote/keyboard), transitions, text sizes, safe areas. |
 | `threejs-graphics-perf` | add meshes, worlds, materials, lights, shadows, post-processing, models; check draw calls and the lite/TV path. |
 | `webxr-vr` | work on headset/VR play: session, loop, rig, comfort, controllers, VR menus. |
+| `phone-vr-controls` | control anything inside a phone-in-headset viewer: headset Bluetooth buttons, gaze, in-headset menus and settings, learning the buttons, recovery. |
 | `game-audio-design` | add or change sounds, music, ambience, UI sounds, volume, ducking. |
 | `game-security` | touch saves, unlocks/paid content, PeerJS messages, calls, uploads, service worker, headers, server functions, secrets. |
 | `game-design-story` | design worlds, quests, monsters, bosses, dialogue, difficulty, rewards; keep `docs/ninja-worlds/STORY.md` consistent. |
@@ -28,6 +29,8 @@ Claude Code loads every `<name>/SKILL.md` here automatically; the `description` 
 | `threejs-shaders` | CloudAI-X/threejs-skills · MIT | write GLSL / ShaderMaterial / onBeforeCompile patches. |
 | `threejs-postprocessing` | CloudAI-X/threejs-skills · MIT | add or change screen effects (bloom, grading). |
 | `threejs-webxr` | CloudAI-X/threejs-skills · MIT | need three.js WebXR API detail (controllers, hands, rigs). |
+| `hz-immersive-designer` | meta-quest/agentic-tools · Apache-2.0 | design or review a VR scene or menu: comfort, distance, text size, layout, accessibility. |
+| `hz-panel-designer` | meta-quest/agentic-tools · Apache-2.0 | design a panel read through headset lenses: contrast, target size, focus states, back navigation. |
 | `threejs-labels` | CloudAI-X/threejs-skills · MIT | put DOM/HTML (labels, a web page or an iframe) on or inside the 3D scene, CSS2D/CSS3D overlays, clicks through them. |
 | `threejs-renderers` | full-stack-skills/threejs-skills · Apache-2.0 | tune the renderer itself: pixel ratio, colour space, render targets, CSS2D/CSS3D overlay renderers. |
 | `webrtc` | claude-dev-suite/claude-dev-suite · MIT | work on peer-to-peer calls, data channels, screen sharing, STUN/TURN. |

@@ -498,7 +498,7 @@ class Lounge {
     this.S = loadS(); let nm = ''; try { nm = localStorage.getItem('nw_name') || ''; } catch (e) {}
     this.name = cleanName(this.S.name || nm) || 'أنا'; this.col = cleanCol(this.S.col, COLS[0]);
     this.objs = new Map(); this.role = null; this.peer = null; this.conn = null; this.pending = null; this.accepted = false;
-    this.venueK = PLACE_K.includes(this.S.place) ? this.S.place : 'night'; this.muted = false; this.voxK = 'off'; this.vfx = null; this.spatial = false; this.cinT = 0; this.cin = 0; this.place = null; this.sel = null; this.keys = {};
+    this.venueK = PLACE_K.includes(this.S.place) ? this.S.place : 'night'; this.muted = false; this.voxK = 'off'; this.vfx = null; this.spatial = false; this.mateVol = 1; this.cinT = 0; this.cin = 0; this.place = null; this.sel = null; this.keys = {};
     this.media = null; this.src = null; this.shareOut = null; this.shareIn = null; this.rtt = 0.12; this.syncT = 0; this.pingT = 0; this.sendT = 0; this.suppress = 0; this.seekHold = 0; this.t = 0;
     this.orbit = { yaw: 0, pitch: 0.42, dist: 7.5 }; this.tgt = new V3(0, 1.1, 3);
     /* الحضور: نظرة، إيماءات، ضمّة/مسك يد (لازم الاثنين يوافقون)، يد تحكم، جيروسكوب، وكاميرا الوجه */
@@ -1005,7 +1005,7 @@ class Lounge {
     const ar = (n) => String(n).replace(/[0-9]/g, (c) => '٠١٢٣٤٥٦٧٨٩'[c]).replace('.', '٫');
     this._sheetEsc = () => this.closeSheet();
     this.sheet(`<div class="lgLogo">${pic('vr')}</div><h2>النظارة</h2><p>حط الجوال بالعرض داخل النظارة: تشوف بعيون شخصيتك، وتلفّت براسك، وشريكك قدامك بحجمه الحقيقي.</p>
-<p class="lgNote">تختار بالنظر: ثبّت نظرك على الزر ثانيتين (الدائرة تمتلي). أزرار السماعة: ⏯ اختيار أو القائمة · ⏭ امشِ لمكان نظرتك · ⏮ رجوع. وللخروج المس الشاشة.</p>
+<p class="lgNote">بالنظر: ثبّت نظرك على الزر ثانيتين (الدائرة تمتلي). بأزرار النظارة: ⏯ يفتح القائمة ويختار · ⏭ التالي بالقائمة، أو امشِ لمكان نظرتك · ⏮ رجوع. وكل الإعدادات من داخل النظارة: ⏯ ثم ⚙️. وللخروج المس الشاشة.</p>
 <div class="lgLab">مقاس شاشة جوالك (إنش)</div><div class="lgSt" id="lgVRin">${sizes.map((x) => `<button data-v="${x}">${ar(String(+x.toFixed(2)))}</button>`).join('')}</div>
 <div class="lgLab">قوة عدسة النظارة</div><div class="lgSt" id="lgVRln"><button data-v="0">خفيف</button><button data-v="1">وسط</button><button data-v="2">قوي</button></div>
 ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة للشاشة الرئيسية، عشان تختفي أشرطة المتصفح وتصير الصورة بالنص.</p>' : ''}
@@ -1549,9 +1549,11 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     } else fx.monitor(false);
     if (b) b.classList.toggle('on', !!fx.mon);
   }
+  /* مستوى صوت شريكك (أو رفيقة القصة): ٠ إلى ١ — من إعدادات النظارة */
+  setMateVol(v) { this.mateVol = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 1)); if (this.rAud) this.rAud.volume = this.mateVol; if (this.spG && this.spatial) this.spG.gain.value = this.mateVol; }
   setSpatial(on) {
     this.spatial = on; this.$('#lgSp').classList.toggle('on', on);
-    if (this.rAud) this.rAud.muted = on; if (this.spG) this.spG.gain.value = on ? 1 : 0;
+    if (this.rAud) this.rAud.muted = on; if (this.spG) this.spG.gain.value = on ? this.mateVol : 0;
     this.toast(on ? 'صوت مجسّم: تسمع شريكك من مكانه وعلى قد قربه — أحلى بالسماعة' : 'صوت عادي: تسمعه واضح من أي مكان', 3000);
   }
   unlockAudio() { if (this.ac && this.ac.state !== 'running') this.ac.resume().catch(() => {}); if (this.rAud && this.rAud.paused && this.rAud.srcObject) this.rAud.play().catch(() => {}); }
@@ -1668,7 +1670,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   remoteAudio(s) {
     if (this.rAud && this.rAud.srcObject === s && this.rSrc) return;
     if (!this.rAud) { const a = this.rAud = document.createElement('audio'); a.autoplay = true; a.playsInline = true; a.style.display = 'none'; this.root.appendChild(a); }
-    this.rAud.srcObject = s; this.rAud.muted = this.spatial; this.rAud.play().catch(() => this.toast('اضغط على الشاشة عشان تسمع صوت شريكك'));
+    this.rAud.volume = this.mateVol; this.rAud.srcObject = s; this.rAud.muted = this.spatial; this.rAud.play().catch(() => this.toast('اضغط على الشاشة عشان تسمع صوت شريكك'));
     if (!this.ac) return;
     try {
       if (this.rSrc) this.rSrc.disconnect();
@@ -1991,6 +1993,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     const pad = this.padS = this.pad.read();
     /* يد التحكم داخل صفحة المتصفح السحابي: المؤشر والتمرير لها، والغرفة ما تتحرك */
     if (pad && this.cloud.pad(pad, dt)) { pad.mx = pad.my = pad.lx = pad.ly = pad.zoom = 0; pad.hit = {}; }
+    if (pad && this.vr && this.vr.on) this.vr.padIn(pad, dt);
     if (pad) {
       if (!this._padHi) { this._padHi = true; this.toast('يد التحكم شغّالة: A اجلس/قوم، X لوّح، Y قلب، RB ضمّة، LB امسك يدي، B رجوع', 5000); }
       if (!this.cinT) { this.orbit.yaw -= pad.lx * 2.4 * dt; this.orbit.pitch = clamp(this.orbit.pitch + pad.ly * 1.3 * dt, 0.08, 1.25); }

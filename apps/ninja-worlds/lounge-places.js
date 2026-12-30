@@ -304,7 +304,7 @@ function wheelGeo() {
 
 /* ---------- أصوات المكان (تتولّد بالكود، خفيفة، وتنخفض وقت الكلام) ---------- */
 class Amb {
-  constructor() { this.ac = null; this.k = null; this.on = true; this.g = []; this.next = 0; this.duck = 1; }
+  constructor() { this.ac = null; this.k = null; this.on = true; this.g = []; this.next = 0; this.duck = 1; this.vol = 1; }
   ensure() {
     if (this.ac) return this.ac;
     try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { this.ac = null; return null; }
@@ -331,7 +331,7 @@ class Amb {
     else if (k === 'car') { H.road = this.src('lowpass', 420, 0.5, 0.2); H.wind = this.src('bandpass', 760, 0.45, 0.08); H.e1 = this.osc('sawtooth', 41, 0.05, 210); H.e2 = this.osc('sawtooth', 82.6, 0.025, 260); }
     this.level();
   }
-  level() { if (!this.ac) return; const v = this.on && this.k && this.k !== 'night' ? 0.55 * this.duck : 0; this.out.gain.setTargetAtTime(v, this.ac.currentTime, 0.4); }
+  level() { if (!this.ac) return; const v = this.on && this.k && this.k !== 'night' ? 0.55 * this.duck * this.vol : 0; this.out.gain.setTargetAtTime(v, this.ac.currentTime, 0.4); }
   blip(f0, f1, dur, gain, pan) {
     const ac = this.ac, t = ac.currentTime + 0.02, o = ac.createOscillator(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null;
     o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
@@ -579,6 +579,8 @@ export class Venue {
     this.sun.color.setHex(C.sun[0]); if (C.sun[2]) this.sun.position.copy(C.sun[2]).normalize().multiplyScalar(30);
     L.R.toneMappingExposure = C.exp; if (L.rimSet) L.rimSet(C.rim);
     L.floor.visible = k !== 'car';
+    /* العشب برّا أنزل من أرضية البيت ٣ سم: كانوا شبه لاصقين (٢ ملم) فيطلع العشب مثلثات خضراء على الخشب بالنظارة */
+    L.floor.position.y = k === 'home' ? -0.03 : 0;
     L.floor.material = k === 'home' ? this.grass : k === 'beach' ? this.sand : this.mat0;
     const M = L.motes, mp = M.geometry.attributes.position;
     M.visible = k === 'night' || k === 'home';
