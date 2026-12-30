@@ -1676,7 +1676,8 @@ export class RealBody {
           if (hw > 0.01 && stand > 0.01 && this.handSpot(av, C, sd, 'hug', _cz)) { _tg.lerp(_cz, hw * stand); sw = hw * stand; }
           if (kw > 0.01 && stand > 0.01 && this.handSpot(av, C, sd, 'kiss', _cz)) { _tg.lerp(_cz, kw * stand); sw = Math.max(sw, kw * stand); }
           const sn = Math.max(lw, tw && av.touch && !av.touch.self && av.touch.s === sd ? tw : 0);
-          if (sn > 0.01) { const d = C.MV.depth(_tg, 0, _cn, 'tnchca'); if (d > -0.07) { _tg.addScaledVector(_cn, d + 0.013); } sw = Math.max(sw, sn); }
+          /* بالسرير واللمسة: الكف يوصل للجلد بس، ويبقى بشكله الطبيعي (لف الكوع وفرد الأصابع للضمة والبوسة واقفين بس — بالسرير كان يرفع الكف بأصابع مفرودة) */
+          if (sn > 0.01) { const d = C.MV.depth(_tg, 0, _cn, 'tnchca'); if (d > -0.07) { _tg.addScaledVector(_cn, d + 0.013); } }
         }
         ik2(this.bones['Bip01_' + sd + '_UpperArm'], this.bones['Bip01_' + sd + '_Forearm'], (o) => { hand.getWorldPosition(o); if (kn) o.lerp(kn.getWorldPosition(_x1), 0.6); return o; }, _tg, _bk, cw * aw);
         if (sw > 0.01) {
