@@ -35,3 +35,15 @@ The game is meant to look professional. A child should not be able to spot a bod
 
    The controller layout is read from the real buttons (`padLayout` in main.js), never a hand-written list. Any new game or store product must expose `window.__castLayout` the same way.
 5. Update the records: ROADMAP.md, roadmap-all-games.html, the PDF, config.js news and version, and before/after images in docs/img/fixes.
+
+## Two bodies touching (hugs, carrying, holding, lying side by side)
+
+When two characters touch, "close enough" is not enough: a hand that sinks into a back, or two chests that overlap, is the first thing a player notices.
+
+1. **Measure before tuning.** Skin every visible vertex in the current pose (`mesh.getVertexPosition` + `matrixWorld`), compute vertex normals from the skinned triangles, and count the vertices of body A that lie behind the nearest surface of body B (`(p - q) · n_q < 0`). Report the count deeper than 5 mm, the maximum depth, and the worst bone pairs, for every moment you touched. Keep the numbers before and after.
+2. **Know the real surface.** Build a per-bone "star capsule" once from the skin and clothes (bins along the bone × around it, outer radius per bin, empty bins filled from neighbours), stored in the bone's rigid frame (position + rotation, no scale), so it follows the pose. Leave hair out: it is soft and makes the head look twice its size. Query it with smooth (bilinear) lookups, or the contact jitters.
+3. **Hands land on the surface, not on a guess.** A hand target is a point on the partner's surface plus half the hand's thickness (about 1.3 cm), never an offset from a bone centre. Turn the palm to face the surface (limit the twist to about 70°) and relax the finger curl a little while touching. Restore any bone you edit outside the animation clip at the start of the next frame, or the edits pile up.
+4. **Elbows go around, not through.** After two-bone IK, rotate the upper arm around the shoulder-to-hand line (the hand stays put) and pick the angle where the arm samples (mid upper arm, elbow, three forearm points, each with the limb's own radius) are least inside the partner and not deep in your own torso. Penalise raising the elbow above the shoulder and jumping far from last frame's angle, then smooth the chosen angle.
+5. **Torsos stop where they meet.** Measure how deep your torso surface (the side facing the partner) is inside the partner, and move your pelvis by half of it each frame; the partner does the same with the other half, so both clients agree. Allow a small pull toward each other in a standing hug so chests actually meet; when lying down, allow almost no pull and only a small lift.
+6. **Short people reach up, tall people reach down.** The shorter partner's hands go to the upper back, the taller partner's go to the middle or lower back, so the arms never cross through each other.
+7. **Look at it.** Side, three-quarter front and three-quarter back close-ups of every touching moment, both partners, at least two body types and outfits, before you ship.
