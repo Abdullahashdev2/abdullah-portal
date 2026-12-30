@@ -206,7 +206,7 @@ function skinTint(m, skin, all, cloth, skR = 0.62, fab = 0, sdf = 0, flat = 0, b
     sh.uniforms.uSkin = { value: skin }; sh.uniforms.uSkR = { value: skR }; sh.uniforms.uCloth = { value: cloth ? cloth.c : new THREE.Vector4(1, 1, 1, 0) }; sh.uniforms.uDom = { value: cloth ? cloth.d : new THREE.Vector3(0.33, 0.33, 0.1) };
     sh.fragmentShader = 'uniform vec3 uSkin;\nuniform vec4 uCloth;\nuniform vec3 uDom;\nuniform float uSkR;\n' + (ref ? 'uniform float uRef;\n' : '') + 'float nwSss = 0.0;\n' + (bust ? 'uniform float uBk;\nuniform vec4 uBA;\nvarying vec4 vNwB;\nvarying vec3 vNwS;\nvarying vec3 vNwU;\n' : '') + sh.fragmentShader.replace('void main() {', 'void main() {\n float nwSk = 0.0, nwCl = 0.0, nwBx = 0.0, nwBl = 0.0;').replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
- { float l = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114)), lk = l;${sdf ? NW_SDF : ''}${flat ? ' lk = ' + flat.toFixed(3) + ';' : ''}${ref ? ' lk = mix(lk, uRef, 0.6);' : ''} vec3 sk = uSkin * pow(clamp(lk / ${ref ? 'uRef' : '0.356'}, 0.55, 1.5), 0.35);
+ { float l = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114)), lk = l;${sdf ? NW_SDF : ''}${flat ? ' lk = ' + flat.toFixed(3) + ';' : ''}${ref ? ' lk = mix(lk, uRef, 0.85);' : ''} vec3 sk = uSkin * pow(clamp(lk / ${ref ? 'uRef' : '0.356'}, 0.55, 1.5), 0.35);
    nwSk = ${all ? '1.0' : sdf ? 'clamp(0.5 + (sampledDiffuseColor.a - 0.5) / clamp(fwidth(sampledDiffuseColor.a) * 1.2, 1e-3, 1.0), 0.0, 1.0)' : 'sampledDiffuseColor.a'};
    /* لون اللبس: بس النقاط القريبة من لون القماش الأساسي (اللون والسطوع)، ونحافظ على ظلاله وتفاصيله.
       الجينز تحت البلوزة والجوارب والأزرار تبقى على لونها. الغامق لونه أقل ثبات فنسمح له بفرق أكبر */
@@ -241,7 +241,7 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0, pf = 0, nl = 0.356) {
     /* جلد حقيقي: الضو يدخل الجلد شوي ويطلع دافي (أحمر خفيف) عند حد الظل، بدل ما يقطع فجأة مثل البلاستيك. على الجلد بس (مو الشعر ولا العين) */
     sh.fragmentShader = 'uniform float uF;\nuniform float uSm;\nuniform float uNL;\nuniform float uNR;\nuniform vec3 uSkin;\nuniform float uSkR;\nuniform float uCut;\nvarying float vNwY;\nvarying float vNwC;\nvarying float vNwR;\nfloat nwSss = 0.0;\n' + sh.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', NW_SSS())
-      .replace('void main() {', 'void main() {\n float nwHair = 0.0, nwLip = 0.0, nwEye = 0.0;\n float nwF = max(smoothstep(0.0, 1.0, vNwY), vNwR), nwLb = max(smoothstep(0.2, 0.9, vNwY), vNwR);\n if (vNwC > 0.5 && uCut < 50.0) nwF = max(nwF, smoothstep(uCut - 0.3, uCut, vNwY));\n nwF = max(nwF, uSm * smoothstep(-0.85, -0.25, vNwY));\n float nwD = uSm > 0.5 ? mix(dot(uSkin, vec3(0.299, 0.587, 0.114)), uNR, nwLb) : 0.356;')
+      .replace('void main() {', 'void main() {\n float nwHair = 0.0, nwLip = 0.0, nwEye = 0.0;\n float nwF = max(smoothstep(0.0, 1.0, vNwY), vNwR), nwLb = max(smoothstep(0.2, 0.9, vNwY), vNwR);\n if (vNwC > 0.5 && uCut < 50.0) { nwF = max(nwF, smoothstep(uCut - 0.3, uCut, vNwY)); nwLb = max(nwLb, smoothstep(uCut - 0.35, uCut - 0.05, vNwY)); }\n nwF = max(nwF, uSm * smoothstep(-0.85, -0.25, vNwY));\n float nwD = uSm > 0.5 ? mix(dot(uSkin, vec3(0.299, 0.587, 0.114)), uNR, nwLb) : 0.356;')
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
  {
@@ -286,7 +286,7 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0, pf = 0, nl = 0.356) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
  totalEmissiveRadiance += diffuseColor.rgb * mix(mix(0.05, 0.09, uSm) * uF * (1.0 - nwHair) * (1.0 - nwEye), 0.09, nwF);`);
   };
-  m.customProgramCacheKey = () => 'nwHead8';
+  m.customProgramCacheKey = () => 'nwHead9';
   return m;
 }
 /* الوجه الخاص بشكل راسه: نفس الراس، بس كل نقطة تتحرك شوي (الإزاحة من ملف الوجه). نسخة وحدة لكل وجه، والباقي مشترك.
@@ -772,7 +772,8 @@ export async function composeReal(pp, po, opt) {
     const hg = face && /_head$/.test(s.name) ? (face.hd && hdShape(hg0, face)) || (face.geo ? faceShape(hg0, face) : hg0) : face && face.hd && /_lash$/.test(s.name) ? hdLash(hg0, face) : hg0;
     if (hg !== hg0 && /_head$/.test(s.name)) rimFade(hg, s);
     const fk = pp + '/' + fg + '/' + (OD.m || po) + (face ? '/' + face.id : '');
-    if (/_head$/.test(s.name) && chest && PEOPLE[pp].g === 'f' && (OD.sw || open)) chest.geometry = chestUnder(chest, s, hg, OD.sw ? 0.6 : cov ? 0.58 : 99, fk, body);
+    /* الراس الأدق رقبته غير: قطعة الصدر (بالبيجاما وغيرها) كانت مثلثاتها تطلع من رقبته، فنرجعها تحت بكل لبس */
+    if (/_head$/.test(s.name) && chest && PEOPLE[pp].g === 'f' && (OD.sw || open || (face && face.hd))) chest.geometry = chestUnder(chest, s, hg, OD.sw ? 0.6 : cov ? 0.58 : 99, fk, body);
     /* الراس الأدق (الوجه الخاص) رقبته غير: جلد الجسم عند الرقبة (بعض اللبس) كانت نقاطه تطلع من فوق رقبة الراس (مثلثات غامقة). نرجعها تحت سطح الرقبة نفسه */
     if (/_head$/.test(s.name) && body && face && face.hd) body.geometry = chestUnder(body, s, hg, OD.sw ? 0.6 : cov ? 0.58 : 99, fk + '/b', null);
     if (face && /_head$/.test(s.name)) { const ms = skinOfFace(face, hg); if (ms) skin.copy(ms); }
@@ -1456,6 +1457,8 @@ const _bhL = new THREE.Vector3(), _bhR = new THREE.Vector3(), _bn = new THREE.Ve
 /* السرير: مفصل راسها فوق صدره بهالمسافة (نص سماكة الصدر + جنب الراس) */
 const BED_REST_N = 0.21;
 /* اللمس الحقيقي (lounge-contact.js): زوايا الكوع اللي نجربها، ونقاط الجذع اللي نقيس منها التلامس */
+/* لف الأصابع على جسمه (الضمة والبوسة واقفين) */
+const FLIM = [0.8, 0.7, 0.4], _fac = [0, 0, 0], _fp = new THREE.Vector3(), _ft = new THREE.Vector3(), _fn = new THREE.Vector3(), _fj = new THREE.Vector3(), _fc = new THREE.Vector3(), _fa = new THREE.Vector3(), _fv = new THREE.Vector3(), _fw = new THREE.Vector3(), _fq = new THREE.Quaternion(), _fq2 = new THREE.Quaternion();
 const SWV = [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95, 1.35, -1.35], _cn = new THREE.Vector3(), _cp = new THREE.Vector3(), _cd = new THREE.Vector3(), _cf = new THREE.Vector3(), _cl = new THREE.Vector3(), _cs = new THREE.Vector3(), _ce = new THREE.Vector3(), _ca = new THREE.Vector3(), _cx = new THREE.Vector3(), _cy = new THREE.Vector3(), _cz = new THREE.Vector3(), _cq = new THREE.Quaternion(), _cq2 = new THREE.Quaternion(), _cq3 = new THREE.Quaternion();
 const TOR = [['Bip01_Pelvis', 0.5], ['Bip01_Spine', 0.5], ['Bip01_Spine1', 0.5], ['Bip01_Spine2', 0.3], ['Bip01_Spine2', 0.7], ['Bip01_Neck', 0.4], ['Bip01_L_Clavicle', 0.75], ['Bip01_R_Clavicle', 0.75]].map(([n, t]) => [SEG_I[n], t]);
 const ARMP = [0.55, 1, 0.3, 0.55, 0.8];
@@ -1496,11 +1499,13 @@ export class RealBody {
     h.root.add(this.obj);
     this.rest();
     /* نخفي الشخصية العادية بالطبقات (مو visible لأن كودها يغيّر visible كل فريم) */
-    this.hid = []; h.root.traverse((o) => { if (o.isMesh && !this.isMine(o)) { this.hid.push(o); o.layers.set(7); } });
+    this.hid = []; this.hideOld();
     this.t = 0; this.W = { leg: 1, sp: 1, hd: 1, aL: 1, aR: 1, eye: 1 }; this.mix = null; this.gy = 0; this.talkT = 0; this.listenT = 0;
     loadMotion(this.g).then((C) => { if (!this.gone) this.motion(C); }).catch(() => {});
   }
   isMine(o) { for (let p = o; p; p = p.parent) if (p === this.obj) return true; return false; }
+  /* نخفي قطع الشخصية العادية. نعيدها بعد كل تغيير شكل: الشعر القديم ينبني من جديد (قطعة جديدة)، وكان يطلع كتلة سودا فوق الراس */
+  hideOld() { this.hid = this.hid.filter((o) => o.parent); this.h.root.traverse((o) => { if (o.isMesh && !this.isMine(o) && !this.hid.includes(o)) { this.hid.push(o); o.layers.set(7); } }); }
   /* الوقفة المرجعية للاثنين: العادية بكل الزوايا صفر، والحقيقية بعد ما نعدّل أطرافها */
   rest() {
     const h = this.h, save = { ...h.cur };
@@ -1677,15 +1682,18 @@ export class RealBody {
           if (kw > 0.01 && stand > 0.01 && this.handSpot(av, C, sd, 'kiss', _cz)) { _tg.lerp(_cz, kw * stand); sw = Math.max(sw, kw * stand); }
           const sn = Math.max(lw, tw && av.touch && !av.touch.self && av.touch.s === sd ? tw : 0);
           /* بالسرير واللمسة: الكف يوصل للجلد بس، ويبقى بشكله الطبيعي (لف الكوع وفرد الأصابع للضمة والبوسة واقفين بس — بالسرير كان يرفع الكف بأصابع مفرودة) */
-          if (sn > 0.01) { const d = C.MV.depth(_tg, 0, _cn, 'tnchca'); if (d > -0.07) { _tg.addScaledVector(_cn, d + 0.013); } }
+          /* (لما تقوم للبوسة جسمها يبعد عن النقطة الثابتة: كنا نلزقها لو أقرب من ٧ سم بس، فتبقى اليد بالهوا) */
+          if (sn > 0.01) { const d = C.MV.depth(_tg, 0, _cn, 'tnchca'); if (d > -0.16) { _tg.addScaledVector(_cn, d + 0.013); } }
         }
         ik2(this.bones['Bip01_' + sd + '_UpperArm'], this.bones['Bip01_' + sd + '_Forearm'], (o) => { hand.getWorldPosition(o); if (kn) o.lerp(kn.getWorldPosition(_x1), 0.6); return o; }, _tg, _bk, cw * aw);
         if (sw > 0.01) {
           const pf = (o) => { hand.getWorldPosition(o); if (kn) o.lerp(kn.getWorldPosition(_x1), 0.6); return o; };
           this.swivel(sd, C, sw * aw, dt); this.palm(sd, C, sw * aw);
           /* بعد ما يلف الكف: نرجّع نقطة الكف لمكانها على سطحه، ونعدّل الكف مرة ثانية */
-          ik2(this.bones['Bip01_' + sd + '_UpperArm'], this.bones['Bip01_' + sd + '_Forearm'], pf, _tg, _bk, cw * aw); this.palm(sd, C, sw * aw * 0.6);
+          ik2(this.bones['Bip01_' + sd + '_UpperArm'], this.bones['Bip01_' + sd + '_Forearm'], pf, _tg, _bk, cw * aw); this.palm(sd, C, sw * aw * 0.6); this.curl(sd, C, sw * aw);
         } else if (this.swA) this.swA[sd] = 0;
+        /* بالسرير واللمسة: الأصابع تلتف على جلده بس (بدون لف الكوع) — كانت مفرودة بالهوا جنب ظهره */
+        if (sw <= 0.01 && C && tch > 0.01) { const sn = Math.max(lw, tw && av.touch && !av.touch.self && av.touch.s === sd ? tw : 0); if (sn > 0.01) this.curl(sd, C, sn * aw); }
       }
     }
     this.face(dt, av);
@@ -1782,6 +1790,29 @@ export class RealBody {
     for (let i = 0; i < this.fgB.length; i++) { const B = this.fgB[i]; if (B.name.indexOf(pre) === 0) B.quaternion.slerp(this.fq0[i], k * 0.55); }
     H.updateMatrixWorld(true);
   }
+  /* الأصابع تلتف على ظهره: كل إصبع (غير الإبهام) ينثني لجهة باطن الكف لين يلمس طرفه جلده.
+     كانت مفرودة والظهر مدوّر، فأطرافها تطلع بالهوا ٥ سم ورا ظهره. نرجعها الفريم الجاي مثل palm */
+  curl(sd, C, w) {
+    const H = this.bones['Bip01_' + sd + '_Hand'], pn = this.pn && this.pn[sd]; if (!H || !pn || w < 0.02 || !this.fgB) return;
+    if (!this.fqE) { this.fqE = 1; for (let i = 0; i < this.fgB.length; i++) this.fqS[i].copy(this.fgB[i].quaternion); }
+    H.getWorldQuaternion(_fq); _fp.copy(pn).applyQuaternion(_fq);
+    const pre = 'Bip01_' + sd + '_Finger';
+    for (let f = 1; f <= 4; f++) {
+      const B0 = this.bones[pre + f], B1 = this.bones[pre + f + '1'], B2 = this.bones[pre + f + '2']; if (!B0 || !B1 || !B2) continue;
+      /* من المفصل الأول للطرف، وكل مفصل له حد (مثل اليد الحقيقية: الأطراف تنثني أقل) عشان ما تصير مثل المخلب */
+      const ch = [B0, B1, B2], ac = _fac; ac[0] = ac[1] = ac[2] = 0;
+      for (let it = 0; it < 2; it++) for (let j = 0; j < 3; j++) {
+        B2.getWorldPosition(_ft); B1.getWorldPosition(_fc); _ft.sub(_fc).multiplyScalar(0.85).add(B2.getWorldPosition(_fj));
+        const d = C.MV.depth(_ft, 0, _fn, 'tnchca'); if (d > -0.004 || d < -0.09) break;
+        const J = ch[j]; J.getWorldPosition(_fj); (j === 2 ? _fc.copy(_ft) : ch[j + 1].getWorldPosition(_fc)).sub(_fj);
+        _fa.crossVectors(_fc, _fp); const al = _fa.length(); if (al < 1e-6) continue; _fa.divideScalar(al);
+        _fv.subVectors(_ft, _fj); _fw.copy(_ft).addScaledVector(_fn, d + 0.004).sub(_fj);
+        _fv.addScaledVector(_fa, -_fv.dot(_fa)); _fw.addScaledVector(_fa, -_fw.dot(_fa));
+        let an = Math.atan2(_fa.dot(_fc.crossVectors(_fv, _fw)), _fv.dot(_fw)); if (!(an > 0)) continue; an = Math.min(an * w, FLIM[j] - ac[j]); if (an < 1e-3) continue; ac[j] += an;
+        _fq2.setFromAxisAngle(_fa, an); J.getWorldQuaternion(_fq).premultiply(_fq2); J.parent.getWorldQuaternion(_fq2); J.quaternion.copy(_fq2.invert().multiply(_fq)); J.updateMatrixWorld(true);
+      }
+    }
+  }
   /* نقطة الفم بعظمة الراس: وسط أكثر نقاط تتحرك مع «تبويز الشفايف» (هي الشفايف نفسها)، محسوبة مرة وحدة */
   findMouth() {
     let hm = null; this.obj.traverse((o) => { if (o.isSkinnedMesh && /_head$/.test(o.name)) hm = o; });
@@ -1795,8 +1826,17 @@ export class RealBody {
     const c = new THREE.Vector3(), dir = new THREE.Vector3(); let k = 0;
     for (let i = 0; i < n; i++) { const d = dOf(i); if (d < mx * 0.6) continue; c.x += P.getX(i); c.y += P.getY(i); c.z += P.getZ(i); if (rel) { dir.x += A.getX(i); dir.y += A.getY(i); dir.z += A.getZ(i); } k++; }
     c.multiplyScalar(1 / k); if (dir.lengthSq() > 0) c.addScaledVector(dir.normalize(), 0.003);
-    const sk = hm.skeleton, bi = sk ? sk.bones.indexOf(hb) : -1; if (bi < 0) return null;
-    return c.applyMatrix4(hm.bindMatrix).applyMatrix4(sk.boneInverses[bi]);
+    /* من الجلد نفسه: مكان النقطة بالعالم من العظام اللي تحرك الشفايف فعلاً، ثم نسبة لعظمة الراس.
+       (بعض الرؤوس فيها عظمة ناقصة تنربط بالراس، فكان فيه خانتين للراس وناخذ الغلط: فم سارة طلع ٦٣ سم فوق راسها وراسها دخل بالصدر بالبوسة) */
+    const sk = hm.skeleton, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight; if (!sk || !SI || !SW) return null;
+    let bi = -1, bw = 0; const wt = {};
+    for (let i = 0; i < n; i++) { if (dOf(i) < mx * 0.6) continue; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (w > 0) { const x = SI.getComponent(i, j); wt[x] = (wt[x] || 0) + w; if (wt[x] > bw) { bw = wt[x]; bi = x; } } } }
+    if (bi < 0 || !sk.bones[bi]) return null;
+    hm.updateWorldMatrix(true, false); for (const b of sk.bones) b.updateWorldMatrix(true, false);
+    const m4 = new THREE.Matrix4(), out = new THREE.Vector3(), t = new THREE.Vector3();
+    for (const [x, w] of Object.entries(wt)) { const B = sk.bones[x]; if (!B) continue; m4.multiplyMatrices(B.matrixWorld, sk.boneInverses[x]).multiply(hm.bindMatrix); out.addScaledVector(t.copy(c).applyMatrix4(m4), w); }
+    let tw = 0; for (const x in wt) if (sk.bones[x]) tw += wt[x]; if (!(tw > 0)) return null; out.multiplyScalar(1 / tw);
+    return out.applyMatrix4(m4.copy(hb.matrixWorld).invert());
   }
   /* السرير: كم ننزّل حوض الشخصية العادية عشان حوض الحقيقي يصير على ارتفاع y (الحقيقي = pelW0 + k × فرق العادية) */
   hipYFor(y, bs, cp) { bs = bs || 1; return (this.hip0.y + (y - this.pelW0.y) / Math.max(0.3, this.k) - (this.hip0.y - 0.55 * bs) * cp) / bs - 0.55; }

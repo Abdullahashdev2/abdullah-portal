@@ -256,7 +256,7 @@ export class Wardrobe {
       }
       const L = this.L, fo = L.myFaceO;
       if (bot && L.vaultOK && L.vaultFO && PEOPLE[L.vaultFO.base].g === 'f') h = '<div class="lgWdSec">وجهها الخاص — تجربة 🔒</div><div class="lgWdMf">' + `<button data-cv="1" class="${sel.cv ? 'on' : ''}">✨ جرّب وجهها على الرفيقة<small>بهذا الجهاز بس، وينشال لما تقفل الخزنة</small></button>` + '</div>' + h;
-      else if (bot && L.vaultOK) h = '<div class="lgWdSec">وجهها الخاص — تجربة 🔒</div><div class="lgWdMf"><button data-cvu="1">🔒 افتح الخزنة<small>عشان تجرّب وجهها على الرفيقة</small></button></div>' + h;
+      else if (bot && L.vaultOK) h = '<div class="lgWdSec">وجهها الخاص — تجربة 🔒</div><div class="lgWdMf"><button data-cvu="1">🔒 افتح الخزنة<small>عشان تجرّب وجهها على الرفيقة</small></button><button class="x" data-cfl="1">＋ ملف</button></div>' + h;
       else if (L.vaultOK) h = '<div class="lgWdSec">وجهها الخاص 🔒</div><div class="lgWdMf">' + (L.vaultFO ? `<button data-cv="1" class="${sel.cv ? 'on' : ''}">✨ وجهها الخاص<small>مفتوح على هذا الجهاز بس</small></button><button class="x" data-cvl="1">اقفل</button><button class="x" data-cvd="1">احذف</button>` : '<button data-cvu="1">🔒 افتح الخزنة<small>بكلمة سر الوجه</small></button><button class="x" data-cfl="1">＋ ملف</button>') + '</div>' + h;
       else h = '<div class="lgWdSec">وجهي الخاص</div><div class="lgWdMf">' + (fo ? `<button data-cf="1" class="${sel.cf ? 'on' : ''}">✨ وجهي الخاص<small>محفوظ على جهازك بس</small></button><button class="x" data-cfx="1">شيل الملف</button>` : '<button data-cfl="1">＋ حمّل ملف وجهك<small>يتخزّن على جهازك بس</small></button>') + '</div>' + h;
       h += '<div class="lgWdSec">القوام</div><div class="lgWdK">' + FIGS[PEOPLE[sel.pp].g].map((n, i) => `<button data-f="${i}" class="${i === sel.fg ? 'on' : ''}">${n}</button>`).join('') + '</div>';
@@ -378,7 +378,7 @@ export class Wardrobe {
     });
   }
   dlgEnd(v) { this.$('#lgWdDl').classList.remove('on'); this.dlgOn = false; this.$('#lgWdD1').value = ''; this.$('#lgWdD2').value = ''; const r = this._dlgRes; this._dlgRes = null; if (r) r(v); }
-  vaultMsg(e) { return { pw: '🔒 كلمة السر غلط', none: 'الخزنة فاضية — حمّل ملف الوجه (＋ ملف)', login: 'ادخل بحسابك بالبوابة أول', no: 'هذا مو حساب صاحب المساحة', slow: 'محاولات كثيرة — جرّب بعد شوي', setup: 'السيرفر ناقصه إعداد', big: 'الملف كبير على الخزنة', bad: '😕 الملف بالخزنة مو سليم' }[e] || 'ما قدرنا نوصل للسيرفر — جرّب مرة ثانية'; }
+  vaultMsg(e) { return { pw: '🔒 كلمة السر غلط', none: 'الخزنة فاضية — حمّل ملف الوجه (＋ ملف)', login: 'ادخل بحسابك بالبوابة أول', no: 'هذا مو حساب صاحب المساحة', slow: 'محاولات كثيرة — جرّب بعد شوي', setup: 'الخزنة مو شغالة: السيرفر ناقصه مفتاح قاعدة البيانات — حمّل ملف الوجه (＋ ملف) وينفتح لهالجلسة', big: 'الملف كبير على الخزنة', bad: '😕 الملف بالخزنة مو سليم' }[e] || 'ما قدرنا نوصل للسيرفر — جرّب مرة ثانية'; }
   busy(t) { const w = this.$('#lgWdW'); if (t) { w.textContent = t; w.classList.add('on'); } else w.classList.remove('on'); }
   async vaultUnlock() {
     const L = this.L;
@@ -398,10 +398,12 @@ export class Wardrobe {
     if (!pw || !this.on) return;
     this.busy('نقفل ونحفظ…'); const r = await vaultSave(f, pw).catch(() => ({ e: 'net' })); this.busy('');
     if (!this.on) return;
-    if (r.e) { L.toast(this.vaultMsg(r.e), 3600); return; }
+    /* الخزنة ما قدرت تحفظ (السيرفر ناقصه إعداد أو الشبكة): نفتح الوجه بذاكرة هالجهاز لهالجلسة بس، بدون ما يطلع لأي مكان */
+    const tmp = r.e === 'setup' || r.e === 'net';
+    if (r.e && !tmp) { L.toast(this.vaultMsg(r.e), 3600); return; }
     L.vaultFO = f; this.botFaceOff(); clearFace(); const g = PEOPLE[f.base].g, o = OUTFITS[this.sel.po] && OUTFITS[this.sel.po].g === g ? this.sel.po : DEF_OUT[g];
     this.sel = { ...this.sel, pp: f.base, po: o, cf: 0, cv: 1 }; this.cat = OUTFITS[o].c; this.list(); this.show();
-    L.toast('✨ انحفظ بالخزنة مقفول — احذف الملف الأصلي من جوالك إذا تبي', 4600);
+    L.toast(tmp ? '✨ فتحته لهالجلسة بس (الخزنة ما انحفظت: ' + (r.e === 'net' ? 'ما وصلنا للسيرفر' : 'السيرفر ناقصه مفتاح قاعدة البيانات') + ') — خل الملف عندك' : '✨ انحفظ بالخزنة مقفول — احذف الملف الأصلي من جوالك إذا تبي', 5200);
   }
   async vaultRm() {
     const L = this.L; const y = await this.dlg({ title: 'تحذفه من الخزنة؟', note: 'ينمسح من السيرفر ومن هذا الجهاز. ترجعه بعدين من الملف.', yes: 'احذف' });

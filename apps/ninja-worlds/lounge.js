@@ -220,7 +220,7 @@ class Avatar {
     if (this.tag) { this.tag.material.map.dispose(); this.tag.removeFromParent(); }
     this.tag = textSprite(name || '…', { size: 54, color: '#ffffff', glow: col, scale: 0.34 }); this.tag.position.y = 2.22; this.root.add(this.tag);
   }
-  setStyle(look) { applyLook(this.face, look); this.setReal(look); }
+  setStyle(look) { applyLook(this.face, look); if (this.real) this.real.hideOld(); this.setReal(look); }
   /* شخصية بشرية واقعية: شخص (وجه وشعر) + لبس، تلبس حركة حقيقية وحركة الشخصية العادية للمس (lounge-real.js).
      القديمة تبقى ظاهرة لين الجديدة تجهز، فما يختفي فجأة */
   setReal(look) {
