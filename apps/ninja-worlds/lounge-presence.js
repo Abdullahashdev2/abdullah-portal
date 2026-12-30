@@ -41,9 +41,14 @@ export const STYLE_N = { short: 'قصير', long: 'طويل', spiky: 'منفوش
 export const HAIR = ['#1f1a17', '#4a3022', '#8a5a34', '#c9a46a', '#e9edf2'];
 export const SKIN = ['#f2cfb3', '#e0ad86', '#c48a62', '#9a643f', '#6e452c'];
 const cleanHex = (c, list, d) => (typeof c === 'string' && list.includes(c.toLowerCase()) ? c.toLowerCase() : d);
+/* وين تنحط اليدين بالضمّة والبوسة (اختياري من «شكلي»). الأصلي «back» = على الظهر، وما يتغير شي إلا إذا اختار غيره */
+export const HUG_AT = ['back', 'neck', 'waist'], KISS_AT = ['back', 'face', 'shoulder'];
+/* الرفيق الذكي يكمّل اختيارك: تمسك الخصر = يحط يديه حول رقبتك، والعكس */
+export const HUG_PAIR = { back: 'back', waist: 'neck', neck: 'waist' }, KISS_PAIR = { back: 'back', face: 'shoulder', shoulder: 'back' };
+export const HAND_N = { back: 'على الظهر', neck: 'حول الرقبة', waist: 'على الخصر', face: 'على الوجه', shoulder: 'على الأكتاف' };
 export function cleanLook(o) {
   o = o && typeof o === 'object' ? o : {};
-  return { st: STYLES.includes(o.st) ? o.st : 'short', hc: cleanHex(o.hc, HAIR, HAIR[0]), sk: cleanHex(o.sk, SKIN, SKIN[0]), ...cleanReal(o) };
+  return { hug: HUG_AT.includes(o.hug) ? o.hug : 'back', kis: KISS_AT.includes(o.kis) ? o.kis : 'back', st: STYLES.includes(o.st) ? o.st : 'short', hc: cleanHex(o.hc, HAIR, HAIR[0]), sk: cleanHex(o.sk, SKIN, SKIN[0]), ...cleanReal(o) };
 }
 
 /* قطعة ملوّنة بالرؤوس */

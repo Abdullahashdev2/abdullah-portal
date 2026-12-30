@@ -31,7 +31,7 @@ function hairTest(mesh) {
 export class Vol {
   /* يُبنى مرة وحدة لكل جسم، من وقفته وقتها (كل نقطة بإطار عظمتها، فيبقى صحيح مهما تحركت العظمة) */
   constructor(R) {
-    const B = R.bones; this.R = R; this.ok = false; this.S = [];
+    const B = R.bones; this.R = R; this.ok = false; this.full = false; this.S = [];
     R.obj.updateMatrixWorld(true);
     for (const [a, b, grp] of SEG) {
       const A = B[a]; if (!A) { this.S.push(null); continue; }
@@ -73,6 +73,9 @@ export class Vol {
         for (let k = ti; k < hi; k++) { const f = (k - lo) / (hi - lo); for (let a = 0; a < NA; a++) Rr[k * NA + a] = Rr[lo * NA + a] + (Rr[hi * NA + a] - Rr[lo * NA + a]) * f; }
         ti = hi;
       }
+      /* أول وآخر حلقة فيها جلد بقطع الجذع: خصر الرجال فيه شريحة ٧ سم بدون حجم، فاليد اللي تنحط عليه تدخل فيه.
+         full = نعبيها من أقرب حلقة، وينشغل بس وقت اختيارات اليدين الجديدة (الوقفات الأصلية تبقى على نفس حجمها بالضبط) */
+      if (s.grp === 't') { let lo = 0, hi = NT - 1; while (lo < NT && !Rr[lo * NA]) lo++; while (hi >= 0 && !Rr[hi * NA]) hi--; if (lo <= hi) { s.lo = lo; s.hi = hi; } }
       let sum = 0, c = 0; for (let i = 0; i < Rr.length; i++) if (Rr[i] > 0) { sum += Rr[i]; c++; } s.rm = c ? sum / c : 0;
       if (c) this.ok = true;
     }
@@ -83,7 +86,8 @@ export class Vol {
   }
   /* نصف القطر عند t وزاوية (ناعم بين البينات، عشان ما يرجف) */
   rad(s, t, ang) {
-    const ft = Math.max(0, Math.min(NT - 1.001, (t - T0) / TS - 0.5)), fa = (ang + Math.PI) / AS - 0.5, t0 = Math.floor(ft), a0 = Math.floor(fa), dt = ft - t0, da = fa - a0;
+    let ft = Math.max(0, Math.min(NT - 1.001, (t - T0) / TS - 0.5)); if (this.full && s.hi !== undefined) ft = Math.max(s.lo, Math.min(s.hi - 0.001, ft));
+    const fa = (ang + Math.PI) / AS - 0.5, t0 = Math.floor(ft), a0 = Math.floor(fa), dt = ft - t0, da = fa - a0;
     const A0 = ((a0 % NA) + NA) % NA, A1 = (A0 + 1) % NA, T1i = Math.min(NT - 1, t0 + 1), Rr = s.R;
     const r00 = Rr[t0 * NA + A0], r01 = Rr[t0 * NA + A1], r10 = Rr[T1i * NA + A0], r11 = Rr[T1i * NA + A1];
     return (r00 * (1 - da) + r01 * da) * (1 - dt) + (r10 * (1 - da) + r11 * da) * dt;

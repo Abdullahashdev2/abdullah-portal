@@ -9,7 +9,7 @@ import { buildHero, blendPose, BASE } from './hero.js';
 import { textSprite, glowSprite } from './fx.js';
 import { icon } from './icons.js';
 import { TV_W, TV_H, TV_Y, ScreenFx, bezelGeo, BEZEL_MAT, screenGeo } from './lounge-screen.js';
-import { dressAvatar, applyLook, cleanLook, Life, NetBuf, Hearts, Gyro, Pad, holdPoint, cleanGest, GEST, pic, STYLES, STYLE_N, HAIR, SKIN, BED_TOP, LIE1, LIE2 } from './lounge-presence.js';
+import { dressAvatar, applyLook, cleanLook, HUG_AT, KISS_AT, HUG_PAIR, KISS_PAIR, HAND_N, Life, NetBuf, Hearts, Gyro, Pad, holdPoint, cleanGest, GEST, pic, STYLES, STYLE_N, HAIR, SKIN, BED_TOP, LIE1, LIE2 } from './lounge-presence.js';
 import { FaceCam, FaceHolo, blankVideoTrack, tuneFaceSender } from './lounge-face.js';
 import { WebView, WEB_CSS, routeAddress, cleanWebUrl, cleanSites, siteName, wic } from './lounge-web.js';
 import { CloudLink, CLOUD_CSS } from './lounge-cloud.js';
@@ -224,7 +224,7 @@ class Avatar {
   /* شخصية بشرية واقعية: شخص (وجه وشعر) + لبس، تلبس حركة حقيقية وحركة الشخصية العادية للمس (lounge-real.js).
      القديمة تبقى ظاهرة لين الجديدة تجهز، فما يختفي فجأة */
   setReal(look) {
-    this.lastLook = look;
+    this.lastLook = look; this.handHug = (look && look.hug) || 'back'; this.handKiss = (look && look.kis) || 'back';
     const r = cleanReal(look), fo = r.cf && this.faceO && this.faceO.base === r.pp ? this.faceO : null, k = r.pp ? r.pp + '/' + r.po + '/' + r.fg + '/' + r.oc + '/' + (fo ? fo.id : '') + (r.jw ? '/j' + r.jw : '') + (r.ln ? '/n' + r.ln : '') + (r.fb ? '/b' : '') : ''; if (k === this.realK) return; this.realK = k;
     if (!k) { if (this.real) { this.real.dispose(); this.real = null; } return; }
     composeReal(r.pp, r.po, { ...r, face: fo }).then((c) => {
@@ -853,7 +853,7 @@ class Lounge {
     $('Wd').onclick = () => { if (this.vr && this.vr.on) { this.toast('اطلع من النظارة أول، وبعدين افتح غرفة اللبس'); return; } this.onWardrobeClose = paint; this.wd.open(); };
   }
   lookPanel() {
-    this.panel('look', pic('face') + '<span>شكلي</span>', `<input id="lgPNm" maxlength="16" placeholder="اسمك" autocomplete="off"><div class="lgLab">لونك</div><div class="lgCols" id="lgPCol">${COLS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="لون"></button>`).join('')}</div>${this.lookHTML('lgP')}<button class="lgBtn" id="lgPLf"></button><p class="lgNote">شريكك يشوف التغيير على طول. الضحكة يعرفها جهازك من إيقاع صوتك، ويوصل لشريكك بس إنك تضحك (بدون صوت).</p>`);
+    this.panel('look', pic('face') + '<span>شكلي</span>', `<input id="lgPNm" maxlength="16" placeholder="اسمك" autocomplete="off"><div class="lgLab">لونك</div><div class="lgCols" id="lgPCol">${COLS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="لون"></button>`).join('')}</div>${this.lookHTML('lgP')}<div class="lgLab">يديني بالضمّة</div><div class="lgSt" id="lgPHg">${HUG_AT.map((x) => `<button data-h="${x}">${HAND_N[x]}</button>`).join('')}</div><div class="lgLab">يديني بالبوسة</div><div class="lgSt" id="lgPKs">${KISS_AT.map((x) => `<button data-h="${x}">${HAND_N[x]}</button>`).join('')}</div><button class="lgBtn" id="lgPLf"></button><p class="lgNote">شريكك يشوف التغيير على طول. الضحكة يعرفها جهازك من إيقاع صوتك، ويوصل لشريكك بس إنك تضحك (بدون صوت).</p>`);
     const lf = this.$('#lgPLf'), lfP = () => { lf.innerHTML = pic('laugh') + ' وجهي يضحك لما أضحك: ' + (this.S.laughAuto !== 0 ? 'شغّال' : 'طافي'); lf.classList.toggle('pri', this.S.laughAuto !== 0); }; lfP();
     lf.onclick = () => { this.S.laughAuto = this.S.laughAuto !== 0 ? 0 : 1; this.persist(); lfP(); };
     const nm = this.$('#lgPNm'); nm.value = this.name === 'أنا' ? '' : this.name;
@@ -861,6 +861,10 @@ class Lounge {
     const keep = () => { this.name = cleanName(nm.value) || 'أنا'; this.S.name = this.name; this.S.col = this.col; this.persist(); this.me.setLook(this.name, this.col); this.send({ t: 'lk', ...this.lookObj(), col: this.col, nm: this.name }); };
     nm.onchange = keep; this.$('#lgPCol').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.col = cleanCol(b.dataset.c); paint(); keep(); };
     this.lookWire('lgP');
+    /* وين تنحط يديني: كل واحد يختار ليديه، وشريكه يشوفها على طول. «على الظهر» = الأصلي */
+    const hg = this.$('#lgPHg'), ks = this.$('#lgPKs'), hp = () => { const L = this.lookObj(); hg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.h === L.hug)); ks.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.h === L.kis)); };
+    hg.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.setMyLook({ hug: b.dataset.h }); hp(); };
+    ks.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.setMyLook({ kis: b.dataset.h }); hp(); }; hp();
   }
   /* إيماءة: تلويح/قلب فوري، والضمّة ومسك اليد طلب لازم الثاني يوافق عليه */
   doGest(k) {
@@ -882,7 +886,7 @@ class Lounge {
     if (on && this.me.lie) { this.toast('إنتو بحضن بعض بالسرير 🤍', 2600); return; }
     if (on && !this.venue.walk) { this.toast('الضمّة برّا السيارة 🙂 — بس تقدرون تمسكون يد بعض', 3200); return; }
     if (on && !this.on && !this.botOn) { this.toast('الضمّة تحتاج شريكك يكون معك'); return; }
-    const was = this.myHug > performance.now(); this.myHug = on ? performance.now() + 12000 : 0; this.hugT = 0; this.askOff('hug'); if (this.botOn) this.talk.accept('hug', on);
+    const was = this.myHug > performance.now(); this.myHug = on ? performance.now() + 12000 : 0; this.hugT = 0; this.askOff('hug'); if (this.botOn) { if (on && this.other) this.other.handHug = HUG_PAIR[this.me.handHug] || 'back'; this.talk.accept('hug', on); }
     if (on) { if (this.me.sit || this.me.floor) this.stand(true); this.walk = null; if (!(this.oHug > performance.now())) this.toast('طلبت ضمّة — ننتظر ' + (this.other ? this.other.name : 'شريكك') + ' يوافق'); }
     if (on || was) this.send({ t: 'g', k: 'hug', on: on ? 1 : 0 }); this.emoUI();
   }
@@ -890,7 +894,7 @@ class Lounge {
     if (on && !this.venue.walk) { this.toast('البوسة برّا السيارة 🙂', 3000); return; }
     if (on && !this.on && !this.botOn) { this.toast('البوسة تحتاج شريكك يكون معك 💗', 3200); return; }
     if (on && this.botOn && this.talk.faceT) { this.toast('وجهها الخاص على الرفيقة للتجربة بس 💗 البوسة بوجهها تكون معها هي لما توافق — جرّب البوسة بشخصية ثانية', 4600); return; }
-    const now = performance.now(), was = this.myKiss > now, kissed = was && this.kissT > 0.5; this.myKiss = on ? now + 15000 : 0; this.kissT = 0; this.askOff('kiss'); if (this.botOn) this.talk.accept('kiss', on);
+    const now = performance.now(), was = this.myKiss > now, kissed = was && this.kissT > 0.5; this.myKiss = on ? now + 15000 : 0; this.kissT = 0; this.askOff('kiss'); if (this.botOn) { if (on && this.other) this.other.handKiss = KISS_PAIR[this.me.handKiss] || 'back'; this.talk.accept('kiss', on); }
     /* بعد البوسة: خطوة صغيرة لورا وهو لسا يطالع فيها (ما يلف ظهره) */
     if (!on && kissed && this.other && !this.me.sit && !this.me.floor && !this.me.lie) { const m = this.me, o = this.other, ux = m.pos.x - o.pos.x, uz = m.pos.z - o.pos.z, ul = Math.hypot(ux, uz); if (ul > 0.05 && ul < 0.5) { const q = this.venue.clampPos({ x: o.pos.x + (ux / ul) * 0.46, z: o.pos.z + (uz / ul) * 0.46 }); this.walk = { x: q.x, z: q.z, face: Math.atan2(-ux, -uz) }; } }
     if (on) { if ((this.me.sit || this.me.floor) && !this.me.lie) this.stand(true); this.walk = null; if (!(this.oKiss > now)) this.toast('طلبت بوسة 💋 — ننتظر ' + (this.other ? this.other.name : 'شريكك') + ' يوافق'); }

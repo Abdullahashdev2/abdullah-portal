@@ -1724,6 +1724,8 @@ export class RealBody {
     const g = av.gest, hk = g && g.k === 'heart' ? clamp01(g.t / 0.35) * clamp01((g.d - g.t) / 0.45) : 0;
     const tw = av.touch ? av.touch.w : 0;
     const kw = av.kissW || 0;
+    /* اختيار مكان اليدين يثبت بأول إطار من الضمّة أو البوسة (لو تغيّر بالنص ما تنط اليد) */
+    if (!(this.hwP > 0.01)) this.hugAt = av.handHug; if (!(this.kwP > 0.01)) this.kisAt = av.handKiss; this.hwP = av.hugW || 0; this.kwP = kw;
     /* البوسة أول (الصدر والراس يميلون)، بعدها الكفوف توصل لمكانها */
     const lw = av.lie ? av.lieK || 0 : 0;
     /* السرير: راسها يرتاح على صدره قبل أي شي */
@@ -1734,6 +1736,7 @@ export class RealBody {
       const selfK = clamp01(1 - Math.max(av.holdW || 0, av.hugW || 0, kw, tw, lw) * 1.5);
       if (selfK > 0) { this.bones.Bip01_Spine2.getWorldPosition(_dl); _dl.sub(h.chest.getWorldPosition(_x0)); }
       const kh = kw > 0.01 && this.kissHands(av), bh = lw > 0.01 && this.bedHands(av);
+      if (C) C.MV.full = lw < 0.01 && (((av.hugW || 0) > 0.01 && (this.hugAt || 'back') !== 'back') || (kw > 0.01 && (this.kisAt || 'back') !== 'back'));
       for (const sd of ['L', 'R']) {
         const aw = mix ? this.W['a' + sd] : 1; if (aw < 0.02) continue;
         const hand = this.bones['Bip01_' + sd + '_Hand'], kn = this.bones['Bip01_' + sd + '_Finger2']; _bk.set(-Math.sin(av.yaw), 0, -Math.cos(av.yaw)); if (lw > 0.01) { this.h.body.getWorldQuaternion(_bq); _bn.set(0, 0, -1).applyQuaternion(_bq); _bk.lerp(_bn, lw).normalize(); } this.src['hand' + sd].getWorldPosition(_tg);
@@ -1766,6 +1769,7 @@ export class RealBody {
         /* بالسرير واللمسة: الأصابع تلتف على جلده بس (بدون لف الكوع) — كانت مفرودة بالهوا جنب ظهره */
         if (sw <= 0.01 && C && tch > 0.01) { const sn = Math.max(lw, tw && av.touch && !av.touch.self && av.touch.s === sd ? tw : 0); if (sn > 0.01) this.curl(sd, C, sn * aw); }
       }
+      if (C) C.MV.full = false;
     }
     this.face(dt, av);
   }
@@ -1813,8 +1817,14 @@ export class RealBody {
     const MB = C.MR.bones, mate = C.mate; if (!MB.Bip01_Head || !this.bones.Bip01_Head) return null;
     const my = this.bones.Bip01_Head.getWorldPosition(_ce).y, oy = MB.Bip01_Head.getWorldPosition(_cd).y, low = my < oy - 0.01 || (Math.abs(my - oy) <= 0.01 && av.realK < mate.realK);
     _cf.set(Math.sin(mate.yaw), 0, Math.cos(mate.yaw)); _cl.set(Math.cos(av.yaw), 0, -Math.sin(av.yaw)); const sg = sd === 'L' ? 1 : -1;
-    let seg, t, lat;
-    if (mode === 'hug') { if (low) { seg = sd === 'L' ? 'Bip01_Spine2' : 'Bip01_Spine1'; t = sd === 'L' ? 0.35 : 0.75; lat = 0.6; } else { seg = sd === 'L' ? 'Bip01_Spine1' : 'Bip01_Spine'; t = 0.5; lat = 0.62; } }
+    let seg, t, lat, bk = -1;
+    /* اختيار اليدين من «شكلي» (الأصلي على الظهر). حول الرقبة: كف ورا الرقبة وكف تحتها على أعلى الظهر (الثنتين على الرقبة كانوا فوق بعض). على الخصر: على جنبين الخصر. على الوجه: الكف على خده من جنب */
+    const at = mode === 'hug' ? this.hugAt : this.kisAt;
+    if (at === 'shoulder') { seg = 'Bip01_Spine2'; t = sd === 'L' ? 0.95 : 0.4; lat = sd === 'L' ? 0.4 : 0.7; } /* راسه مايل قدّام بالبوسة، فالكفوف على أعلى الظهر والأكتاف */
+    else if (at === 'neck') { seg = sd === 'L' ? 'Bip01_Neck' : 'Bip01_Spine2'; t = sd === 'L' ? 0.4 : 0.45; lat = 0.6; }
+    else if (at === 'waist') { seg = 'Bip01_Spine'; t = 0.9; lat = 2.2; }
+    else if (at === 'face') { seg = 'Bip01_Head'; t = 0.24; lat = 1; bk = 0.45; }
+    else if (mode === 'hug') { if (low) { seg = sd === 'L' ? 'Bip01_Spine2' : 'Bip01_Spine1'; t = sd === 'L' ? 0.35 : 0.75; lat = 0.6; } else { seg = sd === 'L' ? 'Bip01_Spine1' : 'Bip01_Spine'; t = 0.5; lat = 0.62; } }
     else if (low) { seg = 'Bip01_Spine2'; t = sd === 'L' ? 0.5 : 0.2; lat = 0.62; }
     else { seg = sd === 'L' ? 'Bip01_Spine1' : 'Bip01_Spine'; t = 0.45; lat = 0.85; }
     /* لو النقطة أبعد من طول الذراع (الكف يوقف بالنص داخل جسمه أو بالهوا)، ندوّرها على سطحه لجهتي لين توصلها الذراع.
@@ -1824,7 +1834,7 @@ export class RealBody {
     for (let sg2 = seg; sg2 && !ok; sg2 = SEG_UP[sg2]) {
       _cd.copy(_cl).multiplyScalar(sg); if (!C.MV.surf(SEG_I[sg2], t, _cd, 0.05, _hsW)) return null;
       for (let li = 0; li <= LTM.length; li++) { const lt = li < LTM.length ? lat * LTM[li] : 12;
-        _cd.copy(_cf).negate().addScaledVector(_cl, lt * sg).normalize(); if (!C.MV.surf(SEG_I[sg2], t, _cd, 0.013, _cx)) return null;
+        _cd.copy(_cf).multiplyScalar(bk).addScaledVector(_cl, lt * sg).normalize(); if (!C.MV.surf(SEG_I[sg2], t, _cd, 0.013, _cx)) return null;
         let dd = _cx.distanceTo(_cs); _hsB.lerpVectors(_cs, _cx, 0.6);
         if (C.MV.depth(_hsB, 0.03, _hsN, 'tnchca') > 0) dd = _cs.distanceTo(_hsW) + _hsW.distanceTo(_cx);
         if (dd - reach < bd) { bd = dd - reach; out.copy(_cx); } if (dd < reach * 0.95) { ok = true; break; }
