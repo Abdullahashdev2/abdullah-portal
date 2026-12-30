@@ -66,6 +66,13 @@ export class Vol {
     for (const s of this.S) {
       if (!s) continue; const Rr = s.R;
       for (let ti = 0; ti < NT; ti++) { const o = ti * NA, f = Array.from(Rr.subarray(o, o + NA)); for (let a = 0; a < NA; a++) if (!f[a]) { let l = 0, r = 0; for (let j = 1; j < NA / 2 && !l; j++) l = f[(a - j + NA) % NA]; for (let j = 1; j < NA / 2 && !r; j++) r = f[(a + j) % NA]; Rr[o + a] = Math.min(l || r, r || l); } }
+      /* حلقة فاضية كلها بين حلقتين فيها جلد (رؤوس الجلد هناك أوزانها لعظمة ثانية): نعبيها من اللي فوقها واللي تحتها.
+         كانت تخلي شريحة كاملة من الجسم «شفافة» (أسفل الظهر بلبس الصالة): الكف يدخل فيها وما ندري */
+      for (let ti = 1; ti < NT - 1; ti++) {
+        if (Rr[ti * NA]) continue; let lo = ti - 1, hi = ti + 1; while (lo >= 0 && !Rr[lo * NA]) lo--; while (hi < NT && !Rr[hi * NA]) hi++; if (lo < 0 || hi >= NT) continue;
+        for (let k = ti; k < hi; k++) { const f = (k - lo) / (hi - lo); for (let a = 0; a < NA; a++) Rr[k * NA + a] = Rr[lo * NA + a] + (Rr[hi * NA + a] - Rr[lo * NA + a]) * f; }
+        ti = hi;
+      }
       let sum = 0, c = 0; for (let i = 0; i < Rr.length; i++) if (Rr[i] > 0) { sum += Rr[i]; c++; } s.rm = c ? sum / c : 0;
       if (c) this.ok = true;
     }
