@@ -384,10 +384,10 @@ export class Venue {
   /* الإعدادات: ألوان، إضاءة، ضباب، وحدود المشي لكل مكان */
   conf() {
     return {
-      night: { hemi: [0x8a98c0, 0x060608, 0.85], sun: [0xffffff, 0], fog: 0.05, exp: 1.1, shadow: 0.45, lk: 1, b: [-30, 30, -30, 30] },
-      home: { hemi: [0xeef3ff, 0xb39878, 1.3], sun: [0xfff0d8, 1.5, new V3(-0.35, 0.75, -0.56)], fog: 0.01, bg: 0xe3ebf2, exp: 1.0, shadow: 0.36, lk: 0.22, b: [-7.45, 7.45, -5.45, 7.45] },
-      beach: { hemi: [0xffc3a0, 0x6a5070, 1.0], sun: [0xffa66b, 1.6, new V3(0, 0.22, -1)], fog: 0.009, bg: 0xf0a888, exp: 1.05, shadow: 0.3, lk: 0.5, b: [-28, 28, -3.8, 28] },
-      car: { hemi: [0x5c6c9c, 0x1a1520, 0.6], sun: [0xa8b8ff, 0.4, new V3(0.6, 0.7, -0.4)], fog: 0.006, bg: 0x0b1028, exp: 1.12, shadow: 0, lk: 0, b: [-30, 30, -30, 30] },
+      night: { hemi: [0x8a98c0, 0x060608, 0.85], sun: [0xffffff, 0], rim: [0x9fb4ff, 0.7], fog: 0.05, exp: 1.1, shadow: 0.45, lk: 1, b: [-30, 30, -30, 30] },
+      home: { hemi: [0xeef3ff, 0xb39878, 1.3], sun: [0xfff0d8, 1.5, new V3(-0.35, 0.75, -0.56)], rim: [0xfff0d8, 0.35], fog: 0.01, bg: 0xe3ebf2, exp: 1.0, shadow: 0.36, lk: 0.22, b: [-7.45, 7.45, -5.45, 7.45] },
+      beach: { hemi: [0xffc3a0, 0x6a5070, 1.0], sun: [0xffa66b, 1.6, new V3(0, 0.22, -1)], rim: [0xffb07a, 0.55], fog: 0.009, bg: 0xf0a888, exp: 1.05, shadow: 0.3, lk: 0.5, b: [-28, 28, -3.8, 28] },
+      car: { hemi: [0x5c6c9c, 0x1a1520, 0.6], sun: [0xa8b8ff, 0.4, new V3(0.6, 0.7, -0.4)], rim: [0x8fa6ff, 0.35], fog: 0.006, bg: 0x0b1028, exp: 1.12, shadow: 0, lk: 0, b: [-30, 30, -30, 30] },
     };
   }
   clampPos(p) { const b = this.cfg[this.k].b; p.x = clamp(p.x, b[0], b[1]); p.z = clamp(p.z, b[2], b[3]); return p; }
@@ -577,7 +577,7 @@ export class Venue {
     S.background.set(C.bg != null ? C.bg : this.bg0); S.fog.color.set(C.bg != null ? C.bg : this.fog0);
     L.hemi.color.setHex(C.hemi[0]); L.hemi.groundColor.setHex(C.hemi[1]);
     this.sun.color.setHex(C.sun[0]); if (C.sun[2]) this.sun.position.copy(C.sun[2]).normalize().multiplyScalar(30);
-    L.R.toneMappingExposure = C.exp;
+    L.R.toneMappingExposure = C.exp; if (L.rimSet) L.rimSet(C.rim);
     L.floor.visible = k !== 'car';
     L.floor.material = k === 'home' ? this.grass : k === 'beach' ? this.sand : this.mat0;
     const M = L.motes, mp = M.geometry.attributes.position;

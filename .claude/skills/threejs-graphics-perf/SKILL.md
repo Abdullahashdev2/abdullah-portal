@@ -103,3 +103,10 @@ const r = await page.evaluate(() => { const R = __G.renderer; R.info.autoReset =
 - To show a second level hanging upside down above the first, clone its static meshes into one group with `rotation.z = π` (a proper rotation, so faces stay front-facing) and leave out lights, shadows, far decor, portals and checkpoints. Mark the group `batchable` so `L.batch()` merges the copies too. Moving parts and instanced meshes get a twin under the group whose matrices are copied each visual tick.
 - Billboard glows and small unlit lanterns must shrink when the camera comes within about 2 m (in the vertex shader, from the instance centre's view depth). Otherwise a camera that passes one fills the screen with a blob, which is easy to hit when the camera rolls during a flip.
 - Give each `onBeforeCompile` variant its own `customProgramCacheKey`. Two materials with the same key but different shader edits share one program, so whichever compiles first wins.
+
+## Skin detail on characters (pores, back light)
+- Fine repeating detail (pores) is one small texture made in code (256², normal in RGB, height in A for roughness), sampled at `uv * scale` so one tile covers about 4 cm of real skin. No file to ship, no extra draw call.
+- Measure that scale from the real skinned vertex positions (`mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld)`) on the mesh's first `onBeforeRender`, not while building it: before it is placed a model can still be in centimetres. Measured at build time, a head got 1.9 repeats instead of 13.3 and its pores showed as 5 mm bumps.
+- Fade the detail out with camera distance (about 1.2 to 3 m) so far characters do not shimmer. Without tangents in the file, build the TBN from screen derivatives (`dFdx`/`dFdy`) and set `material.extensions.derivatives = true`.
+- A back-light (rim) term added in the emissive stage costs nothing extra, but grazing surfaces that are really hidden (the inner side of the lips) catch it too: mask them by UV, or they glow.
+- Bump the `customProgramCacheKey` when the shader changes, and check `renderer.info.programs.length` stays the same before and after.

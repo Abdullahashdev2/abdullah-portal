@@ -18,7 +18,7 @@ import * as DM from './devmode.js';
 import { ExprCam, packExpr, cleanExpr } from './lounge-expr.js';
 import { Venue, PLACES, PLACE_K, CAR_ID, placeOf } from './lounge-places.js';
 import { LaughEar } from './lounge-laugh.js';
-import { RealBody, composeReal, cleanReal, PEOPLE, OUTFITS, outfitName, overSwap } from './lounge-real.js';
+import { RealBody, composeReal, cleanReal, PEOPLE, OUTFITS, outfitName, overSwap, RIM } from './lounge-real.js';
 import { myFace, faceObj, faceChunks, FaceRx } from './lounge-myface.js';
 import { Wardrobe } from './lounge-wardrobe.js';
 import { PhoneVR, vrLoad } from './lounge-vr.js';
@@ -587,6 +587,8 @@ class Lounge {
     this.$('#lgTray').querySelectorAll('button[data-k]').forEach((b) => { const d = KINDS[b.dataset.k]; if (!d) return; b.disabled = b.dataset.k !== 'tv' && ((d.light && nl >= MAX_LIGHTS) || this.count(b.dataset.k) >= d.max || this.objs.size >= MAX_OBJS); });
   }
 
+  /* ضو الحدود من ورا على الشخصيات (لون وقوة المكان). يطفى وغرفة اللبس مفتوحة (فيها ضو حافة حقيقي)، ويرجع لضو المكان الحالي لما تتسكر */
+  rimSet(r) { if (r !== undefined) this.rimC = r; const q = this.rimC, on = q && !(this.wd && this.wd.on), c = new THREE.Color(on ? q[0] : 0); RIM.value.set(c.r, c.g, c.b).multiplyScalar(on ? q[1] : 0); }
   /* ================= المشهد ================= */
   three() {
     const R = this.R = new THREE.WebGLRenderer({ canvas: this.cv, antialias: true, powerPreference: 'high-performance' });

@@ -199,7 +199,7 @@ export class Wardrobe {
       this.stage($('#lgWdS'));
     }
     this.$ = (s) => el.querySelector(s);
-    this.build(); el.classList.add('on'); L.root.classList.add('lgWdOpen'); this.on = true; this.tab = 'p'; this.list(); this.show();
+    this.build(); el.classList.add('on'); L.root.classList.add('lgWdOpen'); this.on = true; L.rimSet(); this.tab = 'p'; this.list(); this.show();
     this.$('#lgWdH').classList.remove('off'); clearTimeout(this._hT); this._hT = setTimeout(() => this.$('#lgWdH').classList.add('off'), 4500);
     L.send({ t: 'wd', on: 1 });
     requestAnimationFrame(() => { const b = this.$('#lgWdL .on') || this.$('#lgWdOk'); if (b) b.focus({ preventScroll: true }); });
@@ -413,7 +413,7 @@ export class Wardrobe {
   }
   close() {
     if (!this.on) return; this.on = false; this.tok = (this.tok || 0) + 1; if (this.dlgOn) this.dlgEnd(null);
-    this.el.classList.remove('on'); this.L.root.classList.remove('lgWdOpen'); this.L.R.toneMappingExposure = this.exp0;
+    this.el.classList.remove('on'); this.L.root.classList.remove('lgWdOpen'); this.L.R.toneMappingExposure = this.exp0; this.L.rimSet();
     if (this.mq) { this.mq.dispose(); this.mq = null; }
     this.L.send({ t: 'wd', on: 0 });
     if (this.L.onWardrobeClose) this.L.onWardrobeClose();
