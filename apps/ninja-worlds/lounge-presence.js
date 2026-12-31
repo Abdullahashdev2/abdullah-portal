@@ -477,12 +477,12 @@ export class Gyro {
 export class Pad {
   constructor() { this.prev = []; }
   read() {
-    let gp = null; try { const l = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of l) if (g && g.connected) { gp = g; break; } } catch (e) {}
+    let gp = null; try { const l = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of l) if (g && g.connected !== false) { gp = g; break; } } catch (e) {}
     if (!gp) { this.prev = []; return null; }
     const dz = (v) => (Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82), ax = gp.axes || [], b = gp.buttons || [];
     const pr = (i) => !!(b[i] && (b[i].pressed || b[i].value > 0.5)), hit = {};
     for (let i = 0; i < Math.min(b.length, 17); i++) { const on = pr(i); if (on && !this.prev[i]) hit[i] = true; this.prev[i] = on; }
-    return { mx: dz(ax[0] || 0), my: dz(ax[1] || 0), lx: dz(ax[2] || 0), ly: dz(ax[3] || 0), hit, zoom: (pr(7) || pr(13) ? 1 : 0) - (pr(6) || pr(12) ? 1 : 0) };
+    return { mx: dz(ax[0] || 0), my: dz(ax[1] || 0), lx: dz(ax[2] || 0), ly: dz(ax[3] || 0), hit, zoom: (pr(6) ? 1 : 0) - (pr(7) ? 1 : 0) };
   }
 }
 

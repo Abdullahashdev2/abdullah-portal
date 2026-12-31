@@ -411,9 +411,9 @@ export class PhoneVR {
     let gp = null; if (navigator.getGamepads) for (const g of navigator.getGamepads()) if (g && g.connected !== false) { gp = g; break; }
     this.pad = !!gp; if (!gp) { this._pp = {}; this._vh = -1; if (this.mapOn) this.up(); return; }
     const T = this.top(), wz = this.lrn && this.lrn.step < 3, pp = this._pp, Q = PAD(), ax = gp.axes, bs = gp.buttons; let used = false;
-    for (let i = 0; i < 4; i++) if (Math.abs(ax[i] || 0) > 0.3) used = true;
+    const first = !this.padAt; for (let i = 0; i < 4; i++) if (Math.abs(ax[i] || 0) > 0.3) used = true;
     for (let n = 0; n < Math.min(20, bs.length); n++) {
-      const v = !!(bs[n] && bs[n].pressed), was = pp[n]; pp[n] = v; if (v) used = true; if (!v || was === true || was === undefined) continue; /* زر مضغوط من قبل ما ندخل ما ينحسب */
+      const v = !!(bs[n] && bs[n].pressed), was = pp[n]; pp[n] = v; if (v) used = true; if (!v || was === true || was === undefined) continue; /* زر مضغوط من قبل ما ندخل ما ينحسب */ if (this.cd <= 0) this.padAt = performance.now();
       const d = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] }[n], raw = 'pad:' + n;
       if (wz || this.mapped(raw)) { this.sig(raw, 'pad'); continue; }
       if (n === 8) { this._vh = 0; continue; }
@@ -424,7 +424,7 @@ export class PhoneVR {
       if (d) { this.sigN++; this.nav2(d[0], d[1]); } else if (n === 1) { this.sigN++; this.refs(); this.tick('back'); if (T === 'ext') this.H.ext.back(); else { if (this.cur === 'conf') this.cf = null; this.up(); } } else if (n === 4 || n === 5) { this.sigN++; this.nav(n === 5 ? 1 : -1); } else this.sig(raw, 'pad');
       if (!d) this.mute(); if (!this.on) return;
     }
-    if (used) { if (!this.padAt && Q && this.cd <= 0) this.once('pad', '🎮 يدك شغّالة. زر ⧉ يطلّع لك وش يسوي كل زر', 6500); if (this.cd <= 0 || this.padAt) this.padAt = performance.now(); }
+    if (used) { if (first && Q && this.cd <= 0) this.once('pad', '🎮 يدك شغّالة. زر ⧉ يطلّع لك وش يسوي كل زر', 6500); if (this.cd <= 0 || this.padAt) this.padAt = performance.now(); }
     /* ⧉: ضغطة = خريطة الأزرار قدّام عينك، ومطوّل = وسّط النظر */
     if (this._vh >= 0) { if (pp[8]) { this._vh += dt; if (this._vh > 0.6) { this._vh = -1; this.sigN++; if (this.mapOn) this.up(); this.tick('sel'); this.center(); this._rp = true; this.say('🎯 صار هذا قدّام', 1800); } } else { this._vh = -1; if (this.cd <= 0) { this.sigN++; this.tick('sel'); this.mapGo(); } } }
     if (T === 'map') { this.mapLit(gp); return; }

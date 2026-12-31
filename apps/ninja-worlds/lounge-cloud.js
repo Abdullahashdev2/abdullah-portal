@@ -218,18 +218,10 @@ export class CloudLink {
   /* ---------- يد التحكم ---------- */
   pad(p, dt) {
     if (!this.live || !p) return false; const h = p.hit;
-    if (!this.focus) {
-      /* برا الصفحة: يمين/يسار بين أزرار الشريط، A يضغط — والباقي للغرفة */
-      if (h[14] || h[15] || (h[0] && this.bar.contains(document.activeElement))) {
-        const bs = [...this.bar.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent), i = bs.indexOf(document.activeElement);
-        if (h[0] && i >= 0) bs[i].click(); else if (bs.length) bs[(i < 0 ? 0 : (i + (h[14] ? 1 : -1) + bs.length) % bs.length)].focus();
-        return true;
-      }
-      return false;
-    }
+    if (!this.focus) return false; /* برا الصفحة: أزرار الشريط بالأسهم الدائرية مثل باقي الشاشة (lounge-pad.js) */
     if (h[1]) { this.setFocus(false); return true; }
     const c = this.cs.cur; c.on = true;
-    let ax = p.mx, ay = p.my; if (h[14]) c.x = clamp(c.x - 0.02, 0, 1); if (h[15]) c.x = clamp(c.x + 0.02, 0, 1); if (h[12]) ay = -1; if (h[13]) ay = 1;
+    let ax = p.mx, ay = p.my; if (h[14]) c.x = clamp(c.x - 0.02, 0, 1); if (h[15]) c.x = clamp(c.x + 0.02, 0, 1); if (h[12]) c.y = clamp(c.y - 0.03, 0, 1); if (h[13]) c.y = clamp(c.y + 0.03, 0, 1);
     this.cs.cursorMove(ax, ay, dt); this.edge(ay, dt);
     if (Math.abs(p.ly) > 0.05) this.cs.wheel(p.ly * 1400 * dt);
     if (h[0]) this.cs.cursorClick(); if (h[2]) this.keyboard(); if (h[4]) this.cs.back(); if (h[5]) this.cs.forward();

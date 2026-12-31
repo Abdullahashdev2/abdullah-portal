@@ -64,10 +64,12 @@ function show(r) {
     + '<div style="font-size:34px;line-height:1">🔒</div><h2 style="margin:10px 0 6px;font-size:19px"></h2><p style="margin:0 0 16px;font-size:15px;line-height:1.6;opacity:.85"></p>'
     + '<div data-r style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"></div></div>';
   d.querySelector('h2').textContent = m[0]; d.querySelector('p').textContent = m[1];
-  const row = d.querySelector('[data-r]'), btn = (t, pri, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.style.cssText = 'min-height:44px;padding:0 18px;border-radius:999px;border:0;font:inherit;font-size:15px;cursor:pointer;' + (pri ? 'background:#facc15;color:#1a1400;font-weight:700' : 'background:#262a40;color:#eef'); b.onclick = fn; row.appendChild(b); return b; };
+  let un = null; const bye = () => { d.remove(); if (un) un(); un = null; }, row = d.querySelector('[data-r]'), btn = (t, pri, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.style.cssText = 'min-height:44px;padding:0 18px;border-radius:999px;border:0;font:inherit;font-size:15px;cursor:pointer;' + (pri ? 'background:#facc15;color:#1a1400;font-weight:700' : 'background:#262a40;color:#eef'); b.onclick = fn; row.appendChild(b); return b; };
   if (r === 'login') btn('ادخل بحسابي', true, () => { location.href = '/#login'; });
-  if (r === 'net' || r === 'slow' || r === 'setup') btn('جرّب مرة ثانية', true, () => { d.remove(); enter(); });
-  btn('رجوع', false, () => { d.remove(); window.__cover = false; }); document.body.appendChild(d); row.firstChild.focus();
+  if (r === 'net' || r === 'slow' || r === 'setup') btn('جرّب مرة ثانية', true, () => { bye(); enter(); });
+  btn('رجوع', false, () => { bye(); window.__cover = false; }); document.body.appendChild(d); row.firstChild.focus();
+  /* 🎮 اليد تتنقل بين أزرار الرسالة، وB = رجوع */
+  if (window.Pad) un = window.Pad.layer({ scope: () => d, back: () => { row.lastChild.click(); return true; } });
 }
 
 let P = null, T = 0;

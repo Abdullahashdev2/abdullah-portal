@@ -164,7 +164,7 @@
       if ((t === 'BUTTON' || (t === 'A' && el.hasAttribute('href')) || t === 'SELECT' || t === 'TEXTAREA' || t === 'SUMMARY' || (t === 'INPUT' && el.type !== 'hidden' && el.type !== 'file') || t === 'VIDEO' && el.controls || el.getAttribute('role') === 'button' || (el.hasAttribute('tabindex') && el.tabIndex >= 0) || (typeof el.onclick === 'function' && el !== document.body)) && visible(el)) out.push(el);
     }
     /* عنصر جواه أزرار (بطاقة تنضغط وداخلها زر): الاثنين يبقون إلا لو الخارجي حاوية كبيرة */
-    return out.filter(function (e) { if (e.tagName === 'BUTTON' || e.tagName === 'A') return true; var r = e.getBoundingClientRect(); return r.width * r.height < innerWidth * innerHeight * 0.7; });
+    return out.filter(function (e) { if (/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(e.tagName)) return true; if (typeof e.onclick === 'function' && e.getElementsByTagName('button').length > 2) return false; /* قائمة تسمع لأزرارها، مو زر */ var r = e.getBoundingClientRect(); return r.width * r.height < innerWidth * innerHeight * 0.7; });
   }
   function scope() { var u = ui(), s = null; try { s = u.scope ? u.scope() : null; } catch (e) { s = null; } return s || document.body; }
   function off() { var u = ui(); try { return !!(u.off && u.off()); } catch (e) { return false; } }
@@ -315,8 +315,8 @@
   /* ركّب المستمعين حتى قبل ما توصل اليد: هذا اللي يخلي كروم الأندرويد ياخذ أزرارها للصفحة بدل النظام */
   addEventListener('gamepadconnected', go); addEventListener('gamepaddisconnected', function () { read(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && read()[0]) go(); }); addEventListener('pageshow', function (e) { if (e.persisted) { prev = []; run = false; if (read()[0]) go(); } });
-  ['pointerdown', 'mousedown', 'touchstart'].forEach(function (k) { addEventListener(k, function (e) { if (e.isTrusted && !P.clicking) use(false); }, { capture: true, passive: true }); });
+  ['pointerdown', 'mousedown', 'touchstart'].forEach(function (k) { addEventListener(k, function (e) { if (e.isTrusted && !P.clicking && !P.vr) use(false); }, { capture: true, passive: true }); });
   /* الأسهم وEnter من كيبورد حقيقي = رجعت للكيبورد (بس لو اليد ما انضغطت توها: بعض الأجهزة ترسل الاثنين) */
-  addEventListener('keydown', function (e) { if (e.isTrusted && P.using && performance.now() - P.last > 400) use(false); }, true);
+  addEventListener('keydown', function (e) { if (e.isTrusted && P.using && !P.vr && performance.now() - P.last > 400) use(false); }, true);
   if (nat && read()[0]) go(); else setTimeout(function () { if (nat && read()[0]) go(); }, 800);
 })();

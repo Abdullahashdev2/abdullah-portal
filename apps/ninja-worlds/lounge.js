@@ -11,6 +11,7 @@ import { icon } from './icons.js';
 import { TV_W, TV_H, TV_Y, ScreenFx, bezelGeo, BEZEL_MAT, screenGeo } from './lounge-screen.js';
 import { FLOOR_D, gapOf, steer, keepOut, trackV, follow } from './lounge-near.js';
 import { dressAvatar, applyLook, cleanLook, HUG_AT, KISS_AT, HUG_PAIR, KISS_PAIR, HAND_N, Life, NetBuf, Hearts, Gyro, Pad, holdPoint, cleanGest, GEST, pic, STYLES, STYLE_N, HAIR, SKIN, BED_TOP, LIE1, LIE2 } from './lounge-presence.js';
+import { PadRoom, PAD_CSS } from './lounge-pad.js';
 import { FaceCam, FaceHolo, blankVideoTrack, tuneFaceSender } from './lounge-face.js';
 import { WebView, WEB_CSS, routeAddress, cleanWebUrl, cleanSites, siteName, wic } from './lounge-web.js';
 import { CloudLink, CLOUD_CSS } from './lounge-cloud.js';
@@ -511,7 +512,7 @@ class Lounge {
     this.orbit = { yaw: 0, pitch: 0.42, dist: 7.5 }; this.tgt = new V3(0, 1.1, 3);
     /* الحضور: نظرة، إيماءات، ضمّة/مسك يد (لازم الاثنين يوافقون)، يد تحكم، جيروسكوب، وكاميرا الوجه */
     this.sitTr = null; this.standHold = 0; this.myHug = 0; this.oHug = 0; this.hugT = 0; this.myKiss = 0; this.oKiss = 0; this.kissT = 0; this.myBed = 0; this.oBed = 0; this.bedId = ''; this.myHold = false; this.oHold = false; this.oFace = false; this.turnT = 0;
-    this.pad = new Pad(); this.gyro = new Gyro(); this._smp = {};
+    this.pad = new Pad(); this.padR = new PadRoom(this); this.gyro = new Gyro(); this._smp = {};
     /* مغيّر الصوت مقفول: يفتحه رمز المطور، أو تصريح موقّع من صاحب اللعبة (devmode.js) */
     this.vxOK = false; this.isOwn = false; this.oDid = ''; this.oVp = false; this._vlkN = 0;
     if (this.S.vlk && !lkOk(this.S.vlk)) delete this.S.vlk;
@@ -533,7 +534,7 @@ class Lounge {
 
   /* ================= DOM ================= */
   dom() {
-    if (!document.getElementById('lgCSS')) { const st = document.createElement('style'); st.id = 'lgCSS'; st.textContent = CSS + WEB_CSS + CLOUD_CSS + TALK_CSS + AUDIO_CSS + STEADY_CSS; document.head.appendChild(st); }
+    if (!document.getElementById('lgCSS')) { const st = document.createElement('style'); st.id = 'lgCSS'; st.textContent = CSS + WEB_CSS + CLOUD_CSS + TALK_CSS + AUDIO_CSS + STEADY_CSS + PAD_CSS; document.head.appendChild(st); }
     const r = this.root = document.createElement('div'); r.id = 'lg'; r.innerHTML = HTML(); document.body.appendChild(r);
     this.$ = (s) => r.querySelector(s); this.cv = r.querySelector('canvas'); this.ov = this.$('#lgOv');
     for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'click', 'dblclick', 'wheel', 'contextmenu', 'mousedown', 'mouseup']) r.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'contextmenu') e.preventDefault(); }, { passive: ev !== 'contextmenu' && ev !== 'wheel' });
@@ -690,11 +691,12 @@ class Lounge {
     const f = this.camFwd(), p = this.me.pos.clone().addScaledVector(f, k === 'tv' ? 6 : 2.4);
     this.place = { k, v, id: moveId || null, g: ghost, p, r: rec ? rec.o.r : 0 }; this.aimGhost(p);
     if (rec) rec.g.visible = false;
-    this.toast((rec ? 'اضغط المكان الجديد على الأرض' : 'اضغط على الأرض عشان تحط ال' + d.n.replace(/^ال/, '')) + ' — أو «أضف» للإلغاء', 5000);
+    if (window.Pad && window.Pad.using) this.toast('حرّكها بالعصا، LB وRB تدوّرها، وA تحطها — B إلغاء', 5000);
+    else this.toast((rec ? 'اضغط المكان الجديد على الأرض' : 'اضغط على الأرض عشان تحط ال' + d.n.replace(/^ال/, '')) + ' — أو «أضف» للإلغاء', 5000);
   }
   aimGhost(p) {
     const P = this.place; if (!P) return; P.p.copy(p); this.venue.clampPos(P.p);
-    if (!P.id) { const dx = this.me.pos.x - P.p.x, dz = this.me.pos.z - P.p.z; if (dx * dx + dz * dz > 0.5) P.r = Math.round(Math.atan2(dx, dz) / (Math.PI / 4)) * (Math.PI / 4); }
+    if (!P.id && !P.man) { const dx = this.me.pos.x - P.p.x, dz = this.me.pos.z - P.p.z; if (dx * dx + dz * dz > 0.5) P.r = Math.round(Math.atan2(dx, dz) / (Math.PI / 4)) * (Math.PI / 4); }
     P.g.position.set(P.p.x, 0, P.p.z); P.g.rotation.y = P.r;
   }
   commitPlace(p) {
@@ -1030,7 +1032,7 @@ class Lounge {
     const ar = (n) => String(n).replace(/[0-9]/g, (c) => '٠١٢٣٤٥٦٧٨٩'[c]).replace('.', '٫');
     this._sheetEsc = () => this.closeSheet();
     this.sheet(`<div class="lgLogo">${pic('vr')}</div><h2>النظارة</h2><p>حط الجوال بالعرض داخل النظارة: تشوف بعيون شخصيتك، وتلفّت براسك، وشريكك قدامك بحجمه الحقيقي.</p>
-<p class="lgNote">بالنظر: ثبّت نظرك على الزر ثانيتين (الدائرة تمتلي). بأزرار النظارة: ⏯ يفتح القائمة ويختار · ⏭ التالي بالقائمة، أو امشِ لمكان نظرتك · ⏮ رجوع. وكل الإعدادات من داخل النظارة: ⏯ ثم ⚙️. وللخروج المس الشاشة.</p>
+<p class="lgNote">بالنظر: ثبّت نظرك على الزر ثانيتين (الدائرة تمتلي). بأزرار النظارة: ⏯ يفتح القائمة ويختار · ⏭ التالي بالقائمة، أو امشِ لمكان نظرتك · ⏮ رجوع. وكل الإعدادات من داخل النظارة: ⏯ ثم ⚙️. وللخروج المس الشاشة. معك يد تحكم؟ زر ⧉ يطلّع لك قدّام عينك وش يسوي كل زر.</p>
 <div class="lgLab">مقاس شاشة جوالك (إنش)</div><div class="lgSt" id="lgVRin">${sizes.map((x) => `<button data-v="${x}">${ar(String(+x.toFixed(2)))}</button>`).join('')}</div>
 <div class="lgLab">قوة عدسة النظارة</div><div class="lgSt" id="lgVRln"><button data-v="0">خفيف</button><button data-v="1">وسط</button><button data-v="2">قوي</button></div>
 ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة للشاشة الرئيسية، عشان تختفي أشرطة المتصفح وتصير الصورة بالنص.</p>' : ''}
@@ -2028,25 +2030,22 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   redraw() { this.venue.relit(); this.wd.relit(); }
   /* يد التحكم + «راسي بالجوال» */
   input(dt) {
-    const pad = this.padS = this.pad.read();
-    /* يد التحكم داخل صفحة المتصفح السحابي: المؤشر والتمرير لها، والغرفة ما تتحرك */
-    if (pad && !(this.vr && this.vr.on) && this.cloud.pad(pad, dt)) { pad.mx = pad.my = pad.lx = pad.ly = pad.zoom = 0; pad.hit = {}; }
-    if (pad && this.vr && this.vr.on) this.vr.padIn(pad, dt);
-    if (pad) {
-      if (!this._padHi) { this._padHi = true; this.toast('يد التحكم شغّالة: A اجلس/قوم، X لوّح، Y قلب، RB ضمّة، LB امسك يدي، B رجوع', 5000); }
+    const pad = this.padS = this.pad.read(), vr = this.vr && this.vr.on, zero = () => { pad.mx = pad.my = pad.lx = pad.ly = pad.zoom = 0; pad.hit = {}; };
+    /* الواجهة مفتوحة (lounge-pad.js): اليد لها، والغرفة ما تتحرك */
+    const ui = this.padR.tick(pad, dt); if (!pad) return this.gyroIn(dt);
+    if (vr) this.vr.padIn(pad, dt);
+    else if (ui) zero();
+    /* داخل صفحة المتصفح السحابي: السهم والتمرير لها */
+    else if (this.cloud.pad(pad, dt)) zero();
+    else if (this.web.inPage) { if (pad.hit[1]) this.web.focusRoom(); zero(); }
+    else {
       if (!this.cinT) { this.orbit.yaw -= pad.lx * 2.4 * dt; this.orbit.pitch = clamp(this.orbit.pitch + pad.ly * 1.3 * dt, 0.08, 1.25); }
       if (pad.zoom) this.orbit.dist = clamp(this.orbit.dist * (1 + pad.zoom * dt * 1.4), 2.5, 16);
-      const h = pad.hit;
-      if (this.sheetOn) { if (h[0]) { const b = this.$('#lgCard .lgBtn.pri'); if (b) b.click(); } if (h[1]) this.back(); }
-      else if (this._ask && (h[0] || h[1])) { if (h[0]) this.$('#lgAskY').click(); else this.askOff(); }
-      else if (this.web.inPage) { if (h[1]) this.web.focusRoom(); }
-      else if (this.web.on && (h[14] || h[15] || (h[0] && this.web.bar.contains(document.activeElement)))) {
-        /* يد التحكم على شريط المتصفح: يمين/يسار بين الأزرار، و A يضغط */
-        const bs = [...this.web.bar.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent), i = bs.indexOf(document.activeElement);
-        if (h[0] && i >= 0) bs[i].click(); else if (bs.length) bs[(i < 0 ? 0 : (i + (h[14] ? 1 : -1) + bs.length) % bs.length)].focus();
-      }
-      else { if (h[0]) this.toggleSit(); if (h[1]) this.back(); if (h[2]) this.doGest('wave'); if (h[3]) this.doGest('heart'); if (h[4]) this.doGest('hold'); if (h[5]) this.doGest('hug'); if (h[8]) this.setCinema(!this.cinT); if (h[9]) this.screenSheet(); }
+      this.padR.room(pad, dt);
     }
+    this.gyroIn(dt);
+  }
+  gyroIn(dt) {
     if (this.gyro.on) { const d = this.gyro.take(dt); if (!this.cinT) { this.orbit.yaw += d.y; this.orbit.pitch = clamp(this.orbit.pitch - d.p * 0.8, 0.08, 1.25); } }
   }
   tick(dt) {
@@ -2201,7 +2200,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     /* اللي ما له داعي وانتوا برا المساحة: فيديو الشاشة يوقف عندكم الاثنين، والكاميرا تنطفي (ما أحد يشوفها باللعبة) */
     if (this.media && !this.media.paused) this.mediaCtl('pause');
     if (this.face.on) this.faceOff(); if (this.expr.on) this.exprOff(false);
-    cancelAnimationFrame(this.raf); this.root.style.display = 'none'; window.__loungeOn = false; this.keys = {}; this.steady.sleep(true);
+    cancelAnimationFrame(this.raf); this.root.style.display = 'none'; window.__loungeOn = false; this.padR.drop(); this.keys = {}; this.steady.sleep(true);
     if (this.pan) { this.pan.refDistance = 3; this.pan.rolloffFactor = 0.5; this.pan.maxDistance = 30; }
     const N = G.net; N.leave(true);
     const br = (this._br = { open: true, peer: 'lounge', send: (m) => { if (this.walking && br.open) this.send({ t: 'gw', d: m }); }, close: () => { if (!br.open) return; br.open = false; if (this.walking && this._br === br) this.walkBack(true); } });
@@ -2252,14 +2251,14 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     /* اللعبة توقف تحت المساحة مرة ثانية، وصوتها يسكت */
     const ac = G && G.sfx && G.sfx.ctx; try { if (ac && ac.state === 'running') { ac.suspend(); this._gameAc = ac; } } catch (e) {}
     if (this.pan) { this.pan.refDistance = 2; this.pan.rolloffFactor = 0.8; this.pan.maxDistance = 40; }
-    this.walkBar(false); window.__loungeOn = true; this.root.style.display = ''; this.steady.sleep(false);
+    this.walkBar(false); window.__loungeOn = true; this.padR.add(); this.root.style.display = ''; this.steady.sleep(false);
     if (this.alive) { this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.loop); this.toast('🏠 رجعتوا للمساحة', 2600); }
   }
   /* ================= الخروج ================= */
   close() {
     if (!this.alive) return;
     if (this.vr && this.vr.on) this.vr.stop();
-    if (this.walking) this.walkBack(false); if (this._wb) { this._wb.remove(); this._wb = null; this._wbM = null; }
+    if (this.walking) this.walkBack(false); this.padR.drop(); if (this._wb) { this._wb.remove(); this._wb = null; this._wbM = null; }
     if (this.talk) this.talk.stop(true);
     this.send({ t: 'bye' }); this.snd.dispose(); this.alive = false; cancelAnimationFrame(this.raf); clearTimeout(this._rt); clearTimeout(this._svT);
     if (this.role === 'host') { this.S.objs = [...this.objs.values()].map((r) => r.o); this.persist(); }
