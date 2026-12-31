@@ -3,7 +3,7 @@
    ✦ مشاهد: ١٠ مشاهد حيّة للشاشة (WebGL) · أجواء صوتية جاهزة
    ✦ أصوات: الخلّاط (٤١ صوت) · نوم: حاجب الإزعاج والتنفّس وسجل الليالي · أنا: روقان بلس والإعدادات */
 import { SOUNDS, GROUPS, EVENTFUL, renderMix, cacheGet, cachePut, mixKey, clean, needsNet } from './engine.js';
-import { LIVE, openLive, isLiveOn, hold, ambient, tvLink } from './live.js';
+import { LIVE, openLive, isLiveOn, hold, ambient, tvLink, isTV } from './live.js';
 import { understand, recommend, listen, shieldPlan, cloud, MOMENTS } from './brain.js';
 import { ic, LOGO } from './icons.js';
 import { snd } from './ui-sound.js';
@@ -96,7 +96,7 @@ function auth() {
 async function idToken() { const a = await auth(); try { return a && a.currentUser ? await a.currentUser.getIdToken() : null; } catch (e) { return null; } }
 
 /* ---------- التشغيل ---------- */
-let vrOn = false; /* داخل نظارة الجوال */
+let vrOn = false, cineMod = null; /* داخل نظارة الجوال، وصفحة السينما */
 let audio = null, url = '', playing = false, wantPlay = false, job = null, readyKey = '', startedAt = 0, endAt = 0, tickIv = 0;
 function mixName() {
   if (st.title && st.titleKey === mixKey(st.mix)) return st.title;
@@ -462,7 +462,7 @@ pBtn('#pEdit', 'sounds', 'عدّل', () => { closePlayer(); go('sounds'); });
 
 /* ---------- ورقة عامة (حفظ / بلس) ---------- */
 function sheet(html) { $('#sheetC').innerHTML = html; $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on'); }
-function closeSheet() { $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on'); }
+function closeSheet() { $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on'); if (cineMod) cineMod.hide(); }
 $('#sheetBg').onclick = () => { snd.close(); closeSheet(); };
 function saveSheet() {
   sheet('<div class="shTop"><h3>💾 احفظ جوّك</h3><button class="ib" type="button" data-x aria-label="إغلاق">' + ic('close') + '</button></div><div class="layers">' + Object.entries(st.mix).map(([k, v]) => '<span>' + esc(NAME[k]) + ' ' + AR(v) + '٪</span>').join('') + '</div><div class="saveRow"><input id="saveName" maxlength="24" placeholder="سمّه (مثلاً: نوم الخميس)" enterkeyhint="done"><button class="btn pri" type="button" id="saveOk">احفظ</button></div>');
@@ -745,6 +745,25 @@ if (vrCan()) {
   /* نحمّل ملفات النظارة بهدوء أول ما تفتح «مشاهد»، فتدخل بضغطة وحدة */
   const pre = () => { if (location.hash === '#scenes' || isLiveOn()) setTimeout(() => { vrLoad().catch(() => {}); }, 1200); }; addEventListener('hashchange', pre); setTimeout(pre, 1500); b.addEventListener('pointerdown', () => { vrLoad().catch(() => {}); });
 }
+
+/* ---------- 🎬 السينما: فيلم من جوالك داخل النظارة ---------- */
+let cineP = null, cineV = null;
+const cineLoad = () => cineP || (cineP = import('./cine-ui.js').then((m) => { cineMod = m; return m; }).catch((e) => { cineP = null; throw e; })), cineVr = () => cineV || (cineV = import('./cinema.js').catch((e) => { cineV = null; throw e; }));
+const cineHooks = {
+  ic, toast: (t) => toast(t, 6000), vr: vrCan(), close: () => { snd.close(); closeSheet(); }, sheet() { sheet(''); return $('#sheetC'); }, pre() { if (vrCan()) cineVr().catch(() => {}); },
+  quiet(on) { if (on && playing) pause(); vrOn = on; setMedia(); ambSync(); },
+  async start(film) {
+    if (vrOn || vrGo) return false; vrGo = true; snd.unlock();
+    try {
+      const w = $('#toast').classList.contains('on'); toast('🥽 أجهّز السينما…', 20000); const m = await cineVr(); if (!w) $('#toast').classList.remove('on');
+      if (navigator.userActivation && !navigator.userActivation.isActive) { toast('🎬 جاهزة. اضغط «ابدأ بالنظارة» مرة ثانية', 8000); return false; }
+      if (nightOn) closeNight(); closePlayer(); clearTimeout(autoT); vrOn = true; ambSync();
+      const ok = await m.openFilm(film, { ...vrHooks, closed() { vrHooks.closed(''); if (cineMod) cineMod.back(); } }); if (!ok) { vrOn = false; ambSync(); } return ok;
+    } catch (e) { console.error(e); vrOn = false; ambSync(); toast('ما قدرت أفتح السينما. تأكد من النت وجرّب مرة ثانية', 7000); return false; }
+    finally { vrGo = false; }
+  },
+};
+{ const b = $('#cinB'); $('#cinI').innerHTML = ic('film'); b.onclick = () => { vib(12); snd.open(); cineLoad().then((m) => m.open(cineHooks)).catch(() => toast('ما قدرت أفتح السينما. تأكد من النت', 6000)); }; if (isTV()) b.hidden = true; }
 
 /* ---------- 🎬 المشاهد الحيّة ---------- */
 const liveHooks = {

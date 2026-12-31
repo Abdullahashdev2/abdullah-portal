@@ -324,6 +324,13 @@ body.playing .orbHalo{opacity:1;animation:spin 14s linear infinite}
 .pActs button{padding:12px 4px;border-radius:18px;background:var(--glass);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--ink2)}
 .pActs .ic{width:22px;height:22px;color:var(--ink)}
 .lab{font-size:13px;color:var(--ink3);margin:16px 2px 8px;font-weight:600}
+.cine{display:grid;gap:12px}.cine .note{margin:0 4px}.cineP{margin:0;font-size:15px;line-height:1.9;color:var(--ink2,#cbd5e1)}.cineErr{margin:0;padding:12px 14px;border-radius:16px;background:rgba(248,113,113,.14);border:1px solid rgba(248,113,113,.4);font-size:14.5px;line-height:1.9}
+.cine .btn.big{min-height:56px;font-size:16.5px;width:100%}.cine .btn.sm{min-height:44px;padding:0 14px;font-size:14px;flex:none}.cineH{margin:6px 4px 0;font-size:14.5px}.cineL{display:grid;gap:8px}
+.cineR{display:flex;gap:8px;align-items:center}.cineGo{position:relative;flex:1;min-width:0;min-height:58px;padding:9px 14px 13px;border-radius:16px;background:var(--glass2);border:1px solid var(--line);text-align:start;overflow:hidden}.cineT b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cineT small{font-size:12.5px;color:var(--ink3)}.cineGo i{position:absolute;inset-inline:0;bottom:0;height:4px;background:linear-gradient(to left,#fbbf24 var(--p),rgba(255,255,255,.12) var(--p))}
+.cineD summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14.5px;font-weight:600;padding:0 4px}.cineD .note{margin-top:10px}
+.cineV{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:16/9;max-height:34vh;margin-inline:auto;width:100%}.cineV video{width:100%;height:100%;object-fit:contain;display:block}.cineV span{position:absolute;left:10px;bottom:8px;padding:2px 9px;border-radius:9px;background:rgba(0,0,0,.72);font-size:13px;font-weight:700}
+.cineS{display:flex;align-items:center;gap:10px}.cineS>span{flex:1;min-width:0;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cine .chips{margin:0}
+.cineF{position:fixed;inset:0;z-index:9000;background:#000}.cineF video{width:100%;height:100%;object-fit:contain}.cineF>.ib{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));background:rgba(0,0,0,.6)}.cineC{position:absolute;inset-inline:4%;bottom:max(76px,14vh);display:grid;justify-items:center;gap:4px;pointer-events:none;text-align:center}.cineC span{font-size:clamp(17px,4.2vmin,44px);font-weight:700;line-height:1.5;padding:1px 10px;color:#fbf7ee;text-shadow:0 0 5px #000,0 0 3px #000,0 2px 3px #000}
 .saveRow{display:flex;gap:8px;margin-top:10px}
 .saveRow input{flex:1;min-width:0;height:48px;padding:0 14px;border-radius:16px;border:1px solid var(--line2);background:rgba(255,255,255,.05);font-size:16px;outline:0}
 
@@ -487,6 +494,7 @@ body.leaving::after{content:"";position:fixed;inset:0;z-index:120;background:rad
   <section class="view" data-v="scenes" aria-label="مشاهد">
    <div class="hero rise" style="--i:0"><small>مشاهد حيّة · تترسم لحظة بلحظة</small><h1>شاشتك صارت <em>نافذة</em></h1><p>مو فيديو يتكرر: كل لقطة تترسم على كرت الشاشة بدقة شاشتك نفسها، حتى 4K، وبدون أي قطع</p></div>
    <button class="cast glass glow rise" style="--i:1;margin:0 0 12px" id="vrB" type="button" hidden><span class="ci" id="vrI"></span><span><b>ادخل جوّا المشهد بالنظارة</b><small>حط الجوال داخل نظارتك وتصير جالس بالمكان نفسه: تلتفت حولك، وتتحكم بنظرك أو بأزرار السماعة</small></span></button>
+   <button class="cast glass glow rise" style="--i:1;margin:0 0 12px" id="cinB" type="button"><span class="ci" id="cinI"></span><span><b>السينما</b><small>فيلم من جوالك على شاشة ضخمة قدّامك داخل النظارة: صالة سينما، أو تحت النجوم، أو وأنت مستلقي</small></span></button>
    <div class="lives" id="lives"></div>
    <button class="cast glass glow rise" style="--i:3" id="tvB" type="button"><span class="ci" id="tvI"></span><span><b>شغّله على التلفزيون</b><small>افتح الرابط بمتصفح التلفزيون، وتحكّم بالأسهم. يبقى شغّال طول ما تبي</small></span></button>
    <h2 class="sec rise" style="--i:4"><span id="scI"></span>أجواء صوتية</h2>

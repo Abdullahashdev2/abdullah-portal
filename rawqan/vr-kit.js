@@ -102,8 +102,8 @@ export class Build {
   lathe(pts, mat, x, y, z, o = {}) { return this.add(new THREE.LatheGeometry(pts.map((q) => new THREE.Vector2(q[0], q[1])), o.n || 28), mat, [x, y, z], o.r || [0, 0, 0], o.s || 1, o); }
   done(S, o = {}) { for (const [m, L] of this.b) { const g = this.kit.own(mergeGeometries(L, false)); for (const x of L) x.dispose(); m.vertexColors = true; const x = new THREE.Mesh(g, m); x.castShadow = !m.userData.noCast; x.receiveShadow = true; x.matrixAutoUpdate = false; S.add(x); } this.b.clear(); return S; }
 }
-export function softBox(w, h, d, r) {
-  const g = new THREE.BoxGeometry(w, h, d, 8, 6, 8), p = g.attributes.position, v = new V3(), c = new V3(), n = g.attributes.normal; r = Math.min(r, w / 2, h / 2, d / 2);
+export function softBox(w, h, d, r, n1 = 8, n2 = 6) {
+  const g = new THREE.BoxGeometry(w, h, d, n1, n2, n1), p = g.attributes.position, v = new V3(), c = new V3(), n = g.attributes.normal; r = Math.min(r, w / 2, h / 2, d / 2);
   /* نوزّع النقاط قريب من الحواف عشان التدوير يطلع ناعم */
   const wp = (t, L) => { const a = Math.abs(t) / (L / 2), k = L / 2 - r; return Math.sign(t) * (a < 0.5 ? a * 2 * k : k + r * (1 - Math.cos((a - 0.5) * Math.PI))); };
   for (let i = 0; i < p.count; i++) { v.set(wp(p.getX(i), w), wp(p.getY(i), h), wp(p.getZ(i), d)); c.set(Math.max(-w / 2 + r, Math.min(w / 2 - r, v.x)), Math.max(-h / 2 + r, Math.min(h / 2 - r, v.y)), Math.max(-d / 2 + r, Math.min(d / 2 - r, v.z))); const q = v.clone().sub(c); if (q.lengthSq() > 1e-10) { q.normalize(); v.copy(c).addScaledVector(q, r); n.setXYZ(i, q.x, q.y, q.z); } p.setXYZ(i, v.x, v.y, v.z); }

@@ -423,7 +423,7 @@ export class PhoneVR {
     if (again) { if (this.kf) this.focus(this.near(c, this.kf.i)); return c; }
     if (ui) {
       /* لوحة جديدة: الزر اللي صادف تحت نظرك ما يشتغل لين تشيل نظرك عنه. ولو تتنقل بالأزرار يبدأ التركيز من أول زر (أو مكانك قبل) */
-      this.dw.grace = 0.12; if (!this.stk.length && !this._bk) this.anc = this.hy;
+      this.dw.grace = 0.12; this.dw.gy = this.hy; this.dw.gp = this.hp; this.dw.gl = ''; if (!this.stk.length && !this._bk) this.anc = this.hy;
       const km = this.km, bk = this._bk || this.cur === 'conf'; this.km = false; this._bk = false; this.kf = null;
       this.place(c, dr, down); if (km) this.focus(this.near(c, bk ? this.mem[this.cur] || 0 : 0)); return c;
     }
@@ -743,7 +743,7 @@ export class PhoneVR {
     if (g.k === 'floor') { if (D.fp && D.k.startsWith('f:') && Math.hypot(g.p.x - D.fp.x, g.p.z - D.fp.z) < 0.4) key = D.k; else { D.fp = { x: g.p.x, z: g.p.z }; key = 'f:' + (++D.n || (D.n = 1)); } }
     if (key !== D.k) { D.k = key; D.t = 0; if (D.lock && D.lock !== key) D.lock = ''; }
     /* لوحة توّها طلعت: نقفل بس الزر اللي كان تحت نظرك لحظتها. لو انتقلت لزر ثاني بسرعة يشتغل عادي */
-    if (D.grace > 0) { D.grace -= dt; if (g.k === 'btn') D.lock = key; }
+    const mvd = Math.hypot(wrapA(this.hy - D.gy), this.hp - D.gp) > 0.07; if (D.grace > 0) { D.grace -= dt; if (g.k === 'btn' && !mvd) { D.lock = key; D.gl = key; } } else if (D.gl && mvd) { if (D.lock === D.gl) D.lock = ''; D.gl = ''; }
     const can = dwOn && g.k && need > 0 && key !== D.lock && !(g.k === 'btn' && !g.key) && this.cd <= 0;
     if (can) D.t += dt; else D.t = 0;
     /* ＋ و－: تبقى تطالعها وتكمّل زيادة كل ٠٫٧ ثانية بدون ما تشيل نظرك */

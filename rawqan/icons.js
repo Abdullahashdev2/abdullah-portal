@@ -9,6 +9,7 @@ const P = {
   play: '<path d="M8 5.6v12.8a.8.8 0 0 0 1.2.7l10-6.4a.8.8 0 0 0 0-1.4l-10-6.4A.8.8 0 0 0 8 5.6z" fill="currentColor" stroke="none"/>',
   pause: '<rect x="6.6" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.8" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/>',
   timer: '<circle cx="12" cy="13.2" r="7.6"/><path d="M12 9.2v4.2l2.6 1.8M9.6 2.8h4.8M19 6.4l1.4-1.4"/>',
+  film: '<rect x="2.8" y="5.2" width="18.4" height="13.6" rx="2.6"/><path d="M7 5.2v13.6M17 5.2v13.6M2.8 9.7H7M2.8 14.3H7M17 9.7h4.2M17 14.3h4.2"/>',
   tv: '<rect x="2.8" y="5" width="18.4" height="12" rx="2.4"/><path d="M8.5 21h7M12 17v4M9 2.6L12 5l3-2.4"/>',
   cup: '<path d="M4.5 9.5h12v4.8a5.4 5.4 0 0 1-5.4 5.4h-1.2a5.4 5.4 0 0 1-5.4-5.4z"/><path d="M16.5 11h1.4a2.4 2.4 0 0 1 0 4.8h-1.8M8 2.8c-.8 1 .8 1.8 0 3M11.2 2.8c-.8 1 .8 1.8 0 3"/>',
   shield: '<path d="M12 2.8l7.4 3v5.8c0 4.6-3.1 8.2-7.4 9.6-4.3-1.4-7.4-5-7.4-9.6V5.8z"/><path d="M8.4 12.2c1.2-1.6 2.4-1.6 3.6 0s2.4 1.6 3.6 0"/>',
