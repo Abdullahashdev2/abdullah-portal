@@ -46,6 +46,7 @@ function wakeBells(k) {
   tone(PENTA[0] / 2, t, 5, { vol: v * .6, att: 1.4, wet: .5 });
 }
 export const snd = {
+  get ac() { return on ? ctx : null; },
   set(v) { on = !!v; },
   /* لما الصوت (المطر/الموسيقى) شغّال، أصوات الواجهة توطى أكثر عشان ما تقطع الجو */
   duck(v) { duck = v ? .55 : 1; },

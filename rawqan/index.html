@@ -486,6 +486,7 @@ body.leaving::after{content:"";position:fixed;inset:0;z-index:120;background:rad
   <!-- 🖼️ مشاهد -->
   <section class="view" data-v="scenes" aria-label="مشاهد">
    <div class="hero rise" style="--i:0"><small>مشاهد حيّة · تترسم لحظة بلحظة</small><h1>شاشتك صارت <em>نافذة</em></h1><p>مو فيديو يتكرر: كل لقطة تترسم على كرت الشاشة بدقة شاشتك نفسها، حتى 4K، وبدون أي قطع</p></div>
+   <button class="cast glass glow rise" style="--i:1;margin:0 0 12px" id="vrB" type="button" hidden><span class="ci" id="vrI"></span><span><b>ادخل جوّا المشهد بالنظارة</b><small>حط الجوال داخل نظارتك وتصير جالس بالمكان نفسه: تلتفت حولك، وتتحكم بنظرك أو بأزرار السماعة</small></span></button>
    <div class="lives" id="lives"></div>
    <button class="cast glass glow rise" style="--i:3" id="tvB" type="button"><span class="ci" id="tvI"></span><span><b>شغّله على التلفزيون</b><small>افتح الرابط بمتصفح التلفزيون، وتحكّم بالأسهم. يبقى شغّال طول ما تبي</small></span></button>
    <h2 class="sec rise" style="--i:4"><span id="scI"></span>أجواء صوتية</h2>
@@ -573,6 +574,7 @@ body.leaving::after{content:"";position:fixed;inset:0;z-index:120;background:rad
 <div id="zoom"></div>
 
 <script src="/apps/shared/seamless-audio.js"></script>
+<script type="importmap">{"imports":{"three":"/apps/saeq-albatal/lib/three.module.min.js"}}</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

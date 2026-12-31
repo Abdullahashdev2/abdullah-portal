@@ -290,6 +290,7 @@ const g0 = { k: '', d: 2.2 }, g1 = { k: '', d: 2 };
    ext: لوحة ثانية عند المضيف {on(), hit(o, d), focus(i), step(dir), dir(dx, dy), press(), back(), at()}
    moving(core) → ٠..١ كم تتحرك (لستارة الراحة)، dim(core) → ٠..١ تعتيم، ac() صوت النقرات، say(t, ms) بديل للرسائل
    setRows(core) / sndRows(core) / ctlRows(core) صفوف زيادة بالإعدادات، padPlay/keysPlay: اليد والكيبورد للّعب برّا القوائم
+   quiet(core) → العين مرتاحة، نخفي النقطة والأزرار السريعة
    busyAudio() الصوت مشغول، ready(core) بعد العدّ، applied(P, core)، stopped(core) */
 export class PhoneVR {
   static ok() { return typeof window !== 'undefined' && window.isSecureContext !== false && 'DeviceOrientationEvent' in window && ((navigator.maxTouchPoints || 0) > 0 || /[?&]vrtest/.test(location.search)) && Math.min(screen.width, screen.height) < 620; }
@@ -301,7 +302,7 @@ export class PhoneVR {
       this.P = vrLoad(); this.head = new Head(); ok = await this.head.start().catch(() => false);
       if (!ok) { this.head.stop(); this.toast('النظارة تحتاج إذن حركة الجوال. اسمح له وجرّب مرة ثانية'); return false; }
       this.keysOn();
-      try { const el = document.documentElement; if (el.requestFullscreen) { if (!document.fullscreenElement) await el.requestFullscreen({ navigationUI: 'hide' }); this._fs = true; } } catch (e) { /* بعض الأجهزة ترفض */ }
+      try { const el = document.documentElement; if (el.requestFullscreen) { if (document.fullscreenElement !== el) await el.requestFullscreen({ navigationUI: 'hide' }); this._fs = true; } } catch (e) { /* بعض الأجهزة ترفض */ }
       await this.lockLand();
     } finally { this._st = false; }
     this.wake();
@@ -653,7 +654,7 @@ export class PhoneVR {
     if (can && D.t >= need) { const rep = g.k === 'btn' && (g.ext ? g.rep : /[+-]$/.test(g.key)); D.t = rep ? Math.max(0, need - 0.7) : 0; D.lock = rep ? '' : key; this.fire(g); if (!this.on) return; }
     /* الدائرة: على بعد الشي اللي تطالعه */
     const dist = clamp(g.d || 2.2, 0.5, 8), r = this.ret; _f.set(0, 0, -1).applyQuaternion(cam.quaternion); r.position.copy(cam.position).addScaledVector(_f, dist); r.quaternion.copy(cam.quaternion); r.scale.setScalar(dist * 0.032);
-    r.material.uniforms.uP.value = can ? Math.min(1, D.t / need) : 0; r.material.uniforms.uOn.value = g.k ? 1 : 0; r.visible = !g.kf;
+    r.material.uniforms.uP.value = can ? Math.min(1, D.t / need) : 0; r.material.uniforms.uOn.value = g.k ? 1 : 0; r.visible = !g.kf && (!!g.k || !this.calm());
     /* كلمة ⏯: بس برّا القوائم، وبعد ما نعرف إن السماعة توصل أزرار (أو أول دقيقتين) */
     { const h = !this.top() && g.k !== 'dock' && this.cd <= 0 && this.H.hint && (this.sigN || this.t < 120) ? this.H.hint(g, this) : ''; this.hnt.set(h); const m = this.hnt.mesh; m.visible = !!h; if (h) { m.quaternion.copy(cam.quaternion); m.position.copy(r.position).addScaledVector(_t.set(0, -1, 0).applyQuaternion(cam.quaternion), dist * 0.058); m.scale.set(dist * 0.2, dist * 0.2 * 80 / 384, 1); } }
     /* راحة العين: وأنت تتحرك نضيّق الأطراف شوي */
@@ -668,8 +669,10 @@ export class PhoneVR {
     if (A.t > 1.2) { A.y = wrapA(A.y + dy * ease(1.6, dt)); if (Math.abs(dp) > 0.45) A.p += (dp - Math.sign(dp) * 0.45) * ease(1.6, dt); }
     const y = A.y + o[0], a = clamp(A.p + o[1], -1.2, 1.2), d = 1.05; D.mesh.position.set(p.x + Math.sin(y) * Math.cos(a) * d, p.y + Math.sin(a) * d, p.z + Math.cos(y) * Math.cos(a) * d); D.mesh.lookAt(p);
     D.mesh.position.addScaledVector(_t.set(0, 1, 0).applyQuaternion(D.mesh.quaternion), 0.135); D.mesh.updateMatrixWorld();
-    D.mesh.visible = !this.top() && this.cd <= 0; D.mesh.material.opacity += ((nr < 0.32 ? 1 : 0.5) - D.mesh.material.opacity) * ease(8, dt);
+    D.mesh.visible = !this.top() && this.cd <= 0; D.mesh.material.opacity += ((nr < 0.32 ? 1 : this.calm() ? 0 : 0.5) - D.mesh.material.opacity) * ease(8, dt);
   }
+  /* المضيف يقول «العين مرتاحة»: نخفي النقطة والأزرار لين تلتفت (وتبقى تشتغل لو طالعتها) */
+  calm() { return !!(this.H.quiet && !this.top() && this.cd <= 0 && this.H.quiet(this)); }
   gaze() {
     const cam = this.cam, R = this.ray, o = cam.position, dir = _d.set(0, 0, -1).applyQuaternion(cam.quaternion); R.set(o, dir); R.far = 30;
     /* ١) لوحاتنا */

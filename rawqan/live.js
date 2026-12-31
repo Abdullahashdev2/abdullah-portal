@@ -10,7 +10,9 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec2 R; uniform float T; uniform vec3 G;
+uniform vec2 R; uniform float T; uniform vec3 G;`;
+/* دوال الرسم المشتركة (ضجيج، نار، شرار): يستخدمها كمان وضع النظارة (vr-kit.js) */
+export const GL_FN = `
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
@@ -49,6 +51,8 @@ float sparks(vec2 q,float t,float width){
   }
   return s;
 }
+`;
+const GRADE = `
 vec3 grade(vec3 c,vec2 uv){
   c*=G.y;
   c*=mix(vec3(1.),G.x>0.?vec3(1.16,1.,.8):vec3(.82,.95,1.2),abs(G.x));
@@ -722,7 +726,7 @@ class Painter {
     if (this.progs[sc.id]) return this.progs[sc.id];
     const gl = this.gl;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(sc.id + ': ' + gl.getShaderInfoLog(s)); return s; };
-    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, HEAD + sc.src + TAIL)); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, HEAD + GL_FN + GRADE + sc.src + TAIL)); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(sc.id + ': ' + gl.getProgramInfoLog(p));
     const o = { p, R: gl.getUniformLocation(p, 'R'), T: gl.getUniformLocation(p, 'T'), G: gl.getUniformLocation(p, 'G') }; this.progs[sc.id] = o; return o;
   }
@@ -793,7 +797,7 @@ export function ambient(canvas) {
 }
 
 /* ---------- شاشة المشهد ---------- */
-let el = null, painter = null, cur = 0, raf = 0, last = 0, hideT = 0, hooks = null, on = false, lock = null;
+let el = null, painter = null, cur = 0, raf = 0, last = 0, hideT = 0, hooks = null, on = false, held = false, lock = null;
 export const isLiveOn = () => on;
 /* ---------- 🎬 وضع الفيديو (للتلفزيون والأجهزة الضعيفة) ----------
    كرت الشاشة بالتلفزيون ضعيف، بس قطعة فك الفيديو فيه قوية وتشغّل 4K بسهولة.
@@ -883,7 +887,7 @@ function css() {
 #live .qs button.on{background:#c4b5fd;color:#1e1b4b;border-color:#c4b5fd}
 #live .gate{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(closest-side,rgba(0,0,0,.15),rgba(0,0,0,.55))}
 #live .gate button{min-height:72px;padding:16px 36px;border-radius:26px;border:0;background:linear-gradient(90deg,#8b5cf6,#06b6d4);color:#fff;font-size:clamp(20px,2.4vw,34px);font-weight:800;font-family:inherit;box-shadow:0 24px 70px rgba(0,0,0,.5);display:flex;align-items:center;gap:10px}
-@media (max-width:480px){#live .lb{gap:2px;padding:6px;flex-wrap:nowrap}#live .lb button{width:44px;height:44px;border-radius:16px}#live .lb button.x{padding:0 12px}#live .lb button.x span{display:none}#live .atmo{bottom:calc(env(safe-area-inset-bottom) + 84px)}#live .row{grid-template-columns:80px 1fr}}
+@media (max-width:480px){#live .lb{gap:2px;padding:6px;flex-wrap:nowrap}#live .lb button{width:44px;height:44px;border-radius:16px}#live .lb button[hidden]{display:none}#live .lb button.x{padding:0 12px}#live .lb button.x span{display:none}#live .atmo{bottom:calc(env(safe-area-inset-bottom) + 84px)}#live .row{grid-template-columns:80px 1fr}}
 #live .err{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;font-size:18px;line-height:1.9}`;
   document.head.appendChild(s);
 }
@@ -898,7 +902,7 @@ function build() {
     + '<div class="row"><span>الدقة</span><div class="qs"></div></div>'
     + '<div class="row"><span>الساعة</span><div class="qs ck"><button type="button" data-c="1">تظهر</button><button type="button" data-c="0">تختفي</button></div></div>'
     + '<div class="qs" style="margin-top:10px"><button type="button" data-k="reset">رجّع الافتراضي</button></div></div>'
-    + '<div class="lb"><button data-k="prev" aria-label="المشهد اللي قبل">' + ic('back') + '</button><button data-k="snd" aria-label="الصوت"></button><button data-k="next" aria-label="المشهد اللي بعد">' + ic('next') + '</button><button data-k="atmo" aria-label="جوّك الخاص">' + ic('palette') + '</button><button data-k="full" aria-label="ملء الشاشة">' + ic('expand') + '</button><button data-k="x" class="x" aria-label="خروج">' + ic('close') + '<span>خروج</span></button></div>';
+    + '<div class="lb"><button data-k="prev" aria-label="المشهد اللي قبل">' + ic('back') + '</button><button data-k="snd" aria-label="الصوت"></button><button data-k="next" aria-label="المشهد اللي بعد">' + ic('next') + '</button><button data-k="atmo" aria-label="جوّك الخاص">' + ic('palette') + '</button><button data-k="vr" aria-label="ادخل المشهد بنظارة الجوال" hidden>' + ic('vr') + '</button><button data-k="full" aria-label="ملء الشاشة">' + ic('expand') + '</button><button data-k="x" class="x" aria-label="خروج">' + ic('close') + '<span>خروج</span></button></div>';
   document.body.appendChild(el);
   try { painter = new Painter(el.querySelector('canvas')); } catch (e) { painter = null; }
   const qs = el.querySelector('.atmo .qs');
@@ -918,7 +922,7 @@ function build() {
     el.classList.contains('ui') ? hideUI() : showUI();
   });
   addEventListener('keydown', (e) => {
-    if (!on) return; const k = e.key; const inAtmo = e.target && e.target.closest && e.target.closest('.atmo');
+    if (!on || held) return; const k = e.key; const inAtmo = e.target && e.target.closest && e.target.closest('.atmo');
     if ((k === 'ArrowLeft' || k === 'ArrowRight') && !inAtmo && !el.contains(document.activeElement)) { act((k === 'ArrowLeft') === (document.dir === 'rtl') ? 'next' : 'prev'); showUI(); e.preventDefault(); }
     else if (k === 'Escape' || k === 'Backspace' || k === 'GoBack' || k === 'BrowserBack') { if (el.querySelector('.atmo.on')) { act('atmo'); e.preventDefault(); } else if (!document.fullscreenElement) { act('x'); e.preventDefault(); } }
     else if (k === 'Enter' || k === ' ' || k === 'MediaPlayPause') { if (!el.classList.contains('ui') && !el.querySelector('.gate')) { showUI(); e.preventDefault(); } }
@@ -956,11 +960,12 @@ function act(k) {
   else if (k === 'snd') { if (!hooks) return; if (hooks.playing()) hooks.pause(); else hooks.playMix(LIVE[cur].mix, LIVE[cur]); setTimeout(label, 300); }
   else if (k === 'atmo') { const a = el.querySelector('.atmo'); a.classList.toggle('on'); syncAtmo(); }
   else if (k === 'reset') { Object.assign(cfg, { warm: 0, bright: 1, speed: 1, q: 'auto', clock: true }); vidAuto = false; saveCfg(); applyCfg(); if (painter) painter.quality(QUALITY[0]); setMode(); syncAtmo(); label(); }
+  else if (k === 'vr') { if (hooks && hooks.vr) hooks.vr(LIVE[cur].id); }
   else if (k === 'full') { const d = document; if (d.fullscreenElement) d.exitFullscreen().catch(() => {}); else (el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => {}); }
   else if (k === 'x') { if (TV_LINK) { close(); location.href = '/tv/'; return; } close(); }
 }
 function loop(now) {
-  if (!on) return; raf = requestAnimationFrame(loop);
+  if (!on || held) return; raf = requestAnimationFrame(loop);
   /* ٣٠ صورة بالثانية تكفي للمشاهد الهادية، وتنص شغل كرت الشاشة */
   if (now - last < 31) return;
   const dt = last ? now - last : 33; last = now;
@@ -974,7 +979,7 @@ function clock() { const n = new Date(); el.querySelector('.clk').textContent = 
 /* h = { playMix(mix, scene), pause(), playing(), plus(feature), scene(id), closed() } */
 /* mix: لو جاي من خطة (الذكاء/لحظة)، يشتغل صوتها بدل صوت المشهد الافتراضي */
 export function openLive(id, h, gate, mix) {
-  if (!el) build(); hooks = h;
+  if (!el) build(); hooks = h; held = false; el.querySelector('[data-k="vr"]').hidden = !h.vr;
   let i = LIVE.findIndex((s) => s.id === id); if (i < 0) { try { i = LIVE.findIndex((s) => s.id === localStorage.getItem('rawqan_live')); } catch (e) { /* */ } } cur = Math.max(0, i);
   on = true; el.classList.add('on'); el.querySelector('.atmo').classList.remove('on'); document.body.classList.add('calm'); clock(); wake(true);
   el.querySelectorAll('.gate,.err').forEach((x) => x.remove());
@@ -996,6 +1001,12 @@ export function close() {
   cancelAnimationFrame(raf); vidStop(); vidOn = false; if (el) { el.classList.remove('on', 'ui', 'vid'); } document.body.classList.remove('calm'); wake(false);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (hooks && hooks.closed) hooks.closed();
+}
+/* وأنت داخل النظارة: المشهد المسطّح يوقف (ما يستهلك كرت الشاشة)، ويرجع على نفس المكان اللي كنت فيه */
+
+export function hold(v, id) {
+  if (!on) return; held = !!v; cancelAnimationFrame(raf); if (held) { vidStop(); return; }
+  const i = LIVE.findIndex((s) => s.id === id); if (i >= 0) cur = i; setMode(); label(); last = 0; raf = requestAnimationFrame(loop);
 }
 /* للفحوصات: ارسم لحظة معيّنة */
 export function __frame(id, t, q) { if (!el) build(); el.style.animation = 'none'; el.classList.add('on'); const sc = LIVE.find((s) => s.id === id); painter.quality(QUALITY.find((x) => x.id === q) || QUALITY[0]); painter.draw(sc, t); painter.gl.finish(); return painter.c; }

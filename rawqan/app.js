@@ -3,7 +3,7 @@
    ✦ مشاهد: ١٠ مشاهد حيّة للشاشة (WebGL) · أجواء صوتية جاهزة
    ✦ أصوات: الخلّاط (٤١ صوت) · نوم: حاجب الإزعاج والتنفّس وسجل الليالي · أنا: روقان بلس والإعدادات */
 import { SOUNDS, GROUPS, EVENTFUL, renderMix, cacheGet, cachePut, mixKey, clean, needsNet } from './engine.js';
-import { LIVE, openLive, isLiveOn, ambient, tvLink } from './live.js';
+import { LIVE, openLive, isLiveOn, hold, ambient, tvLink } from './live.js';
 import { understand, recommend, listen, shieldPlan, cloud, MOMENTS } from './brain.js';
 import { ic, LOGO } from './icons.js';
 import { snd } from './ui-sound.js';
@@ -96,6 +96,7 @@ function auth() {
 async function idToken() { const a = await auth(); try { return a && a.currentUser ? await a.currentUser.getIdToken() : null; } catch (e) { return null; } }
 
 /* ---------- التشغيل ---------- */
+let vrOn = false; /* داخل نظارة الجوال */
 let audio = null, url = '', playing = false, wantPlay = false, job = null, readyKey = '', startedAt = 0, endAt = 0, tickIv = 0;
 function mixName() {
   if (st.title && st.titleKey === mixKey(st.mix)) return st.title;
@@ -181,7 +182,7 @@ function artwork() {
   g.fillStyle = '#eef0ff'; g.font = 'bold 64px system-ui'; g.textAlign = 'center'; g.fillText('روقان', 256, 470); art = c.toDataURL('image/png'); return art;
 }
 function setMedia() {
-  if (!('mediaSession' in navigator)) return;
+  if (!('mediaSession' in navigator) || vrOn) return; /* داخل النظارة: أزرار السماعة للتحكم بالنظارة */
   try {
     navigator.mediaSession.metadata = new MediaMetadata({ title: mixName(), artist: '🌙 روقان', album: 'روقان', artwork: [{ src: artwork(), sizes: '512x512', type: 'image/png' }] });
     navigator.mediaSession.setActionHandler('play', () => play()); navigator.mediaSession.setActionHandler('pause', () => pause()); navigator.mediaSession.setActionHandler('stop', () => pause());
@@ -198,7 +199,7 @@ async function wake(on) {
 let nightOn = false, autoT = 0, peekT = 0;
 function openNight() { closePlayer(); nightOn = true; armWake(); const n = $('#night'); n.classList.add('on'); n.classList.toggle('void', !!st.void); n.classList.remove('peek'); document.body.classList.add('calm'); updClock(); wake(!st.void); updLeft(); ambSync(); }
 function closeNight() { if (waking) stopWake(false); nightOn = false; $('#night').classList.remove('on', 'peek'); document.body.classList.remove('calm'); wake(false); ambSync(); }
-function armAuto() { clearTimeout(autoT); if (st.auto && playing && !nightOn) autoT = setTimeout(() => { if (playing && !nightOn && !isLiveOn() && !document.hidden && !$('#sheet').classList.contains('on') && !$('#player').classList.contains('on') && !brOn && !shOn && document.activeElement !== $('#askIn')) openNight(); }, 30000); }
+function armAuto() { clearTimeout(autoT); if (st.auto && playing && !nightOn) autoT = setTimeout(() => { if (playing && !nightOn && !vrOn && !isLiveOn() && !document.hidden && !$('#sheet').classList.contains('on') && !$('#player').classList.contains('on') && !brOn && !shOn && document.activeElement !== $('#askIn')) openNight(); }, 30000); }
 ['pointerdown', 'keydown', 'scroll'].forEach((ev) => addEventListener(ev, () => { if (!nightOn) armAuto(); }, { passive: true }));
 $('#night').addEventListener('click', (e) => {
   if (e.target.closest('#nBar')) return; const n = $('#night');
@@ -713,11 +714,43 @@ async function shListen() {
 function closeShield() { shOn = false; cancelAnimationFrame(shRaf); $('#shield').classList.remove('on'); if (!nightOn && !brOn) document.body.classList.remove('calm'); ambSync(); }
 $('#shX').onclick = () => { snd.close(); closeShield(); };
 
+/* ---------- 🥽 نظارة الجوال: تجلس جوّا المشهد ---------- */
+function vrCan() { return window.isSecureContext !== false && 'DeviceOrientationEvent' in window && ((navigator.maxTouchPoints || 0) > 0 || /[?&]vrtest/.test(location.search)) && Math.min(screen.width, screen.height) < 620; }
+let vrMod = null, vrP = null, vrGo = false;
+const vrLoad = () => vrP || (vrP = import('./vr.js').then((m) => { vrMod = m; return m; }).catch((e) => { vrP = null; throw e; }));
+const vrHooks = {
+  playMix: (m, s) => liveHooks.playMix(m, s), pause: () => pause(), playing: () => playing || wantPlay, ac: () => snd.ac, toast: (t) => toast(t, 6000),
+  vol(v) { if (v != null) { st.vol = Math.max(10, Math.min(100, Math.round(v / 10) * 10)); save(); if (audio && playing) try { audio.volume = targetVol(); } catch (e) { /* */ } } return st.vol; },
+  timer(v) { if (v != null) { st.timer = v; save(); endAt = playing && v > 0 ? Date.now() + v * 60000 : 0; renderTimers(); tick(); updLeft(); } return st.timer; },
+  left: () => (endAt && playing ? Math.max(0, (endAt - Date.now()) / 60000) : 0),
+  closed(id) { vrOn = false; setMedia(); if (isLiveOn()) hold(false, id); if (id) setAmb(id); updUI(); renderScenes(); armAuto(); ambSync(); if (playing) try { audio.play().catch(() => {}); } catch (e) { /* */ } },
+};
+async function enterVr(id) {
+  if (vrOn || vrGo) return; vrGo = true; snd.unlock();
+  try {
+    if (!vrMod) {
+      toast('🥽 أجهّز النظارة…', 20000); await vrLoad();
+      /* النت بطيء؟ المتصفح يطلب لمسة جديدة عشان يفتح الشاشة الكاملة والصوت */
+      if (navigator.userActivation && !navigator.userActivation.isActive) { toast('🥽 جاهزة. اضغط زر النظارة مرة ثانية', 8000); return; }
+      $('#toast').classList.remove('on');
+    }
+    if (nightOn) closeNight(); closePlayer(); clearTimeout(autoT); vrOn = true; if (isLiveOn()) hold(true); ambSync();
+    const ok = await vrMod.openVr(id, vrHooks); if (!ok) { vrOn = false; if (isLiveOn()) hold(false, id); ambSync(); }
+  } catch (e) { console.error(e); vrOn = false; if (isLiveOn()) hold(false, id); ambSync(); toast('ما قدرت أفتح النظارة. تأكد من النت وجرّب مرة ثانية', 7000); }
+  finally { vrGo = false; }
+}
+if (vrCan()) {
+  $('#vrI').innerHTML = ic('vr'); const b = $('#vrB'); b.hidden = false;
+  b.onclick = () => { vib(12); let id = st.ambScene; try { id = localStorage.getItem('rawqan_live') || id; } catch (e) { /* */ } enterVr(id); };
+  /* نحمّل ملفات النظارة بهدوء أول ما تفتح «مشاهد»، فتدخل بضغطة وحدة */
+  const pre = () => { if (location.hash === '#scenes' || isLiveOn()) setTimeout(() => { vrLoad().catch(() => {}); }, 1200); }; addEventListener('hashchange', pre); setTimeout(pre, 1500); b.addEventListener('pointerdown', () => { vrLoad().catch(() => {}); });
+}
+
 /* ---------- 🎬 المشاهد الحيّة ---------- */
 const liveHooks = {
   playMix(mix, sc) { if (mixKey(st.mix) !== mixKey(mix)) { st.mix = clean({ ...mix }); st.title = sc ? sc.e + ' ' + sc.n : ''; st.titleKey = mixKey(st.mix); st.scene = ''; changed(true); } if (!playing) play(); },
   pause() { pause(); }, playing: () => playing || wantPlay, plus: (f) => plusOk(f),
-  scene(id) { setAmb(id); },
+  scene(id) { setAmb(id); }, vr: vrCan() ? (id) => enterVr(id) : null,
   closed() { updUI(); renderScenes(); armAuto(); ambSync(); },
 };
 /* تكبير سلس: الصورة تطلع من البطاقة وتكبر لين تملأ الشاشة، وبعدها يبدأ المشهد الحي */
@@ -740,7 +773,7 @@ function setAmb(id) { if (!LIVE.some((s) => s.id === id)) return; st.ambScene = 
 function ambSync() {
   const vis = amb.ok && st.amb;
   document.body.classList.toggle('noamb', !vis); $('#amb').classList.toggle('on', vis);
-  const run = vis && !REDUCED && !document.hidden && !isLiveOn() && !nightOn && !brOn && !shOn;
+  const run = vis && !REDUCED && !document.hidden && !vrOn && !isLiveOn() && !nightOn && !brOn && !shOn;
   if (run) amb.start(); else amb.stop();
 }
 

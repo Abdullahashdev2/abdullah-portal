@@ -570,7 +570,7 @@ function updateLiteCull(dt) {
 const HCUT = [[5, 70], [8, 50], [11, 38], [15, 28], [20, 21], [27, 15]]; let hcLvl = 1, hcF = 500, hcN = 0, hcC = 0, hqSv = null;
 function headCull(st) {
   if (st.rt) hcF = st.rt.height / st.rng[1]; hcC = Math.max(hcC, st.calls); hcN++;
-  if (hcN > 3 && st.calls > 380 && hcLvl < HCUT.length - 1) { hcLvl++; hcN = hcC = 0; liteT = 0; return; } /* نشدّ بسرعة، ونرخي بهدوء */
+  if (hcN > 1 && st.calls > 355 && hcLvl < HCUT.length - 1) { hcLvl++; hcN = hcC = 0; liteT = 0; return; } /* نشدّ بسرعة، ونرخي بهدوء */
   if (hcN < 240) return; if (hcC < 270 && hcLvl > 0) hcLvl--; hcN = 0; hcC = 0;
 }
 /* 🥽 دخلت نظارة الجوال أو طلعت: جودة تناسب رسمتين (بدون توهّج، ظل خفيف)، وبعدها يرجع كل شي مثل ما كان */
