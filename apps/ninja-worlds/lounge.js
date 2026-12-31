@@ -1828,7 +1828,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     if (this.panelOn && this._panel === 'screen') { this.closePanel(); return; }
     const canShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia), on = !!(this.media || this.shareIn || this.shareOut || this.web.on);
     const cbOn = this.cloud.on;
-    this.panel('screen', icon('tv') + '<span>الشاشة</span>', `<div id="lgFmBx">${this.film.html()}</div><button class="lgBtn ${cbOn ? '' : ''}" id="lgCbGo">${icon('globe')} ${cbOn ? 'أطفي المتصفح السحابي' : 'المتصفح السحابي: أي موقع، باللمس والريموت'}</button>
+    this.panel('screen', icon('tv') + '<span>الشاشة</span>', `<div id="lgFmBx">${this.film.html()}</div><button class="lgBtn" id="lgCbGo">${icon('globe')} ${cbOn ? 'أطفي المتصفح السحابي' : 'المتصفح السحابي: أي موقع، باللمس والريموت'}</button>
       <p class="lgNote">متصفح كامل يشتغل على سيرفر وينعرض على الشاشة: كل المواقع تفتح، وتتحكمون فيه أنتم الاثنين بنفس الصفحة. يفتحه صاحب الحساب بس، ويطفى لحاله لو تركتوه.</p>
       <p>${cbOn ? 'اكتب عنوان أو كلمات بحث — تنفتح بالمتصفح السحابي.' : 'أو اكتب عنوان أي موقع، أو الصق رابط فيديو.'}</p>
       <div class="lgIn"><input id="lgUrl" dir="ltr" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go"><button class="lgBtn pri" id="lgPlay">${icon('play')} افتح</button></div>
