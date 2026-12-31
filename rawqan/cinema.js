@@ -194,6 +194,12 @@ class Cinema extends App {
     const H = super.host(), me = this, rows0 = H.pages; let F = null; const f = () => F || (F = me.f);
     const pp = () => (f().paused ? '▶ كمّل' : '⏸ وقّف');
     return { ...H, title: 'السينما', eye: (cam, i) => me.scr.eye(i), quiet: () => me.idle > 2.6 && !f().paused && !me.busy, dk: () => 3, hint: () => '', rows: () => { if (me.und && me.t < me.und.x) return [{ k: 'pp', t: pp() }, { k: 'un', t: '↩ ' + T(me.und.t) }]; return [{ k: 'pp', t: pp() }]; },
+      padHit: (n) => {
+        me.idle = 0; const v = (d) => { me.cmd(d > 0 ? 'vo+' : 'vo-'); me.core.say('🔊 ' + pct(f().vol()), 1200); };
+        if (n === 14) me.skip(-1); else if (n === 15) me.skip(1); else if (n === 4 || n === 5) { me.cmd(n === 5 ? 'j60+' : 'j60-'); me.note = (n === 5 ? '⏩' : '⏪') + ' دقيقة'; } else if (n === 2) me.cmd('pp'); else if (n === 3) { if (f().cues.length) { me.cmd('son'); me.core.say('💬 الترجمة ' + (f().subOn ? 'شغّالة' : 'طافية'), 1500); } else { me.core.stk = []; me.core.km = true; me.core.page('sub'); } }
+        else if (n === 12) v(1); else if (n === 13) v(-1); else if (n === 11) me.lie(); else if (n === 1 || n === 9) me.panel(true); else return false; return true;
+      },
+      padKeys: () => [['A', 'وقّف وافتح الأزرار'], ['X', 'شغّل أو وقّف'], ['◀ ▶', '١٠ ثواني ورا أو قدّام'], ['LB RB', 'دقيقة ورا أو قدّام'], ['▲ ▼', 'علّ ووطّ الصوت'], ['Y', 'الترجمة'], ['R3', 'أنا مستلقي أو جالس'], ['B', 'القائمة']],
       setRows: () => [[{ k: 'lie', t: me.core.tl ? '🪑 رجّعني جالس' : '🛏️ أنا مستلقي' }]], sndRows: () => [me.core.adj('vo', 'صوت الفيلم ' + pct(f().vol()))],
       look: (o, d) => me.gaze(o, d), fire: (g) => { if (g.bar) me.hop(g.u * f().dur, true); }, dim: () => me.dm, openMenu: () => me.panel(),
       press: (k, g) => { me.idle = 0; if (k === 'sel') { if (g.bar && me.bs > 0.6) me.hop(g.u * f().dur, true); else if (f().paused) me.play(); else { f().pause(); me.panel(true); } } else me.skip(k === 'next' ? 1 : -1); },

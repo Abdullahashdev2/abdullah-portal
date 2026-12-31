@@ -81,6 +81,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:syste
 <div id="over"><h2 id="oTitle">🏁 انتهت الرحلة</h2><div class="st" id="oStats"></div>
   <div style="display:flex;gap:10px"><button id="oAgain" style="background:linear-gradient(90deg,#fde68a,#fb923c);color:#0f172a">🔁 مرة ثانية</button><button id="oMenu" style="background:#1e293b;color:#fff">القائمة</button></div></div>
 
+<script src="../shared/pad.js"></script>
 <script src="./../portal-sdk.js"></script>
 <script type="module">
 import * as THREE from 'three';
@@ -253,7 +254,7 @@ const birdMesh=new THREE.InstancedMesh(birdGeo,new THREE.MeshBasicMaterial({colo
 function spawnBirds(){birds.length=0;for(let f=0;f<6;f++){const c={z:P.pos.z-rand(3000,18000),ox:rand(-300,300),oy:rand(-60,80),dir:Math.random()<.5?-1:1,members:[]};for(let i=0;i<20;i++)c.members.push([rand(-30,30),rand(-8,8),rand(-30,30),Math.random()*7]);birds.push(c);}}
 
 /* ================= controls ================= */
-const IN={x:0,y:0,keys:{}};let autoOn=false;
+const IN={x:0,y:0,keys:{}};let autoOn=false;const padO={on:false,lx:0,ly:0,lt:0,rt:0};
 {const st=$('#stick'),kn=$('#knob');let id=null,cx=0,cy=0;
  const set=(e)=>{const r=st.getBoundingClientRect();const x=clamp((e.clientX-r.left-r.width/2)/(r.width/2),-1,1),y=clamp((e.clientY-r.top-r.height/2)/(r.height/2),-1,1);IN.x=x;IN.y=y;kn.style.transform=`translate(${x*44}px,${y*44}px)`;};
  st.addEventListener('pointerdown',e=>{id=e.pointerId;st.setPointerCapture(id);set(e);});st.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e);});
@@ -295,7 +296,7 @@ function start(){$('#menu').classList.add('hidden');$('#over').style.display='no
  spawnTraffic();spawnBalloons();spawnBirds();setTime(CFG.time);cloudTint();
  for(let i=0;i<12;i++)updTiles(P.pos.x,P.pos.z);
  running=true;paused=false;toast(P.veh==='flycar'?(CFG.mode==='chill'?'🚗 انطلق… وبعدين تتحوّل وتطير ✈️':'🚗 زِد السرعة واضغط 🔄 تحوّل، بعدين اسحب للأعلى'):(CFG.mode==='chill'?'🌙 استرخِ… الطيار الآلي يقلع فيك':'🛫 ارفع المقبض يمين للسرعة، واسحب العصا للأعلى عند ٢٤٠ كم/س'),3800);}
-function crash(msg){if(P.inv>0||!P.alive)return;beep(90,.5,.25);navigator.vibrate&&navigator.vibrate(200);shake=1;
+function crash(msg){if(P.inv>0||!P.alive)return;beep(90,.5,.25);navigator.vibrate&&navigator.vibrate(200);window.Pad&&Pad.rumble(1,.8,350);shake=1;
  if(CFG.mode==='chill'){P.inv=2;return;}P.lives--;toast(msg||'💥 اصطدام!');
  if(P.lives<=0){P.alive=false;running=false;setTimeout(gameOver,900);return;}
  // respawn safely on the sky lane
@@ -309,6 +310,7 @@ let shake=0;
 function step(dt){
  const k=IN.keys;let ix=IN.x+(k['arrowleft']||k['a']?-1:0)+(k['arrowright']||k['d']?1:0),iy=IN.y+(k['arrowup']||k['w']?-1:0)+(k['arrowdown']||k['s']?1:0);
  if(k['shift'])P.thr=Math.min(1,P.thr+dt*.6);if(k['control'])P.thr=Math.max(0,P.thr-dt*.6);
+ if(padO.on){ix+=padO.lx;iy+=padO.ly;if(!autoOn){if(padO.rt>.06)P.thr=Math.min(1,P.thr+dt*.75*padO.rt);if(padO.lt>.06)P.thr=Math.max(0,P.thr-dt*.95*padO.lt);}else if(Math.hypot(padO.lx,padO.ly)>.55&&!P.ground)$('#bAuto').click();}
  ix=clamp(ix,-1,1);iy=clamp(iy,-1,1);
  const e=euler();let pitch=e.x,roll=e.z;
  // flying car transformation
@@ -442,7 +444,7 @@ function drawHud(){hx.setTransform(HDPR,0,0,HDPR,0,0);hx.clearRect(0,0,HW,HH);co
 function onResize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();HDPR=Math.min(devicePixelRatio||1,2);HW=w;HH=h;hud.width=w*HDPR;hud.height=h*HDPR;}
 addEventListener('resize',onResize);
 let last=performance.now(),T0=0;
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(!running&&!player)return;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;padStep();if(!running&&!player)return;
  if(running&&!paused){T0+=dt;step(dt);world(dt,T0);updAudio();}
  if(player){updTiles(P.pos.x,P.pos.z);updCam(dt,T0);renderer.render(scene,camera);drawHud();}}
 requestAnimationFrame(loop);
@@ -452,6 +454,15 @@ function seg(id,key){const box=$(id);const upd=()=>box.querySelectorAll('button'
 seg('#mMode','mode');seg('#mVeh','veh');seg('#mTime','time');seg('#mQ','q');
 $('#go').onclick=start;$('#oAgain').onclick=start;$('#oMenu').onclick=()=>{$('#over').style.display='none';$('#menu').classList.remove('hidden');running=false;};
 const exit=()=>{try{AC&&AC.close();}catch(e){}location.href='./';};$('#bExit').onclick=exit;$('#back2').onclick=exit;
+/* 🎮 يد التحكم: العصا اليسار = الجناح والأنف، RT/LT = زيادة وتخفيف المحرك */
+const menuUp=()=>!$('#menu').classList.contains('hidden')||$('#over').style.display==='flex';
+let padSeen=false;
+window.PadUI={title:'أزرار يدك بعالم السماء',off:()=>!menuUp()&&!paused,scope:()=>$('#over').style.display==='flex'?$('#over'):!$('#menu').classList.contains('hidden')?$('#menu'):$('#topBar'),
+ first:r=>r.id==='menu'?$('#go'):r.id==='over'?$('#oAgain'):$('#bPause'),back:()=>{if($('#over').style.display==='flex')$('#oMenu').click();else if(!$('#menu').classList.contains('hidden'))exit();else if(paused)$('#bPause').click();},
+ hot:k=>{if(k==='start'&&paused){$('#bPause').click();return true;}return false;},onHelp:v=>{if(v&&running&&!paused)$('#bPause').click();},
+ keys:()=>menuUp()?null:[['L','لف وارفع الأنف (اسحب لفوق)'],['RT','زِد المحرك'],['LT','خفّف المحرك'],['A','إقلاع تلقائي'],['X','تحوّل السيارة'],['Y','طيار آلي'],['LB RB','الكاميرا'],['☰','إيقاف']]};
+function padStep(){const D=window.Pad;padO.on=false;if(!D||!D.using||D.helpOn||menuUp()||!running)return;if(paused)return;D.read(padO);if(!padSeen){padSeen=true;D.bar([['L','لف وارفع'],['RT','محرك'],['LT','خفّف'],['A','إقلاع'],['☰','إيقاف']],7);}
+ if(D.take(0))$('#bTake').click();if(D.take(2))$('#bMorph').click();if(D.take(3))$('#bAuto').click();if(D.take(5)||D.take(4))$('#bCam').click();if(D.take(9)||D.take(1))$('#bPause').click();}
 $('#bPause').onclick=()=>{paused=!paused;$('#bPause').textContent=paused?'▶':'⏸';};
 $('#bCam').onclick=()=>{camMode=(camMode+1)%CAMS.length;camAuto=false;flyPt=null;toast({chase:'🎥 من الخلف',cockpit:'🧑‍✈️ من داخل القمرة',wing:'🪽 من الجنب',orbit:'🔄 دوران حول المركبة',fly:'🎬 لقطة عابرة'}[CAMS[camMode]],1100);};
 $('#bTime').onclick=()=>{const ks=Object.keys(TIMES);setTime(ks[(ks.indexOf(CFG.time)+1)%ks.length]);cloudTint();};

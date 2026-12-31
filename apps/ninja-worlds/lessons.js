@@ -3,6 +3,7 @@
 //          ٢) 🎮 دورك — نرجّع اللاعب لبداية الدرس ويسويها هو، والزر المطلوب ينبض.
 // الدرس: { ico, name, start:[x,y|null,z,yaw], goal:[x,y,z]|null, see, see_k, doit, ghost, demo(t,p,G,s,dt), check(p,st,G), setup(see), fallY }
 //   ghost/tap: رقم زر (id) أو دالة ترجع عنصر (مثل زر بالشنطة)
+import { padWords, padOn } from './pad-play.js';
 import * as THREE from 'three';
 import { home as joyHome } from './controls.js';
 
@@ -44,7 +45,7 @@ export function runLessons(L, o) {
   function setCard() {
     const l = LESSONS[idx]; dots();
     $u('.dj-mode').innerHTML = mode === 'see' ? `<b>👀 شوف</b> — الدرس ${AR(idx + 1)} من ${AR(LESSONS.length)}: ${l.ico} ${l.name}` : `<b>🎮 دورك!</b> — ${l.ico} ${l.name}`;
-    $u('.dj-txt').textContent = mode === 'see' ? (touch ? l.see : l.see_k || l.see) : l.doit;
+    $u('.dj-txt').textContent = padWords(mode === 'see' ? (touch && !padOn() ? l.see : l.see_k || l.see) : l.doit);
     ui.classList.toggle('see', mode === 'see'); ui.classList.toggle('do', mode === 'do');
   }
   const place = (l) => { const G = G0(); const p = P(); if (p) { p.prone = false; p.lockProne = false; } G.tp(new V(l.start[0], yOf(l), l.start[2]), l.start[3]); G.cam.pitch = 0.3; };

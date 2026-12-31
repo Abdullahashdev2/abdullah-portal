@@ -392,7 +392,7 @@ body.touch #wxBar button small{display:none}
     setMode(ORDER[i % 4]);
   };
   addEventListener('keydown', onKey);
-  let gpPrev = {};
+  let gpPrev = {}; L.padUp = true; /* ▲ باليد = زر الفانوس بهالعالم (مو الطيران) */
   const pollPad = () => {
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null; if (!gp) return;
     const ed = (i) => { const v = !!(gp.buttons[i] && gp.buttons[i].pressed), was = gpPrev[i]; gpPrev[i] = v; return v && !was; };

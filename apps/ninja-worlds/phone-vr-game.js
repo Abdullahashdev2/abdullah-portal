@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { PhoneVR, AR, clamp, ease, wrapA } from '../shared/phone-vr.js';
 import { createVrUi } from './vr-ui.js';
+import { padKeys } from './pad-play.js';
 
 const V3 = THREE.Vector3;
 const CAR = [8, 12, 17], SPD = [0.5, 0.75, 1], SPD_NM = ['هادي', 'عادي', 'سريع'];
@@ -153,6 +154,8 @@ export function initPhoneVR(VR, ctx) {
     if (gz && (gz.k === 'go' || gz.k === 'floor') && !M.walk && !M.goal && p.onGround) return { t: gz.k === 'go' ? gz.t.label : 'روح هنا', k: 'go' };
     return { t: p.state === 'swim' ? 'اطلع' : p.state === 'hang' ? 'اطلع' : 'اقفز', k: 'jump' };
   }
+  const PADB = { jump: 'A', atk: 'X', act: 'Y' };
+  const padKs = () => { const l = padKeys(true).filter((x) => x[0] !== '⧉' && x[0] !== '☰'); return l.length > 11 ? l.slice(0, 11) : l; };
   function doit(k, gz) { if (k === 'go') goTo(gz); else { ctx.vin[k]++; if (k === 'jump') M.jumpT = 0.5; } }
   /* قدرة العالم (ارجع الوقت، اقلب، لمعة، اوصل): نفس زرها باللعبة */
   function power() {
@@ -179,7 +182,10 @@ export function initPhoneVR(VR, ctx) {
     virt.mx = virt.my = 0; virt.jumpH = virt.rollH = false; const p = P(); if (!p) return; M.spd = Math.hypot(p.vel.x, p.vel.z);
     if (M.rewT > 0 && (M.rewT -= dt) <= 0) { M.rewT = 0.001; power(); }
     if (modal() || core.cd > 0) return;
+    /* مسكت العصا: أنت تمشي بنفسك، فنوقّف المشي بالنظر */
+    const byPad = core.padOn(); if (byPad && (M.walk || M.goal) && Math.hypot(pad(0), pad(1)) > 0.35) halt();
     const G = M.goal, sp = SPD[core.P.spd]; S.autoFwd = M.walk;
+    if (p.driving && byPad && !M.walk) { M.goal = null; return; } /* 🎮 السواقة كلها باليد: العصا تلف، RT بنزين، LT فرامل */
     if (p.driving) { if (M.walk) virt.my = Math.abs(p.driving.speed) < CAR[core.P.spd] ? 0.7 : 0; /* سرعة مريحة للعين داخل النظارة */ virt.mx = clamp(-wrapA(core.hy - p.driving.yaw) / 0.6, -1, 1); if (Math.abs(virt.mx) < 0.12) virt.mx = 0; M.goal = null; return; }
     let fx = 0, fz = 0, on = false, k = sp;
     if (M.walk) { fx = Math.sin(core.hy); fz = Math.cos(core.hy); on = true; }
@@ -194,9 +200,9 @@ export function initPhoneVR(VR, ctx) {
       const ok = assist(fx, fz, dt); if (!ok) { k = 0; if (M.edge) { M.edgeT = (M.edgeT || 0) + dt; if (M.edgeT > 0.4) core.once('edge', 'وقّفتك عند الحافة. اضغط ⏯ لو تبي تنط'); if (G && M.edgeT > 1.4) halt(); } } else M.edgeT = 0;
       /* نحوّل الاتجاه لعصا بالنسبة لنظرك (cam.yaw = وين تطالع) */
       const a = wrapA(Math.atan2(fx, fz) - core.hy); virt.my = Math.cos(a) * k; virt.mx = -Math.sin(a) * k;
-    } else if (p.state === 'swim') { virt.jumpH = core.hp > 0.45; }
+    } else if (p.state === 'swim' && !byPad) { virt.jumpH = core.hp > 0.45; }
     /* مساعد الضرب: عدو قريب وقدّامك = ضربة لحالها (مو بعوالم التسلّل) */
-    if (core.P.as && !g.stealth.on && !p.carry && M.atkT <= 0 && (p.state === 'ground' || p.state === 'attack')) { const e = foe(2.3); if (e && Math.abs(wrapA(Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - core.hy)) < 1.2) { ctx.vin.atk++; M.atkT = 0.42; } }
+    if (core.P.as && !byPad && !g.stealth.on && !p.carry && M.atkT <= 0 && (p.state === 'ground' || p.state === 'attack')) { const e = foe(2.3); if (e && Math.abs(wrapA(Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - core.hy)) < 1.2) { ctx.vin.atk++; M.atkT = 0.42; } }
     /* واقف ولفّيت راسك كثير: الجسم يلف معك (عشان ما تشوف كتفك من جوّا) */
     if (!on && fp() && p.state === 'ground' && p.onGround && !p.carry && M.spd < 0.3 && !g.cine) { const e = wrapA(core.hy - p.yaw); if (Math.abs(e) > 0.7 || M.turn) { M.turn = Math.abs(e) > 0.12; p.yaw = wrapA(p.yaw + clamp(e, -3.2 * dt, 3.2 * dt)); } }
   }
@@ -223,7 +229,7 @@ export function initPhoneVR(VR, ctx) {
     ac: () => (g.sfx && g.sfx.ctx) || null, toast: (t) => ctx.say(t), say: (t) => ctx.say(t), heading: () => (M.yaw == null ? cam.yaw : M.yaw),
     ext: { on: () => !!ui && !!ui.kind && !anyCard(), hit: (o, d) => ui.pick(o, d), focus: (i) => ui.focus(i), step: (d) => ui.step(d), dir: (x, y) => ui.dir(x, y), press: () => ui.press(), back: () => ui.back(), at: () => ui.state.fi },
     openMenu: () => { halt(); ctx.togglePause(true); },
-    look, hint: (gz) => { if (modal()) return ''; const w = what(gz); return w ? w.t : ''; }, fire: (gz) => goTo(gz),
+    look, padKeys: padKs, hint: (gz) => { if (modal()) return ''; const w = what(gz); if (!w) return ''; if (!core.padOn()) return w.t; /* باليد: زره الحقيقي، وبدون زحمة لما ما فيه شي مهم */ return w.k === 'go' || w.t === 'اقفز' || w.t === 'اطلع' ? '' : (w.k === 'atk' && g.stealth.aiming ? 'RT' : PADB[w.k] || '') + ' ' + w.t; }, fire: (gz) => goTo(gz),
     press: (k, gz) => {
       if (modal()) return; if (k === 'sel') { const w = what(gz); if (w) doit(w.k, gz); }
       else if (k === 'next') { if (M.goal) halt(); else { M.walk = !M.walk; M.tries = 0; } } else if (M.walk || M.goal) halt(); else H.openMenu();
@@ -251,8 +257,8 @@ export function initPhoneVR(VR, ctx) {
     ready: () => { M.snap = true; if (ctx.paused && !ctx.guideOn && !(ctx.menu.active() && ctx.menu.active().id !== 'pause')) ctx.togglePause(false); if (!core.P.view) core.go('view'); else tips(); },
     applied: (Pf) => { if (Pf.view) S.mode = Pf.view; }, stopped: () => off(),
   };
-  const anyCard = () => { const t = core && core.cards; if (!t) return false; for (const id of ['conf', 'learn', 'calib', 'set', 'menu']) if (t[id] && t[id].mesh.visible) return true; return false; };
-  function tips() { core.once('walk', 'طالع أي مكان بالأرض ثانيتين وتروح له، أو اضغط ⏭ وتمشي وين ما تطالع', 6500); setTimeout(() => core.on && core.once('sel', 'زر ⏯ يقفز ويضرب ويستخدم، و⏮ يوقّف ويفتح القائمة', 6500), 9000); }
+  const anyCard = () => { const t = core && core.cards; if (!t) return false; for (const id of ['conf', 'learn', 'calib', 'map', 'set', 'menu']) if (t[id] && t[id].mesh.visible) return true; return false; };
+  function tips() { if (core.pad) { core.once('padg', 'امشِ بالعصا اليسار، ولف باليمين. وضغطة ⧉ تطلّع لك كل الأزرار', 6500); return; } core.once('walk', 'طالع أي مكان بالأرض ثانيتين وتروح له، أو اضغط ⏭ وتمشي وين ما تطالع', 6500); setTimeout(() => core.on && core.once('sel', 'زر ⏯ يقفز ويضرب ويستخدم، و⏮ يوقّف ويفتح القائمة', 6500), 9000); }
   function goWorld(id) {
     const w = worldList(g.save, g.allowed).find((x) => x.id === id); if (!w) return;
     if (!w.open) { core.tick('no'); core.say(w.need ? '🔒 خلّص «' + strip(g.names[w.need]) + '» أول' : '🔒 هذا العالم مقفل', 3000); return; }
@@ -266,8 +272,10 @@ export function initPhoneVR(VR, ctx) {
     /* ركبت سيارة: «قدّام» يصير اتجاه السيارة (بغمضة)، وبعدها السيارة تروح وين تطالع */
     { const q = P() && P().driving ? P().driving : null; if (q !== M.car) { M.car = q; M.snap = true; if (q) core.face(q.yaw); } }
     if (M.wid !== g.worldId) { M.wid = g.worldId; M.snap = true; halt(); M.lk = null; }
+    /* 🎮 تسوق باليد: مقعدك يلف مع السيارة، وراسك حر يطالع وين ما يبي */
+    { const q = P() && P().driving; if (q) { if (M.cy != null && !M.walk && core.padOn()) { const d = wrapA(q.yaw - M.cy); if (Math.abs(d) < 0.3) core.yo = wrapA(core.yo + d); } M.cy = q.yaw; } else M.cy = null; }
     const p = P(); if (p && M.eye0 && p.pos.distanceToSquared(M.eye0) > 25) M.snap = true; if (p) (M.eye0 || (M.eye0 = new V3())).copy(p.pos);
-    core.pre(dt); if (core.pad && !modal()) { const a = pad(2); if (Math.abs(a) > 0.6 && !M.sn) { M.sn = true; core.yo = wrapA(core.yo - Math.sign(a) * Math.PI / 6); core.aim(); } else if (Math.abs(a) < 0.3) M.sn = false; }
+    core.pre(dt); if (core.pad && !modal() && !core.top()) { const a = pad(2); if (Math.abs(a) > 0.6 && !M.sn) { M.sn = true; core.yo = wrapA(core.yo - Math.sign(a) * Math.PI / 6); core.aim(); } else if (Math.abs(a) < 0.3) M.sn = false; }
     drive(dt); ctx.setVirt(virt); S.pads = core.pad ? 1 : 0;
     if (!g.demo) { cam.yaw = M.set = core.hy; } else M.set = cam.yaw; cam.lastManual = 1e9; cam.dx = cam.dy = 0; if (g.stealth.aiming) g.stealth.aimPitch = clamp(core.hp, -1.2, 1.2);
   }
@@ -291,7 +299,7 @@ export function initPhoneVR(VR, ctx) {
     core = core || new PhoneVR(H); M.yaw = null; const c = ctx.renderer.domElement; c.classList.add('pvrCv');
     const first = core.start(); if (!ctx.started) g.start(); const ok = await first; if (!ok) { c.classList.remove('pvrCv'); return; }
     saved = { pre: VR.pre, post: VR.post, ui: VR.ui, exit: VR.exit }; S.mode = core.P.view || 'fp'; M.snap = true; M.set = null; M.walk = false; M.goal = null; M.ptH = 0; M.pk = ''; M.wid = g.worldId; M.ry = cam.yaw;
-    ui = ui || createVrUi({ THREE, ctx, S, phone: { worlds: () => core.go('worlds'), settings: () => core.go('set'), moves: () => core.go('moves'), view: viewT, foot: 'طالع الزر وثبّت نظرك · أو ⏯ اختيار · ⏭ التالي · ⏮ رجوع', side: () => (core.P.dk === 0 ? -1 : 1) }, api: { setMode, exit: () => core.act('exit'), saveCfg() {}, haptic() {} } });
+    ui = ui || createVrUi({ THREE, ctx, S, phone: { worlds: () => core.go('worlds'), settings: () => core.go('set'), moves: () => core.go('moves'), view: viewT, get foot() { return core.padOn() ? '✚ تنقّل · A اختيار · B رجوع · ⧉ وش يسوي كل زر' : 'طالع الزر وثبّت نظرك · أو ⏯ اختيار · ⏭ التالي · ⏮ رجوع'; }, side: () => (core.P.dk === 0 ? -1 : 1) }, api: { setMode, exit: () => core.act('exit'), saveCfg() {}, haptic() {} } });
     ui.attach(scene); VR.pre = pre; VR.post = post; VR.draw = draw; VR.exit = () => core.stop(); VR.phone = core; VR.on = true; g.headset(true); label();
   }
   function off() {

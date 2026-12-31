@@ -599,6 +599,7 @@
   $("#closeSheet").onclick = $("#sheetBackdrop").onclick = closeSheets;
   document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeSheets));
   $("#searchBtn").onclick = () => { const s = $("#search"); s.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => s.focus(), 350); };
+  $("#padBtn").onclick = () => { location.href = "/mypad.html"; };
   $("#tvHomeBtn").onclick = () => { closeSheets(); window.PortalTVHome && window.PortalTVHome.on(); };
 
   Object.entries(THEMES).forEach(([id, [a, b]]) => {
@@ -658,28 +659,20 @@
     else if (e.key === "Enter" && (document.activeElement === document.body || document.activeElement.closest?.("#rail"))) { e.preventDefault(); launch(RAIL[sel]); }
     else if (e.key.toLowerCase() === "i") { openDetail(RAIL[sel]); }
   });
-  // Gamepad: الأسهم/العصا تنقّل، A تشغيل، B رجوع، Y صفحة اللعبة
-  let padPrev = {}, padT = 0;
-  function pollPad(t) {
-    requestAnimationFrame(pollPad);
-    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; if (!pads.length) return;
-    document.body.classList.add("pad");
-    if (busy()) { padPrev = {}; return; }
-    const g = pads[0], btn = (i) => !!(g.buttons[i] && g.buttons[i].pressed), ax = g.axes[0] || 0;
-    const now = { L: btn(14) || ax < -0.6, R: btn(15) || ax > 0.6, A: btn(0), B: btn(1), Y: btn(3) };
-    const edge = (k) => now[k] && !padPrev[k];
-    const repeat = (k) => now[k] && t - padT > 260;
-    if (!$("#trModal").hidden) { if (edge("B") || edge("A")) back(); }
-    else if (!$("#detail").hidden) { if (edge("A") && detailApp) launch(detailApp); if (edge("B")) back(); }
-    else if (document.querySelector(".sheet.open")) { if (edge("B")) back(); }
-    else {
-      if (edge("L") || (repeat("L") && padPrev.L)) { focusTile(sel + 1); padT = t; }
-      if (edge("R") || (repeat("R") && padPrev.R)) { focusTile(sel - 1); padT = t; }
-      if (edge("A")) launch(RAIL[sel]); if (edge("Y")) openDetail(RAIL[sel]);
-    }
-    padPrev = now;
-  }
-  requestAnimationFrame(pollPad);
+  /* 🎮 يد التحكم: التنقّل كله من المحرّك المشترك (apps/shared/pad.js). هنا بس وش الشاشة المفتوحة وكيف ترجع.
+     الأغلفة: يمين/يسار يغيّر اللعبة، A يشغّل، Y صفحة اللعبة، X المفضلة، ☰ صفحة «يدي» */
+  const scene = () => (!$("#trModal").hidden ? $("#trModal") : document.querySelector(".sheet.open") || (!$("#detail").hidden ? $("#detail") : document.body.classList.contains("booting") ? $("#boot") : document.body));
+  window.PadUI = {
+    off: () => !$("#viewer").hidden || !$("#launch").hidden || document.body.classList.contains("tvmode") || document.body.classList.contains("launching"),
+    get help() { return $("#viewer").hidden; }, title: "أزرار يدك بمدار", hint: false, scope: scene,
+    first: (r) => (r === document.body ? $("#rail .tile.sel") : r.id === "detail" ? $("#dPlay") : r.id === "boot" ? $("#bootPress") : r.id === "trModal" ? $("#trX") : null),
+    move: (dx, dy, el) => { if (!dx || !el.closest("#rail")) return false; const i = Math.max(0, Math.min(RAIL.length - 1, sel - dx)); if (i !== sel) focusTile(i, true); const t = $("#rail").children[i]; if (t) window.Pad.focus(t); return true; },
+    hot: (k) => { if (k !== "start" || scene() !== document.body) return false; location.href = "/mypad.html"; return true; },
+    back: () => { if (scene() === document.body || scene().id === "boot") return false; back(); },
+    onMove: (el) => { const r = el.closest("#rail"); if (r) { const i = [...r.children].indexOf(el); if (i >= 0 && i !== sel) focusTile(i, true); } },
+    keys: () => [["L ✚", "تنقّل"], ["A", "شغّل اللعبة"], ["Y", "صفحة اللعبة"], ["X", "المفضلة"], ["B", "رجوع"], ["R", "تنزيل الصفحة"], ["LB RB", "التبويبات"], ["☰", "صفحة «يدي»"]],
+  };
+  addEventListener("pad-using", (e) => document.body.classList.toggle("pad", !!e.detail));
 
   // ---------- 🕐 الساعة ----------
   const tick = () => { $("#clock").textContent = new Date().toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" }); };

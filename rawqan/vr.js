@@ -45,6 +45,13 @@ export class App {
       heading: () => (me.cur ? me.cur.yaw : 0), ac: () => h.ac(), toast: (t) => h.toast(t), quiet: () => me.idle > 7,
       look: (o, d) => me.look(o, d), hint: (g) => (g.k === 'at' && g.o ? '⏯ ' + g.o.t : ''), fire: (g) => me.touch(g.o),
       press: (k, g) => { if (me.night) { me.wake(); return; } if (k === 'sel') { if (g.k === 'at') me.touch(g.o); else me.sound(); } else if (k === 'next') me.next(1); else me.core.menu(); },
+      /* 🎮 يدك برّا القوائم: كل زر له شي ثابت، تحفظه إيدك وما تحتاج تطالعه */
+      padHit: (n) => {
+        if (me.night) { me.wake(); return true; } me.idle = 0;
+        if (n === 4 || n === 14) me.next(n === 4 ? -1 : 1); else if (n === 5 || n === 15) me.next(n === 5 ? 1 : -1); else if (n === 2) me.sound(); else if (n === 3) { me.C.warm = (me.C.warm + 1) % 3; me.save(); me.tint(); me.core.tick('sel'); me.core.say('🌡️ ' + WARM_NM[me.C.warm], 1500); }
+        else if (n === 12 || n === 13) { h.vol(h.vol() + (n === 12 ? 10 : -10)); me.core.tick('nav'); me.core.say('🔊 ' + AR(Math.round(h.vol())) + '٪', 1200); } else if (n === 11) me.lie(); else return false; return true;
+      },
+      padKeys: () => [['A', 'المس اللي تطالعه (نار، شمعة…)'], ['LB RB', 'المكان اللي قبل واللي بعد'], ['X', 'شغّل أو وقّف الصوت'], ['▲ ▼', 'علّ ووطّ الصوت'], ['Y', 'دفء الألوان'], ['R3', 'أنا مستلقي أو جالس'], ['B', 'القائمة']],
       rows: () => { const A = [{ k: 'nx', t: '◀ مكان ثاني' }, { k: 'snd', t: h.playing() ? '🔇 سكّت' : '🔊 شغّل' }]; const o = me.last && me.t - me.lastT < 12 ? me.last : me.cur && me.cur.look[0]; if (o) A.push({ k: 'do', t: o.t }); return A; },
       act: (k) => {
         if (k === 'nx') { me.next(1); return true; } if (k === 'snd') { me.sound(); return true; } if (k === 'do') { me.touch(me.last && me.t - me.lastT < 12 ? me.last : me.cur && me.cur.look[0]); return true; }
@@ -75,7 +82,7 @@ export class App {
   tint() { const st = this.core.st; if (st) st.mat.uniforms.uTint.value.set(...WARM[this.C.warm]); }
   re() { if (this.core.cur && this.core.top()) this.core.page(this.core.cur); }
   tmNm() { const v = this.h.timer(), t = TIMERS.find((x) => x[0] === v); return t ? t[1] : AR(v) + ' د'; }
-  sound() { const h = this.h; if (h.playing()) h.pause(); else { const s = sc(this.id); h.playMix(s.mix, s); } setTimeout(() => this.on && this.re(), 350); }
+  sound() { const h = this.h; if (h.playing()) { this.had = false; /* أنت سكّته، مو المؤقت: ما نطفي المكان */ h.pause(); } else { const s = sc(this.id); h.playMix(s.mix, s); } setTimeout(() => this.on && this.re(), 350); }
   /* مستلقي: وين تطالع الحين يصير قدّامك */
   lie() { const on = !this.core.tl; this.core.shut(); this.core.lie(on); this.core.say(on ? '🛏️ كل شي صار قدّام نظرك. ارتاح' : '🪑 رجعنا جالسين', 2600); }
   wake() { if (!this.night) return; this.night = 0; this.idle = 0; }

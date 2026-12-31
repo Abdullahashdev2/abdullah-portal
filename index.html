@@ -14,6 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Changa:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="apps/shared/pad.js"></script>
   <script src="tvhome.js?v=5"></script>
   <link rel="stylesheet" href="style.css?v=32" />
   <script src="config.js"></script>
@@ -95,8 +96,8 @@
         <div class="hero-meta" id="heroMeta"></div>
         <div class="hero-actions">
           <button class="btn-play" id="playBtn"><svg><use href="#i-play"/></svg><span>العب الآن</span></button>
-          <button class="btn-ghost" id="infoBtn"><svg><use href="#i-info"/></svg><span>صفحة اللعبة</span></button>
-          <button class="btn-round" id="favBtn" aria-label="المفضلة"><svg><use href="#i-star"/></svg></button>
+          <button class="btn-ghost" id="infoBtn" data-padkey="y"><svg><use href="#i-info"/></svg><span>صفحة اللعبة</span></button>
+          <button class="btn-round" id="favBtn" data-padkey="x" aria-label="المفضلة"><svg><use href="#i-star"/></svg></button>
         </div>
       </div>
     </section>
@@ -126,7 +127,7 @@
     </section>
 
     <footer id="footer"></footer>
-    <div class="pad-hints" id="padHints"><span><kbd>◀ ▶</kbd> تنقّل</span><span><kbd>A</kbd> / <kbd>Enter</kbd> العب</span><span><kbd>Y</kbd> / <kbd>I</kbd> التفاصيل</span><span><kbd>B</kbd> / <kbd>Esc</kbd> رجوع</span></div>
+    <div class="pad-hints" id="padHints"><span><kbd>A</kbd> العب</span><span><kbd>Y</kbd> صفحة اللعبة</span><span><kbd>B</kbd> رجوع</span><span><kbd>☰</kbd> يدي</span></div>
   </div>
 
   <!-- 📄 صفحة اللعبة -->
@@ -145,7 +146,7 @@
         <button class="btn-ghost" id="dWatch" hidden><span>🎬 الفيديو</span></button>
         <button class="btn-ghost" id="dLb" hidden><svg><use href="#i-trophy"/></svg><span>المتصدرين</span></button>
         <button class="btn-ghost" id="dMap" hidden><svg><use href="#i-map"/></svg><span>خارطة الطريق</span></button>
-        <button class="btn-round" id="dFav" aria-label="المفضلة"><svg><use href="#i-star"/></svg></button>
+        <button class="btn-round" id="dFav" data-padkey="x" aria-label="المفضلة"><svg><use href="#i-star"/></svg></button>
       </div>
       <nav class="tabs" id="dTabs">
         <button data-tab="over" class="on">نظرة عامة</button><button data-tab="log">سجل التحديثات</button><button data-tab="notes">ملاحظاتي <span class="tab-n" id="dNotesN"></span></button><button data-tab="shots">الصور</button>
@@ -192,6 +193,7 @@
       <label for="nameInput">اسمك (للترحيب)</label>
       <input id="nameInput" class="text-input" maxlength="20" placeholder="مثلاً: نورة" />
     </div>
+    <button class="ghost-wide" id="padBtn" type="button">🎮 يدي — وصّلها، جرّبها، واضبطها على كيفك</button>
     <button class="ghost-wide" id="tvHomeBtn" type="button">📺 نسخة التلفزيون (خفيفة للريموت) — رابطها: <bdi dir="ltr">/tv</bdi></button>
     <button class="primary" id="closeSheet">تم ✓</button>
   </aside>
@@ -317,7 +319,7 @@
     </div>
   </div>
   <script src="gate-extras.js?v=1"></script>
-  <script src="app.js?v=34"></script>
+  <script src="app.js?v=35"></script>
   <script src="lib/keep-awake.js?v=3"></script>
   <script src="cast.js?v=4"></script>
   <script type="module" src="auth.js?v=28"></script>

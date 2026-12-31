@@ -120,20 +120,16 @@
     e.preventDefault();
   });
 
-  /* 🎮 يد التحكم (لو فيه وحدة موصولة): العصا والأسهم تتنقّل، A تفتح */
-  var padOn = false, padPrev = {}, padCool = 0, padLast = 0;
-  addEventListener('gamepadconnected', function () { if (!padOn) { padOn = true; requestAnimationFrame(pad); } });
-  function pad(t) {
-    var gp = null; try { var l = navigator.getGamepads ? navigator.getGamepads() : []; for (var i = 0; i < l.length; i++) if (l[i]) { gp = l[i]; break; } } catch (e) {}
-    if (!gp) { padOn = false; return; }
-    var dt = padLast ? t - padLast : 16; padLast = t; padCool = Math.max(0, padCool - dt);
-    var b = function (i) { return !!(gp.buttons[i] && gp.buttons[i].pressed); }, ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
-    var L = b(14) || ax < -0.6, R = b(15) || ax > 0.6, U = b(12) || ay < -0.6, D = b(13) || ay > 0.6;
-    if (padCool <= 0) { if (L) { move(0, 1); padCool = 220; } else if (R) { move(0, -1); padCool = 220; } else if (U) { move(-1, 0); padCool = 260; } else if (D) { move(1, 0); padCool = 260; } }
-    if (!(L || R || U || D)) padCool = 0;
-    if (b(0) && !padPrev.a) go(); padPrev.a = b(0);
-    requestAnimationFrame(pad);
-  }
+  /* 🎮 يد التحكم: المحرّك المشترك (apps/shared/pad.js) يقرا الأزرار، والتنقّل هو نفسه تنقّل الريموت */
+  window.PadUI = { title: 'أزرار يدك على التلفزيون', cls: 'padtv', hint: [['L ✚', 'تنقّل'], ['A', 'افتح'], ['☰', 'يدي']], first: function () { return tiles[pos.r][pos.c[pos.r]]; },
+    hot: function (k) {
+      if ($('open').className === 'on') return true;
+      if (k === 'left') move(0, 1); else if (k === 'right') move(0, -1); else if (k === 'up') move(-1, 0); else if (k === 'down') move(1, 0);
+      else if (k === 'lb') { pos.c[pos.r] = 0; paint(); } else if (k === 'rb') { pos.c[pos.r] = tiles[pos.r].length - 1; paint(); }
+      else if (k === 'a') go(); else if (k === 'start') location.href = '/mypad.html'; else if (k !== 'b') return false;
+      return true;
+    },
+    keys: function () { return [['L ✚', 'تنقّل'], ['A', 'افتح'], ['LB RB', 'أول الصف وآخره'], ['☰', 'صفحة «يدي»'], ['⧉', 'هذي الصفحة']]; } };
 
   function tick() { try { $('clock').textContent = new Date().toLocaleTimeString('ar-SA', { hour: 'numeric', minute: '2-digit' }); } catch (e) { $('clock').textContent = ''; } }
   tick(); setInterval(tick, 15000);

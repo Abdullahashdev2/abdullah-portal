@@ -60,7 +60,7 @@ export function makeRewind(L, { killY = -40, baseSat = 1.1 } = {}) {
   const pollPad = () => {
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
     const B = (i) => !!(gp && gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4));
-    const was = held.pad; held.pad = B(6) || B(13); if (was && !held.pad) latch = false;
+    const was = held.pad; held.pad = B(6); if (was && !held.pad) latch = false;
   };
   let remWas = false;
   const wantHeld = () => { const r = !!(remote.on && remote.rewH); if (remWas && !r) latch = false; remWas = r; return held.touch || held.key || held.pad || r || R.force; };

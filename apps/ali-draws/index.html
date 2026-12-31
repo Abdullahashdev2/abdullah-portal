@@ -171,6 +171,7 @@ button{font-family:inherit;cursor:pointer}
 </aside>
 <div id="busy">✨ أجهّز الرسمة…</div>
 
+<script src="../shared/pad.js"></script>
 <script src="process.js"></script>
 <script src="../portal-sdk.js"></script>
 <script type="module">
@@ -465,7 +466,7 @@ function finishTransform(){mode='play';const H=hero;if(H.full){H.inner.position.
 const IN={x:0,y:0,jump:false,keys:{}};const camLook=new THREE.Vector3();
 function playUI(on){document.querySelectorAll('.playui').forEach(e=>e.classList.toggle('off',!on));}
 function updStars(){$('#stars').textContent=`⭐ ${ar(starsGot)} / ${ar(world?world.stars.length:12)}   ${WORLDS[worldKey].name}`;}
-function stepPlay(dt,t){const H=hero,k=IN.keys;let ix=IN.x+((k.arrowright||k.d)?1:0)-((k.arrowleft||k.a)?1:0),iy=IN.y+((k.arrowdown||k.s)?1:0)-((k.arrowup||k.w)?1:0);const L=Math.hypot(ix,iy);if(L>1){ix/=L;iy/=L;}
+function stepPlay(dt,t){padStep();const H=hero,k=IN.keys;let ix=padO.lx+IN.x+((k.arrowright||k.d)?1:0)-((k.arrowleft||k.a)?1:0),iy=padO.ly+IN.y+((k.arrowdown||k.s)?1:0)-((k.arrowup||k.w)?1:0);const L=Math.hypot(ix,iy);if(L>1){ix/=L;iy/=L;}
  const spd=4.2*Math.max(.8,Math.sqrt(H.cfg.size));const tv=new THREE.Vector3(ix*spd,0,iy*spd);H.vel.lerp(tv,1-Math.exp(-dt*10));const moving=H.vel.length()>.25;
  const p=H.group.position;p.x+=H.vel.x*dt;p.z+=H.vel.z*dt;const b=world.bounds;p.x=clamp(p.x,-b,b);p.z=clamp(p.z,-b,world.limitZ||b);
  H.steer(dt);
@@ -517,9 +518,20 @@ $('#kCut').onclick=()=>{sheet(null,false);ls.set('ali_kind','cut');openChar(kind
 /* joystick */
 {const st=$('#stick'),kn=$('#knob');let id=null;const set=e=>{const r=st.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}IN.x=x;IN.y=y;kn.style.transform=`translate(${x*42}px,${y*42}px)`;};
  st.addEventListener('pointerdown',e=>{id=e.pointerId;st.setPointerCapture(id);set(e);ac();});st.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e);});const up=e=>{if(e.pointerId!==id)return;id=null;IN.x=IN.y=0;kn.style.transform='';};st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);}
+/* 🎮 يد التحكم: بالعوالم العصا تمشي وA نط، وبالقوائم المحرّك المشترك */
+const padO={lx:0,ly:0},padR={};let padSeen=false,padBar=false;
+const padSheet=()=>{const q=document.querySelectorAll('.sheet.on');return q.length?q[q.length-1]:null;},padScr=()=>document.querySelector('.screen.on');
+window.PadUI={title:'أزرار يدك برسمات علي',off:()=>!padSheet()&&!padBar&&padScr().id==='play',scope:()=>padSheet()||(padScr().id==='play'?$('#pBar'):padScr()),
+ first:r=>r.id==='gallery'?$('#grid button,#grid .card,#grid [role=button]'):null,
+ back:()=>{const s=padSheet();if(s){sheet(null,false);return;}const c=padScr().id;if(c==='play'){if(padBar)padBar=false;else $('#pBack').click();return;}if(c==='crop'){$('#cropBack').click();return;}return false;},
+ hot:k=>{if(k==='start'&&padBar){padBar=false;return true;}return false;},
+ keys:()=>padScr().id==='play'&&!padSheet()?[['L ✚','امشِ'],['A','نط'],['X','رقصة'],['Y','العوالم'],['LB','الأصدقاء'],['RB','عدّل الشخصية'],['B ☰','الأزرار والرجوع']]:null};
+function padStep(){const D=window.Pad;padO.lx=padO.ly=0;if(!D||!D.using||D.helpOn||padSheet()||padBar||padScr().id!=='play')return;D.read(padR);padO.lx=padR.lx+(D.down(15)?1:0)-(D.down(14)?1:0);padO.ly=padR.ly+(D.down(13)?1:0)-(D.down(12)?1:0);
+ if(!padSeen){padSeen=true;D.bar([['L','امشِ'],['A','نط'],['X','رقصة'],['Y','العوالم'],['B','رجوع']],7);}
+ if(D.take(0)){IN.jump=true;D.rumble(0,.3,40);}if(D.take(2))$('#aDance').click();if(D.take(3))$('#pWorld').click();if(D.take(4))$('#pFriends').click();if(D.take(5))$('#pEdit').click();if(D.take(9)||D.take(1)){padBar=true;D.focus($('#pBack'));}}
 $('#aJump').onclick=()=>{IN.jump=true;};$('#aDance').onclick=()=>{if(hero){if(hero.full&&Math.random()<.4)hero.wave=1.4;else hero.dance=1.4;sfx.shine();}};
 addEventListener('keydown',e=>{IN.keys[e.key.toLowerCase()]=true;});addEventListener('keyup',e=>{IN.keys[e.key.toLowerCase()]=false;});
-$('#pBack').onclick=()=>{mode='idle';sheet(null,false);show('gallery');};
+$('#pBack').onclick=()=>{padBar=false;mode='idle';sheet(null,false);show('gallery');};
 $('#pWorld').onclick=()=>{const c=$('#worldChips');c.innerHTML='';Object.entries(WORLDS).forEach(([k,w])=>{const b=document.createElement('button');b.type='button';b.textContent=w.name;if(k===worldKey)b.className='on';b.onclick=()=>{sheet(null,false);goWorld(k,false);};c.appendChild(b);});sheet('worldSheet',true);};
 $('#pFriends').onclick=()=>{friendsOn=!friendsOn;ls.set('ali_friends',friendsOn);spawnFriends();hint(friendsOn?'👥 أصدقاء علي معك':'🙈 لحالك');};
 

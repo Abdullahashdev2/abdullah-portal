@@ -156,6 +156,8 @@ h1{font-size:40px;margin:6px 0 0;background:linear-gradient(90deg,#fde68a,#fb923
 .hnever{font-size:13px;color:#64748b;display:flex;gap:6px;align-items:center;justify-content:center}
 .dquick{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:7px;pointer-events:auto;z-index:3}
 #drive.mdrive .dquick{display:flex}
+/* الجوال بالعرض: عمودين تحت الشريط العلوي، عشان ما يغطون زر الخروج ولا الشريط اللي تحت */
+@media (max-height:480px){.dquick{top:calc(env(safe-area-inset-top) + 60px);transform:none}#drive.mdrive .dquick{display:grid;grid-template-columns:1fr 1fr;gap:6px}.dquick button{min-height:44px}}
 .dquick button{width:54px;min-height:50px;border-radius:16px;border:1px solid rgba(255,255,255,.18);background:rgba(15,23,42,.72);color:#fff;font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;backdrop-filter:blur(6px);padding:3px}
 .dquick small{font-size:9.5px;font-weight:800;opacity:.85;white-space:nowrap}
 .mpad{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 12px);display:none;justify-content:space-between;align-items:flex-end;padding:0 10px;z-index:4;pointer-events:none}
@@ -415,6 +417,7 @@ html,body{color:#e2e8f0}
 </section>
 <div id="lightbox"><img id="lbImg" alt=""></div>
 
+<script src="../shared/pad.js"></script>
 <script src="../shared/car-gen.js"></script>
 <script>
 (()=>{
@@ -1127,7 +1130,9 @@ const HOW_GAME=[['🚀','<b>القفزة:</b> زر 🚀 أو اسحب لفوق �
 const HOW_MANUAL=[['⛽','دوّاسة البنزين (يمين تحت): اضغط مطوّلاً عشان تسرع'],['🛑','دوّاسة البريك (يسار تحت): للوقوف. ولو تركت البنزين السيارة تهدّي لحالها'],['◀ ▶','الأسهم تغيّر المسار'],['🎥 💡 🧽','غيّر الكاميرا، وشغّل الأنوار والمساحات من الأزرار فوق (المس الشاشة لإظهارها)'],['👻','لو شغّلت الأشباح: المسها على الشاشة عشان تختفي']];
 /* ---- manual driving (chill) ---- */
 function manualStep(W_,dt){W_.braking=!!W_.pBrake;const vmax=kmhToU(+C.maxKmh||160);
- if(W_.pBrake)W_.speed=Math.max(0,W_.speed-11000*dt);else if(W_.pGas)W_.speed=Math.min(vmax,W_.speed+(W_.speed<kmhToU(60)?3400:2000)*dt);else W_.speed=Math.max(0,W_.speed-700*dt);}
+ /* بيد التحكم الزناد يعطي رقم من ٠ لـ ١: قد ما تضغط تسرع أو توقف */
+ const gas=+W_.pGas||0,top=vmax*Math.min(1,.1+gas);
+ if(W_.pBrake)W_.speed=Math.max(0,W_.speed-11000*(+W_.pBrake)*dt);else if(gas&&W_.speed<=top)W_.speed=Math.min(top,W_.speed+(W_.speed<kmhToU(60)?3400:2000)*(.35+.65*gas)*dt);else W_.speed=Math.max(0,W_.speed-700*dt);}
 /* ---- people on the sidewalk ---- */
 const PED_STY=['casual','thobe','abaya','sport','casual','thobe'],SHIRTS=['#2563eb','#16a34a','#f59e0b','#e11d48','#0ea5e9','#7c3aed','#f8fafc','#111827','#a16207','#ec4899'],PANTS=['#1f2937','#334155','#78350f','#1e3a8a','#3f3f46','#d6d3d1'],SKINS=['#f1c9a5','#e0b08a','#c98b62','#a86f4b','#7a4a30','#5b3824'];
 function newPed(z){const sd=C.pedSide==='left'?-1:C.pedSide==='right'?1:(Math.random()<.5?-1:1);const sty=C.pedStyle==='mix'?pick(PED_STY):C.pedStyle;const act=C.pedAct==='mix'?pick(['walk','walk','walk','jog','stand']):C.pedAct;
@@ -2645,7 +2650,7 @@ function buildStripsAlt(){const sc=$('#dScenes'),cm=$('#dCams');sc.innerHTML='';
 function buildStripsDrive(){const sc=$('#dScenes');sc.innerHTML='';SCENE_KEYS.forEach(k=>{const b=document.createElement('button');b.textContent=THEMES[k].label;b.classList.toggle('sel',k===C.scene);b.onclick=e=>{e.stopPropagation();C.scene=k;saveC();setScene(DW);applyAmb();buildStrips();showUi();};sc.appendChild(b);});
  const cm=$('#dCams');cm.innerHTML='';CAMS.forEach(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.classList.toggle('sel',k===C.cam);b.onclick=e=>{e.stopPropagation();C.cam=k;saveC();buildStrips();showUi();};cm.appendChild(b);});
  [[0,'🚶 وحدي'],[1,'🚙 قليل'],[2,'🚗🚗 زحمة']].forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;b.classList.toggle('sel',v===C.traffic);b.onclick=e=>{e.stopPropagation();C.traffic=v;saveC();if(DW){DW.traffic=v;if(v===0)DW.cars=DW.cars.filter(c=>c.z<DW.z);}buildStrips();showUi();};cm.appendChild(b);});}
-function showUi(){const u=$('#dui');u.classList.remove('hidden');$('#drive').classList.add('uion');$('#tapHint').classList.remove('show');clearTimeout(uiTimer);if(C.hideUi)uiTimer=setTimeout(()=>{if(!document.querySelector('#drive .sheet.on')){u.classList.add('hidden');$('#drive').classList.remove('uion');$('#tapHint').classList.add('show');setTimeout(()=>$('#tapHint').classList.remove('show'),1800);}},3500);}
+function showUi(){const u=$('#dui');u.classList.remove('hidden');$('#drive').classList.add('uion');$('#tapHint').classList.remove('show');clearTimeout(uiTimer);if(C.hideUi)uiTimer=setTimeout(()=>{if(!PG.ui&&!document.querySelector('#drive .sheet.on')){u.classList.add('hidden');$('#drive').classList.remove('uion');$('#tapHint').classList.add('show');setTimeout(()=>$('#tapHint').classList.remove('show'),1800);}},3500);}
 $('#dc').addEventListener('click',e=>{const rc=$('#dc').getBoundingClientRect();if(DW&&ghostTap(DW,e.clientX-rc.left,e.clientY-rc.top))return;const u=$('#dui');if(u.classList.contains('hidden'))showUi();else{u.classList.add('hidden');$('#drive').classList.remove('uion');clearTimeout(uiTimer);}});
 $('#dui').addEventListener('pointerdown',()=>showUi());
 $('#sigL').onclick=e=>{e.stopPropagation();setBlink(DW,-1);};$('#sigR').onclick=e=>{e.stopPropagation();setBlink(DW,1);};
@@ -2759,6 +2764,33 @@ document.addEventListener('keydown',e=>{
  if(cur==='game'&&G){if(e.key==='ArrowLeft')steer(-1);else if(e.key==='ArrowRight')steer(1);else if(e.key==='ArrowDown'||e.key===' '){if(G.state==='play'){G.braking=true;bk.classList.add('on');}e.preventDefault();}else if(e.key==='h'||e.key==='H')horn();}
  else if(cur==='cgame'){if(e.key==='ArrowLeft')Classic.steerC(-1);else if(e.key==='ArrowRight')Classic.steerC(1);else if(e.key==='ArrowDown'||e.key===' '){Classic.brake(true);e.preventDefault();}else if(e.key==='h'||e.key==='H')Classic.hornC();}});
 document.addEventListener('keyup',e=>{if(e.key==='ArrowDown'||e.key===' '){if(G){G.braking=false;bk.classList.remove('on');}Classic.brake(false);}});
+/* 🎮 يد التحكم (apps/shared/pad.js): العصا أو الأسهم = الدركسون، RT بنزين، LT فرامل، X بوري، ☰ إيقاف. القوائم كلها من المحرّك المشترك */
+const PG={rep:0,dir:0,ui:false,br:false,last:'',hold:0};
+const padTop=()=>{for(const q of['#howto.on','#verSheet.on','#lightbox.on','#slpPanel.on','#slpLayer.on']){const e=$(q);if(e)return e;}const o=document.querySelectorAll('#'+cur+' .overlay.on,#'+cur+' .sheet.on');return o.length?o[o.length-1]:null;};
+const padPlay=()=>!padTop()&&((cur==='game'&&!!G&&(G.state==='play'||G.state==='count'))||(cur==='cgame'&&(Classic.K.state==='play'||Classic.K.state==='count'))||(cur==='drive'&&!PG.ui));
+const canDrive=()=>cur==='drive'&&DW&&!DW.row&&!DW.live&&C.mode==='drive';
+function padManual(v){if(!canDrive()||!!DW.manual===v)return;DW.manual=v;DW.pGas=DW.pBrake=0;$('#drive').classList.toggle('manual',v);toastD(v?'🕹️ أنت السائق: RT بنزين، LT فرامل':'🤖 تسوق لحالها. ارتاح');}
+function padUi(v){if(PG.ui===v)return;PG.ui=v;if(v){showUi();clearTimeout(uiTimer);if(window.Pad)Pad.focus($('#dExit'));}else showUi();}
+const padKeysNow=()=>cur==='game'?[['L ✚','غيّر المسار'],['LT','فرامل'],['A RT','قفزة 🚀'],['X','بوري'],['☰','إيقاف']]:cur==='cgame'?[['L ✚','غيّر المسار'],['LT','فرامل'],['X','بوري'],['☰','إيقاف']]:cur==='drive'?(canDrive()?[['RT','بنزين'],['LT','فرامل'],['L ✚','غيّر المسار'],['Y','تسوق أنت أو لحالها'],['X','بوري'],['LB RB','الكاميرا'],['▲','الأنوار'],['▼','المساحات'],['☰ B','الأزرار والخروج']]:[['LB RB','الكاميرا'],['☰ B','الأزرار والخروج']]):null;
+window.PadUI={title:'أزرار يدك برحّال',off:padPlay,scope:()=>padTop()||(cur==='drive'?$('#dui'):$('#'+cur)),
+ first:r=>r.id==='howto'?$('#hGo'):r.id==='pause'?$('#resumeBtn'):r.id==='cPause'?$('#cResume'):cur==='home'&&r.id==='home'?r.querySelector('[data-go=play]'):r.id==='result'?$('#againBtn'):null,
+ back:()=>{const t=padTop();if(t){if(t.id==='howto'){go('home');return;}if(t.id==='pause'){setPause(false);return;}if(t.id==='cPause'){Classic.setPauseC(false);return;}if(t.id==='slpLayer'){t.click();return;}if(t.id==='slpPanel'){$('#slpExit').click();return;}if(t.id==='lightbox'){t.click();return;}t.classList.remove('on');if(cur==='drive')showUi();return;}if(cur==='drive'){padUi(false);return;}if(cur==='home')return false;go('home');},
+ hot:k=>{if(k!=='start')return false;if(cur==='game'&&G&&G.paused){setPause(false);return true;}if(cur==='cgame'&&Classic.K.paused){Classic.setPauseC(false);return true;}if(cur==='drive'&&PG.ui){padUi(false);return true;}return false;},
+ keys:()=>padPlay()?padKeysNow():null,onHelp:v=>{if(v&&cur==='game')setPause(true);if(v&&cur==='cgame')Classic.setPauseC(true);}};
+const padO={};
+function padStep(dt){const P=window.Pad;if(!P)return;if(cur!=='drive')PG.ui=false;const play=padPlay()&&!P.vr;
+ if(!play||!P.using||P.helpOn){if(PG.br){PG.br=false;if(G)G.braking=false;bk.classList.remove('on');Classic.brake(false);if(DW)DW.pGas=DW.pBrake=0;}PG.dir=0;return;}
+ if(PG.last!==cur){PG.last=cur;P.bar(padKeysNow().slice(0,5),7);}
+ P.read(padO);const d=padO.lx>.5||P.down(15)?1:padO.lx<-.5||P.down(14)?-1:Math.abs(padO.lx)<.3?0:PG.dir;let go1=0;
+ if(d!==PG.dir){PG.dir=d;PG.rep=.42;go1=d;}else if(d&&(PG.rep-=dt)<=0){PG.rep=.3;go1=d;}
+ const lt=padO.lt>.08?padO.lt:0,brk=lt>.25||(cur!=='drive'&&P.down(1));PG.br=true;
+ if(cur==='game'){if(go1){const l=G.lane;steer(go1);if(l!==G.lane)P.rumble(0,.25,35);}G.braking=G.state==='play'&&brk;bk.classList.toggle('on',G.braking);if(P.take(0)||P.take(7)||P.take(5))doJump();if(P.take(2))horn();if(P.take(9))setPause(true);}
+ else if(cur==='cgame'){if(go1){Classic.steerC(go1);P.rumble(0,.25,35);}Classic.brake(brk);if(P.take(2))Classic.hornC();if(P.take(9))Classic.setPauseC(true);}
+ else{if(padO.rt>.35&&DW&&!DW.manual)padManual(true);if(canDrive()&&DW.manual){DW.pGas=padO.rt>.05?padO.rt:0;DW.pBrake=lt;$('#mGas').classList.toggle('down',DW.pGas>0);$('#mBrake').classList.toggle('down',lt>0);if(go1){const l=DW.lane;DW.lane=clamp(DW.lane+go1,0,2);if(l!==DW.lane){sfx.lane();P.rumble(0,.2,35);}}}
+  if(P.take(3))padManual(!(DW&&DW.manual));if(P.take(2))$('#qHorn').click();if(P.take(12))$('#qLight').click();if(P.take(13))$('#qWipe').click();
+  const cam=(P.take(5)?1:0)-(P.take(4)?1:0);if(cam){const key=C.mode==='dive'?'diveCam':C.mode==='row'?'rowCam':'cam',L=(C.mode==='dive'?DIVE_CAMS:C.mode==='row'?ROW_CAMS:CAMS).map(x=>x[0]);C[key]=L[(L.indexOf(C[key])+cam+L.length)%L.length];saveC();qLabels();buildStrips();if(C.mode==='dive')applyAmb();showUi();}
+  if(P.take(9)||P.take(1))padUi(true);}}
+{const c0=sfx.crash;sfx.crash=function(){c0.apply(sfx,arguments);if(window.Pad)Pad.rumble(1,.7,320);};}
 /* 📺 وضع التلفزيون (portal-sdk): الأسهم تتنقّل بين الأزرار إلا وقت السواقة نفسها (هناك الأسهم للمقود) */
 window.PortalTVNav=()=>cur!=='game'&&cur!=='cgame';
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(cur==='game')setPause(true);if(cur==='cgame')Classic.setPauseC(true);}else if(cur==='drive')wakeSync();});
@@ -2769,6 +2801,7 @@ let slpUpd=false;const slpN={draw:0};window.__slpDbg=()=>({cur,wake:!!wakeLock,d
 function slpSkip(dt){const m=window.__slp?window.__slp.mode():'off';slpUpd=false;if(m==='dark'){slpAcc=0;slpUpd=window.__slp.game()>0;return true;}if(m==='dim'){slpAcc+=dt;if(slpAcc<1/12)return true;slpAcc=0;}return false;}
 function loop(ts){const dt=Math.min(.05,last?(ts-last)/1000:0);last=ts;
  try{
+  padStep(dt);
   if(cur==='game'&&G&&G.state!=='idle'&&!G.paused){update(G,dt);render(VG,G);}
   else if(cur==='home'&&(homeIdx%5===3||homeIdx%5===4)){homeT+=dt;if(homeT>7){homeT=0;homeIdx++;}if(homeIdx%5===3){updateDive(homeD,dt);renderDive(VH,homeD,{cam:['mask','follow','sub'][Math.floor(homeIdx/5)%3]});}else{homeRw.cruise=kmhToU(7);update(homeRw,dt);render(VH,homeRw,{cam:'boat'});}}
   else if(cur==='home'){homeT+=dt;if(homeT>7){homeT=0;homeIdx++;if(homeIdx%5===3){const tr=['reef','kelp','wreck','deep'][Math.floor(homeIdx/5)%4];Object.assign(homeD,newDive(),{fixed:true,trip:tr});$('#sceneTag').textContent=DIVE_TRIPS.find(x=>x[0]===tr)[1];}else if(homeIdx%5===4){$('#sceneTag').textContent='🚣 تجديف';}else{homeG.sceneKey=HOME_SCENES[homeIdx%HOME_SCENES.length];resetScene(homeG);$('#sceneTag').textContent=THEMES[homeG.sceneKey].label;}}update(homeG,dt);render(VH,homeG,{cam:HOME_CAMS[Math.floor(homeIdx/2)%4]});}

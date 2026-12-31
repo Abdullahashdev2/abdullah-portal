@@ -64,7 +64,7 @@ export function makeLumi(L, { casters = [], R = LUMI.R } = {}) {
   const poll = () => {
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
     const B = (i) => !!(gp && gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4));
-    const pad = B(6) || B(13); if (pad && !padWas) queued = true; padWas = pad;
+    const pad = B(6); if (pad && !padWas) queued = true; padWas = pad;
     const r = !!(remote.on && remote.rewH); if (r && !remWas) queued = true; remWas = r;
   };
 

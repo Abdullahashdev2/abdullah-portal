@@ -32,7 +32,8 @@
   <div class="board" id="board"></div>
   <div class="win" id="win"></div>
   <div class="best" id="best"></div>
-  <button class="again" id="again">🔄 لعبة جديدة</button>
+  <button class="again" id="again" data-padkey="start">🔄 لعبة جديدة</button>
+<script src="../shared/pad.js"></script>
 <script src="../portal-sdk.js"></script>
 <script>
   const EMOJI = ["🐱","🐶","🦊","🐼","🐸","🦁","🐵","🐰"];
@@ -43,7 +44,7 @@
     document.getElementById("win").textContent = "";
     [...EMOJI, ...EMOJI].sort(() => Math.random() - .5).forEach((e) => {
       const c = document.createElement("div");
-      c.className = "c"; c.dataset.e = e;
+      c.className = "c"; c.dataset.e = e; c.setAttribute("role", "button"); c.tabIndex = 0; c.setAttribute("aria-label", "بطاقة");
       c.innerHTML = `<div class="in"><div class="f front">?</div><div class="f back">${e}</div></div>`;
       c.onclick = () => pick(c);
       board.appendChild(c);
@@ -59,7 +60,7 @@
     if (!first) { first = c; return; }
     moves++;
     if (first.dataset.e === c.dataset.e) {
-      first.classList.add("done"); c.classList.add("done"); first = null; pairs++;
+      window.Pad && Pad.rumble(.2, .6, 90); first.classList.add("done"); c.classList.add("done"); first = null; pairs++;
       if (pairs === 8) finish();
     } else {
       lock = true; const a = first; first = null;
@@ -85,6 +86,8 @@
       : `👏 أحسنت! خلصتها في ${moves} محاولة`;
   }
   document.getElementById("again").onclick = start;
+  /* 🎮 يد التحكم: الأسهم أو العصا تختار البطاقة، A يقلبها، ☰ لعبة جديدة */
+  window.PadUI = { title: "أزرار يدك بلعبة الذاكرة", first: () => board.firstElementChild, keys: () => [["L ✚", "تختار البطاقة"], ["A", "تقلبها"], ["☰", "لعبة جديدة"], ["⧉", "مطوّل: مدار"]] };
   document.addEventListener("contextmenu", (e) => e.preventDefault());
   start();
 </script>

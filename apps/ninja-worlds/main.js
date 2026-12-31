@@ -36,6 +36,7 @@ import { skinRigid } from './rig-fuse.js'; /* ⚡ قطع الشخصية بنفس
 import { warmFull, warmLight, newRoots, lockLights, holdLights, pollWarm, watchAdds, takeAdded } from './warm.js'; /* ⚡ ١٨٫٣ تجهيز الرسم قبل ما تحتاجه */
 import { FM, initSmooth } from './smooth.js'; /* 📊 ١٨٫٣ قياس السلاسة (طافي = بدون أي كلفة) */
 import { makeCtl, frameStats, makePacer } from './quality-ctl.js'; /* ⚡ ١٨٫٣ الدقة المتغيّرة بهدوء */
+import { padOn, padRead, padWords, padPrompt, padTick, initPad } from './pad-play.js'; /* 🎮 يد التحكم (البلوتوث/السلك) */
 import { makeRotate } from './orient.js'; /* 🔄 زر يلف اللعبة بالعرض أو يرجعها طولي */
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -352,7 +353,7 @@ const G = {
   get enemies() { return enemies; },
   get player() { return player; },
   fx: { emit: (p, o) => sparks.emit(p, o) },
-  shake: (a) => { shakeAmt = Math.max(shakeAmt, a); if (a > 0.25) hap.hit(); },
+  shake: (a) => { shakeAmt = Math.max(shakeAmt, a); if (a > 0.25) hap.hit(Math.min(1, 0.35 + a)); else if (a > 0.08) hap.soft(); },
   hitstop: (t) => { stopT = Math.max(stopT, t); },
   get sightMul() { return weather.sightMul * (G.mods.sight || 1) * (CHEAT.on ? 1.5 : 1) * ((level && level.sightK) || 1); },
   get cheat() { return CHEAT; },
@@ -656,6 +657,7 @@ $('#toastX').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stop
 let toastQ = [], toastAt = 0;
 function showToast(text) { $('#toastText').textContent = text; $('#toast').classList.add('on'); toastT = Math.min(11, 3.5 + text.length * 0.055); toastAt = performance.now(); }
 function say(text) {
+  text = padWords(text);
   if (toastT > 0 && $('#toast').classList.contains('on')) {
     if (toastQ.includes(text) || $('#toastText').textContent === text) return;
     toastQ.push(text); if (toastQ.length > 3) toastQ.shift(); // ما نكدّس — آخر ٣ بس
@@ -680,7 +682,7 @@ function nextGuide() {
   const g = guideQ.shift(); if (!g) return;
   guideOn = g; guideSeen[g.id] = 1; guideSave();
   $('#gIco').textContent = g.ico || '📖'; $('#gTitle').textContent = g.title;
-  const ul = $('#gLines'); ul.innerHTML = ''; (g.lines || []).forEach((t) => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+  const ul = $('#gLines'); ul.innerHTML = ''; (g.lines || []).forEach((t) => { const li = document.createElement('li'); li.textContent = padWords(t); ul.appendChild(li); });
   $('#gCount').textContent = guideQ.length ? '+' + guideQ.length + ' بعدها' : '';
   const ga = $('#gAct'); if (ga) { ga.hidden = !g.act; ga.textContent = g.act ? g.act.label : ''; } /* زر فعل اختياري: «👀 وريني» */
   $('#toast').classList.remove('on'); toastT = 0;
@@ -700,7 +702,7 @@ if ($('#gAct')) $('#gAct').addEventListener('click', () => { const a = guideOn &
 $('#gOff').addEventListener('click', () => closeGuide(true));
 addEventListener('keydown', (e) => { if (!guideOn) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape' || e.key === 'e' || e.key === 'E') closeGuide(); }, true);
 let guidePad = true;
-function guidePoll() { if (!guideOn) { guidePad = true; return; } const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null; const down = !!(gp && [0, 1, 9].some((i) => gp.buttons[i] && gp.buttons[i].pressed)); if (down && !guidePad) closeGuide(); guidePad = down; }
+function guidePoll() { if (window.Pad) return; if (!guideOn) { guidePad = true; return; } const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null; const down = !!(gp && [0, 1, 9].some((i) => gp.buttons[i] && gp.buttons[i].pressed)); if (down && !guidePad) closeGuide(); guidePad = down; }
 /* ⭐ نجوم الإتقان */
 function migrateStars() { SAVE.stars = SAVE.stars || {}; for (const id in SAVE.done || {}) if (SAVE.done[id] && !NO_STARS.includes(id)) { const a = SAVE.stars[id] = starsOf(SAVE, id).slice(); a[0] = true; } }
 function giveStar(id, k) {
@@ -882,9 +884,9 @@ let gpPrev = {};
 function menuPoll(dt) {
   if (VR.phone) return; /* 🥽 نظارة الجوال تقرأ اليد والأزرار بنفسها */
   navCool = Math.max(0, navCool - dt);
-  const m = activeMenu(); if (!m) { document.querySelectorAll('.navfocus').forEach((b) => b.classList.remove('navfocus')); return; }
+  if (padOn()) return; const m = activeMenu(); if (!m) { document.querySelectorAll('.navfocus').forEach((b) => b.classList.remove('navfocus')); return; }
   let y = remote.on ? remote.my : 0, x = remote.on ? remote.mx : 0;
-  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g) : null;
+  const gp = !window.Pad && navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g) : null; /* 🎮 القوائم باليد: pad-play.js (المحرّك المشترك) */
   if (gp && !gpAwake) { gpAwake = true; window.KeepAwake && window.KeepAwake.on(); }
   if (gp) {
     const B = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed), ed = (k, v) => { const p = gpPrev[k]; gpPrev[k] = v; return v && !p; };
@@ -1458,14 +1460,20 @@ function readInput() {
   if (keys.KeyW || keys.ArrowUp) iy += 1; if (keys.KeyS || keys.ArrowDown) iy -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1;
   const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
   ix += virt.mx; iy += virt.my;
-  let gj = false, ga = false, gr = false, gx = false, gs = false, gaim = false;
-  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g) : null;
+  let gj = false, ga = false, gr = false, gx = false, gs = false, gaim = false, gfly = false, grope = false, grun = false, gprone = false, aimOut = false;
+  const gp = navigator.getGamepads && !(VR.phone && VR.phone.top()) ? [...navigator.getGamepads()].find((g) => g) : null; /* 🥽 لوحة مفتوحة بالنظارة: اليد لها */
   if (remote.on) { ix += remote.mx; iy += remote.my; }
   if (gp) {
-    const dz = (v) => (Math.abs(v) < 0.18 ? 0 : v);
-    ix += dz(gp.axes[0]); iy -= dz(gp.axes[1]); cam.dx += dz(gp.axes[2] || 0) * 14; cam.dy += dz(gp.axes[3] || 0) * 10;
-    const B = (i) => gp.buttons[i] && gp.buttons[i].pressed; gj = B(0); ga = B(2) || B(5); gr = B(1) || B(4); gx = B(3); gs = B(7); gaim = B(6);
+    const R = padRead(gp), cf = ikDt * 60; /* لف الكاميرا بالوقت الحقيقي: نفس السرعة على شاشة ٦٠ و١٢٠ */
+    ix += R.lx; iy -= R.ly; if (!VR.phone) { cam.dx += R.rx * 14 * cf; cam.dy += R.ry * 10 * cf; }
+    const B = (i) => gp.buttons[i] && gp.buttons[i].pressed, st = player.state, C = document.body.classList; gj = B(0); ga = B(2) || B(5); gr = B(1); gx = B(3); gs = B(7); gaim = B(6);
+    if (player.driving) { iy += R.rt - R.lt; gs = gaim = false; gr = gr || B(4); } /* 🚗 الزناد = بنزين وفرامل بالتدريج */
+    else if (st === 'fly' || st === 'swim') { gj = gj || gs; gr = gr || gaim; gs = gaim = false; }
+    else { if (stealth.aiming) { ga = ga || gs; gs = false; } if (B(4)) { if (C.contains('ropemode')) grope = true; else gr = true; } }
+    /* LT: ضغطة سريعة = تصويب يثبت، ومطوّل = يصوّب وأنت ضاغط ويطلع لما تترك */
+    if (gaim) aimHold += ikDt; else { if (aimHold > 0.35 && stealth.aiming) aimOut = true; aimHold = 0; }
     if (edge('gstart', B(9))) togglePause();
+    if (!stealth.aiming) { gfly = !level.padUp && B(12); gprone = B(13); } grun = B(10);
     if (stealth.aiming) { if (edge('gzi', B(12))) stealth.zoomStep(1); if (edge('gzo', B(13))) stealth.zoomStep(-1); }
   }
   if (__virt) { ix += __virt.mx || 0; iy += __virt.my || 0; }
@@ -1479,12 +1487,12 @@ function readInput() {
     rollP: edge('roll', !!(keys.KeyK || keys.ShiftLeft || keys.ShiftRight || keys.KeyC)) || edge('gr', gr) || vin.roll > 0,
     actP: edge('act', !!(keys.KeyE || keys.KeyF)) || edge('gx', gx) || vin.act > 0,
     spP: edge('sp', !!(keys.KeyL || keys.KeyQ)) || edge('gs', gs) || vin.sp > 0,
-    aimP: edge('aim', !!keys.KeyR) || edge('gaim', gaim) || vin.aim > 0,
+    aimP: edge('aim', !!keys.KeyR) || edge('gaim', gaim) || vin.aim > 0 || aimOut,
     throwP: edge('throw', !!keys.KeyG) || edge('gthrow', !!(gp && gp.buttons[11] && gp.buttons[11].pressed)) || vin.throw > 0,
-    flyP: edge('fly', !!keys.KeyV) || vin.fly > 0,
-    ropeP: edge('rope', !!keys.KeyH) || vin.rope > 0,
-    runP: edge('run', !!keys.KeyB) || vin.run > 0,
-    proneP: edge('prone', !!keys.KeyZ) || edge('gprone', !!(gp && gp.buttons[10] && gp.buttons[10].pressed)) || vin.prone > 0,
+    flyP: edge('fly', !!keys.KeyV) || edge('gfly', !!gfly) || vin.fly > 0,
+    ropeP: edge('rope', !!keys.KeyH) || edge('grope', grope) || vin.rope > 0,
+    runP: edge('run', !!keys.KeyB) || edge('grun', !!grun) || vin.run > 0,
+    proneP: edge('prone', !!keys.KeyZ) || edge('gprone', !!gprone) || vin.prone > 0,
     jumpH: !!keys.Space || held.jump || gj || remote.jumpH || !!(__virt && __virt.jumpH),
     rollH: !!(keys.KeyK || keys.ShiftLeft || keys.ShiftRight || keys.KeyC) || held.roll || gr || remote.rollH || !!(__virt && __virt.rollH),
   };
@@ -1497,7 +1505,9 @@ function readInput() {
   }
   return inp;
 }
-let __virt = null, gpAwake = false;
+let __virt = null, gpAwake = false, aimHold = 0;
+initPad({ get stealth() { return stealth; }, get player() { return player; }, menu: activeMenu, back: () => menuBack(), worldId: () => worldId, save: () => { try { persist(); } catch (e) {} }, changed: () => { promptKind = ''; },
+  vr: () => VR.on || !!VR.phone, busy: () => !!window.__loungeOn || !!window.__cover || editing(), moved: (e) => { const m = activeMenu(), i = m ? menuButtons(m).indexOf(e) : -1; if (i >= 0) navIdx = i; ui.move(Math.max(0, i)); } });
 
 /* ---------------- camera ---------------- */
 const ray = new THREE.Raycaster(); let tNow = 0;
@@ -1772,7 +1782,7 @@ function worldLogic(dt) {
   else if (player.carry) label = nearPed() ? 'ضع ✨' : 'نزّل';
   else if (nearItem() && player.onGround) label = 'شيل';
   else if (nearNpc()) label = 'كلّمه';
-  if (label !== promptKind) { promptKind = label; $('#prompt').textContent = label ? (/⚔️|🌊|🧗|🚗/.test(label) ? '' : TOUCH ? '✋ ' : '[E] ') + label : ''; $('#prompt').classList.toggle('on', !!label); $('#actBtn').classList.toggle('hot', !!label); }
+  if (label !== promptKind) { promptKind = label; if (!padPrompt($('#prompt'), label)) $('#prompt').textContent = label ? (/⚔️|🌊|🧗|🚗/.test(label) ? '' : TOUCH ? '✋ ' : '[E] ') + label : ''; $('#prompt').classList.toggle('on', !!label); $('#actBtn').classList.toggle('hot', !!label); }
   // ambience
   if (Math.random() < dt * 18) { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 14; motes.emit(new V(p.x + Math.cos(a) * r, p.y + Math.random() * 6, p.z + Math.sin(a) * r), { color: cfg.motes, count: 1, speed: 0.3, life: 4, size: 0.12, grav: -0.06, drag: 0.2 }); }
   if (level.petalTrees && Math.random() < dt * 4) { const t = level.petalTrees[Math.floor(Math.random() * level.petalTrees.length)]; dust.emit(t.pos.clone().add(new V((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2)), { color: t.color, count: 1, speed: 0.6, life: 4.5, size: 0.14, grav: 0.35, drag: 0.6 }); }
@@ -1962,14 +1972,14 @@ function frame(now, xrf) {
   last = now; clockReal += dt; ikDt = dt; if (!VR.on) qTick(dt);
   if (!VR.phone) guidePoll();
   if (VR.on) VR.pre(dt, xrf);
-  if (!paused && !guideOn && started && !manual) simulate(dt); // 📖 بطاقة الشرح توقّف كل شي
+  if (!paused && !guideOn && started && !manual && !(window.Pad && window.Pad.helpOn) && !(VR.phone && VR.phone.mapOn)) simulate(dt); // 📖 بطاقة الشرح توقّف كل شي
   if (G.storyTick && !paused && started) G.storyTick(dt); /* 📖 مخرج القصة */
   else if (!started) {
     // title: slow orbit around the plaza
     tNow += dt; cam.yaw += dt * 0.08; level.aNew = true; level.update(dt, player);
   }
   if (fm) FM.lap('sim');
-  menuPoll(dt); lore.tick(dt); player.animate(dt); animateNpc(dt);
+  menuPoll(dt); padTick(dt, started && !paused && !guideOn && !VR.on && !loading); lore.tick(dt); player.animate(dt); animateNpc(dt);
   if (skin && skin.active) { skin.headS = VIS.head; skin.bodyS = VIS.body; skin.update(dt, player); }
   else if (hero && player) { // 📏 حجم البطل للشخصيات المرسومة — يرجع طبيعي وقت التعلّق والتسلّق والسحب
     const exact = player.state === 'hang' || player.state === 'climb' || player.state === 'wallup' || player.state === 'swing' || player.dragging;
