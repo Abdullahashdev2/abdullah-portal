@@ -159,7 +159,7 @@ class Stereo {
   size() {
     const dev = Math.min(window.devicePixelRatio || 1, 3), d = this.pxT * dev * 0.8 * this.q; let ew = this.rng[0] * d, eh = this.rng[1] * d;
     const cap = this.o.cap || 3.0e6, mx = Math.min(this.R.capabilities.maxTextureSize, 4096), k = Math.min(1, Math.sqrt(cap / (2 * ew * eh)), mx / (2 * ew), mx / eh); ew *= k; eh *= k;
-    const W = Math.max(32, Math.round(ew / 8) * 4) * 2, H = Math.max(64, Math.round(eh / 4) * 4);
+    const W = Math.max(32, Math.round(ew / 4) * 4) * 2, H = Math.max(64, Math.round(eh / 4) * 4);
     if (this.rt && this.rt.width === W && this.rt.height === H) return;
     if (this.rt) this.rt.dispose();
     this.rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.UnsignedByteType, samples: this.ms, depthBuffer: true, generateMipmaps: false });

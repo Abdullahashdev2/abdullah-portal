@@ -109,7 +109,7 @@ class App {
 
   loop(now) {
     if (!this.on) return; this.raf = requestAnimationFrame(this.loop); const dt = Math.max(0, Math.min(0.1, (now - this.lt) / 1000)); this.lt = now; this.t += dt; const K = this.core, p = this.cur;
-    K.pre(dt); if (!this.on) return;
+    this.fit(); K.pre(dt); if (!this.on) return;
     /* الهدوء: ما تحرّك راسك ٧ ثواني؟ نخفي النقطة والأزرار. وترجع أول ما تلتفت */
     if (Math.hypot(wrapA(K.hy - this.ay), K.hp - this.ap) > 0.13 || K.sigN !== this.sg) { if (this.night && (K.sigN !== this.sg || Math.hypot(wrapA(K.hy - this.ay), K.hp - this.ap) > 0.4)) this.wake(); if (!this.night) { this.ay = K.hy; this.ap = K.hp; } this.sg = K.sigN; this.idle = 0; } else this.idle += dt;
     if ((this.sec += dt) > 1) { this.sec = 0; const l = this.h.left() > 0; if (this.had && !l && !this.h.playing()) { this.night = 1; } this.had = l; }
@@ -120,6 +120,8 @@ class App {
     K.post(this.eye, dt); if (!this.on) return; this.R.info.reset(); K.render(dt);
     for (let i = this.w.length - 1; i >= 0; i--) { const w = this.w[i]; w.t -= dt; if (w.t < 0 || w.f()) { this.w.splice(i, 1); w.r(); } }
   }
+  /* لوحة الرسم بدقة الشاشة الحقيقية (المرور الأخير: العدسة) */
+  fit() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 3); if (w === this.fw && h === this.fh && d === this.fd) return; this.fw = w; this.fh = h; this.fd = d; this.R.setPixelRatio(d); this.R.setSize(w, h, false); }
   free() { this.on = false; cancelAnimationFrame(this.raf); const W = this.w; this.w = []; for (const w of W) w.r(); const p = this.cur; this.cur = null; this.toss(p); this.R.dispose(); this.R.forceContextLoss(); this.c.remove(); }
   off() { const id = this.id; this.free(); app = null; this.h.closed(id); }
 }

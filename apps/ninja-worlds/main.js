@@ -542,7 +542,7 @@ function updateDrawDist(dt) {
    والتوهّجات البعيدة (أبعد من ٢٨ م). كل أمر رسم على معالج التلفزيون الضعيف غالي، وهذي ما تبين أصلاً.
    نشتغل بطبقة الرسم (layers) مو .visible، عشان ما نخرب منطق اللعبة اللي يظهّر ويخفي الأشياء. كل خُمس ثانية، ومع هامش عشان ما ترمش */
 function buildLiteCull() {
-  for (const it of liteList) it.o.layers.enable(0);
+  for (const it of liteList) it.o.layers.enable(0); starFit();
   liteList = []; if ((!LITE && !VR.phone) || !level) return;
   const s = new V(), keep = new Set(); level.group.updateMatrixWorld(true);
   /* الشظايا والأغراض ونقاط الحفظ والبوابات تبقى تبين من بعيد (اللاعب يدوّر عليها بعينه) */
@@ -567,16 +567,24 @@ function updateLiteCull(dt) {
   }
 }
 /* 🥽 نظارة الجوال ترسم العالم مرتين (عين وعين): نخفي «الصغير البعيد» بنفس طريقة التلفزيون، والدرجة تتغيّر لحالها من عدد أوامر الرسم الفعلي (هدفنا تحت ٤٠٠ للعينين) */
-const HCUT = [[5, 70], [8, 50], [11, 38], [15, 28], [20, 21], [27, 15]]; let hcLvl = 1, hcF = 500, hcN = 0, hcC = 0, hqSv = null;
+const HCUT = [[5, 70], [8, 50], [11, 38], [15, 28], [20, 21], [27, 15]]; let hcLvl = 2, hcF = 500, hcN = 0, hcC = 0, hcMin = 0, hcW = '', hqSv = null;
+/* نجوم السما حجمها بالبكسل: داخل النظارة البكسل أكبر بكثير، فتطلع مربعات. نخليها نقطة ناعمة (سُبع درجة) والعدد نفسه */
+let starList = [], starH = 0;
+function starFit() {
+  for (const it of starList) it.m.size = it.s; starList = []; starH = 0; if (!VR.phone || !level) return;
+  level.group.traverse((o) => { if (o.isPoints && o.material.isPointsMaterial && !o.material.sizeAttenuation) starList.push({ m: o.material, s: o.material.size }); });
+}
 function headCull(st) {
+  if (st.rt && starH !== st.rt.height) { starH = st.rt.height; const z = Math.max(1.5, 0.0026 * starH / st.rng[1]) / renderer.getPixelRatio(); for (const it of starList) it.m.size = z; }
+  if (hcW !== worldId) { hcW = worldId; hcMin = 0; hcLvl = Math.max(hcLvl, 2); } /* عالم جديد: نبدأ أشد شوي، وما نرخي عن الدرجة اللي احتاجها هذا العالم */
   if (st.rt) hcF = st.rt.height / st.rng[1]; hcC = Math.max(hcC, st.calls); hcN++;
-  if (hcN > 1 && st.calls > 355 && hcLvl < HCUT.length - 1) { hcLvl++; hcN = hcC = 0; liteT = 0; return; } /* نشدّ بسرعة، ونرخي بهدوء */
-  if (hcN < 240) return; if (hcC < 270 && hcLvl > 0) hcLvl--; hcN = 0; hcC = 0;
+  if (hcN > 1 && st.calls > 355 && hcLvl < HCUT.length - 1) { hcMin = ++hcLvl; hcN = hcC = 0; liteT = 0; return; } /* نشدّ بسرعة، ونرخي بهدوء */
+  if (hcN < 240) return; if (hcC < 270 && hcLvl > hcMin) hcLvl--; hcN = 0; hcC = 0;
 }
 /* 🥽 دخلت نظارة الجوال أو طلعت: جودة تناسب رسمتين (بدون توهّج، ظل خفيف)، وبعدها يرجع كل شي مثل ما كان */
 function headset(on) {
   const LS = (v) => { try { if (v === undefined) return localStorage.getItem('nw_qstart'); if (v === null) localStorage.removeItem('nw_qstart'); else localStorage.setItem('nw_qstart', v); } catch (e) {} return null; };
-  if (on) { hqSv = { l: qLevel, d: dynS, p: qHeavyPending, k: LS() }; if (!LITE && qLevel < 3) applyQuality(3); else { qPR(); resize(); } LS(hqSv.k); hcLvl = 1; hcN = hcC = 0; buildLiteCull(); warmSoon(); return; }
+  if (on) { hqSv = { l: qLevel, d: dynS, p: qHeavyPending, k: LS() }; if (!LITE && qLevel < 3) applyQuality(3); else { qPR(); resize(); } LS(hqSv.k); hcLvl = 2; hcMin = 0; hcN = hcC = 0; buildLiteCull(); warmSoon(); return; }
   if (!hqSv) return; const v = hqSv; hqSv = null; dynS = v.d; buildLiteCull(); if (!LITE && v.l !== qLevel) applyQuality(v.l); else { qPR(); if (LITE) applyLite(); resize(); } qHeavyPending = v.p; LS(v.k); warmSoon();
 }
 const pointScale = (v) => { sparks.mat.uniforms.scale.value = dust.mat.uniforms.scale.value = motes.mat.uniforms.scale.value = v; };
