@@ -204,6 +204,17 @@ export class Wardrobe {
     L.send({ t: 'wd', on: 1 });
     requestAnimationFrame(() => { const b = this.$('#lgWdL .on') || this.$('#lgWdOk'); if (b) b.focus({ preventScroll: true }); });
   }
+  studio() {
+    try {
+      const sc = new THREE.Scene(), bm = new THREE.MeshBasicMaterial({ color: 0x24202a, side: THREE.BackSide }), bx = new THREE.Mesh(new THREE.BoxGeometry(12, 8, 12), bm); sc.add(bx);
+      const pm = new THREE.MeshBasicMaterial({ color: 0xffffff }), pg = new THREE.PlaneGeometry(3, 2);
+      for (const [x, y, z, s, c] of [[-4, 2.5, 3, 1.4, 0xfff0e0], [4.5, 1.5, 2, 0.8, 0xe6eeff], [0, 3.9, 0, 1.2, 0xffffff], [2, 2, -5, 1, 0xcfe0ff]]) { const p = new THREE.Mesh(pg, pm.clone()); p.material.color.setHex(c).multiplyScalar(s * 2.2); p.position.set(x, y, z); p.lookAt(0, 1.2, 0); sc.add(p); }
+      const pmr = new THREE.PMREMGenerator(this.L.R); this.envRT = pmr.fromScene(sc, 0.03); pmr.dispose(); this.scene.environment = this.envRT.texture;
+      sc.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    } catch (e) { this.envRT = null; }
+  }
+  /* الجوال سحب ذاكرة الرسم ورجّعها: الانعكاس مرسوم، فنرسمه من جديد */
+  relit() { if (!this.scene) return; const o = this.envRT; this.studio(); if (o) o.dispose(); }
   /* المسرح: خلفية ستوديو، منصة عرض بحافة منوّرة، ظل ناعم، وإضاءة ثلاثية (رئيسية دافية، تعبئة، وحافة باردة من ورا) */
   build() {
     const R = this.L.R; this.exp0 = R.toneMappingExposure; R.toneMappingExposure = 1.0;
@@ -215,13 +226,7 @@ export class Wardrobe {
     const fill = new THREE.DirectionalLight(0xdfe8ff, 0.7); fill.position.set(2.8, 1.6, 2.2); S.add(fill);
     const rim = new THREE.DirectionalLight(0xbfd4ff, 1.6); rim.position.set(1.2, 2.6, -3.2); S.add(rim);
     /* انعكاس ستوديو (صناديق ضوء) عشان البشرة والساتان يلمعون بشكل طبيعي */
-    try {
-      const sc = new THREE.Scene(), bm = new THREE.MeshBasicMaterial({ color: 0x24202a, side: THREE.BackSide }), bx = new THREE.Mesh(new THREE.BoxGeometry(12, 8, 12), bm); sc.add(bx);
-      const pm = new THREE.MeshBasicMaterial({ color: 0xffffff }), pg = new THREE.PlaneGeometry(3, 2);
-      for (const [x, y, z, s, c] of [[-4, 2.5, 3, 1.4, 0xfff0e0], [4.5, 1.5, 2, 0.8, 0xe6eeff], [0, 3.9, 0, 1.2, 0xffffff], [2, 2, -5, 1, 0xcfe0ff]]) { const p = new THREE.Mesh(pg, pm.clone()); p.material.color.setHex(c).multiplyScalar(s * 2.2); p.position.set(x, y, z); p.lookAt(0, 1.2, 0); sc.add(p); }
-      const pmr = new THREE.PMREMGenerator(R); this.envRT = pmr.fromScene(sc, 0.03); pmr.dispose(); S.environment = this.envRT.texture;
-      sc.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-    } catch (e) { this.envRT = null; }
+    this.studio();
     const floorT = radial('rgba(90,80,100,0.55)', 'rgba(0,0,0,0)'); const floor = new THREE.Mesh(new THREE.CircleGeometry(4.5, 48), new THREE.MeshBasicMaterial({ map: floorT, transparent: true, depthWrite: false })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.001; S.add(floor);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.7, 0.09, 72), new THREE.MeshStandardMaterial({ color: 0xece6dd, roughness: 0.28, metalness: 0.05 })); ped.position.y = 0.045; S.add(ped);
     const edge = new THREE.Mesh(new THREE.TorusGeometry(0.665, 0.008, 8, 96), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); edge.rotation.x = Math.PI / 2; edge.position.y = 0.088; S.add(edge);

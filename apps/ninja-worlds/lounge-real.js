@@ -1650,13 +1650,17 @@ export class RealBody {
     this.listenT = mt ? Math.min(2, this.listenT + dt) : Math.max(-2, Math.min(0, this.listenT) - dt);
     const sit = !!av.sit || !!av.floor, spd = av.spd || 0;
     let grp = sit ? 'sit' : spd > 0.22 ? 'walk' : (av.laughW || 0) > 0.35 ? 'laugh' : g && g.k === 'wave' ? 'wave' : this.talkT > 0.35 ? 'talk' : this.listenT > 0.6 ? 'listen' : 'idle';
-    if (grp === 'idle' && this.grp === 'extra' && this.left > 0) grp = 'extra';
+    /* جسمي وأنا لابس النظارة: بدون تمدد ولا التفات لحاله (التمدد يحرّك عيوني ٤ سم وهي حركة ما سويتها أنا = دوخة) */
+    const own = !!(L && L.vr && L.vr.on && L.me === av);
+    /* ولا حركات الكلام والضحك: تميّل الرقبة لين ١٨ سم. هذا بنظري أنا بس، شريكي يشوفني أأشّر وأضحك عادي بجهازه */
+    if (own && (grp === 'talk' || grp === 'listen' || grp === 'laugh')) grp = 'idle';
+    if (grp === 'idle' && this.grp === 'extra' && this.left > 0 && !own) grp = 'extra';
     const fade = grp === 'walk' || this.grp === 'walk' ? 0.28 : grp === 'sit' || this.grp === 'sit' ? 0.6 : 0.45;
     this.left -= dt;
     if (grp !== this.grp || (this.left <= 0 && grp !== 'walk' && grp !== 'wave')) {
       let k = pick(GROUP[grp] || GROUP.idle, this.curK);
       /* بين لقطات الوقفة: أحياناً يلتفت حوله أو يرتّب شعره أو يتمطّى */
-      if (grp === 'idle' && this.grp === 'idle' && Math.random() < 0.22) { grp = 'extra'; k = pick(GROUP.extra.filter((x) => this.C[x])); }
+      if (grp === 'idle' && this.grp === 'idle' && !own && Math.random() < 0.22) { grp = 'extra'; k = pick(GROUP.extra.filter((x) => this.C[x])); }
       if (grp === 'laugh' && (av.laughW || 0) > 0.85 && this.C.laugh2) k = 'laugh2';
       const a = this.act(k);
       if (a) {
@@ -1673,7 +1677,7 @@ export class RealBody {
     /* كم ناخذ من حركة اللمس (الشخصية العادية) لكل مجموعة عظام */
     const tw = av.touch ? av.touch.w : 0, ts = av.touch ? av.touch.s : '';
     const hug = Math.max(av.hugW || 0, (av.kissW || 0) * 0.85), hold = av.holdW || 0, fl = av.life ? av.life.floorW || 0 : 0, hk = g && g.k === 'heart' ? clamp01(g.t / 0.35) * clamp01((g.d - g.t) / 0.45) : 0;
-    const vrMe = L && L.vr && L.vr.on && L.me === av;
+    const vrMe = own;
     const sitW = av.sit ? 1 : 0, hs = L && L.me === av ? L.holdSideM : L && L.holdSideO;
     const lw = av.lie ? av.lieK || 0 : 0;
     const T = { leg: Math.max(sitW, fl, hug * 0.35, lw), sp: Math.max(sitW * 0.8, fl, hug, lw), hd: vrMe || (av.kissW || 0) > 0.05 || lw > 0.02 ? 1 : this.grp === 'walk' ? 0.55 : 0.8, aL: Math.max(fl, hug, hk, hold * (hs === 'R' ? 0 : 1), ts === 'L' ? tw : 0, lw), aR: Math.max(fl, hug, hk, hold * (hs === 'L' ? 0 : 1), ts === 'R' ? tw : 0, lw), eye: 1 };

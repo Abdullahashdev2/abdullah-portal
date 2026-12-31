@@ -3,6 +3,7 @@
    POST /api/cloud-browser
      { idToken, action: 'start', region?, url?, profile? }  →  { id, embed, admin, profile }
      { idToken, action: 'stop', id }                         →  { ok: true }
+     { idToken, action: 'check' }                            →  { ok: true, sec }  (المفتاح شغّال؟ وكم ثانية انصرفت هالشهر. ما يفتح جلسة وما يصرف شي)
    - صاحب الحساب بس (OWNER_EMAIL) — الخدمة مدفوعة بالدقيقة، فما نخلي أحد غيره يفتح جلسات
    - المفتاح HYPERBEAM_API_KEY سر بلوحة Cloudflare (ما يطلع للمتصفح أبداً)
    - يطفى لحاله: بعد ٢٠ دقيقة بدون استخدام، أو ١٠ دقايق بدون أحد متصل، أو ٤ ساعات بأي حال
@@ -35,6 +36,17 @@ export function startBody({ region, url, profile } = {}) {
 /* الرابط اللي يرجع من الخدمة لازم يكون من نطاقها وبـhttps — ما نمرر أي شي ثاني للمتصفح */
 export const embedOk = (e) => { try { const u = new URL(e); return u.protocol === 'https:' && (u.hostname === 'hyperbeam.com' || u.hostname.endsWith('.hyperbeam.com')); } catch (x) { return false; } };
 
+/* استهلاك هالشهر بالثواني من رد الخدمة (أشهر، كل شهر له تاريخ ورقم). ما نثق بشكل الرد: لو ما فهمناه نرجع null */
+export function monthSeconds(d, now = new Date()) {
+  const L = Array.isArray(d) ? d : d && typeof d === 'object' ? Object.values(d).find(Array.isArray) || [] : [], m = now.toISOString().slice(0, 7);
+  for (const x of L.slice(0, 60)) {
+    if (!x || typeof x !== 'object') continue; const v = Object.values(x);
+    if (!v.some((s) => typeof s === 'string' && s.startsWith(m))) continue;
+    const n = v.filter((s) => typeof s === 'number' && Number.isFinite(s) && s >= 0); if (n.length) return Math.round(Math.max(...n));
+  }
+  return null;
+}
+
 const tries = new Map();
 const tooMany = (uid) => { const now = Date.now(), t = (tries.get(uid) || []).filter((x) => now - x < 3600e3); t.push(now); tries.set(uid, t); return t.length > 30; };
 
@@ -54,6 +66,12 @@ export default async (req, env, fetchFn = fetch) => {
     const id = String(body.id || ''); if (!UUID.test(id)) return json(400, { error: 'رقم الجلسة غلط' });
     const r = await fetchFn(ENGINE + '/' + id, { method: 'DELETE', headers: auth });
     return json(r.ok || r.status === 404 ? 200 : 502, { ok: r.ok || r.status === 404 });
+  }
+  if (body.action === 'check') {
+    const r = await fetchFn(ENGINE + '/usage', { method: 'GET', headers: auth });
+    if (r.status === 401 || r.status === 403) return json(502, { error: 'مفتاح الخدمة مرفوض — تأكد منه بإعدادات السيرفر', code: 'bad-key' });
+    if (!r.ok) return json(502, { error: 'خدمة المتصفح السحابي ما ردّت — جرّب بعد شوي' });
+    return json(200, { ok: true, sec: monthSeconds(await r.json().catch(() => null)) });
   }
   if (body.action !== 'start') return json(400, { error: 'action?' });
 

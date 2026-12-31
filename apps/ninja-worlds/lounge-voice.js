@@ -35,7 +35,7 @@ export class VoiceFx {
     if (!(await this._ready)) return false;
     if (mic && mic !== this.mic) {
       try { this.src && this.src.disconnect(); } catch (e) {}
-      this.src = this.ac.createMediaStreamSource(mic); this.src.connect(this.node); this.mic = mic;
+      this.src = this.ac.createMediaStreamSource(mic); this.src.connect(this.node); this.mic = mic; if (this.mon) this.monitor(true);
     }
     const t = this.track(); if (t) { try { t.contentHint = 'speech'; } catch (e) {} }
     return true;

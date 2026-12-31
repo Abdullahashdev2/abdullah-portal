@@ -288,7 +288,7 @@ export class PhoneVR {
     this.onFs = () => { if (!this._fs || !this.on) return; const off = !document.fullscreenElement; L.root.classList.toggle('lgVRnofs', off); if (off) this.say('الشاشة الكاملة انقفلت — المس الشاشة وترجع', 5000); }; document.addEventListener('fullscreenchange', this.onFs);
     this.onClk = (e) => { if (!(e.target && e.target.id === 'lgVRx')) this.refs(); }; addEventListener('pointerup', this.onClk, true);
     this.keysOn();
-    this.st = new Stereo(L.R); this.cam = new THREE.PerspectiveCamera(90, 1, 0.05, 200); this.hq = new THREE.Quaternion(); this.yq = new THREE.Quaternion(); this.eye = null; this.sb = { on: false, v: new V3(), o: new V3(), h: 0, k: 0, l: 0 };
+    this.st = new Stereo(L.R); this.cam = new THREE.PerspectiveCamera(90, 1, 0.05, 200); this.hq = new THREE.Quaternion(); this.yq = new THREE.Quaternion(); this.eye = null; this.ne = null; this.sb = { on: false, v: new V3(), o: new V3(), h: 0, k: 0, l: 0 };
     this.t = 0; this.cd = 3.2; this.ft = []; this.dw = { k: '', t: 0, lock: '' }; this.gz = {}; this._sw = 0; this._sh = 0; this.lensDirty = true; this._qT = 0;
     this.stk = []; this.cur = ''; this.kf = null; this.km = false; this.mem = {}; this.lrn = null; this.anc = 0; this._sg = null; this._hb = 0; this._ep = 0; this._askT = 0; this._bl = false; this._kg = { k: 'btn', card: null, i: 0, key: '', d: 1, kf: 1 };
     if (navigator.getBattery && !this.bat) navigator.getBattery().then((b) => { this.bat = b; }).catch(() => {});
@@ -458,7 +458,7 @@ export class PhoneVR {
   askOff() { this.hide('ask'); }
   /* ===== الصفحات: كل صفحة تعرف مين فتحها (stk)، ورجوع يرجّعك لها وعلى نفس الزر ===== */
   go(n) { if (this.kf) this.mem[this.cur] = this.kf.i; else delete this.mem[this.cur]; if (this.cur && this.top()) this.stk.push(this.cur); this.page(n); }
-  page(n) { this.cur = n; if (n === 'web' || n === 'webx' || n === 'webgo' || n === 'kb') return this.wb.page(n); const f = { menu: 'pMenu', places: 'pPlaces', calib: 'pCalib', mate: 'pMate', set: 'pSet', snd: 'pSnd', pic: 'pPic', ctl: 'pCtl', me: 'pMe', vid: 'pVid', learn: 'pLearn', conf: 'pConf' }[n]; if (f) this[f](); }
+  page(n) { this.cur = n; if (n === 'web' || n === 'webx' || n === 'webgo' || n === 'webv' || n === 'kb') return this.wb.page(n); const f = { menu: 'pMenu', places: 'pPlaces', calib: 'pCalib', mate: 'pMate', set: 'pSet', snd: 'pSnd', pic: 'pPic', ctl: 'pCtl', me: 'pMe', vid: 'pVid', learn: 'pLearn', conf: 'pConf' }[n]; if (f) this[f](); }
   up() { const T = this.top(), n = this.stk.pop(); if (!T) return; if (this.kf) this.km = true; const km = this.km; this.hide(T); if (n) { this.km = km; this._bk = true; this.page(n); } else { this.cur = ''; this.km = false; } }
   shut() { this.stk = []; const T = this.top(); if (T) this.hide(T); this.cur = ''; this.km = false; }
   menu() { this.stk = []; this.mem = {}; this.page('menu'); }
@@ -502,7 +502,7 @@ export class PhoneVR {
     this.sset('🔊 الصوت', [
       [{ k: 'tg:mic', t: '🎙️ المايك: ' + (!L.mic ? 'مو مفعّل' : L.muted ? 'ساكت' : 'شغّال'), on: !!L.mic && !L.muted }, this.tg('tg:sp', 'صوت مجسّم', !!L.spatial)],
       this.adj('vm', 'صوت ' + (L.other ? L.other.name : 'شريكك') + ' ' + pct(P.vm)), this.adj('va', 'أصوات المكان ' + pct(P.va)),
-      [this.tg('tg:snd', 'صوت الأزرار', !!P.snd), ...this.bk()]]);
+      [{ k: 'am', t: '🔈 المخرج: ' + L.snd.label() }, this.tg('tg:snd', 'صوت الأزرار', !!P.snd)], this.bk()]);
   }
   pPic() {
     const P = this.P;
@@ -577,6 +577,7 @@ export class PhoneVR {
     /* الصوت */
     if (k === 'tg:mic') { Promise.resolve(L.toggleMic()).catch(() => {}).then(() => { if (this.on && this.cur === 'snd') this.pSnd(); }); return; }
     if (k === 'tg:sp') { L.setSpatial(!L.spatial); return this.page(this.cur); }
+    if (k === 'am') { L.snd.next(); return this.page(this.cur); }
     if (k === 'tg:snd') return chg(() => { P.snd = P.snd ? 0 : 1; });
     if (k === 'vm+' || k === 'vm-') return chg(() => { P.vm = step(P.vm, k === 'vm+' ? 0.1 : -0.1, 0, 1); });
     if (k === 'va+' || k === 'va-') return chg(() => { P.va = step(P.va, k === 'va+' ? 0.1 : -0.1, 0, 1); });
@@ -692,9 +693,18 @@ export class PhoneVR {
     else { const d = n.distanceTo(q.v), z = h > 0.01 || k > 0.01 || l > 0 ? 0.03 : 0.05; if (d > z) q.v.lerp(n, ((d - z) / d) * ease(2 + 60 * (d - z), dt)); q.o.copy(q.v).sub(n); }
     n.copy(q.v);
   }
-  /* اتجاه شريكك (o) من عندك، أو اتجاه جسمك بالجلسة (b) */
+  /* نفس الغمضة لشي ثاني (مثل الشاشة لما ينفتح المتصفح)، إذا كان بعيد عن نظرك */
+  face(w) { const B = this.bl; if (B.t < 0 && Math.abs(wrapA(this.dirTo(w) - this.hy)) > 0.4) { B.t = 0; B.w = w; B.done = B.pl = false; } }
+  /* العين بالنسبة للرقبة: راسك ثابت = تثبت (هزّة راس الشخصية مع الكلام والنفَس ما تحرّك نظرك). تلف راسك = تلحق طبيعي.
+     بالضمّة والبوسة والسرير والمشي نترك حركة الجسم مثل ما هي */
+  neckEye(e, q, dt) {
+    const L = this.L, m = L.me, N = this.ne || (this.ne = { on: false, v: new V3(), q: new THREE.Quaternion(), i: new THREE.Quaternion() });
+    const w = q.angleTo(N.q) / Math.max(dt, 1e-3), free = !N.on || m.spd > 0.2 || !!L.sitTr || this.cd > 0 || (m.hugW || 0) > 0.01 || (m.kissW || 0) > 0.01 || (m.lieK || 0) > 0; N.q.copy(q);
+    e.applyQuaternion(N.i.copy(q).invert()); if (free) { N.v.copy(e); N.on = true; } else N.v.lerp(e, ease(w > 0.35 ? 8 : 0.3, dt)); e.copy(N.v).applyQuaternion(q);
+  }
+  /* اتجاه شريكك (o) من عندك، أو اتجاه جسمك بالجلسة (b)، أو الشاشة (t) */
   dirTo(w) {
-    const m = this.L.me, o = this.L.other; if (w === 'b' || !o) return m.yaw;
+    const m = this.L.me, o = this.L.other, tv = w === 't' && this.L.findK('tv'), e = this.eye || m.pos; if (tv) return Math.atan2(tv.o.x - e.x, tv.o.z - e.z); if (w === 'b' || !o) return m.yaw;
     if (m.lieK > 0.5 && this.eye && o.real && o.real.bones.Bip01_Head) { o.real.bones.Bip01_Head.getWorldPosition(_e3); return Math.atan2(_e3.x - this.eye.x, _e3.z - this.eye.z); }
     return Math.atan2(o.pos.x - m.pos.x, o.pos.z - m.pos.z);
   }
@@ -720,7 +730,7 @@ export class PhoneVR {
     if (m.real) { const b = m.real.bones; if (b.Bip01_LEye && b.Bip01_REye) { b.Bip01_LEye.getWorldPosition(e); e.add(b.Bip01_REye.getWorldPosition(_e3)).multiplyScalar(0.5); have = true; } }
     if (!have && m.face && m.face.eyes) { m.face.eyes[0].getWorldPosition(e); e.add(m.face.eyes[1].getWorldPosition(_e3)).multiplyScalar(0.5); have = true; }
     if (!have) e.set(m.pos.x, m.sit ? 1.2 : 1.62, m.pos.z);
-    { const nk = have && m.real && m.real.bones.Bip01_Neck; if (nk) { nk.getWorldPosition(_nk); e.sub(_nk); this.steady(_nk, dt); e.add(_nk); } }
+    { const nk = have && m.real && m.real.bones.Bip01_Neck; if (nk) { nk.getWorldPosition(_nk); e.sub(_nk); this.neckEye(e, cam.quaternion, dt); this.steady(_nk, dt); e.add(_nk); } }
     /* لما تنزّل راسك عيونك تتقدّم شوي (مثل الإنسان)، فتشوف صدرك ورجولك مو فتحة رقبتك */
     _f.set(Math.sin(this.hy), 0, Math.cos(this.hy)); e.addScaledVector(_f, 0.03 + 0.12 * clamp((-this.hp - 0.35) / 0.75, 0, 1) * (1 - Math.max(m.hugW || 0, m.kissW || 0, m.lieK || 0)));
     /* الضمّة: راس شريكك جنب راسك، فنرجّع العين شوي لورا وفوق عشان ما تدخل داخل طرحته أو شعره */
@@ -773,7 +783,7 @@ export class PhoneVR {
     if (can && D.t >= need) { const rep = g.k === 'btn' && /[+-]$/.test(g.key); D.t = rep ? Math.max(0, need - 0.7) : 0; D.lock = rep ? '' : key; this.fire(g); }
     /* الدائرة: على بعد الشي اللي تطالعه */
     const dist = clamp(g.d || 2.2, 0.5, 6), r = this.ret; r.position.copy(cam.position).addScaledVector(_f.set(0, 0, -1).applyQuaternion(cam.quaternion), dist); r.quaternion.copy(cam.quaternion); r.scale.setScalar(dist * (g.k === 'web' ? 0.056 : 0.032) * (1 + this.wb.fl * 3));
-    r.material.uniforms.uP.value = can ? Math.min(1, D.t / need) : 0; r.material.uniforms.uOn.value = g.k ? 1 : 0; r.material.uniforms.uW.value = g.k === 'web' ? 1 : 0; r.visible = !g.kf;
+    r.material.uniforms.uP.value = can ? Math.min(1, D.t / need) : 0; r.material.uniforms.uOn.value = g.k ? 1 : 0; r.material.uniforms.uW.value = g.k === 'web' ? 1 : 0; r.visible = !g.kf && !(g.k === 'web' && this.wb.vm);
     /* راحة العين: وأنت تمشي نضيّق الأطراف شوي */
     if (this.st) this.st.vig += ((m.spd > 0.35 && !m.sit ? VG[this.P.vg] : 1 - 0.18 * (m.kissW || 0)) - this.st.vig) * ease(5, dt);
   }

@@ -1,4 +1,4 @@
-import fn, { cleanUrl, startBody, embedOk } from '../../server/functions/cloud-browser.mjs';
+import fn, { cleanUrl, startBody, embedOk, monthSeconds } from '../../server/functions/cloud-browser.mjs';
 const ok = (c, m) => { console.log((c ? '✅' : '❌') + ' ' + m); if (!c) process.exitCode = 1; };
 const SID = '85a208c0-8fc1-4b27-bcbc-941f6208480b', EMB = 'https://96xljbfypmn3ibra366yqapci.hyperbeam.com/haIIwI?token=QAW';
 const mk = (o = {}) => { const calls = []; const f = async (url, init = {}) => { calls.push({ url, init }); if (url.includes('identitytoolkit')) { const t = JSON.parse(init.body).idToken; if (t === 'owner') return new Response(JSON.stringify({ users: [{ localId: 'u1', email: 'Boss@x.com', emailVerified: true }] })); if (t === 'unver') return new Response(JSON.stringify({ users: [{ localId: 'u2', email: 'boss@x.com', emailVerified: false }] })); if (t === 'other') return new Response(JSON.stringify({ users: [{ localId: 'u3', email: 'z@x.com', emailVerified: true }] })); return new Response('{}', { status: 400 }); }
@@ -26,3 +26,14 @@ f = mk(); [s, d] = await J(await fn(R({ idToken: 'owner', action: 'stop', id: SI
 ok(cleanUrl('javascript:alert(1)') === null && cleanUrl('https://a:b@x.com') === null && cleanUrl('data:text/html,x') === null && cleanUrl('file:///etc') === null, 'cleanUrl blocks bad schemes/credentials');
 ok(startBody({ region: 'XX' }).region === 'EU' && startBody({ profile: 'x' }).profile === true, 'region/profile sanitised');
 ok(embedOk(EMB) && !embedOk('http://a.hyperbeam.com') && !embedOk('https://hyperbeam.com.evil.io'), 'embedOk');
+/* فحص المفتاح والاستهلاك: ما يفتح جلسة، ولصاحب الحساب بس */
+{
+  const M = new Date().toISOString().slice(0, 7), eng = (st, body) => { const g = mk(), calls = []; const w = async (u, i = {}) => { if (u.startsWith('https://engine')) { calls.push([i.method, u, i.headers.authorization]); return new Response(body, { status: st }); } return g(u, i); }; w.calls = calls; return w; };
+  let g = eng(200, JSON.stringify({ results: [{ date: M + '-01T00:00:00Z', seconds: 5400 }, { date: '2020-01-01T00:00:00Z', seconds: 9 }] })); let [s1, d1] = await J(await fn(R({ idToken: 'owner', action: 'check' }), env, g));
+  ok(s1 === 200 && d1.ok && d1.sec === 5400 && g.calls.length === 1 && g.calls[0][0] === 'GET' && g.calls[0][1] === 'https://engine.hyperbeam.com/v0/vm/usage' && g.calls[0][2] === 'Bearer k', 'check → this month usage, one read-only call'); ok(!JSON.stringify(d1).includes('"k"'), 'check never returns the key');
+  [s1, d1] = await J(await fn(R({ idToken: 'other', action: 'check' }), env, g = eng(200, '[]'))); ok(s1 === 403 && g.calls.length === 0, 'check: other account → 403, service not called');
+  [s1, d1] = await J(await fn(R({ idToken: 'owner', action: 'check' }), env, eng(401, '{}'))); ok(s1 === 502 && d1.code === 'bad-key', 'check: rejected key → bad-key');
+  [s1, d1] = await J(await fn(R({ idToken: 'owner', action: 'check' }), env, eng(200, 'not json'))); ok(s1 === 200 && d1.ok && d1.sec === null, 'check: strange reply → still ok, no number');
+  [s1, d1] = await J(await fn(R({ action: 'check' }), { OWNER_EMAIL: 'boss@x.com' }, eng(200, '[]'))); ok(s1 === 503 && d1.code === 'no-key', 'check without a key → no-key');
+  ok(monthSeconds([{ d: M + '-01', n: 60 }]) === 60 && monthSeconds({ usage: [{ start: M + '-01T00:00:00Z', total: 7.6 }] }) === 8 && monthSeconds(null) === null && monthSeconds([{ d: M, n: -5 }]) === null && monthSeconds('x') === null, 'monthSeconds reads any list shape, refuses the rest');
+}

@@ -51,6 +51,8 @@ Media buttons only arrive while the page owns the active media session:
 ## Pointing at a page or a picture (a web page on a screen in the world)
 
 - The gaze is the pointer, but looking alone never clicks: reading a page rests the eyes on links all the time. A button clicks where the player looks; without buttons, a visible "press" quick button arms one single dwell click.
+- Offer a **watch mode** for video: no pointer, no mouse moves (they keep the player's controls on screen), select = play/pause, next = skip ahead, back = the toolbar.
+- Something that opens while the player is being seated or moved must wait until they are still, then open in front of them.
 - White pages hide a white reticle. Use a coloured dot with a white ring and a dark edge, about 1.7x bigger than the normal reticle.
 - Smooth the pointer (`1 - exp(-14 dt)`): pressing a button on the headset shakes the head.
 - Send scrolling in small steps every 40 ms, never one big jump. Arrows beside the page scroll while looked at.
@@ -68,6 +70,7 @@ Media buttons only arrive while the page owns the active media session:
 ## A first-person view from a real animated body
 
 - **Hold the view still while the player is still.** Eyes taken straight from the animated head sway 2–4 cm with the idle clip (up to 8 cm/s), which is camera movement the player did not start. Stabilise the **neck** (hold it inside a 5 cm dead zone, follow gently outside it) and add the neck-to-eye offset on top, so turning the head keeps its natural parallax. While walking, sitting down or blending a pose, follow the body and let the held offset fade out.
+- The player's **own** body plays only calm idle and sitting clips while the headset is on. Stretching moved the eyes 4 cm, and talking, listening and laughing clips up to 10 cm. Other people still see the full clips, because their device animates the body itself. Measure every clip the body can play, not only the idle ones.
 - Measure it: record the camera for 10–20 s with the head at rest. Standing: under 1 cm; sitting: under 1.5 cm.
 - Move the eyes forward (up to 12 cm) as the player looks down, as a real neck does; otherwise they look into the open neck of the body.
 - Look straight down at the body standing, sitting and on the floor: hands sunk into cloth show up only from there.

@@ -509,7 +509,7 @@ export class Venue {
   buildCar(g) {
     const R = rng(51), U = this.car = {};
     const c = carParts(), car = U.car = new THREE.Group(); car.position.set(0, 0, CAR_Z); g.add(car);
-    U.env = this.envFrom({ top: 0x0e1640, mid: 0x3a3a78, hor: 0xd88a6a, low: 0x15142a, sun: 0xffd2a0, glow: 0xff9a6a, sunD: new V3(0, -0.05, -1), sunR: 0, stars: 1, hills: 1, moon: 1, moonD: new V3(0.55, 0.42, -0.72) });
+    U.env = this.envFrom(U.envO = { top: 0x0e1640, mid: 0x3a3a78, hor: 0xd88a6a, low: 0x15142a, sun: 0xffd2a0, glow: 0xff9a6a, sunD: new V3(0, -0.05, -1), sunR: 0, stars: 1, hills: 1, moon: 1, moonD: new V3(0.55, 0.42, -0.72) });
     car.add(new THREE.Mesh(c.body, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35, envMap: U.env, envMapIntensity: 0.9 })));
     car.add(new THREE.Mesh(c.inn, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })));
     car.add(new THREE.Mesh(c.glow, new THREE.MeshBasicMaterial({ vertexColors: true })));
@@ -546,6 +546,11 @@ export class Venue {
       const sc = new THREE.Scene(), m = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMat()); setSky(m.material, o); m.material.uniforms.uStars.value = 0; sc.add(m);
       const pm = new THREE.PMREMGenerator(this.L.R), rt = pm.fromScene(sc, 0, 0.1, 100); pm.dispose(); m.geometry.dispose(); m.material.dispose(); this._rt = rt; return rt.texture;
     } catch (e) { return null; }
+  }
+  /* الجوال سحب ذاكرة الرسم ورجّعها: خريطة الانعكاس مرسومة (مو صورة محفوظة)، فنرسمها من جديد */
+  relit() {
+    this.shdDirty = true; const U = this.car; if (!U || !U.envO) return; const old = U.env, rt = this._rt, t = this.envFrom(U.envO); if (!t) return; U.env = t;
+    this.G.car.traverse((o) => { for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) if (m.envMap === old) m.envMap = t; }); if (rt) rt.dispose();
   }
   carMove(dt) {
     const U = this.car, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new V3(1, 1, 1), L = U.N * U.SP, pos = U.glows.geometry.attributes.position;

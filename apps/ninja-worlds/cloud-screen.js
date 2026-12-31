@@ -18,6 +18,8 @@ const _P0 = new THREE.Vector2(0, 0);
 const monthOf = () => new Date().toISOString().slice(0, 7);
 function used() { let o = null; try { o = JSON.parse(localStorage.getItem(USE_KEY) || 'null'); } catch (e) { o = null; } return o && o.m === monthOf() && Number.isFinite(o.n) && o.n > 0 ? o.n : 0; }
 function addUse(n) { try { localStorage.setItem(USE_KEY, JSON.stringify({ m: monthOf(), n: Math.round((used() + n) * 10) / 10 })); } catch (e) { /* */ } }
+/* الرقم الحقيقي من الخدمة (كل أجهزتك مع بعض): ناخذ الأعلى، عشان ما نتجاوز المجاني */
+function seenUse(sec) { if (Number.isFinite(sec) && sec >= 0 && sec / 60 > used()) { try { localStorage.setItem(USE_KEY, JSON.stringify({ m: monthOf(), n: Math.round(sec / 6) / 10 })); } catch (e) { /* */ } } }
 export const freeLeft = () => Math.max(0, FREE_MIN - KEEP_MIN - used());
 
 /* رابط الانضمام لازم يكون https ومن نطاق الخدمة بس (نفس فحص السيرفر) — أي شي ثاني من الشريك نرفضه */
@@ -68,7 +70,7 @@ export class CloudScreen {
   constructor(opts = {}) {
     this.o = opts; this.hb = null; this.state = 'off'; this.owner = false; this.id = null; this.embed = null; this.admin = null; this.t0 = 0; this.tok = null;
     this.tex = new THREE.Texture(); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.generateMipmaps = false; this.tex.minFilter = THREE.LinearFilter; this.tex.magFilter = THREE.LinearFilter;
-    this.w = 16; this.h = 9; this.frames = 0; this._prevBmp = null; this.vid = null;
+    this.view = { z: 1, x: 0, y: 0 }; this.w = 16; this.h = 9; this.frames = 0; this._prevBmp = null; this.vid = null;
     this.cur = { x: 0.5, y: 0.5, on: false, vx: 0, vy: 0 }; this.down = null; this.lastMove = 0;
     this.box = document.createElement('div'); this.box.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:720px;overflow:hidden;pointer-events:none;opacity:0';
     this.url = ''; this.peer = null;
@@ -105,6 +107,17 @@ export class CloudScreen {
       await this.join(d.embed, this.admin, true); return d.embed;
     } catch (e) { this.set('off', e.code || 'error'); this.toast(e.code === 'no-key' ? 'المتصفح ناقصه المفتاح المجاني بإعدادات السيرفر' : e.code === 'quota' ? 'خلصت الدقايق المجانية عند الخدمة. ترجع أول الشهر الجاي' : e.message || 'ما قدرنا نفتح المتصفح السحابي', 4800); this.owner = false; return null; }
   }
+  /* المفتاح شغّال؟ وكم صرفنا هالشهر (بدون ما نفتح جلسة) */
+  async check() {
+    try { const tok = this.tok || (await (this.o.token || ownerToken)()) || ''; const d = await this.api({ idToken: tok, action: 'check' }); seenUse(d.sec); return { ok: true, left: freeLeft() }; }
+    catch (e) { return { ok: false, code: e.code || 'error', left: freeLeft() }; }
+  }
+  /* العدسة: نكبّر جزء من الصفحة عندي أنا بس (الشريك ما يتأثر). x,y = زاوية الجزء الظاهر من الصفحة 0..1 */
+  setView(z, x = 0, y = 0) { const v = this.view, m = 1 - 1 / (v.z = clamp(z, 1, 4)); v.x = clamp(x, 0, m); v.y = clamp(y, 0, m); this.applyView(); }
+  applyView() { const { z, x, y } = this.view, t = this.tex; if (this.vid) { t.repeat.set(1 / z, 1 / z); t.offset.set(x, 1 - y - 1 / z); } else { t.repeat.set(1 / z, -1 / z); t.offset.set(x, y + 1 / z); } }
+  /* نقطة على الشاشة → مكانها بالصفحة، والعكس */
+  toPage(p) { const v = this.view; return p && v.z > 1 ? { x: v.x + p.x / v.z, y: v.y + p.y / v.z } : p; }
+  toScreen(p) { const v = this.view; return { x: (p.x - v.x) * v.z, y: (p.y - v.y) * v.z }; }
   async region() { const m = await this.sdkMod(); return m.getRegionInfo ? (await m.getRegionInfo()).region : null; }
   async sdkMod() { if (this.o.sdk) return this.o.sdk; return import('./vendor/hb-web.js'); }
   /* أي واحد معه الرابط (صاحب الحساب أو شريكه): يتصل ويبدأ يستقبل الصورة والصوت */
@@ -124,9 +137,9 @@ export class CloudScreen {
       if (admin) opts.adminToken = admin;
       this.hb = await H(this.box, embed, opts);
       if (this.admin) try { await this.hb.resize(1280, 720); } catch (e) {}
-      this.t0 = performance.now(); this.set('live'); if (this.owner) this.meter();
+      this.t0 = performance.now(); this.set('live'); if (this.owner) { this.meter(); this.check(); }
       /* العنوان الحالي (للشريط): من أحداث التبويبات، ونفحصه قبل ما نعرضه */
-      try { const up = (id, info, tab) => { const u = (tab && tab.url) || (info && info.url); if (typeof u === 'string' && /^https?:/i.test(u)) { this.url = u.slice(0, 2048); if (this.o.onUrl) this.o.onUrl(this.url); } }; this.hb.tabs.onUpdated.addListener(up); this.hb.tabs.onActivated.addListener(async () => { const u = await this.currentUrl(); if (u) up(0, { url: u }); }); } catch (e) {}
+      try { const up = (id, info, tab) => { const u = (tab && tab.url) || (info && info.url); if (typeof u === 'string' && /^https?:/i.test(u)) { if (u.slice(0, 2048) !== this.url && this.view.z > 1) this.setView(1); this.url = u.slice(0, 2048); if (this.o.onUrl) this.o.onUrl(this.url); } }; this.hb.tabs.onUpdated.addListener(up); this.hb.tabs.onActivated.addListener(async () => { const u = await this.currentUrl(); if (u) up(0, { url: u }); }); } catch (e) {}
       /* تبويبات جديدة (روابط تفتح بتبويب ثاني): نعدّها عشان يطلع زر «اقفل التبويب» — المتصفح بدون شريط تبويبات */
       try { const cnt = () => this.countTabs(); this.hb.tabs.onCreated.addListener(cnt); this.hb.tabs.onRemoved.addListener(cnt); } catch (e) {}
       this.currentUrl().then((u) => { if (u && /^https?:/i.test(u)) { this.url = u; if (this.o.onUrl) this.o.onUrl(u); } });
@@ -146,7 +159,7 @@ export class CloudScreen {
   frame(f) {
     this.frames++;
     if (typeof HTMLVideoElement !== 'undefined' && f instanceof HTMLVideoElement) {
-      if (this.vid !== f) { this.vid = f; if (this.tex && !(this.tex instanceof THREE.VideoTexture)) this.tex.dispose(); this.tex = new THREE.VideoTexture(f); this.tex.colorSpace = THREE.SRGBColorSpace; this.w = f.videoWidth || 16; this.h = f.videoHeight || 9; if (this.o.onTexture) this.o.onTexture(this.tex); }
+      if (this.vid !== f) { this.vid = f; if (this.tex && !(this.tex instanceof THREE.VideoTexture)) this.tex.dispose(); this.tex = new THREE.VideoTexture(f); this.tex.colorSpace = THREE.SRGBColorSpace; this.w = f.videoWidth || 16; this.h = f.videoHeight || 9; this.applyView(); if (this.o.onTexture) this.o.onTexture(this.tex); }
       return;
     }
     /* ImageBitmap يتجاهل flipY بكروت الشاشة، فنقلب الصورة بإحداثيات الخامة (مثل مثال الخدمة الرسمي) */
@@ -156,7 +169,7 @@ export class CloudScreen {
     if (R && this._up && !sized && this.tex.image) { try { if (!this._src) this._src = new THREE.Texture(); this._src.image = f; R.copyTextureToTexture(_P0, this._src, this.tex); } catch (e) { this._up = false; } }
     /* مقاس جديد: نحرر الخامة القديمة من كرت الشاشة (المساحة المحجوزة ثابتة المقاس) وتنحجز من جديد */
     if (sized && this.frames > 1) { this.tex.dispose(); this._up = false; }
-    if (!(R && this._up && !sized)) { this.tex.image = f; this.tex.flipY = false; this.tex.repeat.set(1, -1); this.tex.offset.set(0, 1); this.tex.needsUpdate = true; this._up = !!R && this.frames > 1; }
+    if (!(R && this._up && !sized)) { this.tex.image = f; this.tex.flipY = false; this.applyView(); this.tex.needsUpdate = true; this._up = !!R && this.frames > 1; }
     /* نقفل الفريم اللي قبله بعد ما يكون انرفع (يحرر الذاكرة فوراً بدل ما ننتظر المنظّف) */
     this._prevBmp = f; if (old && old !== f && old !== this.tex.image && old.close) requestAnimationFrame(() => { try { old.close(); } catch (e) {} });
     if (this.frames === 1 && this.o.onTexture) this.o.onTexture(this.tex);
@@ -208,7 +221,7 @@ export class CloudScreen {
   /* صوت المتصفح ينحجب أحياناً لين تلمس الصفحة (حماية المتصفحات من الصوت التلقائي) */
   wakeAudio() { if (this.au && this.au.paused && this.au.srcObject) this.au.play().catch(() => {}); }
   destroyClient() {
-    clearInterval(this._tokIv); clearInterval(this._useIv); this.peer = null; this.url = '';
+    clearInterval(this._tokIv); clearInterval(this._useIv); this.peer = null; this.url = ''; this.view.z = 1; this.view.x = this.view.y = 0;
     if (this.hb) try { this.hb.destroy(); } catch (e) {}
     this.hb = null; if (this.box.parentNode) this.box.remove(); if (this.au) { try { this.au.pause(); this.au.srcObject = null; } catch (e) {} }
     if (this._prevBmp && this._prevBmp.close) try { this._prevBmp.close(); } catch (e) {} this._prevBmp = null; this.vid = null; this.frames = 0; this.t0 = 0;

@@ -3,7 +3,7 @@
 // صاحب الحساب يفتحه (السيرفر يتأكد)، وشريكه ينضم لنفس المتصفح عبر الاتصال المباشر بينكم — تشوفون وتتحكمون بنفس الصفحة.
 // الرسمات: صفر زيادة على الشاشة (نفس السطح)، + مؤشر صغير (١) لما تستخدم الريموت، + مؤشر الشريك (١) لما يحرك.
 import * as THREE from 'three';
-import { CloudScreen, embedOk, uvToPage, hostOf, searchOrUrl } from './cloud-screen.js';
+import { CloudScreen, embedOk, uvToPage, hostOf, searchOrUrl, FREE_MIN } from './cloud-screen.js';
 import { TV_W, TV_H, TV_Y, CURVE_R } from './lounge-screen.js';
 import { icon } from './icons.js';
 import { wic } from './lounge-web.js';
@@ -27,6 +27,10 @@ export const CLOUD_CSS = `
 .lgCbT.warm{color:#fcd34d}
 .lgCbU{display:none!important}
 .lgCbK{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;pointer-events:none}
+.lgCbSt{border-radius:16px;padding:12px 14px;background:rgba(2,6,16,.45);border:1px solid rgba(255,255,255,.12);font-size:15px;line-height:1.75;overflow-wrap:anywhere}
+.lgCbSt[hidden]{display:none}.lgCbSt.ok{border-color:rgba(74,222,128,.55)}.lgCbSt.no{border-color:rgba(252,211,77,.55)}
+.lgCbSt ol{margin:6px 0 0;padding-inline-start:22px}.lgCbSt li{margin:4px 0}.lgCbSt a{color:#7dd3fc;font-weight:800;display:inline-block;padding:4px 0}
+.lgCbSt button{font:800 14px/1 ui-monospace,monospace;direction:ltr;color:#f8fafc;background:rgba(125,211,252,.16);border:1px solid rgba(125,211,252,.4);border-radius:10px;padding:10px 12px;min-height:44px;max-width:100%;overflow-wrap:anywhere;cursor:pointer}
 .lgCb.wait .lgWRow button:not(.dng){opacity:.35;pointer-events:none}
 @media (max-height:460px){.lgCb{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 72px)}.lgCb:not(.showA) .lgCbA{display:none}.lgCbU{display:flex!important}}
 @media (min-width:1600px) and (min-height:900px){.lgCbA input{height:56px;font-size:19px}.lgCbT{font-size:16px}}
@@ -79,6 +83,20 @@ export class CloudLink {
     /* التلفزيون يتشاف من بعيد: المؤشر أكبر */
     if (this.tvMode) { this.cur.scale.setScalar(1.6); this.peerCur.scale.setScalar(1.4); }
     this.focusUI();
+  }
+  /* فحص المفتاح والباقة بدون ما نفتح جلسة. لو المفتاح ناقص: الخطوات كلها هنا */
+  async status(box, btn) {
+    if (!box || this._ck) return; this._ck = true; btn.disabled = true; box.hidden = false; box.className = 'lgCbSt'; box.textContent = 'أفحص…';
+    const r = await this.cs.check().catch(() => ({ code: 'error' })); this._ck = false; btn.disabled = false; if (!box.isConnected) return; box.textContent = '';
+    const p = (t) => { const e = document.createElement('div'); e.textContent = t; box.appendChild(e); return e; }, h = (n) => AR(Math.floor(n / 60)); box.classList.add(r.ok ? 'ok' : 'no');
+    if (r.ok) { p('✅ المفتاح شغّال، والمتصفح جاهز.'); p('باقي لك مجاناً هالشهر تقريباً ' + h(r.left) + ' ساعة لحالك، أو ' + h(r.left / 2) + ' مع شريكك.'); return; }
+    if (r.code === 'not-owner') { p('المفتاح موجود ✅ بس لازم تسجّل دخولك بحسابك بالبوابة، وبعدها ارجع هنا.'); return; }
+    if (r.code !== 'no-key' && r.code !== 'bad-key') { p('ما قدرت أفحص الحين. تأكد من النت وجرّب مرة ثانية.'); return; }
+    p(r.code === 'bad-key' ? 'المفتاح موجود بس الخدمة رفضته. انسخه من جديد وبدّله:' : 'باقي المفتاح المجاني. الخطوات:');
+    const ol = document.createElement('ol'), li = (t, u, l) => { const e = document.createElement('li'); e.append(t + ' '); if (u) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = l; e.append(a); } ol.appendChild(e); return e; };
+    li('سجّل حساب مجاني وانسخ الـ API key:', 'https://hyperbeam.com/', 'افتح موقع الخدمة ↗'); li('افتح إعدادات السيرفر واختر abdullah-portal ثم Settings ثم Variables and Secrets:', 'https://dash.cloudflare.com/', 'افتح لوحة السيرفر ↗');
+    const n = li('أضف متغير نوعه Secret، وهذا اسمه (اضغط تنسخه):'), b = document.createElement('button'); b.type = 'button'; b.textContent = 'HYPERBEAM_API_KEY'; b.onclick = async () => { let ok = false; try { await navigator.clipboard.writeText('HYPERBEAM_API_KEY'); ok = true; } catch (e) { /* */ } this.L.toast(ok ? 'انتسخ الاسم' : 'ما انتسخ. اكتبه مثل ما هو', 1800); }; n.append(b);
+    li('الصق المفتاح بخانة القيمة واحفظ، وارجع اضغط «افحص» هنا.'); box.appendChild(ol); p('المفتاح سرّي: حطه بلوحة السيرفر بس، ولا ترسله لأحد.'); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   get live() { return this.cs.state === 'live'; }
   get on() { return this.cs.on; }
@@ -153,7 +171,7 @@ export class CloudLink {
   hit(x, y) {
     if (!this.live) return null; const tv = this.tv(); if (!tv) return null; const L = this.L, r = L.cv.getBoundingClientRect();
     L.ray.setFromCamera({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }, L.cam);
-    const h = L.ray.intersectObject(tv.ex.scr, false)[0]; return h && h.uv ? uvToPage(h.uv, this.fitOf(tv)) : null;
+    const h = L.ray.intersectObject(tv.ex.scr, false)[0]; return h && h.uv ? this.cs.toPage(uvToPage(h.uv, this.fitOf(tv))) : null;
   }
   pointer(type, e) {
     if (!this.live) return false; const touch = e.pointerType !== 'mouse';
@@ -236,7 +254,7 @@ export class CloudLink {
       } catch (e) {}
     }
     /* مؤشري (ريموت/يد تحكم) ومؤشر شريكي، على الانحناء نفسه */
-    const fit = this.fitOf(tv), place = (m, x, y) => { const u = (x - 0.5) * fit.x + 0.5, v = (0.5 - y) * fit.y + 0.5, a = (u - 0.5) * TH; m.position.set(CURVE_R * Math.sin(a) - Math.sin(a) * 0.02, TV_Y + (v - 0.5) * TV_H, CURVE_R - CURVE_R * Math.cos(a) + Math.cos(a) * 0.02); m.rotation.set(0, -a, 0); m.translateX(0.031); m.translateY(-0.045); };
+    const fit = this.fitOf(tv), place = (m, px, py) => { const { x, y } = this.cs.toScreen({ x: px, y: py }); if (x < 0 || x > 1 || y < 0 || y > 1) { m.visible = false; return; } const u = (x - 0.5) * fit.x + 0.5, v = (0.5 - y) * fit.y + 0.5, a = (u - 0.5) * TH; m.position.set(CURVE_R * Math.sin(a) - Math.sin(a) * 0.02, TV_Y + (v - 0.5) * TV_H, CURVE_R - CURVE_R * Math.cos(a) + Math.cos(a) * 0.02); m.rotation.set(0, -a, 0); m.translateX(0.031); m.translateY(-0.045); };
     const c = this.cs.cur; this.cur.visible = !!(this.focus && c.on); if (this.cur.visible) place(this.cur, c.x, c.y);
     const pc = this.cs.peer; this.peerCur.visible = !!(pc && performance.now() - pc.t < 4000); if (this.peerCur.visible) { place(this.peerCur, pc.x, pc.y); if (this.L.other && this._pcol !== this.L.other.col) { this._pcol = this.L.other.col; this.peerCur.material.map.dispose(); this.peerCur.material.map = cursorTex(this._pcol || '#fbbf24'); } }
     /* عدّاد الجلسة لصاحبها (الخدمة بالدقيقة) */
