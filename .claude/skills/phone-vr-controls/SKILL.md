@@ -48,10 +48,20 @@ Media buttons only arrive while the page owns the active media session:
 - Show the time and battery: the player cannot see the phone's status bar.
 - Every setting keeps today's behaviour as its default, is clamped and validated when loaded, and "reset" never wipes the lens calibration.
 
+## Pointing at a page or a picture (a web page on a screen in the world)
+
+- The gaze is the pointer, but looking alone never clicks: reading a page rests the eyes on links all the time. A button clicks where the player looks; without buttons, a visible "press" quick button arms one single dwell click.
+- White pages hide a white reticle. Use a coloured dot with a white ring and a dark edge, about 1.7x bigger than the normal reticle.
+- Smooth the pointer (`1 - exp(-14 dt)`): pressing a button on the headset shakes the head.
+- Send scrolling in small steps every 40 ms, never one big jump. Arrows beside the page scroll while looked at.
+- Make text bigger by asking the page for a smaller layout (960 px wide), not by moving the screen closer.
+- A white page lights the room: cap the screen light, or the ceiling turns white in a dark cinema.
+
 ## Moments the player chose (sit, a two-person pose, a scene that starts elsewhere)
 
 - The body turns to the moment, the head does not. If the target is more than 35° away from the view when it starts, **blink**: fade to dark in 0.17 s, correct the yaw while dark, fade back in 0.23 s. Never spin the world. If the target is already in view, touch nothing.
 - Correct the button-focus yaw and re-place the open panel in the same dark moment.
+- If the target is closer than about 0.5 m, turning the view also moves the eyes (they sit in front of the neck), so one correction misses by up to 80°. Keep correcting while the picture is dark until the error stays under 0.22 rad for 0.25 s (at most 1.6 s), then fade in.
 - Test it with the head turned 90–150° away before the moment starts; a test that begins face to face hides this bug.
 - Two large surfaces 2 mm apart (floor over lawn) flicker as coloured triangles in the headset. Keep at least 3 cm between them, and count wrong-coloured floor pixels from several standing points.
 

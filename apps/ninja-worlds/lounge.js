@@ -2021,7 +2021,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   input(dt) {
     const pad = this.padS = this.pad.read();
     /* يد التحكم داخل صفحة المتصفح السحابي: المؤشر والتمرير لها، والغرفة ما تتحرك */
-    if (pad && this.cloud.pad(pad, dt)) { pad.mx = pad.my = pad.lx = pad.ly = pad.zoom = 0; pad.hit = {}; }
+    if (pad && !(this.vr && this.vr.on) && this.cloud.pad(pad, dt)) { pad.mx = pad.my = pad.lx = pad.ly = pad.zoom = 0; pad.hit = {}; }
     if (pad && this.vr && this.vr.on) this.vr.padIn(pad, dt);
     if (pad) {
       if (!this._padHi) { this._padHi = true; this.toast('يد التحكم شغّالة: A اجلس/قوم، X لوّح، Y قلب، RB ضمّة، LB امسك يدي، B رجوع', 5000); }
@@ -2086,7 +2086,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       else if (r.o.k === 'table' && ex.steam) for (const s of ex.steam) { const u = s.userData; u.ph = (u.ph + dt * 0.45) % 1; s.position.set(u.x + Math.sin(u.ph * 6 + u.x * 9) * 0.02, 0.56 + u.ph * 0.32, u.z); s.material.opacity = Math.sin(u.ph * Math.PI) * 0.28; s.scale.setScalar(0.08 + u.ph * 0.12); }
       else if (r.o.k === 'tv') { const sc = 1 + 0.9 * ci; r.g.scale.setScalar(sc); this.scrFx.update(dt, ex.scr, this.vEl, this.ovOn); if (ex.bias) { ex.bias.material.color.copy(this.scrFx.col); ex.bias.material.opacity = (playing ? 0.18 + 0.3 * this.scrFx.lum : 0.16) * (0.6 + 0.4 * ci); } }
     }
-    if (tv && this.venue.furn) { const c = Math.cos(tv.o.r), s = Math.sin(tv.o.r), sc = 1 + 0.9 * ci; this.scrLight.position.set(tv.o.x + s * 2.2 * sc, TV_Y * sc, tv.o.z + c * 2.2 * sc); this.scrLight.color.copy(this.scrFx.col); this.scrLight.intensity = (playing ? 5 + 20 * this.scrFx.lum : 4) * (0.5 + 0.5 * ci) * sc; } else this.scrLight.intensity = 0;
+    if (tv && this.venue.furn) { const c = Math.cos(tv.o.r), s = Math.sin(tv.o.r), sc = 1 + 0.9 * ci; this.scrLight.position.set(tv.o.x + s * 2.2 * sc, TV_Y * (1 + 0.1 * ci), tv.o.z + c * 2.2 * sc); /* ما نرفعه مع الشاشة: كان يلصق بالسقف ويبيّضه */ this.scrLight.color.copy(this.scrFx.col); this.scrLight.intensity = (playing ? 5 - 3.4 * ci + (20 - 7 * ci) * this.scrFx.lum : 4) * (0.5 + 0.5 * ci) * sc; } else this.scrLight.intensity = 0;
     this.motes.rotation.y += dt * 0.012;
     /* الكاميرا */
     const cam = this.cam, m = this.me, tg = this.tgt; tg.x += (m.pos.x - tg.x) * ease(6, dt); tg.y += ((m.sit ? 0.95 : m.floor ? 0.72 : 1.15) - tg.y) * ease(6, dt); tg.z += (m.pos.z - tg.z) * ease(6, dt);

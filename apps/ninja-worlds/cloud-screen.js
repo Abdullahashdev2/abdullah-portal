@@ -10,9 +10,15 @@ import * as THREE from 'three';
 
 const API = '/api/cloud-browser';
 const FB = { apiKey: 'AIzaSyDji29RllwH-IjsXMGRAIFlwekD-tJdRNU', authDomain: 'abdullah-apps-dev2.firebaseapp.com', projectId: 'abdullah-apps-dev2', appId: '1:649786113734:web:a0ba215f0a71cf260c21c7' };
-const PROFILE_KEY = 'nw_cb_profile';
+const PROFILE_KEY = 'nw_cb_profile', USE_KEY = 'nw_cb_use';
+/* الباقة المجانية عند الخدمة: ١٠ آلاف دقيقة كل شهر، والدقيقة تنحسب على كل شخص متصل. نعدّها هنا (تقريباً) ونوقف قبل ما تخلص */
+export const FREE_MIN = 10000, KEEP_MIN = 200;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const _P0 = new THREE.Vector2(0, 0);
+const monthOf = () => new Date().toISOString().slice(0, 7);
+function used() { let o = null; try { o = JSON.parse(localStorage.getItem(USE_KEY) || 'null'); } catch (e) { o = null; } return o && o.m === monthOf() && Number.isFinite(o.n) && o.n > 0 ? o.n : 0; }
+function addUse(n) { try { localStorage.setItem(USE_KEY, JSON.stringify({ m: monthOf(), n: Math.round((used() + n) * 10) / 10 })); } catch (e) { /* */ } }
+export const freeLeft = () => Math.max(0, FREE_MIN - KEEP_MIN - used());
 
 /* رابط الانضمام لازم يكون https ومن نطاق الخدمة بس (نفس فحص السيرفر) — أي شي ثاني من الشريك نرفضه */
 export function embedOk(e) {
@@ -84,6 +90,7 @@ export class CloudScreen {
   /* صاحب الحساب: يفتح جلسة جديدة (ويرجع رابط الانضمام عشان نرسله للشريك) */
   async start({ url } = {}) {
     if (this.on) return this.embed;
+    if (freeLeft() <= 0) { this.toast('خلصت دقايقك المجانية لهالشهر. ترجع أول الشهر الجاي', 5000); return null; }
     this.set('connecting'); this.owner = true;
     try {
       this.tok = await (this.o.token || ownerToken)();
@@ -96,7 +103,7 @@ export class CloudScreen {
       if (!embedOk(d.embed)) throw new Error('رد غريب من السيرفر');
       this.id = d.id; this.admin = d.admin || null; try { if (d.profile) localStorage.setItem(PROFILE_KEY, d.profile); } catch (e) {}
       await this.join(d.embed, this.admin, true); return d.embed;
-    } catch (e) { this.set('off', e.code || 'error'); this.toast(e.message || 'ما قدرنا نفتح المتصفح السحابي', 4200); this.owner = false; return null; }
+    } catch (e) { this.set('off', e.code || 'error'); this.toast(e.code === 'no-key' ? 'المتصفح ناقصه المفتاح المجاني بإعدادات السيرفر' : e.code === 'quota' ? 'خلصت الدقايق المجانية عند الخدمة. ترجع أول الشهر الجاي' : e.message || 'ما قدرنا نفتح المتصفح السحابي', 4800); this.owner = false; return null; }
   }
   async region() { const m = await this.sdkMod(); return m.getRegionInfo ? (await m.getRegionInfo()).region : null; }
   async sdkMod() { if (this.o.sdk) return this.o.sdk; return import('./vendor/hb-web.js'); }
@@ -117,7 +124,7 @@ export class CloudScreen {
       if (admin) opts.adminToken = admin;
       this.hb = await H(this.box, embed, opts);
       if (this.admin) try { await this.hb.resize(1280, 720); } catch (e) {}
-      this.t0 = performance.now(); this.set('live');
+      this.t0 = performance.now(); this.set('live'); if (this.owner) this.meter();
       /* العنوان الحالي (للشريط): من أحداث التبويبات، ونفحصه قبل ما نعرضه */
       try { const up = (id, info, tab) => { const u = (tab && tab.url) || (info && info.url); if (typeof u === 'string' && /^https?:/i.test(u)) { this.url = u.slice(0, 2048); if (this.o.onUrl) this.o.onUrl(this.url); } }; this.hb.tabs.onUpdated.addListener(up); this.hb.tabs.onActivated.addListener(async () => { const u = await this.currentUrl(); if (u) up(0, { url: u }); }); } catch (e) {}
       /* تبويبات جديدة (روابط تفتح بتبويب ثاني): نعدّها عشان يطلع زر «اقفل التبويب» — المتصفح بدون شريط تبويبات */
@@ -128,6 +135,13 @@ export class CloudScreen {
       return true;
     } catch (e) { this.destroyClient(); this.set('off', 'error'); this.toast('ما قدرنا نتصل بالمتصفح السحابي — جرّب مرة ثانية', 3600); return false; }
   }
+  /* عدّاد الباقة المجانية: كل نص دقيقة، على عدد المتصلين */
+  meter() {
+    const n = () => clamp(Math.round((this.o.people && this.o.people()) || 1), 1, 8); addUse(0.5 * n()); let told = freeLeft() < 600; clearInterval(this._useIv);
+    this._useIv = setInterval(() => { addUse(0.5 * n()); const l = freeLeft(); if (l <= 0) { this.toast('خلصت دقايقك المجانية لهالشهر، فطفّينا المتصفح. ترجع أول الشهر الجاي', 6000); this.stop(true); } else if (l < 600 && !told) { told = true; this.toast('باقي أقل من ١٠ ساعات من الباقة المجانية هالشهر', 4500); } }, 30000);
+  }
+  /* مقاس الصفحة (صاحب الجلسة بس): أصغر = كلام أكبر */
+  async size(w, h) { if (!this.hb || !this.admin) return false; try { await this.hb.resize(w, h); return true; } catch (e) { return false; } }
   /* فريم جديد: فيديو → خامة فيديو مرة وحدة، أو صورة (ImageBitmap) → نرفعها ونقفل اللي قبلها عشان الذاكرة */
   frame(f) {
     this.frames++;
@@ -194,7 +208,7 @@ export class CloudScreen {
   /* صوت المتصفح ينحجب أحياناً لين تلمس الصفحة (حماية المتصفحات من الصوت التلقائي) */
   wakeAudio() { if (this.au && this.au.paused && this.au.srcObject) this.au.play().catch(() => {}); }
   destroyClient() {
-    clearInterval(this._tokIv); this.peer = null; this.url = '';
+    clearInterval(this._tokIv); clearInterval(this._useIv); this.peer = null; this.url = '';
     if (this.hb) try { this.hb.destroy(); } catch (e) {}
     this.hb = null; if (this.box.parentNode) this.box.remove(); if (this.au) { try { this.au.pause(); this.au.srcObject = null; } catch (e) {} }
     if (this._prevBmp && this._prevBmp.close) try { this._prevBmp.close(); } catch (e) {} this._prevBmp = null; this.vid = null; this.frames = 0; this.t0 = 0;

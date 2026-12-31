@@ -45,7 +45,7 @@ export class CloudLink {
     this.L = L; this.focus = false; this.held = {}; this.cap = null; this.lastP = null; this.padT = 0; this.sT = 0; this.mT = 0; this._kv = ''; this._netT = 0;
     /* تلفزيون (ما فيه فأرة ولا لمس): الأسهم تحرك مؤشر، وOK يضغط — مثل متصفحات التلفزيون */
     this.tvMode = !matchMedia('(pointer:fine)').matches && !('ontouchstart' in window) && !(navigator.maxTouchPoints > 0);
-    this.cs = new CloudScreen({ renderer: L.R, toast: (m, ms) => L.toast(m, ms), onState: (s, why) => this.onState(s, why), onTexture: () => this.attach(), onSize: () => this.attach(), onUrl: (u) => this.urlUI(u), onTabs: (n) => this.tabsUI(n) });
+    this.cs = new CloudScreen({ renderer: L.R, people: () => (L.on && L.other && !L.other.bot ? 2 : 1), toast: (m, ms) => L.toast(m, ms), onState: (s, why) => this.onState(s, why), onTexture: () => this.attach(), onSize: () => this.attach(), onUrl: (u) => this.urlUI(u), onTabs: (n) => this.tabsUI(n) });
     const bar = this.bar = document.createElement('div'); bar.className = 'lgCb lgGl'; bar.id = 'lgCb'; bar.hidden = true;
     bar.innerHTML = `<div class="lgCbA"><input id="lgCbAd" dir="ltr" placeholder="ابحث أو اكتب عنوان" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go" aria-label="العنوان"><span class="lgCbT" id="lgCbT"></span></div>
       <div class="lgWRow"><button id="lgCbBk" aria-label="رجوع" title="رجوع">${wic('bk')}</button><button id="lgCbFw" aria-label="تقدّم" title="تقدّم">${wic('fw')}</button><button id="lgCbRe" aria-label="تحديث" title="تحديث">${wic('re')}</button><button id="lgCbHm" aria-label="الصفحة الأولى" title="الصفحة الأولى">${icon('home')}</button>
@@ -98,7 +98,7 @@ export class CloudLink {
     this.setFocus(true);
     /* بالتلفزيون: الشاشة تكبر على طول (وضع السينما) عشان الصفحة تنقرا من الكنبة */
     if (this.tvMode && !L.cinT) L.setCinema(true);
-    L.toast(this.tvMode ? 'الأسهم تحرك المؤشر وOK يضغط — «رجوع» يرجعك للغرفة' : 'المس الشاشة أو حرّك الماوس عليها وتصفّح — اسحب لتحت وفوق عشان تمرّر', 4600);
+    if (!(L.vr && L.vr.on)) L.toast(this.tvMode ? 'الأسهم تحرك المؤشر وOK يضغط — «رجوع» يرجعك للغرفة' : 'المس الشاشة أو حرّك الماوس عليها وتصفّح — اسحب لتحت وفوق عشان تمرّر', 4600);
   }
   /* من الشريك: رابط انضمام (نفحصه) أو إطفاء */
   net(d) {
@@ -232,7 +232,7 @@ export class CloudLink {
       if (img) try {
         fx.g2.drawImage(img, 0, 0, 24, 14); const px = fx.g2.getImageData(0, 0, 24, 14).data; let r = 0, g = 0, b = 0;
         for (let i = 0; i < px.length; i += 4) { r += px[i]; g += px[i + 1]; b += px[i + 2]; } const n = px.length / 4; r /= n * 255; g /= n * 255; b /= n * 255;
-        const mx = Math.max(r, g, b, 0.02); fx.want.setRGB(r / mx, g / mx, b / mx); fx.wantLum = clamp((0.2126 * r + 0.7152 * g + 0.0722 * b) * 1.6, 0.06, 1);
+        const mx = Math.max(r, g, b, 0.02); fx.want.setRGB(r / mx, g / mx, b / mx); /* صفحات المواقع بيضاء أغلبها: نحدّ نورها عشان ما يبيضّ السقف بوضع السينما */ fx.wantLum = clamp((0.2126 * r + 0.7152 * g + 0.0722 * b) * 1.6, 0.06, this.L.cinT ? 0.3 : 0.75);
       } catch (e) {}
     }
     /* مؤشري (ريموت/يد تحكم) ومؤشر شريكي، على الانحناء نفسه */
