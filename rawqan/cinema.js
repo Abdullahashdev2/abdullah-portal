@@ -9,7 +9,7 @@ import { LIVE } from './live.js';
 import { mergeVertices } from '../apps/saeq-albatal/lib/utils/BufferGeometryUtils.js';
 import { Build, OUT, cloth, plaster, softBox } from './vr-kit.js';
 import { AR, clamp, ease, pct, wrapA } from '../apps/shared/phone-vr.js';
-import { aspect, hms, ERR, MUTE } from '../apps/shared/movie.js';
+import { aspect, hms, paintSub, ERR, MUTE } from '../apps/shared/movie.js';
 
 const V3 = THREE.Vector3, v3 = (x, y, z) => new V3(x, y, z), PI = Math.PI, KEY = 'rawqan_cine', T = (s) => AR(hms(s));
 const D = 9.4, SIZES = [40, 48, 56, 64, 72, 82, 94], SPD = [0.75, 1, 1.25, 1.5], SUB_K = [0.8, 1, 1.25, 1.5], SUB_NM = ['صغير', 'وسط', 'كبير', 'أكبر'];
@@ -130,7 +130,7 @@ for(int i=0;i<6;i++){vec3 d=uP[i]-p;float q=dot(d,d);E+=uZ[i]*(max(dot(n,d/sqrt(
 function dark(k) { const S = new THREE.Scene(); S.background = new THREE.Color(0x000000); const g = k.own(new THREE.PlaneGeometry(0.01, 0.01)), m = k.own(new THREE.MeshBasicMaterial({ color: 0 })), x = new THREE.Mesh(g, m); x.position.y = -5; S.add(x); return { S, eye: v3(0, 1.14, 0), yaw: 0, tick() { /* */ }, look: [] }; }
 
 /* ---------- الشاشة وكل اللي عليها ---------- */
-const FONT = '"IBM Plex Sans Arabic", system-ui, "Segoe UI", Tahoma, sans-serif', ARA = /[\u0590-\u08ff]/;
+const FONT = '"IBM Plex Sans Arabic", system-ui, "Segoe UI", Tahoma, sans-serif';
 class Screen {
   constructor(film, R) {
     this.f = film; this.g = new THREE.Group(); this.w = 8; this.h = 4.5;
@@ -164,11 +164,8 @@ class Screen {
   place(eye, yaw) { this.g.position.set(eye.x + Math.sin(yaw) * D, eye.y + this.y, eye.z + Math.cos(yaw) * D); this.g.rotation.y = yaw + PI; this.dome.position.copy(eye); this.dome.rotation.y = yaw + PI; this.g.updateMatrixWorld(true); }
   /* الترجمة: خط واضح بحدّ أسود، سطرين بالعادة، ومقاسها ثابت بعينك مهما كبرت الشاشة */
   draw(ss, sy) {
-    const t = this.f.cue, g = this.s2, W = 2048, k = SUB_K[ss], px = 200, fs = Math.round(84 * k), lh = fs * 1.34, mw = Math.min(W - 60, this.w * 0.94 * px); this.sub.visible = !!t; if (!t) return;
-    g.clearRect(0, 0, W, 560); g.font = `700 ${fs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const L = [];
-    for (const p of t.split('\n')) { let c = ''; for (const w of p.split(' ')) { const q = c ? c + ' ' + w : w; if (c && g.measureText(q).width > mw) { L.push(c); c = w; } else c = q; } if (c) L.push(c); } const A = L.slice(0, Math.max(2, Math.floor(540 / lh)));
-    A.forEach((x, i) => { g.direction = ARA.test(x) ? 'rtl' : 'ltr'; const y = 560 - 14 - (A.length - i - 0.5) * lh; g.strokeStyle = 'rgba(0,0,0,.92)'; g.lineWidth = fs * 0.17; g.strokeText(x, W / 2, y, W - 20); g.fillStyle = '#fbf7ee'; g.fillText(x, W / 2, y, W - 20); });
-    this.st.needsUpdate = true; const hh = 560 / px, bot = -this.h / 2; this.sub.scale.set(W / px, hh, 1); this.in = !sy; this.sY = sy ? bot - 0.17 - A.length * lh / px + hh / 2 : bot + this.h * 0.045 + hh / 2; this.sub.position.set(0, this.sY, 0.45);
+    const t = this.f.cue, W = 2048, px = 200; this.sub.visible = !!t; if (!t) return; const th = paintSub(this.s2, W, 560, t, Math.round(84 * SUB_K[ss]), Math.min(W - 60, this.w * 0.94 * px));
+    this.st.needsUpdate = true; const hh = 560 / px, bot = -this.h / 2; this.sub.scale.set(W / px, hh, 1); this.in = !sy; this.sY = sy ? bot - 0.17 - th / px + hh / 2 : bot + this.h * 0.045 + hh / 2; this.sub.position.set(0, this.sY, 0.45);
   }
   /* الشريط: من اليسار لليمين مثل كل المشغّلات، والمكان اللي تطالعه يطلع وقته */
   bardraw(hu, note) {

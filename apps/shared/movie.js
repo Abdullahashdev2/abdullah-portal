@@ -138,3 +138,13 @@ export async function again(id) { if (!canH()) return null; const h = await idb(
 export async function canAgain(id) { if (!canH()) return false; const h = await idb('readonly', (s) => s.get(id)); return !!(h && h.getFile); }
 /* رابط مباشر: https بس، بدون اسم مستخدم داخل الرابط. ومواقع المشاهدة ما تشتغل كذا */
 export function cleanLink(s) { let u = null; try { u = new URL(String(s || '').trim()); } catch (e) { return { err: 'هذا مو رابط' }; } if (u.protocol !== 'https:' || u.username || u.password || u.href.length > 2000) return { err: 'لازم الرابط يبدأ بـ https://' }; if (/(^|\.)(youtube\.com|youtu\.be|netflix\.com|shahid\.net|primevideo\.com|disneyplus\.com|tiktok\.com|instagram\.com|osnplus\.com|x\.com|facebook\.com)$/i.test(u.hostname)) return { err: 'مواقع المشاهدة ما تسمح بعرض أفلامها داخل النظارة. اختر ملف من جوالك أو رابط ملف مباشر' }; return { u: u.href }; }
+
+/* نرسم سطور الترجمة بأسفل لوحة: خط أبيض بحدّ أسود، ونلفّ السطر الطويل، وكل سطر باتجاه لغته. ترجع ارتفاع الكتابة */
+const FONT = '"IBM Plex Sans Arabic", system-ui, "Segoe UI", Tahoma, sans-serif', RTL = /[\u0590-\u08ff]/;
+export function paintSub(g, W, H, text, fs, mw) {
+  const lh = fs * 1.34, L = []; g.clearRect(0, 0, W, H); g.font = `700 ${fs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  for (const p of String(text).split('\n')) { let c = ''; for (const w of p.split(' ')) { const q = c ? c + ' ' + w : w; if (c && g.measureText(q).width > mw) { L.push(c); c = w; } else c = q; } if (c) L.push(c); }
+  const A = L.slice(0, Math.max(2, Math.floor((H - 20) / lh)));
+  A.forEach((x, i) => { g.direction = RTL.test(x) ? 'rtl' : 'ltr'; const y = H - 14 - (A.length - i - 0.5) * lh; g.strokeStyle = 'rgba(0,0,0,.92)'; g.lineWidth = fs * 0.17; g.strokeText(x, W / 2, y, W - 20); g.fillStyle = '#fbf7ee'; g.fillText(x, W / 2, y, W - 20); });
+  return A.length * lh;
+}
