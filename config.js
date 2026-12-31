@@ -61,6 +61,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "gamepad-92",
+      date: "2027-01-01",
+      title: "🎮 يد التحكم بكل مكان: مدار وكل الألعاب والنظارة",
+      items: [
+        "🕹️ وصّل يدك بالبلوتوث والعب كل شي بدون ما تلمس الشاشة: البوابة، وكل الألعاب، وروقان، والتلفزيون",
+        "🎯 صفحة «يدي» الجديدة: توصيل خطوة بخطوة، فحص كل زر، وحساسية العصا والاهتزاز على كيفك (من مدار اضغط ☰)",
+        "🥽 داخل نظارة الجوال: زر ⧉ يطلّع لك خريطة أزرار يدك قدّام عينك",
+        "↩️ زر ⧉ بأي مكان: ضغطة = وش يسوي كل زر هنا، ومطوّل = ترجع لمدار",
+      ],
+    },
+    {
       id: "steady-241",
       date: "2026-12-31",
       app: "ninja-worlds",
@@ -2075,7 +2086,7 @@ window.PORTAL = {
       category: "relax",
       url: "rawqan/",
       open: "page",
-      version: "3.3",
+      version: "3.4",
       cover: "assets/covers/sleep.webp?v=2", accent: "#a78bfa", genre: "روقان • نوم", featured: true,
       tagline: "مكانك للروقان… في أي وقت وأي مكان",
       /* 🌙 مزاج هادي: أصوات ناعمة بالبوابة بدل أصوات الألعاب، ودخول هادي، وكلام يناسب الروقان */
@@ -2093,7 +2104,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ali-draws/",
       open: "inside",
-      version: "1.5",
+      version: "1.6",
       cover: "assets/covers/ali-draws.webp", accent: "#7be3ff", genre: "إبداع • هولوجرام",
       tagline: "الرسمة تطلع من الورقة",
     },
@@ -2107,7 +2118,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "24.1",
+      version: "24.2",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",
@@ -2122,7 +2133,7 @@ window.PORTAL = {
       name: "رحّال",
       description: "قيادة 3D، وطيران في عالم السماء، ووضع روقان ونوم 🚗✈️🌙",
       icon: "✈️",
-      version: "3.6",
+      version: "3.7",
       color: "#fde68a",
       category: "games",
       url: "apps/saeq-albatal/",

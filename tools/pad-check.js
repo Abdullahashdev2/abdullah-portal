@@ -1,0 +1,68 @@
+/* 🎮 فحص اليد لكل صفحة ولعبة (لازم قبل أي نشر، ولازم كل لعبة جديدة تنضاف هنا بـ PAGES).
+   التشغيل: python3 -m http.server 8080 من جذر المشروع، وبعدها: node tools/pad-check.js [اسم الصفحة…]
+   اليد الوهمية (tools/pad/fake.js) تتصرف مثل كروم الأندرويد مع يد ما يعرفها.
+   لكل صفحة:
+   ١) فيها pad.js  ٢) أول ضغطة تصحّي التركيز وما تختار  ٣) التركيز باين ويتنقل بين الأزرار  ٤) ⧉ يطلّع خريطة الأزرار، وB يسكّرها
+   ٥) ⧉ مطوّل يرجّع لمدار (إلا مدار نفسه)  ٦) ما فيه خطأ ولا تمرير بالعرض
+   وللألعاب: play(p, T) تبدأ اللعب باليد بس وتتأكد إن العصا تحرّك والأزرار تشتغل. */
+const { execFileSync } = require('child_process'), path = require('path');
+const { chromium } = require('playwright'); const { fakePad, tap, hold, stick, frames } = require('./pad/fake.js');
+const ROOT = path.join(__dirname, '..'), BASE = process.env.BASE || 'http://127.0.0.1:8080';
+const on = (p, q) => p.evaluate((q) => { const e = document.querySelector(q); return !!e && e.classList.contains('on'); }, q), go = async (p, q) => { await p.evaluate((q) => window.Pad.focus(document.querySelector(q)), q); await tap(p, 'A'); };
+const till = (p, f, ms = 15000) => p.waitForFunction(f, null, { timeout: ms, polling: 60 }).then(() => true).catch(() => false);
+
+/* lite = صفحة فحص تغطّي نفسها باختبارات ثقيلة: نتأكد من المحرّك والأخطاء بس.
+   min = أقل عدد أزرار لازم اليد توصلها بالأسهم. cls = صنف التركيز لو الصفحة لها شكلها الخاص */
+const PAGES = [
+  { n: 'portal', u: '/', min: 6, portal: true, ready: async (p) => { await till(p, () => { const e = document.querySelector('#bootPress'); return (e && !e.hidden) || document.body.classList.contains('entered'); }, 20000); await p.waitForTimeout(400); await tap(p, 'A'); await tap(p, 'A'); await till(p, () => document.body.classList.contains('entered'), 9000); await p.waitForTimeout(1300); } },
+  { n: 'mypad', u: '/mypad.html', min: 3, play: async (p, T) => { const t = () => p.evaluate(() => document.querySelector('[data-tab].on, [data-tab][aria-selected=true]').dataset.tab), a = await t(); await tap(p, 'RB'); await frames(p, 4); T('RB changes the tab', (await t()) !== a, a); } },
+  { n: 'tv', u: '/tv/', w: 960, h: 540, min: 0, custom: true, portal: true },
+  { n: 'rawqan', u: '/rawqan/', w: 412, h: 780, min: 6 },
+  { n: 'rahhal', u: '/apps/saeq-albatal/', w: 740, h: 340, min: 4, ls: { sb2_settings: JSON.stringify({ gfx: 'classic', quality: 'eco' }) }, play: async (p, T) => {
+    await go(p, '[data-go=play]'); await p.waitForTimeout(700); if (await on(p, '#howto')) { await tap(p, 'A'); await p.waitForTimeout(400); } T('starts with A', await on(p, '#game')); await p.waitForTimeout(3600);
+    await hold(p, 'LT'); await frames(p, 5); T('LT brakes', await on(p, '#brake')); await hold(p, 'LT', 0); await tap(p, 'MENU'); await frames(p, 6); T('☰ pauses', await on(p, '#pause')); await tap(p, 'MENU'); await frames(p, 5); T('☰ goes on', !(await on(p, '#pause'))); } },
+  { n: 'flight', u: '/apps/saeq-albatal/flight.html', w: 640, h: 320, min: 4 },
+  { n: 'ali', u: '/apps/ali-draws/', w: 420, h: 240, min: 4 },
+  { n: 'memory', u: '/apps/memory-game/', w: 640, h: 360, min: 6, play: async (p, T) => { await p.evaluate(() => window.Pad.focus(document.querySelector('.c'))); await tap(p, 'A'); await frames(p, 4); T('A turns a card', await p.evaluate(() => !!document.querySelector('.c.flip'))); } },
+  { n: 'worlds', u: '/apps/ninja-worlds/', min: 4, cls: 'navfocus', gl: true, ls: { nw_hidefps: '1' }, ready: (p) => p.waitForFunction(() => window.__G && window.__G.player, null, { timeout: 60000 }).then(() => p.waitForTimeout(2200)), play: async (p, T) => {
+    await tap(p, 'MENU'); T('☰ starts the game', await till(p, () => document.querySelector('#hudWrap').classList.contains('on'), 20000)); await p.waitForTimeout(3000); const guide = () => p.evaluate(() => document.querySelector('#guide').classList.contains('on')); for (let i = 0; i < 6 && (await guide()); i++) { await p.waitForTimeout(700); await tap(p, 'A'); await p.waitForTimeout(300); } T('A closes the teaching card', !(await guide()));
+    const at = () => p.evaluate(() => [window.__G.player.pos.x, window.__G.player.pos.z]), a = await at(); await stick(p, 'L', 0, -1); await p.waitForTimeout(1400); await stick(p, 'L', 0, 0); const b = await at(); T('left stick walks', Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.8, [a, b]);
+    const y = () => p.evaluate(() => window.__G.cam.yaw), y0 = await y(); await stick(p, 'R', 1, 0); await p.waitForTimeout(600); await stick(p, 'R', 0, 0); T('right stick looks', Math.abs((await y()) - y0) > 0.15); T('buttons are shown on the screen', await p.evaluate(() => { const e = document.querySelector('#padHints'); return !!e && e.textContent.trim().length > 4; })); } },
+  { n: 'request', u: '/request.html', min: 3 }, { n: 'gift', u: '/gift.html', min: 1 }, { n: 'terms', u: '/terms.html', min: 1 }, { n: 'privacy', u: '/privacy.html', min: 1 }, { n: 'refund', u: '/refund.html', min: 1 }, { n: 'tvcheck', u: '/tvcheck.html', min: 1, lite: true },
+];
+/* صفحات ما تحتاج يد: تحويل لصفحة ثانية، أو جوال يصير هو اليد */
+const SKIP = ['worlds/index.html', 'apps/sleep/index.html', 'pad.html', 'apps/ninja-worlds/pad.html'];
+
+async function check(b, g, out) {
+  const L = [], T = (n, ok, i) => { L.push((ok ? '   ✅ ' : '   ❌ ') + n + (ok || i === undefined ? '' : ' ' + JSON.stringify(i))); if (!ok) L.bad = true; }, cls = g.cls || 'pad-f';
+  const c = await b.newContext({ viewport: { width: g.w || 915, height: g.h || 412 }, hasTouch: true, isMobile: (g.w || 915) < 950, serviceWorkers: 'block' }); await c.addInitScript(fakePad, { mode: 'android' }); await c.addInitScript((ls) => { for (const k in ls) if (localStorage.getItem(k) == null) localStorage.setItem(k, ls[k]); }, g.ls || {});
+  const p = await c.newPage(), er = []; p.on('pageerror', (e) => er.push(e.message)); await p.route(/fonts\.g|gstatic|googleapis|firebase/, (r) => r.abort());
+  const foc = () => p.evaluate((c) => { const e = document.querySelector('.' + c); if (!e) return ''; const W = (window.__fid = window.__fid || new Map()); if (!W.has(e)) W.set(e, W.size + 1); return W.get(e) + ' ' + (e.id || e.textContent.trim().slice(0, 18) || e.tagName); }, cls);
+  try {
+    await p.goto(BASE + g.u, { waitUntil: 'domcontentloaded' }); T('loads the pad engine', await till(p, () => !!window.Pad, 9000)); if (g.ready) await g.ready(p); else await p.waitForTimeout(1100);
+    if (g.lite) { T('no errors', !er.length, er.slice(0, 3)); await c.close(); out.push([g.n, L]); console.log((L.bad ? '❌ ' : '✅ ') + g.n + ' (خفيف)'); if (L.bad) console.log(L.join('\n')); return !L.bad; }
+    if (!g.custom) {
+      const url0 = p.url(); await tap(p, 'DOWN'); await p.waitForFunction((c) => !!document.querySelector('.' + c), cls, { timeout: 2500, polling: 50 }).catch(() => {}); const f0 = await foc(); T('first press shows where you are', !!f0); T('…and opens nothing', p.url() === url0);
+      const seen = new Set([f0]); for (const d of ['DOWN', 'LEFT', 'DOWN', 'RIGHT', 'DOWN', 'DOWN', 'LEFT', 'UP', 'LEFT', 'DOWN', 'DOWN', 'RIGHT', 'RIGHT', 'UP', 'UP', 'DOWN', 'DOWN', 'DOWN', 'LEFT', 'DOWN']) { if (seen.size >= Math.max(g.min, 2)) break; await tap(p, d, 0, 2); seen.add(await foc()); } seen.delete(''); T('the d-pad reaches the buttons', seen.size >= g.min, [...seen]);
+      T('no sideways scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    } else { await tap(p, 'LEFT'); }
+    if (g.play) await g.play(p, T);
+    await tap(p, 'VIEW', 0, 1); await frames(p, 5); const h = await p.evaluate(() => ({ on: window.Pad.helpOn, n: document.querySelectorAll('#padHelp .ls > div').length })); T('⧉ shows what each button does', h.on && h.n > 2, h); await tap(p, 'B'); await frames(p, 4); T('B closes it', !(await p.evaluate(() => window.Pad.helpOn)));
+    T('no errors', !er.length, er.slice(0, 3));
+    if (!g.portal) { await p.route('**/*', (r) => (r.request().isNavigationRequest() ? r.fulfill({ contentType: 'text/html', body: '<title>home</title>' }) : r.abort())); await hold(p, 'VIEW'); const back = await p.waitForURL((u) => /^\/(tv\/)?$/.test(new URL(u).pathname) && new URL(u).pathname !== g.u, { timeout: 9000 }).then(() => true).catch(() => false); T('⧉ held goes back to the portal', back, p.url()); }
+  } catch (e) { T('crashed: ' + e.message.split('\n')[0].slice(0, 160), false); }
+  await c.close(); out.push([g.n, L]); console.log((L.bad ? '❌ ' : '✅ ') + g.n); if (L.bad) console.log(L.join('\n'));
+  return !L.bad;
+}
+(async () => {
+  let bad = 0; const want = process.argv.slice(2), list = PAGES.filter((g) => !want.length || want.includes(g.n));
+  /* أي صفحة جديدة بالمشروع لازم تكون هنا وفيها المحرّك */
+  if (!want.length) {
+    const fs = require('fs'), all = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '*.html'], { cwd: ROOT }).toString().trim().split('\n').filter((f) => !/^(docs|tools|\.claude|private-worlds)\//.test(f) && !SKIP.includes(f));
+    for (const f of all) { const u = '/' + f.replace(/index\.html$/, ''); if (!/shared\/pad\.js/.test(fs.readFileSync(path.join(ROOT, f), 'utf8'))) { bad++; console.log('❌ ' + f + ': ما فيها apps/shared/pad.js'); } if (!PAGES.some((g) => g.u === u)) { bad++; console.log('❌ ' + f + ': ما هي بقائمة PAGES (tools/pad-check.js)'); } }
+  }
+  /* متصفحين مع بعض: الثقيلة (ثلاثية الأبعاد) لحالها بواحد */
+  const A = ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'], out = [], run = async (gs) => { if (!gs.length) return; const b = await chromium.launch({ args: A }); for (const g of gs) if (!(await check(b, g, out))) bad++; await b.close(); };
+  const heavy = ['worlds', 'rahhal', 'flight', 'ali']; await Promise.all([run(list.filter((g) => heavy.includes(g.n))), run(list.filter((g) => !heavy.includes(g.n)))]);
+  console.log(bad ? '❌ فيه ' + bad + ' مشكلة' : '✅ اليد تشتغل بكل الصفحات (' + out.length + ')'); process.exit(bad ? 1 : 0);
+})();

@@ -668,7 +668,7 @@
     first: (r) => (r === document.body ? $("#rail .tile.sel") : r.id === "detail" ? $("#dPlay") : r.id === "boot" ? $("#bootPress") : r.id === "trModal" ? $("#trX") : null),
     move: (dx, dy, el) => { if (!dx || !el.closest("#rail")) return false; const i = Math.max(0, Math.min(RAIL.length - 1, sel - dx)); if (i !== sel) focusTile(i, true); const t = $("#rail").children[i]; if (t) window.Pad.focus(t); return true; },
     hot: (k) => { if (k !== "start" || scene() !== document.body) return false; location.href = "/mypad.html"; return true; },
-    back: () => { if (scene() === document.body || scene().id === "boot") return false; back(); },
+    back: () => { if (scene() === document.body && !$("#newsToast").hidden) { $("#newsToast").hidden = true; return; } if (scene() === document.body || scene().id === "boot") return false; back(); },
     onMove: (el) => { const r = el.closest("#rail"); if (r) { const i = [...r.children].indexOf(el); if (i >= 0 && i !== sel) focusTile(i, true); } },
     keys: () => [["L ✚", "تنقّل"], ["A", "شغّل اللعبة"], ["Y", "صفحة اللعبة"], ["X", "المفضلة"], ["B", "رجوع"], ["R", "تنزيل الصفحة"], ["LB RB", "التبويبات"], ["☰", "صفحة «يدي»"]],
   };

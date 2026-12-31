@@ -16,6 +16,7 @@ The phone is inside the headset. Nobody can touch the screen, see a DOM popup, o
 | ⏹ ⏩ ⏪ | sometimes | `stop`, `seekforward`, `seekbackward` |
 | Volume ＋/－ | **no** | Android keeps it; never design around it |
 | Bluetooth remote / keyboard | yes | `keydown`, or the Gamepad API |
+| Bluetooth gamepad | yes | `apps/shared/pad.js`; the full mapping and the button map in front of the eyes are in `gamepad-first` |
 | Screen lever or capacitive pad | as a touch | `pointerdown`; but the headset's walls also touch the screen by accident |
 
 Media buttons only arrive while the page owns the active media session:

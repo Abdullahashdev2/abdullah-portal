@@ -5,7 +5,9 @@
   /* الأعلى أول */
   function top() { return q('.cineF') || on('#live') || on('#breath') || on('#night') || on('#shield') || on('#sheet') || on('#player') || null; }
   function k(n) { var b = q('#live .lb [data-k="' + n + '"]'); if (b) b.click(); }
-  function tabs(d) { var b = [].slice.call(document.querySelectorAll('#tabs button')), i = b.findIndex(function (x) { return x.classList.contains('on'); }); if (b.length) b[(i + d + b.length) % b.length].click(); }
+  function tabs(d) { var b = [].slice.call(document.querySelectorAll('#tabs button')), i = b.findIndex(function (x) { return x.classList.contains('on'); }); if (b.length) b[(i + d + b.length) % b.length].click(); settle(0); }
+  /* الصفحة الجديدة تنرسم بعد لحظة: التركيز ينتظرها ويدخل فيها بدل ما يعلق بالشريط اللي فوق */
+  function settle(n) { setTimeout(function () { var v = q('.view.on'), f = window.Pad.focused; if (top() || !v || (f && v.contains(f))) return; if (v.querySelector('button')) window.Pad.refocus(); if (n < 12) settle(n + 1); }, 60); }
   function live(n) {
     var L = q('#live'), ui = L.classList.contains('ui'), g = L.querySelector('.gate'); if (g && !g.hidden && g.getClientRects().length && getComputedStyle(g).opacity > 0.1 && n === 'a') { (g.querySelector('button') || g).click(); return true; }
     if (n === 'x') { k('snd'); return true; } if (n === 'y') { k('atmo'); return true; } if (n === 'lb') { k('prev'); return true; } if (n === 'rb') { k('next'); return true; }
@@ -28,7 +30,7 @@
       return false;
     },
     back: function () {
-      var t = top(); if (!t) { var a = q('#tabs button.on'), f = q('#tabs button'); if (a && f && a !== f) { f.click(); window.Pad.refocus(); return; } return false; }
+      var t = top(); if (!t) { var a = q('#tabs button.on'), f = q('#tabs button'); if (a && f && a !== f) { f.click(); window.Pad.refocus(); settle(0); return; } return false; }
       if (t.classList.contains('cineF')) { t.querySelector('.ib').click(); return; }
       if (t.id === 'live') { if (t.querySelector('.atmo.on')) k('atmo'); else k('x'); return; }
       var x = { breath: '#bStop', night: '#nBack', shield: '#shX', sheet: '#sheetBg', player: '#playerX' }[t.id]; if (x) q(x).click();

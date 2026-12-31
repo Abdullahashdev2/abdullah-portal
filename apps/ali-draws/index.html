@@ -72,6 +72,8 @@ button{font-family:inherit;cursor:pointer}
 #cropTop b{font-size:17px}
 #busy{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(2,6,23,.8);font-size:20px;font-weight:900}
 #busy.on{display:grid}
+/* 🎮 تلعب باليد: عصا اللمس تختفي */
+html.pad-on #stick,html.pad-on #acts{opacity:0!important}
 </style>
 <script type="importmap">{"imports":{"three":"../saeq-albatal/lib/three.module.min.js"}}</script>
 </head>

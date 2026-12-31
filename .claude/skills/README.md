@@ -8,6 +8,7 @@ Claude Code loads every `<name>/SKILL.md` here automatically; the `description` 
 | --- | --- |
 | `game-speed-time` | change anything that moves or counts down: frame loop, speeds, timers, day/night, toasts. |
 | `game-body-qa` | change character animation, physics, contact (grab/hang/climb), enemies, touch buttons. |
+| `gamepad-first` | **every new game, world, page or menu**, and any change to buttons, focus or controls: the owner plays everything with a gamepad (phone, TV, phone headset). Check with `node tools/pad-check.js`. |
 | `game-ui-motion` | touch menus, HUD, pause/title screens, navigation (gamepad/TV remote/keyboard), transitions, text sizes, safe areas. |
 | `threejs-graphics-perf` | add meshes, worlds, materials, lights, shadows, post-processing, models; check draw calls and the lite/TV path. |
 | `webxr-vr` | work on headset/VR play: session, loop, rig, comfort, controllers, VR menus. |
