@@ -74,12 +74,12 @@ export const BEZEL_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, ro
 /* خامة السطح: MeshBasicMaterial (تفك تشفير الفيديو صح) + حقن صغير: ملاءمة الأبعاد (أشرطة سودا بدل التمطيط)،
    توهّج التشغيل، ولمعة زجاج خفيفة لما الشاشة طافية أو غامقة */
 export function screenMat(map) {
-  const u = { uFit: { value: new THREE.Vector2(1, 1) }, uPow: { value: 1 }, uBright: { value: 1 }, uAsp: { value: TV_W / TV_H } };
+  const u = { uFit: { value: new THREE.Vector2(1, 1) }, uPow: { value: 1 }, uBright: { value: 1 }, uAsp: { value: TV_W / TV_H }, uGl: { value: 1 } };
   const m = new THREE.MeshBasicMaterial({ map, toneMapped: false, fog: false });
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.fragmentShader = 'uniform vec2 uFit;\nuniform float uPow;\nuniform float uBright;\nuniform float uAsp;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform vec2 uFit;\nuniform float uPow;\nuniform float uBright;\nuniform float uAsp;\nuniform float uGl;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `#ifdef USE_MAP
   vec2 fuv = (vMapUv - 0.5) / uFit + 0.5;
   float inside = step(0.0, fuv.x) * step(fuv.x, 1.0) * step(0.0, fuv.y) * step(fuv.y, 1.0);
@@ -98,11 +98,11 @@ export function screenMat(map) {
   float sheen = exp(-pow((vMapUv.x * 0.85 + vMapUv.y * 0.6 - 0.8) * 3.4, 2.0));
   vec3 glass = vec3(0.010, 0.011, 0.016) + vec3(0.045, 0.05, 0.065) * sheen + vec3(0.018, 0.02, 0.028) * vMapUv.y;
   vec3 pic = outgoingLight * reveal * uBright;
-  outgoingLight = pic + glass * (1.0 - clamp(dot(pic, vec3(0.6)), 0.0, 1.0)) + vec3(0.72, 0.8, 1.0) * ring * 0.85;
+  outgoingLight = pic + glass * uGl * (1.0 - clamp(dot(pic, vec3(0.6)), 0.0, 1.0)) + vec3(0.72, 0.8, 1.0) * ring * 0.85;
 }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'lgCurvedScreen1';
+  m.customProgramCacheKey = () => 'lgCurvedScreen2';
   return m;
 }
 
@@ -116,8 +116,8 @@ export class ScreenFx {
   }
   surface(idle) { const m = new THREE.Mesh(screenGeo(), screenMat(idle)); m.userData.scr = true; return m; }
   /* محتوى حقيقي (فيديو مباشر أو مشاركة): نركّبه ونشغّل التوهّج */
-  content(mesh, tex, w, h) { const m = mesh.material; if (m.map !== tex) { m.map = tex; m.needsUpdate = true; } this.fit(mesh, w, h); m.userData.u.uBright.value = 1; this.power(1.1); this.taint = false; }
-  idle(mesh, tex) { const m = mesh.material; if (m.map !== tex) { m.map = tex; m.needsUpdate = true; } this.fit(mesh, 16, 9); m.userData.u.uBright.value = 0.82; this.power(1.6); this.want.set(0x8ea2ff); this.wantLum = 0.25; }
+  content(mesh, tex, w, h) { const m = mesh.material; if (m.map !== tex) { m.map = tex; m.needsUpdate = true; } this.fit(mesh, w, h); m.userData.u.uBright.value = 1; /* وقت العرض: انعكاس الزجاج يخف عشان الأسود يطلع أسود */ m.userData.u.uGl.value = 0.12; this.power(1.1); this.taint = false; }
+  idle(mesh, tex) { const m = mesh.material; if (m.map !== tex) { m.map = tex; m.needsUpdate = true; } this.fit(mesh, 16, 9); m.userData.u.uBright.value = 0.82; m.userData.u.uGl.value = 1; this.power(1.6); this.want.set(0x8ea2ff); this.wantLum = 0.25; }
   blackOut(mesh) { const m = mesh.material; if (m.map !== this.black) { m.map = this.black; m.needsUpdate = true; } this.fit(mesh, 16, 9); m.userData.u.uPow.value = 1; this.powT = 1; }
   fit(mesh, w, h) { const a = w && h ? w / h : 16 / 9, A = TV_W / TV_H, f = mesh.material.userData.u.uFit.value; if (a >= A) f.set(1, A / a); else f.set(a / A, 1); }
   power(sec) { this.powT = 0; this.powK = 1 / Math.max(0.2, sec); }

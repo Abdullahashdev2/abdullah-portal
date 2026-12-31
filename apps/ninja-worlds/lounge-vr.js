@@ -515,7 +515,12 @@ export class PhoneVR {
       [{ k: 'cy:hug', t: '🤗 يديني بالضمّة: ' + HAND_N[k.hug] }], [{ k: 'cy:kis', t: '💋 يديني بالبوسة: ' + HAND_N[k.kis] }],
       [{ k: car ? '' : 'sit', t: m.sit || m.floor ? '🧍 قوم' : '🛋️ اجلس' }, { k: 'cin', t: '🎬 سينما', on: !!L.cinT }], this.bk()]);
   }
-  pVid() { const m = this.L.media; if (!m) { this.up(); return; } this.sset('📺 الفيديو', [[{ k: 'vd:rw', t: '⏪ ١٠ ث' }, { k: 'vd:pp', t: m.paused ? '▶︎ كمّل' : '⏸ وقّف' }, { k: 'vd:ff', t: '⏩ ١٠ ث' }], this.bk()]); }
+  pVid() {
+    const L = this.L, m = L.media, N = L.film, w = () => { const t = Math.max(0, m.time | 0), d = m.dur | 0, h = (x) => (x >= 3600 ? (x / 3600 | 0) + ':' + String((x % 3600) / 60 | 0).padStart(2, '0') : x / 60 | 0) + ':' + String(x % 60).padStart(2, '0'); return h(t) + (d ? ' من ' + h(d) : ''); }; if (!m) { this.up(); return; }
+    const R = [[{ k: 'vd:60', t: '⏩ دقيقة' }, { k: 'vd:10', t: '⏩ ١٠ ث' }, { k: 'vd:pp', t: m.paused ? '▶ كمّل' : '⏸ وقّف', on: true, w: 1.3 }, { k: 'vd:-10', t: '⏪ ١٠ ث' }, { k: 'vd:-60', t: '⏪ دقيقة' }]];
+    if (m.vol) R.push(this.adj('vd:v', 'صوت الفيلم ' + Math.round(m.vol() * 100) + '٪')); if (N && m.own && N.has()) R.push([this.tg('vd:s', '💬 الترجمة', N.K.on), { k: 'vd:z', t: 'الخط: ' + N.sizeName() }]);
+    R.push([{ k: 'cin', t: '🎬 سينما', on: !!L.cinT }, { k: 'back', t: '↩︎ رجوع' }]); this.sset((N && m.own && N.name) || '📺 الفيديو', R, L.ovOn ? 'صورة هالموقع ما تبان داخل النظارة، بس صوته. جرّب فيلم من جهازك' : w());
+  }
   /* سؤال تأكيد قبل شي ما ينرجع بسهولة */
   sure(title, sub, yes, fn) { this.cf = { title, sub, yes, fn }; this.mem.conf = 1; this.go('conf'); }
   pConf() { const c = this.cf; if (!c) return; this.show('conf', { title: c.title, sub: c.sub, rows: [[{ k: 'cfY', t: c.yes }, { k: 'back', t: 'لا، كمّل' }]] }, 1.3, 0.12); }
@@ -557,7 +562,7 @@ export class PhoneVR {
     if (k === 'sit') return away(() => L.toggleSit());
     if (k === 'cin') return away(() => L.setCinema(!L.cinT));
     if (k === 'wave' || k === 'heart' || k === 'laugh' || k === 'hug' || k === 'hold' || k === 'kiss' || k === 'bed') return away(() => L.doGest(k));
-    if (k.startsWith('vd:')) { const m = L.media; if (!m) return this.up(); if (k === 'vd:pp') L.mediaCtl('toggle'); else L.mediaCtl('seek', m.time + (k === 'vd:ff' ? 10 : -10)); setTimeout(() => { if (this.on && this.cur === 'vid' && this.top() === 'set') this.pVid(); }, 260); return; }
+    if (k.startsWith('vd:')) { const m = L.media, q = k.slice(3), N = L.film; if (!m) return this.up(); if (q === 'pp') L.mediaCtl('toggle'); else if (q === 'v+' || q === 'v-') { if (m.vol) m.vol(m.vol() + (q === 'v+' ? 0.1 : -0.1)); } else if (q === 's') N.subOn(); else if (q === 'z') N.subSize(); else if (/^-?\d+$/.test(q)) L.mediaCtl('seek', m.time + +q); setTimeout(() => { if (this.on && this.cur === 'vid' && this.top() === 'set') this.pVid(); }, q === 'pp' || /\d/.test(q) ? 260 : 0); return; }
     if (k.startsWith('wz:')) { if (k === 'wz:skip') return this.wzNext(); if (k === 'wz:again') { this.lrn = null; this.cards.learn.page = ''; this.kf = null; return this.pLearn(); } P.map = cleanMap(this.lrn && this.lrn.got); vrSave(P); this.up(); this.say('✓ انحفظت أزرار نظارتك', 2400); return; }
     /* الصوت */
     if (k === 'tg:mic') { Promise.resolve(L.toggleMic()).catch(() => {}).then(() => { if (this.on && this.cur === 'snd') this.pSnd(); }); return; }
@@ -652,7 +657,9 @@ export class PhoneVR {
   /* لحظة اخترتها (ضمّة، بوسة، سرير، جلسة) وهي مو قدام نظرك: غمضة خفيفة ٠٫٤ ثانية وتلقاها قدامك.
      ما نلف الدنيا حولك أبداً (اللف يدوّخ)، وإذا هي أصلاً قدامك ما يصير شي */
   blink(dt) {
-    const L = this.L, m = L.me, o = L.other, B = this.bl, hk = !!(o && (L.hugOn || L.kissOn)), bd = m.lieK > 0.9, st = !!(m.sit && !L.sitTr);
+    const L = this.L, m = L.me, o = L.other, B = this.bl, hk = !!(o && (L.hugOn || L.kissOn)), st = !!(m.sit && !L.sitTr);
+    /* السرير: ننتظر لين يستقر الاثنين (نص ثانية)، وإلا شريكك يكمّل حركته ويطلع برا نظرك */
+    B.ly = m.lieK > 0.9 && !(o && o.lie && o.lieK < 0.97) ? (B.ly || 0) + dt : 0; const bd = B.ly > 0.5;
     if (this.cd <= 0) {
       if (B.t < 0) { const w = hk && !B.hk ? 'o' : bd && !B.bd && o ? 'o' : st && !B.st ? 'b' : ''; if (w && Math.abs(wrapA(this.dirTo(w) - this.hy)) > 0.6) { B.t = 0; B.w = w; B.done = false; } }
     }

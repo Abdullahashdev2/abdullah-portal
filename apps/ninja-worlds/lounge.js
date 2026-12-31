@@ -25,6 +25,7 @@ import { Wardrobe } from './lounge-wardrobe.js';
 import { PhoneVR, vrLoad } from './lounge-vr.js';
 import { Talk, TALK_CSS, TALK_HTML } from './lounge-talk.js';
 import { ZONE_N, cleanTouch, startTouch, tickTouch, touchSide, pickZone } from './lounge-touch.js';
+import { FilmNight } from './lounge-film.js';
 import { ownerOk, pwMake, pwCheck, pwShape, pwWait, PW_MIN, newKey, invMake, invCheck, invFrom, INV_DAYS, gatePass, normPw as gNorm } from './lounge-lock.js';
 /* الضمّة والبوسة بالثواني */
 const HUG_LEN = 16, KISS_LEN = 9;
@@ -274,6 +275,7 @@ class FileMedia {
   get time() { return this.v.currentTime || 0; }
   get paused() { return this.v.paused; }
   get dur() { return Number.isFinite(this.v.duration) ? this.v.duration : 0; }
+  vol(v) { if (v != null) this.v.volume = clamp(v, 0, 1); return this.v.volume; }
   destroy() { try { this.v.pause(); this.v.removeAttribute('src'); this.v.load(); } catch (e) {} }
 }
 class YTMedia {
@@ -552,7 +554,7 @@ class Lounge {
     const xe = this.exEl = document.createElement('div'); xe.className = 'lgCamOn lgGl lgExOn'; xe.hidden = true;
     xe.innerHTML = '<b aria-hidden="true">🎭</b><i></i><span>الكاميرا تقرا تعابيرك — بجهازك بس</span><button type="button" aria-label="وقّف التعابير">' + icon('close') + '</button>';
     r.appendChild(xe); xe.querySelector('button').onclick = () => this.exprOff(false);
-    this.web = new WebView(this);
+    this.web = new WebView(this); this.film = new FilmNight(this, icon);
     this.$('#lgScr').onclick = () => this.screenSheet();
     this.$('#lgCin').onclick = () => this.setCinema(!this.cinT);
     this.$('#lgExit').onclick = () => this.close();
@@ -1643,7 +1645,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     this.spawnOther(p.name, p.col, p.lk);
     p.cn.send({ t: 'ok', name: this.name, col: this.col, lk: this.lookObj(), objs: [...this.objs.values()].map((r) => r.o), src: this.src, web: this.web.on ? this.web.url : 0, cb: this.cloud.hello(), vs: this.vState(), cin: this.cinT, pl: this.venueK, mu: this.me.muted ? 1 : 0, share: this.shareOut ? 1 : 0 });
     this.stat('ok', 'معك: ' + p.name); this.toast(p.name + ' دخل مساحتك'); this.idSend(); this.myFaceSend();
-    if (this.shareOut) setTimeout(() => this.callShare(), 600);
+    if (this.shareOut && !this.shareOut.film) setTimeout(() => this.callShare(), 600); else if (this.film.f) setTimeout(() => this.film.joined(), 900);
   }
   deny() { const p = this.pending; if (!p) return; this.pending = null; try { p.cn.send({ t: 'no' }); } catch (e) {} setTimeout(() => { try { p.cn.close(); } catch (e) {} }, 400); this.closeSheet(); }
   /* رفيقة القصة (lounge-talk.js): نفس مكان شريكك، بس يحرّكها الجهاز مو الشبكة */
@@ -1739,7 +1741,8 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
         /* الضيف يطلع جنب صاحب المساحة مو فوقه، ووجهه له */
         if (!this.me.sit && Math.hypot(this.me.pos.x + 0.8, this.me.pos.z - 3) < 0.05) { this.me.pos.set(0.8, 0, 3); this.me.yaw = -Math.PI + 0.5; }
         this.loadLayout(d.objs); if (PLACE_K.includes(d.pl) && d.pl !== this.venueK) this.setPlace(d.pl, true, true); this.stat('ok', 'أنت في مساحة ' + this.other.name); this.toast('دخلت مساحة ' + this.other.name);
-        this.stopAll(false); if (d.src) this.setSource(d.src, true); else if (typeof d.web === 'string') this.openWeb(d.web, true); else if (d.cb) this.cloud.net({ e: d.cb }); if (d.vs) this.onVS(d.vs);
+        if (this.film.f && !d.src && typeof d.web !== 'string' && !d.cb && !d.share) setTimeout(() => this.film.joined(), 900); else this.stopAll(false);
+        if (d.src) this.setSource(d.src, true); else if (typeof d.web === 'string') this.openWeb(d.web, true); else if (d.cb) this.cloud.net({ e: d.cb }); if (d.vs) this.onVS(d.vs);
         this.setCinema(!!d.cin, true); this.callVoice(); this.send({ t: 'mu', on: this.me.muted ? 1 : 0 }); this.idSend(); this.myFaceSend();
         return;
       }
@@ -1805,6 +1808,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       case 'vs': if (this.role === 'guest') this.onVS(d); break;
       case 'vc': if (this.role === 'host') { this.onVS(d); this.syncT = 0; } break;
       case 'share': if (!d.on && this.shareIn) this.endRemote(); else if (d.on) { this.stopMedia(); this.ensureTV(); } break;
+      case 'fm': if (fromPeer) this.film.net(d); break;
       case 'cin': this.setCinema(!!d.on, true); break;
       case 'vr': if (fromPeer && this.other) { const v = !!d.on; if (v !== !!this.other.vr) { this.other.vr = v; if (v) this.toast('🥽 ' + this.other.name + ' لبس النظارة — يشوفك بحجمك الحقيقي', 3200); } } break;
       case 'pl': this.setPlace(d.k, true); break;
@@ -1824,7 +1828,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     if (this.panelOn && this._panel === 'screen') { this.closePanel(); return; }
     const canShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia), on = !!(this.media || this.shareIn || this.shareOut || this.web.on);
     const cbOn = this.cloud.on;
-    this.panel('screen', icon('tv') + '<span>الشاشة</span>', `<button class="lgBtn ${cbOn ? '' : 'pri'}" id="lgCbGo">${icon('globe')} ${cbOn ? 'أطفي المتصفح السحابي' : 'المتصفح السحابي: أي موقع، باللمس والريموت'}</button>
+    this.panel('screen', icon('tv') + '<span>الشاشة</span>', `<div id="lgFmBx">${this.film.html()}</div><button class="lgBtn ${cbOn ? '' : ''}" id="lgCbGo">${icon('globe')} ${cbOn ? 'أطفي المتصفح السحابي' : 'المتصفح السحابي: أي موقع، باللمس والريموت'}</button>
       <p class="lgNote">متصفح كامل يشتغل على سيرفر وينعرض على الشاشة: كل المواقع تفتح، وتتحكمون فيه أنتم الاثنين بنفس الصفحة. يفتحه صاحب الحساب بس، ويطفى لحاله لو تركتوه.</p>
       <p>${cbOn ? 'اكتب عنوان أو كلمات بحث — تنفتح بالمتصفح السحابي.' : 'أو اكتب عنوان أي موقع، أو الصق رابط فيديو.'}</p>
       <div class="lgIn"><input id="lgUrl" dir="ltr" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go"><button class="lgBtn pri" id="lgPlay">${icon('play')} افتح</button></div>
@@ -1835,7 +1839,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       <div class="lgRow"><button class="lgBtn" id="lgMvTv">${icon('move')} انقل الشاشة</button><button class="lgBtn" id="lgOff" ${on ? '' : 'disabled'}>${icon('close')} أطفيها</button></div>
       <p class="lgNote">روابط الفيديو تشتغل عندكم الاثنين بنفس اللحظة. أي موقع ثاني ينفتح عند شريكك بنفس العنوان، لكن داخل الصفحة كل واحد يتصفح لحاله. المس الشاشة أو حرّك الماوس عليها عشان تتحكم بالصفحة.</p>
       <p class="lgNote">بصراحة: مواقع كبيرة كثيرة ترفض تنفتح داخل صفحة ثانية (حماية منهم)، وقتها افتحها بتبويب و${canShare ? 'شارك التبويب (فعّل «مشاركة صوت التبويب» عشان يسمع شريكك)' : 'شارك الشاشة من متصفح الكمبيوتر'}. المواقع والاشتراكات المحمية غالباً تطلع سودا بالمشاركة — هذي حماية منهم مو خلل عندنا. وحقوق المحتوى مسؤوليتكم.</p>`);
-    const url = this.$('#lgUrl'); url.oninput = () => { url.style.borderColor = ''; };
+    this.film.bind(); const url = this.$('#lgUrl'); url.oninput = () => { url.style.borderColor = ''; };
     if (this.web.on) url.value = this.web.url;
     this.$('#lgCbGo').onclick = () => { if (this.cloud.on) { this.closePanel(); this.stopAll(true); } else this.cloud.start(url.value.trim() || undefined); };
     if (cbOn && this.cloud.cs.url) url.value = this.cloud.cs.url;
@@ -1919,11 +1923,11 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     if (act === 'play') m.play(); else if (act === 'pause') m.pause(); else if (act === 'seek') { val = clamp(val, 0, m.dur || 1e6); m.seek(val); this.seekHold = 1.2; }
     this.suppress = performance.now() + 900;
     const st = { p: act === 'play' ? 1 : act === 'pause' ? 0 : m.paused ? 0 : 1, tm: r2(act === 'seek' ? val : m.time) };
-    this.send({ t: this.role === 'guest' ? 'vc' : 'vs', ...st }); setTimeout(() => this.setPP(), 120);
+    if (!m.own) this.send({ t: this.role === 'guest' ? 'vc' : 'vs', ...st }); setTimeout(() => this.setPP(), 120);
   }
   mediaEvent(kind) { if (!kind || performance.now() < this.suppress) return; this.mediaCtl(kind === 'play' ? 'play' : 'pause'); }
   onVS(d) {
-    const m = this.media; if (!m) return;
+    const m = this.media; if (!m || m.own) return;
     const p = !!d.p, tm = num(d.tm, 0, 864000), exp = tm + (p ? this.rtt / 2 : 0);
     this.suppress = performance.now() + 900;
     if (p && m.paused) m.play(); if (!p && !m.paused) m.pause();
@@ -1942,7 +1946,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     const so = this.shareOut; if (!so || !this.on) return;
     if (so.call) { try { so.call.close(); } catch (e) {} }
     so.call = this.peer.call(this.conn.peer, so.st, { metadata: { k: 'screen' }, sdpTransform: opusHQ });
-    setTimeout(() => so.call && tuneSenders(so.call.peerConnection), 1500);
+    setTimeout(() => { if (!so.call) return; if (so.film) this.film.tune(so.call.peerConnection); else tuneSenders(so.call.peerConnection); }, 1500);
   }
   stopShare(quiet) {
     const so = this.shareOut; if (!so) return; this.shareOut = null;
@@ -1953,10 +1957,10 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     const v = document.createElement('video'); v.playsInline = true; v.autoplay = true; v.muted = true; v.srcObject = s;
     v.play().then(() => { if (!local) { v.muted = false; v.play().catch(() => { v.muted = true; v.play(); }); } }).catch(() => {});
     v.addEventListener('loadedmetadata', () => this.fitScreen(v.videoWidth, v.videoHeight)); v.addEventListener('resize', () => this.fitScreen(v.videoWidth, v.videoHeight));
-    if (!local) this.shareIn = { v };
+    if (!local) { this.shareIn = { v }; if (this.film.far) this.film.far.vol(this.film.far.vv); }
     this.showVideo(v);
   }
-  endRemote() { if (!this.shareIn) return; try { this.shareIn.v.srcObject = null; } catch (e) {} this.shareIn = null; this.clearScreen(); }
+  endRemote() { if (!this.shareIn) return; try { this.shareIn.v.srcObject = null; } catch (e) {} this.shareIn = null; this.clearScreen(); this.film.farEnd(); }
 
   /* ================= السينما ================= */
   /* ================= المكان: ليل، غرفة معيشة، بحر، مشوار ================= */
@@ -2073,7 +2077,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     /* السينما: نطفي الأنوار شوي شوي، والشاشة تكبر */
     this.cin += (this.cinT - this.cin) * ease(2.6, dt); const ci = this.cin, dim = 1 - 0.88 * ci;
     const fu = this.venue.lightK;
-    this.cloud.update(dt);
+    this.cloud.update(dt); this.film.tick(dt);
     const tv = this.findK('tv'), playing = !!(this.vEl || this.ovOn || this.cloud.live);
     for (const r of this.objs.values()) {
       const ex = r.ex;
@@ -2104,7 +2108,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       /* ١٥ مرة بالثانية: مكاني واتجاهي ونظرة راسي + وقتي (عشان التنعيم عند الثاني) */
       if ((this.sendT -= wdt) <= 0) { this.sendT = 1 / 15; const lk = m.look; this.send({ t: 'p', x: r2(m.pos.x), z: r2(m.pos.z), y: r2(wrapA(m.yaw)), v: r2(m.spd), s: m.sit || 0, f: m.floor ? 1 : 0, lb: m.lie || 0, lk: m.lie ? r2(m.lieK) : 0, kr: m.lie && m._ko ? r2(m._ko.r) : 0, ha: lk ? r2(lk.y) : null, hp: lk ? r2(lk.p) : null, hf: this.folOn ? 1 : 0, q: Math.round(performance.now()), ...(this.expr.fresh() ? { e: packExpr(this.expr.v) } : {}) }); }
       if ((this.pingT -= wdt) <= 0) { this.pingT = 3; this.send({ t: 'pi', a: performance.now() }); }
-      if (this.role === 'host' && this.media && (this.syncT -= wdt) <= 0) { this.syncT = 2; const st = this.vState(); if (st) this.send({ t: 'vs', ...st }); }
+      if (this.role === 'host' && this.media && !this.media.own && (this.syncT -= wdt) <= 0) { this.syncT = 2; const st = this.vState(); if (st) this.send({ t: 'vs', ...st }); }
     }
     this.seekHold = Math.max(0, this.seekHold - wdt);
     /* مستوى الصوت (مؤشر الكلام) */
@@ -2255,7 +2259,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     for (const c of [this.faceCall, this.faceIn]) { try { c && c.close(); } catch (e) {} }
     for (const c of [this.vcall, this.shareCall, this.shareOut && this.shareOut.call]) { try { c && c.close(); } catch (e) {} }
     setTimeout(() => { try { this.conn && this.conn.close(); } catch (e) {} try { this.peer && this.peer.destroy(); } catch (e) {} }, 150);
-    if (this.media) this.media.destroy(); this.web.dispose(); this.cloud.dispose(); this.wd.dispose(); if (this.vfx) this.vfx.dispose(); if (this._vxA) { try { this._vxA.pause(); } catch (e) {} }
+    if (this.media) this.media.destroy(); this.film.dispose(); this.web.dispose(); this.cloud.dispose(); this.wd.dispose(); if (this.vfx) this.vfx.dispose(); if (this._vxA) { try { this._vxA.pause(); } catch (e) {} }
     try { this.ac && this.ac.close(); } catch (e) {}
     removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onKey, true); removeEventListener('blur', this.onBlur);
     try { this.R.dispose(); this.R.forceContextLoss(); } catch (e) {}
