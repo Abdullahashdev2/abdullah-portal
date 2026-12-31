@@ -69,6 +69,21 @@ Media buttons only arrive while the page owns the active media session:
 - **Wake lock** is released when the page hides: request it again when visible.
 - **Finish what a countdown started.** A button that skips a countdown must still run its ending (the welcome panel once stayed in front of the eyes forever).
 
+## One core for every app (`apps/shared/phone-vr.js`)
+
+- `PhoneVR(H)` holds the stereo lens pass, head tracking, gaze, buttons, cards, dock, lens fitting and settings. An app passes a host `H` (renderer, scene, pages, dock rows, `act`, gaze targets) and never copies the core. Working examples: `apps/ninja-worlds/phone-vr-game.js` and `rawqan/vr.js`. Preferences live in `nw_pvr`, so the lens is fitted once for all apps.
+- Order each frame: `pre(dt)` (head and gaze) → move the world and the eye → `post(eye, dt)` → `render(dt)`.
+- **Pause what the flat page was doing:** its render loop, its video, its keyboard listener and its media-button handlers. Restore all of them on exit, at the place the player was last in.
+- **Entry needs a fresh tap.** Fullscreen, audio and sensors ask for a user gesture. If the module took so long to download that `navigator.userActivation.isActive` is false, ask for one more tap instead of failing. Preload the module when the player opens the page that has the button.
+
+## Picture quality mistakes that a small screenshot hides
+
+- **Check the sizes, not only the look:** print the render target (each eye = width ÷ 2) and the canvas. A canvas nobody sized stays 300×150, and a halving in the width formula blurs only sideways. Take one screenshot at the phone's real `deviceScaleFactor` (2.5) with quality fixed at "sharp" and read the menu text in it.
+- **Anything sized in pixels grows in the headset.** `PointsMaterial` with `sizeAttenuation: false` turned stars into big squares: recompute the size from the eye texture (about 0.15° per star) and put it back on exit.
+- **Two eyes double the draw calls.** Hide small far objects with `layers`, tighten at once when the count rises and relax slowly; remember the level a world needed so it does not swing.
+- **Gaze alone must never undo something.** Dwell may stir a fire or call fireflies; blowing out a candle needs a button.
+- **Resting mode:** after about 7 s without head movement hide the dot and the quick buttons; bring them back at the first real turn.
+
 ## Tests (Playwright, 915×412, `isMobile`, no headset needed)
 
 - Wrap `navigator.mediaSession.setActionHandler` in `addInitScript` to capture the handlers, then call them: this is what Android does.
