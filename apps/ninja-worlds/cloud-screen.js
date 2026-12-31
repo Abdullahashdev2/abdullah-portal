@@ -73,7 +73,7 @@ export class CloudScreen {
     this.view = { z: 1, x: 0, y: 0 }; this.w = 16; this.h = 9; this.frames = 0; this._prevBmp = null; this.vid = null;
     this.cur = { x: 0.5, y: 0.5, on: false, vx: 0, vy: 0 }; this.down = null; this.lastMove = 0;
     this.box = document.createElement('div'); this.box.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:720px;overflow:hidden;pointer-events:none;opacity:0';
-    this.url = ''; this.peer = null;
+    this.url = ''; this.peer = null; this.fail = null; /* آخر رفض من الخدمة: { msg, why } */
     /* طلعت من الصفحة فعلاً (مو مجرد تبديل تطبيق) → نطفي الجلسة المدفوعة */
     this._bye = (e) => { if (!e || !e.persisted) this.stop(true, true); }; addEventListener('pagehide', this._bye);
   }
@@ -87,7 +87,7 @@ export class CloudScreen {
   async api(body) {
     const f = this.o.fetch || fetch;
     const r = await f(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    const d = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(d.error || 'خطأ ' + r.status); e.code = d.code; throw e; } return d;
+    const d = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(d.error || 'خطأ ' + r.status); e.code = d.code; e.why = typeof d.why === 'string' ? d.why.slice(0, 400) : ''; throw e; } return d;
   }
   /* صاحب الحساب: يفتح جلسة جديدة (ويرجع رابط الانضمام عشان نرسله للشريك) */
   async start({ url } = {}) {
@@ -103,13 +103,13 @@ export class CloudScreen {
       /* طفّيته وهو يجهّز؟ نقفل الجلسة اللي انفتحت للتو عشان ما تنحسب */
       if (this.state !== 'connecting') { if (d && d.id) this.api({ idToken: this.tok, action: 'stop', id: d.id }).catch(() => {}); return null; }
       if (!embedOk(d.embed)) throw new Error('رد غريب من السيرفر');
-      this.id = d.id; this.admin = d.admin || null; try { if (d.profile) localStorage.setItem(PROFILE_KEY, d.profile); } catch (e) {}
+      this.id = d.id; this.admin = d.admin || null; try { if (d.profile) localStorage.setItem(PROFILE_KEY, d.profile); } catch (e) {} this.fail = null;
       await this.join(d.embed, this.admin, true); return d.embed;
-    } catch (e) { this.set('off', e.code || 'error'); this.toast(e.code === 'no-key' ? 'المتصفح ناقصه المفتاح المجاني بإعدادات السيرفر' : e.code === 'quota' ? 'خلصت الدقايق المجانية عند الخدمة. ترجع أول الشهر الجاي' : e.message || 'ما قدرنا نفتح المتصفح السحابي', 4800); this.owner = false; return null; }
+    } catch (e) { this.fail = e.why ? { msg: e.message, why: e.why } : null; this.set('off', e.code || 'error'); this.toast(e.code === 'no-key' ? 'المتصفح ناقصه المفتاح المجاني بإعدادات السيرفر' : e.code === 'quota' ? 'خلصت الدقايق المجانية عند الخدمة. ترجع أول الشهر الجاي' : (e.message || 'ما قدرنا نفتح المتصفح السحابي') + (e.why ? '. رد الخدمة: ' + e.why.slice(0, 90) : ''), e.why ? 9000 : 4800); this.owner = false; return null; }
   }
   /* المفتاح شغّال؟ وكم صرفنا هالشهر (بدون ما نفتح جلسة) */
   async check() {
-    try { const tok = this.tok || (await (this.o.token || ownerToken)()) || ''; const d = await this.api({ idToken: tok, action: 'check' }); seenUse(d.sec); return { ok: true, left: freeLeft() }; }
+    try { const tok = this.tok || (await (this.o.token || ownerToken)()) || ''; const d = await this.api({ idToken: tok, action: 'check' }); seenUse(d.sec); return { ok: true, left: freeLeft(), fail: this.fail }; }
     catch (e) { return { ok: false, code: e.code || 'error', left: freeLeft() }; }
   }
   /* العدسة: نكبّر جزء من الصفحة عندي أنا بس (الشريك ما يتأثر). x,y = زاوية الجزء الظاهر من الصفحة 0..1 */

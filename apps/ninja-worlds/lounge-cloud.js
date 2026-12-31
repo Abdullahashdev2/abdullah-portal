@@ -29,7 +29,7 @@ export const CLOUD_CSS = `
 .lgCbK{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;pointer-events:none}
 .lgCbSt{border-radius:16px;padding:12px 14px;background:rgba(2,6,16,.45);border:1px solid rgba(255,255,255,.12);font-size:15px;line-height:1.75;overflow-wrap:anywhere}
 .lgCbSt[hidden]{display:none}.lgCbSt.ok{border-color:rgba(74,222,128,.55)}.lgCbSt.no{border-color:rgba(252,211,77,.55)}
-.lgCbSt ol{margin:6px 0 0;padding-inline-start:22px}.lgCbSt li{margin:4px 0}.lgCbSt a{color:#7dd3fc;font-weight:800;display:inline-block;padding:4px 0}
+.lgCbWhy{font:600 14px/1.6 ui-monospace,monospace;color:#fde68a;margin:6px 0;user-select:text}.lgCbSt ol{margin:6px 0 0;padding-inline-start:22px}.lgCbSt li{margin:4px 0}.lgCbSt a{color:#7dd3fc;font-weight:800;display:inline-block;padding:4px 0}
 .lgCbSt button{font:800 14px/1 ui-monospace,monospace;direction:ltr;color:#f8fafc;background:rgba(125,211,252,.16);border:1px solid rgba(125,211,252,.4);border-radius:10px;padding:10px 12px;min-height:44px;max-width:100%;overflow-wrap:anywhere;cursor:pointer}
 .lgCb.wait .lgWRow button:not(.dng){opacity:.35;pointer-events:none}
 @media (max-height:460px){.lgCb{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 72px)}.lgCb:not(.showA) .lgCbA{display:none}.lgCbU{display:flex!important}}
@@ -89,6 +89,7 @@ export class CloudLink {
     if (!box || this._ck) return; this._ck = true; btn.disabled = true; box.hidden = false; box.className = 'lgCbSt'; box.textContent = 'أفحص…';
     const r = await this.cs.check().catch(() => ({ code: 'error' })); this._ck = false; btn.disabled = false; if (!box.isConnected) return; box.textContent = '';
     const p = (t) => { const e = document.createElement('div'); e.textContent = t; box.appendChild(e); return e; }, h = (n) => AR(Math.floor(n / 60)); box.classList.add(r.ok ? 'ok' : 'no');
+    if (r.ok && r.fail) { box.classList.replace('ok', 'no'); p('✅ المفتاح شغّال، بس آخر محاولة فتح ما نجحت:'); p(r.fail.msg); const w = p(r.fail.why); w.dir = 'ltr'; w.className = 'lgCbWhy'; p('صوّر هالمربع، فيه السبب مثل ما كتبته الخدمة.'); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
     if (r.ok) { p('✅ المفتاح شغّال، والمتصفح جاهز.'); p('باقي لك مجاناً هالشهر تقريباً ' + h(r.left) + ' ساعة لحالك، أو ' + h(r.left / 2) + ' مع شريكك.'); return; }
     if (r.code === 'not-owner') { p('المفتاح موجود ✅ بس لازم تسجّل دخولك بحسابك بالبوابة، وبعدها ارجع هنا.'); return; }
     if (r.code !== 'no-key' && r.code !== 'bad-key') { p('ما قدرت أفحص الحين. تأكد من النت وجرّب مرة ثانية.'); return; }
