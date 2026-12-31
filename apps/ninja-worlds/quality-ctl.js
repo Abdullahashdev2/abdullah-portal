@@ -74,3 +74,24 @@ export function makeCtl(o) {
     reset(now) { S.slow = 0; S.fast = 0; S.probe = null; S.up = null; S.last = now; },
   };
 }
+
+/* ⏱️ (٩١) شاشة ١٢٠ (أو ١٤٤) والجهاز ما يقدر يملاها دايم: الفريمات تجي مرة ٨ ومرة ١٦ ملي ثانية = «تقطيع خفيف» حتى والمعدّل عالي.
+   لو صار هذا بثانيتين ورا بعض، نرسم فريم ونترك فريم (٦٠ ثابتة). نجرّب الكاملة مرة ثانية بعد دقيقتين، ولو رجع يتقطّع نطوّل الانتظار. شاشة ٦٠ أو ٩٠: ما يتدخل */
+export function makePacer(o) {
+  const C = Object.assign({ hz: 100, miss: 0.18, win: 1000, times: 2, hold: 120000, maxHold: 960000 }, o || {}), buf = new Float32Array(300);
+  let n = 0, acc = 0, last = 0, drawn = 0, bad = 0, until = 0, hold = C.hold, freed = -1e9;
+  const P = { locked: false, hz: 0,
+    /* true = لا ترسم هالفريم */
+    skip(now, off) {
+      const d = now - last; last = now; if (off) { drawn = now; n = 0; acc = 0; return false; }
+      if (P.locked) { if (now > until) { P.locked = false; freed = now; n = 0; acc = 0; bad = 0; } else if (now - drawn < 1500 / P.hz) return true; drawn = now; return false; }
+      drawn = now; if (d <= 0 || d > 250) return false;
+      if (n < 300) buf[n++] = d; acc += d; if (acc < C.win || n < 20) return false;
+      const a = buf.subarray(0, n).sort(), p = a[Math.floor(n * 0.1)]; let m = 0; for (let i = n - 1; i >= 0 && a[i] > p * 1.4; i--) m++;
+      const share = m / n; P.hz = 1000 / p; n = 0; acc = 0;
+      bad = P.hz >= C.hz && share > C.miss ? bad + 1 : 0;
+      if (bad >= C.times) { bad = 0; P.locked = true; if (now - freed < 30000) hold = Math.min(C.maxHold, hold * 2); until = now + hold; }
+      return false;
+    } };
+  return P;
+}

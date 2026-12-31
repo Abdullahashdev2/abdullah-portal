@@ -28,7 +28,7 @@ For overall visual direction (palette, type, avoiding generic AI looks) also rea
 8. **10-foot sizes (TV, `body.tvmode` / `LITE`).** At 1080p: body text ≥ 24 px, labels/secondary ≥ 20 px, headings ≥ 36 px, focus targets ≥ 72 px tall, gaps ≥ 16 px. Keep important UI inside the 5% title-safe margin (`padding: 5vh 5vw`). Phones: body ≥ 15 px, nothing interactive under 44 × 44 px, and no text under 12 px anywhere (today `index.html` still has 10–13 px text: raise it when you touch that area). Use `clamp()` so one rule serves phone and TV.
 9. **Safe areas.** Anything fixed to an edge uses `env(safe-area-inset-*)` (the existing `calc(… + env(safe-area-inset-top))` pattern). Landscape phones have notches on the left/right.
 10. **Arabic RTL.** `dir="rtl"`, logical properties (`margin-inline-start`, `inset-inline-end`), numbers and icons placed for RTL reading; check arrows/chevrons point the right way.
-11. **Readable over 3D.** Panels get a backdrop (`rgba(…, .7+)` + `backdrop-filter: blur()` except in `body.lite`, where blur is too expensive on TVs — use a solid colour there). Text contrast ≥ 4.5:1.
+11. **Readable over 3D.** Panels get a backdrop (`rgba(…, .7+)`). `backdrop-filter: blur()` is for desktop only: over a moving canvas the browser re-blurs every element every frame, which costs battery and flickers on phones. On `(pointer: coarse)` and in `body.lite` use a more solid colour instead. Text contrast ≥ 4.5:1.
 12. **Performance.** Menus must not drop the game below 30 fps: no blur stacks, no box-shadow animations on many tiles at once (animate a pseudo-element's opacity instead), no layout thrash in `menuPoll`.
 
 ## Checklist before push

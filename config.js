@@ -61,6 +61,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "steady-241",
+      date: "2026-12-31",
+      app: "ninja-worlds",
+      title: "⚡ عالم العوالم ٢٤٫١: أثبت وأنعم بالجوال",
+      items: [
+        "🧈 الأزرار والقوائم أخف: شلنا الزجاج المغبّش اللي كان ينحسب مع كل حركة ويومض",
+        "📱 شاشات ١٢٠: لو الجوال ما يلحقها دايم، اللعبة تثبت على ٦٠ ناعمة بدل ما تتقطّع",
+        "🔄 لف الجوال أو ظهور شريط المتصفح ما عاد يعلّق الصورة، والبوابة تمريرها أنعم",
+      ],
+    },
+    {
       id: "rawqan-33",
       date: "2026-12-31",
       app: "rawqan",
@@ -2096,7 +2107,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "24",
+      version: "24.1",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

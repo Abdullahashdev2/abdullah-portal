@@ -112,6 +112,7 @@ function newMote(any) {
 function loop(now) {
   raf = requestAnimationFrame(loop);
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; acc += dt;
+  if (window.__loungeOn || window.__cover) { acc = 0; return; } /* اللعبة نايمة تحت صفحة ثانية */
   const step = still ? 0.5 : lite ? 1 / 20 : 1 / 30;
   if (acc < step - 0.004) return;
   const d = Math.min(acc, 0.1); acc = 0;

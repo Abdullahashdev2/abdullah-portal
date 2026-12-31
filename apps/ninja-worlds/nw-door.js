@@ -67,7 +67,7 @@ function show(r) {
   const row = d.querySelector('[data-r]'), btn = (t, pri, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.style.cssText = 'min-height:44px;padding:0 18px;border-radius:999px;border:0;font:inherit;font-size:15px;cursor:pointer;' + (pri ? 'background:#facc15;color:#1a1400;font-weight:700' : 'background:#262a40;color:#eef'); b.onclick = fn; row.appendChild(b); return b; };
   if (r === 'login') btn('ادخل بحسابي', true, () => { location.href = '/#login'; });
   if (r === 'net' || r === 'slow' || r === 'setup') btn('جرّب مرة ثانية', true, () => { d.remove(); enter(); });
-  btn('رجوع', false, () => d.remove()); document.body.appendChild(d); row.firstChild.focus();
+  btn('رجوع', false, () => { d.remove(); window.__cover = false; }); document.body.appendChild(d); row.firstChild.focus();
 }
 
 let P = null, T = 0;
@@ -86,7 +86,7 @@ export function enter() {
     const m = await import('./lounge.js');
     /* الكوكي له عمر: نجدده بهدوء وأنت داخل (الملفات الثقيلة تنزل وقت ما تحتاجها) */
     if (!LOCAL && !T) T = setInterval(() => { renew().catch(() => {}); }, 4 * 60e3);
-    return m.openLounge();
+    const r = m.openLounge(); window.__cover = false; return r;
   })().catch(() => { P = null; show('net'); return null; });
   return P;
 }

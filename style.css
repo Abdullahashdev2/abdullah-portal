@@ -520,3 +520,13 @@ body.launching .toast { display: none !important; }
 body.back-calm::after { content: ""; position: fixed; inset: 0; z-index: 95; background: #05061a; pointer-events: none; animation: backCalm 1.3s cubic-bezier(.2, .8, .2, 1) forwards; }
 @keyframes backCalm { to { opacity: 0; } }
 #delPass { margin-top: 8px; }
+
+/* ⚡ (٩١) الجوال: التمويه ورا البطاقات والشريط العلوي ينحسب من جديد مع كل حركة تمرير ويومض. لون أغمق شوي بداله = تمرير أنعم */
+@media (pointer: coarse) {
+  .topbar, .btn-ghost, .tile .t-ico, .ncard, .gcard, .gcard .fav, .pad-hints, .d-back, .sheet-backdrop, .toast, .cast-sheet, .tr-modal, .tr-x, .snd-btn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .topbar { background: linear-gradient(180deg, rgba(5, 6, 11, .96) 55%, rgba(5, 6, 11, 0)); }
+  .btn-ghost { background: rgba(38, 41, 62, .82); }
+  .ncard, .gcard { background: rgba(15, 17, 32, .92); }
+  .tile .t-ico, .gcard .fav, .d-back, .tr-x, .snd-btn { background: rgba(8, 9, 18, .72); }
+  .sheet-backdrop { background: rgba(2, 3, 8, .76); } .toast { background: rgba(16, 18, 36, .97); }
+}

@@ -35,7 +35,7 @@ import { freeWorld, trackEnemies } from './gpu-free.js'; /* 🧹 تنظيف ذا
 import { skinRigid } from './rig-fuse.js'; /* ⚡ قطع الشخصية بنفس المادة = قطعة وحدة (نفس الشكل والحركة) */
 import { warmFull, warmLight, newRoots, lockLights, holdLights, pollWarm, watchAdds, takeAdded } from './warm.js'; /* ⚡ ١٨٫٣ تجهيز الرسم قبل ما تحتاجه */
 import { FM, initSmooth } from './smooth.js'; /* 📊 ١٨٫٣ قياس السلاسة (طافي = بدون أي كلفة) */
-import { makeCtl, frameStats } from './quality-ctl.js'; /* ⚡ ١٨٫٣ الدقة المتغيّرة بهدوء */
+import { makeCtl, frameStats, makePacer } from './quality-ctl.js'; /* ⚡ ١٨٫٣ الدقة المتغيّرة بهدوء */
 import { makeRotate } from './orient.js'; /* 🔄 زر يلف اللعبة بالعرض أو يرجعها طولي */
 const V = THREE.Vector3, $ = (s) => document.querySelector(s);
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -65,10 +65,15 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = 
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 /* 🥽 الواقع الافتراضي (vr.js): وقت الجلسة حلقة النظارة تشغّل نفس frame() والـ rAF العادي يوقف (rafId) */
+/* 💤 (٩١) فيه صفحة ثانية مفتوحة فوق اللعبة؟ اللعبة تنام كاملة: ما ترسم، وتترك صور الرسم الكبيرة، وعناصرها تختفي (كانت تبقى تشتغل تحتها وتثقّل الجوال).
+   والصفحة اللي تنفتح من رابط: اللعبة ما تجهّز رسمها أصلاً لين تحتاجها. st: ٠ صاحية، ١ ننتظر الصفحة تنفتح، ٢ مغطاة */
+const nap = { on: false, st: 0, cold: false, lost: false, small: false, els: [...document.body.children].filter((e) => !/^(SCRIPT|STYLE|TEMPLATE)$/.test(e.tagName)) };
+if (/[?&]lounge(=|&|$)/.test(location.search)) { window.__cover = true; nap.on = nap.cold = true; nap.st = 1; }
 const VR = { on: false, pre: null, post: null, draw: null, phone: null }; let rafId = 0; /* draw/phone: نظارة الجوال (phone-vr-game.js) */
 /* لو الجوال طيّح الرسم (WebGL context lost) — كانت تطلع شاشة سوداء والصوت شغال: نعيد التحميل بجودة أخف ونرجّعه لنفس العالم */
+canvas.addEventListener('webglcontextrestored', () => { if (nap.on) nap.lost = false; });
 canvas.addEventListener('webglcontextlost', (e) => {
-  e.preventDefault();
+  e.preventDefault(); if (nap.on) { nap.lost = true; return; } /* اللعبة نايمة تحت صفحة ثانية: ما نقطع الصفحة اللي فوق، نرجّعها لما تصحى */
   try { localStorage.setItem('nw_safe', '1'); if (typeof worldId === 'string') localStorage.setItem('nw_resume', worldId); } catch (er) {}
   try { sfx && sfx.music && sfx.music(null); } catch (er) {}
   const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#0b0b16;color:#fff;font:700 20px system-ui;text-align:center;padding:20px';
@@ -133,11 +138,13 @@ let qMode = 'auto', qLevel = LOW ? 2 : 1, qChanged = 0, qBlock = {}, fpsAvg = 60
 let dynS = 1, dynUp = 0; // ⚡ الوضع الفائق: دقة متغيّرة (مثل ببجي وكول أوف ديوتي)
 /* ⚡ ١٨٫٣ ميزانية بكسلات لكل مستوى (ميغابكسل): التابلت الكبير (٢٥٦٠×١٦٠٠) كان يرسم ٤ ميغا بـ«فائقة» + توهّج = تعليق.
    الجوال تحت الميزانية بكل المستويات (حدّته نفسها)، وما ننزل عن بكسل لكل نقطة شاشة بسبب الميزانية. درجات الدقة المتغيّرة ثابتة (أقل تغييرات) */
-const MPB = [3.2, 2.4, 1.5, 1.0, 0.7], DYN = [1, 0.9, 0.8, 0.7, 0.6], qCtl = makeCtl(), qBuf = new Float32Array(512);
+const MPB = [3.2, 2.4, 1.5, 1.0, 0.7], DYN = [1, 0.9, 0.8, 0.7, 0.6], qCtl = makeCtl(), pace = makePacer(), qBuf = new Float32Array(512);
 let qN = 0, fpsTrim = 60, qPrev = 1, qUp = null, qHeavyDown = false, qHeavyLvl = -1; const qFS = { fps: 60, miss: 0 };
 const dynIdx = () => { let b = 0; for (let i = 1; i < DYN.length; i++) if (Math.abs(DYN[i] - dynS) < Math.abs(DYN[b] - dynS)) b = i; return b; };
 function basePR(i) { const q = QL[i], d = Math.min(devicePixelRatio, q.dpr); return qMode === 'ultra' || qMode === 'auto' ? Math.min(d, Math.max(1, Math.sqrt(MPB[i] * 1e6 / Math.max(1, innerWidth * innerHeight)))) : d; }
-function qPR() { if (VR.phone) { renderer.setPixelRatio(Math.min(devicePixelRatio, 3)); return; } /* 🥽 المرور الأخير (العدسة) بدقة الشاشة نفسها */ if (LITE) return; const q = QL[qLevel]; renderer.setPixelRatio(STREAM_MODE ? (q.dpr >= 1.6 ? 1.5 : q.dpr >= 1.3 ? 1.2 : 1) : basePR(qLevel) * (qMode === 'ultra' ? dynS : 1)); }
+/* (٩١) نفس الدقة؟ لا نحجز صورة الرسم من جديد */
+function setPR(v) { if (Math.abs(renderer.getPixelRatio() - v) > 1e-4) renderer.setPixelRatio(v); }
+function qPR() { if (VR.phone) { setPR(Math.min(devicePixelRatio, 3)); return; } /* 🥽 المرور الأخير (العدسة) بدقة الشاشة نفسها */ if (LITE) return; const q = QL[qLevel]; setPR(STREAM_MODE ? (q.dpr >= 1.6 ? 1.5 : q.dpr >= 1.3 ? 1.2 : 1) : basePR(qLevel) * (qMode === 'ultra' ? dynS : 1)); }
 try { const m = localStorage.getItem('nw_q'); if (m === 'ultra' || m == null) { qMode = 'ultra'; qLevel = LOW ? 2 : 1; const sv = +localStorage.getItem('nw_qstart'); if (sv >= 1 && sv <= 4) qLevel = sv; /* ⚡ (15.7) المستوى اللي ناسب جوالك آخر مرة */ } else if (m !== 'auto') { qMode = +m; qLevel = +m; } } catch (e) {}
 /* ⚡ (15.7) الأسطح الخشنة (أرض، جدران، صخر، قماش) بالجوال: نشيل لمعة الانعكاس الضعيفة اللي ما تبين أصلاً على سطح خشن.
    قسناها: ~١٢٪ أسرع بالرسم، والشكل نفسه تقريباً (اللمعة على الخشن أقل من ٤٪). المعادن والأسطح الناعمة تبقى بلمعتها كاملة */
@@ -165,7 +172,7 @@ let warmT = 0;
 /* ⚡ (15.7) بالجوال: الأشياء الصغيرة (حصى، ورد، أعشاب، قطع زينة أصغر من ~٣٥سم) ما ترمي ظل — ظلّها ما يبين، بس كانت تنرسم مرة ثانية بخريطة الظل */
 function trimCasters(roots) { if (qLevel < 2 || !level) return; const sc = new THREE.Vector3(); for (const R of roots || [level.group]) R.traverse((o) => { if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.userData.bigShadow) return; const g = o.geometry; if (!g) return; if (!g.boundingSphere) g.computeBoundingSphere(); o.getWorldScale(sc); if (g.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) < 0.35) o.castShadow = false; }); }
 watchAdds(THREE);
-function warmNow(r) { try { const roots = r || newRoots(scene); if (!roots.length) return; if (LITE) for (const o of roots) liteify(o); /* 📺 (٨٨) اللي يوصل متأخر (شخصيات، موديلات) خفيف بعد */ trimCasters(roots); if (hero) gfxRim(hero.root, renderer, 9); warmLight(renderer, scene, camera, post && !VR.on ? post.rt : null, roots, started && !loading); lockLights(scene, false); } catch (e) {} }
+function warmNow(r) { if (nap.on) return; try { const roots = r || newRoots(scene); if (!roots.length) return; if (LITE) for (const o of roots) liteify(o); /* 📺 (٨٨) اللي يوصل متأخر (شخصيات، موديلات) خفيف بعد */ trimCasters(roots); if (hero) gfxRim(hero.root, renderer, 9); warmLight(renderer, scene, camera, post && !VR.on ? post.rt : null, roots, started && !loading); lockLights(scene, false); } catch (e) {} }
 function warmSoon() { clearTimeout(warmT); warmT = setTimeout(() => { warmNow(); /* ⚠️ مو compileAsync: يفحص بمؤقّت مواد ممكن تنحذف لو تغيّر العالم ← غلط isReady • ⚡ ١٨٫٣ نجهّز النسخة اللي فعلاً تنرسم (مع التوهّج = على صورة) */ }, 80); }
 /* ⚡ ١٨٫٣ تجهيز كامل ورا شاشة التحميل: الشيدرات الصحيحة + ٦ نظرات مخفية حولك + ظل العالم كله مرة + رفع الصور، ونثبّت عدد الأنوار */
 function warmAll() { if (!level) return null; const sk = skyPrep(); try { const r = warmFull({ renderer, scene, camera, target: post && !VR.on ? post.rt : null, sun, lightDir, center: player && player.pos, waterFog: level.waters && level.waters.length ? waterFog : null, rim: () => { if (hero) gfxRim(hero.root, renderer, 9); }, xr: VR.on }); lockLights(scene, true); window.__nwWarm = r; return r; } finally { skyDone(sk); } }
@@ -315,7 +322,8 @@ function renderFrame0() {
   pass(post.comp, null);
 }
 var sprintFov = 0;
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = VR.phone ? 1.2 : w / h; camera.fov = VR.phone ? 100 : w < h ? 72 : 62; sprintFov = 0; camera.updateProjectionMatrix(); makePost(); sparks.mat.uniforms.scale.value = dust.mat.uniforms.scale.value = motes.mat.uniforms.scale.value = h * 0.6 * renderer.getPixelRatio(); }
+const _rz = new THREE.Vector2();
+function resize() { const w = innerWidth, h = innerHeight; renderer.getSize(_rz); if (_rz.x !== w || _rz.y !== h) renderer.setSize(w, h, false); camera.aspect = VR.phone ? 1.2 : w / h; camera.fov = VR.phone ? 100 : w < h ? 72 : 62; sprintFov = 0; camera.updateProjectionMatrix(); makePost(); sparks.mat.uniforms.scale.value = dust.mat.uniforms.scale.value = motes.mat.uniforms.scale.value = h * 0.6 * renderer.getPixelRatio(); }
 
 const sparks = new Particles(900, true), dust = new Particles(400, false), motes = new Particles(500, true);
 scene.add(sparks.points, dust.points, motes.points);
@@ -331,7 +339,8 @@ const ambFor = () => {
 const SURF = { w22: 'conc', w21: 'grass', w20: 'conc', w19: 'conc', hub: 'conc', w1: 'conc', w2: 'grass', w3: 'snow', w4: 'conc', w5: 'conc', w6: 'conc', w7: 'metal', w8: 'conc', w9: 'conc', w10: 'wood', w11: 'snow', w12: 'grass', w13: 'grass', w14: 'conc', w15: 'grass', w16: 'conc', w17: 'snow', w18: 'conc' };
 const AMB = { w22: 'night', w21: 'night', w20: 'dream', w19: 'clock', hub: 'breeze', w1: 'breeze', w2: 'wind', w3: 'wind', w4: 'breeze', w5: 'night', w6: 'fire', w7: 'storm', w8: 'city', w9: 'wind', w10: 'sea', w11: 'wind', w12: 'wind', w13: 'breeze', w14: 'cave', w15: 'breeze', w16: 'city', w17: 'wind', w18: 'wind' };
 const ROOM = { w5: 0.2, w7: 0.12, w1: 0.12, w14: 0.38 };
-addEventListener('resize', () => { qPR(); resize(); }); resize(); /* ⚡ ١٨٫٣ الميزانية تتبع حجم الشاشة (تقسيم الشاشة/تدوير) */
+/* (٩١) شريط المتصفح يطلع ويختفي = أوامر تغيير حجم ورا بعض، وكل وحدة تحجز صور الرسم من جديد. ننتظر تهدأ، ونغيّر بنفس لحظة الرسم (ما تومض الشاشة) */
+let rzAt = 0; addEventListener('resize', () => { rzAt = performance.now() + (VR.on || VR.phone ? 0 : 90); }); resize(); /* ⚡ ١٨٫٣ الميزانية تتبع حجم الشاشة (تقسيم الشاشة/تدوير) */
 
 /* ---------------- game object shared with modules ---------------- */
 let skin = null; let cars = null; let level = null, player, enemies, hero, scarf, trail, npc = null, worldId = 'hub';
@@ -1927,10 +1936,25 @@ async function loadDataWorld(name) {
 }
 let DATA_WORLD = null, pwBusy = false;
 if (/^[a-z0-9-]{1,40}$/.test(WFILE)) loadDataWorld(WFILE);
-setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { try { warmAll(); } catch (e) {} /* ⚡ ١٨٫٣ الساحة كلها جاهزة قبل ما تشوفها */ const L = $('#loader'); L.classList.add('out'); setTimeout(() => L.classList.remove('on', 'out', 'boot'), 460); })), 200);
+if (!nap.on) firstWarm();
+function napCheck() {
+  const st = window.__loungeOn ? 2 : window.__cover ? 1 : 0; if (st === nap.st) return st > 0; nap.st = st;
+  const L = $('#loader'); for (const e of nap.els) e.classList.toggle('napped', st === 2 || (st === 1 && e !== L));
+  if (st) {
+    nap.on = true; rzAt = 0; if (nap.small) return true; nap.small = true;
+    if (post) { post.rt.dispose(); post.lv.forEach((l) => l.forEach((r) => r.dispose())); post = null; } if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.setPixelRatio(1); renderer.setSize(2, 2, false); return true;
+  }
+  nap.on = nap.small = false; if (nap.lost) { try { localStorage.setItem('nw_resume', worldId); } catch (e) {} location.reload(); return true; }
+  qPR(); resize(); skipFrame = true;
+  if (nap.cold) { nap.cold = false; if (!loading) { L.classList.add('on'); firstWarm(); } }
+  return false;
+}
+function firstWarm() { setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (nap.on) { nap.cold = true; return; } try { warmAll(); } catch (e) {} /* ⚡ ١٨٫٣ الساحة كلها جاهزة قبل ما تشوفها */ if (loading) return; const L = $('#loader'); L.classList.add('out'); setTimeout(() => L.classList.remove('on', 'out', 'boot'), 460); })), 200); }
 function frame(now, xrf) {
   if (!xrf) rafId = requestAnimationFrame(frame); /* 🥽 xrf = إطار النظارة (حلقتها تنادينا بدل rAF) */
-  if (window.__loungeOn) { last = now; return; } /* مساحة خاصة مفتوحة فوق اللعبة: نوقف اللعبة تحتها */
+  if (napCheck()) { last = now; return; }
+  if (!xrf && pace.skip(now, VR.on || !!VR.phone || LITE || manual)) return; /* ⏱️ (٩١) شاشة ١٢٠ وما يلحقها: ٦٠ ثابتة. الوقت محفوظ: last ما يتغيّر إلا مع فريم مرسوم */
+  if (rzAt && now >= rzAt) { rzAt = 0; qPR(); resize(); skipFrame = true; }
   const fm = FM.on; if (fm) FM.begin(now, loading || !started);
   // ⏱️ الوقت الحقيقي بين فريمين (بالثواني). لازم «last = now» تنفّذ كل فريم وإلا صار كل فريم = ٠٫١ث واللعبة تسرع (فريمات÷١٠)
   // ما نسمح بوقت سالب (كان يطيّر الكاميرا بعيد)، وأقصى خطوة ٠٫١ث (لو التبويب تأخر ما تقفز الدنيا)
@@ -1988,14 +2012,14 @@ function frame(now, xrf) {
   if (fm) FM.end();
 }
 rafId = requestAnimationFrame(frame);
-if (/[?&]lounge(=|&|$)/.test(location.search)) import('./nw-door.js').then((m) => m.enter()).catch(() => {});
+if (/[?&]lounge(=|&|$)/.test(location.search)) import('./nw-door.js').then((m) => m.enter()).catch(() => { window.__cover = false; });
 
 /* ---------------- debug / test hooks ---------------- */
 let clockReal = 0;
 window.__G = { camera, get post() { return post; }, showDone: () => showDone(), skyC, renderFrame: () => renderFrame(), get clock() { return { game: tNow, real: clockReal, paused, started }; }, scene, renderer, sfx, cam, get cars() { return cars; }, get save() { return SAVE; }, get other() { return G.other; }, pickChar: (v) => pickChar(v), get mods() { return G.mods; }, wave: () => { waveNext = 0; }, get crowd() { return G.crowd; }, get net() { return net; }, get worldId() { return worldId; },
   /* 👥 تشغيل اللعبة والذهاب لعالم مع صديق (من غير القائمة). يرجع لما يخلص التحميل */
-  walkTo: (id) => { if (id && !WORLDS[id]) id = 'hub'; if (!started) { RESUME = null; $('#startBtn').click(); } else if (paused) togglePause(false); if (id && worldId !== id) setTimeout(() => goWorld(id, worldId), 60);
-    return new Promise((res) => { const t0 = performance.now(), chk = () => { if (started && !loading && (!id || worldId === id)) res(true); else if (performance.now() - t0 > 25000) res(false); else setTimeout(chk, 150); }; setTimeout(chk, 120); }); }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
+  walkTo: (id) => { if (nap.lost) return Promise.resolve(false); if (id && !WORLDS[id]) id = 'hub'; if (id && worldId !== id) nap.cold = false; /* العالم الجديد له تجهيزه ورا شاشة تحميله */ napCheck(); if (!started) { RESUME = null; $('#startBtn').click(); } else if (paused) togglePause(false); if (id && worldId !== id) setTimeout(() => goWorld(id, worldId), 60);
+    return new Promise((res) => { const t0 = performance.now(), chk = () => { if (started && !loading && (!id || worldId === id)) res(true); else if (performance.now() - t0 > (loading || !started ? 80000 : 25000)) res(false); /* جوال بطيء ولسه يحمّل: ننتظره، ما نرجّعهم */ else setTimeout(chk, 150); }; setTimeout(chk, 120); }); }, get charge() { return G.charge; }, get bases() { return G.bases; }, get officers() { return G.officers; }, get weather() { return weather; }, applyWeather: () => applyWeather(), get camera() { return camera; },
   get player() { return player; }, setLite: (v) => { LITE = v; applyLite(); }, liteCull: (lvl) => { if (lvl != null) liteLvl = lvl; liteT = 0; updateLiteCull(1); return liteList.length; }, get lite() { return { on: LITE, lvl: liteLvl, lock30, fps: fpsAvg, q: qLevel, dyn: dynS, mode: qMode }; }, get skin() { return skin; }, get heroObj() { return hero; }, get skinObj() { return skin; }, handIK: () => handIK(), THREE, get stealth() { return stealth; }, updateCam: () => { player.animate(1 / 60); updateCamera(1 / 60); camera.updateMatrixWorld(true); }, get level() { return level; }, get enemies() { return enemies; }, get cam() { return cam; }, SAVE: () => SAVE,
   load: (id, from = null) => loadWorld(id, from), tp: (x, y, z, yaw = 0) => { player.spawn(new V(x, y, z), yaw); cam.yaw = yaw; scarf.init = false; },
   virt: (v) => { __virt = v; },

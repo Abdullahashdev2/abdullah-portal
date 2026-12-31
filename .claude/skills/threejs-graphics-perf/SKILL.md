@@ -110,3 +110,10 @@ const r = await page.evaluate(() => { const R = __G.renderer; R.info.autoReset =
 - Fade the detail out with camera distance (about 1.2 to 3 m) so far characters do not shimmer. Without tangents in the file, build the TBN from screen derivatives (`dFdx`/`dFdy`) and set `material.extensions.derivatives = true`.
 - A back-light (rim) term added in the emissive stage costs nothing extra, but grazing surfaces that are really hidden (the inner side of the lips) catch it too: mask them by UV, or they glow.
 - Bump the `customProgramCacheKey` when the shader changes, and check `renderer.info.programs.length` stays the same before and after.
+
+## Steady on a phone (24.1)
+- **Resize storms.** The address bar and rotation send many `resize` events. Every `setSize`/`setPixelRatio` reallocates the drawing buffer and clears it, even with the same numbers. Wait ~90 ms for quiet, skip when size and ratio did not change, and apply inside the frame that draws, or the screen flashes empty.
+- **Another full page on top of the game?** Put the game to sleep completely: stop its loop, hide its DOM (infinite CSS animations keep running underneath), free its render targets and shrink its canvas to 2×2. A page opened by link should not warm up the game's shaders at all until the game is needed (long tasks at start went from 24 s to 3.4 s in the emulator).
+- **120 Hz screens.** Frames that alternate between 8 and 16 ms look like stutter even at 90 fps on average. `makePacer()` in `quality-ctl.js` locks to every second frame when more than 18% of frames miss for 2 s, and tries full rate again after 2 minutes.
+- **Lost graphics context.** `preventDefault()` on `webglcontextlost` lets the browser give it back. three.js re-uploads geometry and textures by itself, but anything *rendered* once (PMREM environment maps, baked cube maps) comes back empty: draw it again on `webglcontextrestored`. Test with the `WEBGL_lose_context` extension and compare pixels before and after.
+- Read the container size from a `ResizeObserver`, not `clientWidth` every frame (it forces layout).
