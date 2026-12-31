@@ -168,6 +168,14 @@ function fakeDb() {
   const f = c.slice(0, -2) + (c.endsWith('AA') ? 'BB' : 'AA');
   ok('الباب: توقيع مزوّر مرفوض', (await check(env, f, 'c')) === null && (await check(env, c.replace('.o.', '.g.'), 'c')) === null);
   ok('الباب: تمديد الانتهاء بدون توقيع مرفوض', (await check(env, c.replace(/\.([0-9a-z]+)\.(?=[^.]+$)/, (m, e) => '.' + (parseInt(e, 36) + 9999).toString(36) + '.'), 'c')) === null);
+  { /* مفتاح المتصفح السحابي تعرفه شركته: ما يصنع تذاكر أبداً، وإضافته ما تلغي التذاكر الموجودة */
+    const { hasKey } = await import('../server/lib/gate.mjs'), hb = 'sk_' + 'h'.repeat(60), own = { LOUNGE_GATE_KEY: 'g'.repeat(40) };
+    const keep = process.env.FIREBASE_SERVICE_ACCOUNT; delete process.env.FIREBASE_SERVICE_ACCOUNT; /* السر الوهمي حق الاختبارات الثانية */
+    ok('الباب: مفتاح المتصفح لحاله ما يفتح شي', !(await hasKey({ HYPERBEAM_API_KEY: hb })) && (await mint({ HYPERBEAM_API_KEY: hb }, 'c', 'o', { mins: 60 })) === '');
+    const old = await mint(own, 'p', 'g', { mins: 60 }), gem = { GEMINI_API_KEY: 'm'.repeat(39) }, old2 = await mint(gem, 'p', 'g', { mins: 60 });
+    ok('الباب: إضافة مفتاح المتصفح ما تلمس الدعوات', !!(await check({ ...own, HYPERBEAM_API_KEY: hb }, old, 'p')) && !!(await check({ ...gem, HYPERBEAM_API_KEY: hb }, old2, 'p')));
+    if (keep !== undefined) process.env.FIREBASE_SERVICE_ACCOUNT = keep;
+  }
   ok('الباب: تغيير LOUNGE_GATE_EPOCH يلغي كل التذاكر', (await check({ ...env, LOUNGE_GATE_EPOCH: '2' }, c, 'c')) === null);
   ok('الباب: الملفات المقفولة', GATED.test('/apps/ninja-worlds/lounge.js') && GATED.test('/apps/ninja-worlds/lounge-real.js') && GATED.test('/apps/ninja-worlds/models/people/v3/p_leen.glb') && !GATED.test('/apps/ninja-worlds/main.js') && !GATED.test('/apps/ninja-worlds/nw-door.js') && !GATED.test('/apps/ninja-worlds/models/hero.glb'));
 
