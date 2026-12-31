@@ -19,6 +19,10 @@ export const PEOPLE = {
   leen: { n: 'لين', g: 'f', d: 'شعر طويل ناعم', t: 'b78259' },
   sara: { n: 'سارة', g: 'f', d: 'شعر مرفوع', t: 'c38a65' },
   jood: { n: 'جود', g: 'f', d: 'غرّة وشعر بني', t: 'c38f6c' },
+  lamar: { n: 'لمار', g: 'f', d: 'شعر بني طويل مموّج', t: 'c18c6e', hi: 1 },
+  ghala: { n: 'غلا', g: 'f', d: 'شعر أسود وغرّة', t: 'bd8567', hi: 1 },
+  noor: { n: 'نور', g: 'f', d: 'شعر غامق للكتف', t: 'c38c6d', hi: 1 },
+  dana: { n: 'دانة', g: 'f', d: 'شعر بخصل عسلية', t: 'b78667', hi: 1 },
 };
 /* اللبس: c = القسم، r = خشونة القماش (الساتان يلمع أكثر)، s = لون للزر، dc = لون القماش الأساسي (نسبة الأحمر والأخضر، والسطوع) عشان التلوين يغيّر القماش الأساسي بس ويحافظ على تفاصيله */
 export const OUTFITS = {
@@ -88,7 +92,7 @@ export function cleanReal(o) {
   return { pp, po, fg, oc, cf: o && o.cf === 1 ? 1 : 0, jw: g === 'f' && o && Number.isInteger(o.jw) && o.jw >= 0 && o.jw < JEWEL.length ? o.jw : 0, ln: OUTFITS[po].legs && o && Number.isInteger(o.ln) && o.ln >= 0 && o.ln < LENS.length ? o.ln : 0, fb: (OUTFITS[po].sw || OUTFITS[po].un) && o && o.fb === 1 ? 1 : 0 };
 }
 
-const V = 4, DIR = 'models/people/v3/';
+const V = 5, DIR = 'models/people/v3/';
 const GL = {};
 const glb = (f) => (GL[f] = GL[f] || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(DIR + f + '.glb?v=' + V).catch((e) => { delete GL[f]; throw e; }));
 /* خامة قصّة الفستان (مشتركة بين كل اللي يلبسونها، ما تنحذف) */
@@ -296,29 +300,34 @@ ${fab ? FAB_GLSL : ''}
    والبنات: بشرة أنعم ودافية، شفايف وردية بلمعة خفيفة، وحمرة خدود هادية */
 function beautyHead(m0, f, skin, skR = 0.62, cut = 0, pf = 0, nl = 0.356) {
   /* وجه واحد بس: قطعة الراس كانت تنرسم من الجهتين، فوين ما ينقص طرفها قدّام يبان باطن طرفها اللي ورا (شكل مكسّر تحت الرقبة) */
-  const m = m0.clone(); m.side = THREE.FrontSide; if (f) m.normalScale.set(0.55, 0.55);
+  const m = m0.clone(); m.side = f ? THREE.DoubleSide : THREE.FrontSide; if (f) m.normalScale.set(0.55, 0.55);
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uF = { value: f ? 1 : 0 }; sh.uniforms.uSm = { value: pf ? 1 : 0 }; sh.uniforms.uNL = { value: nl }; sh.uniforms.uNR = { value: pf ? nl : 0.356 }; sh.uniforms.uSkin = { value: skin || new THREE.Vector3(0.8, 0.56, 0.36) }; sh.uniforms.uSkR = { value: skR }; sh.uniforms.uCut = { value: cut || 99 };
     sh.uniforms.uRim = RIM; sh.uniforms.uPore = { value: poreTex() }; sh.uniforms.uPoreS = m.userData.uPS || (m.userData.uPS = { value: 0 }); sh.uniforms.uScat = { value: scatOf(sh.uniforms.uSkin.value) }; sh.uniforms.uHC = m.userData.uHC || (m.userData.uHC = { value: new THREE.Vector3() });
     /* أسفل الرقبة (طرف قطعة الراس فوق الجسم) ياخذ لون جلد الجسم نفسه بالتدريج، فما يبان حد بين لونين */
-    sh.vertexShader = 'attribute float nwY;\nattribute float nwC;\nattribute float nwR;\nvarying float vNwY;\nvarying float vNwC;\nvarying float vNwR;\nuniform vec3 uHC;\nvarying float vNwO;\n' + sh.vertexShader.replace('void main() {', 'void main() {\n vNwY = nwY; vNwC = nwC; vNwR = nwR; vNwO = dot(normalize(normal), normalize(position - uHC + vec3(1e-5)));');
+    sh.vertexShader = 'attribute float nwY;\nattribute float nwC;\nattribute float nwR;\nattribute float _hair;\nvarying float vNwH;\nvarying float vNwY;\nvarying float vNwC;\nvarying float vNwR;\nuniform vec3 uHC;\nvarying float vNwO;\n' + sh.vertexShader.replace('void main() {', 'void main() {\n vNwY = nwY; vNwC = nwC; vNwR = nwR; vNwH = _hair; vNwO = dot(normalize(normal), normalize(position - uHC + vec3(1e-5)));');
     /* جلد حقيقي: الضو يدخل الجلد شوي ويطلع دافي (أحمر خفيف) عند حد الظل، بدل ما يقطع فجأة مثل البلاستيك. على الجلد بس (مو الشعر ولا العين) */
-    sh.fragmentShader = 'uniform float uF;\nuniform float uSm;\nuniform float uNL;\nuniform float uNR;\nuniform vec3 uSkin;\nuniform float uSkR;\nuniform float uCut;\nvarying float vNwY;\nvarying float vNwC;\nvarying float vNwR;\nvarying float vNwO;\nfloat nwSss = 0.0;\n' + NW_PORE_U + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uF;\nuniform float uSm;\nuniform float uNL;\nuniform float uNR;\nuniform vec3 uSkin;\nuniform float uSkR;\nuniform float uCut;\nvarying float vNwH;\nvarying float vNwY;\nvarying float vNwC;\nvarying float vNwR;\nvarying float vNwO;\nfloat nwSss = 0.0;\n' + NW_PORE_U + sh.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', NW_SSS())
       .replace('void main() {', 'void main() {\n float nwHair = 0.0, nwLip = 0.0, nwEye = 0.0, nwPw = 0.0;\n vec4 nwPt = vec4(0.5, 0.5, 1.0, 0.5);\n float nwF = max(smoothstep(0.0, 1.0, vNwY), vNwR), nwLb = max(smoothstep(0.2, 0.9, vNwY), vNwR);\n if (vNwC > 0.5 && uCut < 50.0) { nwF = max(nwF, smoothstep(uCut - 0.3, uCut, vNwY)); nwLb = max(nwLb, smoothstep(uCut - 0.35, uCut - 0.05, vNwY)); }\n nwF = max(nwF, uSm * smoothstep(-0.85, -0.25, vNwY));\n float nwD = uSm > 0.5 ? mix(dot(uSkin, vec3(0.299, 0.587, 0.114)), uNR, nwLb) : 0.356;')
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
  {
-  vec2 q = vMapUv; float l = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+  /* صورة الراس مقلوبة بالملف (أعلاها تحت): بدون هالقلب كان لون الشفايف ينزل بقعة حمرا على الرقبة، وحمرة الخدود ولمعة العيون بغير مكانها */
+  vec2 q = vec2(vMapUv.x, 1.0 - vMapUv.y); float l = dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114));
   float box = step(q.x, 0.36) * step(0.6, q.y);
   nwHair = (1.0 - smoothstep(0.1, 0.2, l)) * (1.0 - box);
+  /* قناع الشعر من ملف الشخصية: الشعر الطويل على الكتف والظهر شعر، ما ياخذ لون الجلد ولا لمعته ولا ينقص مع طرف الرقبة */
+  float nwHm = smoothstep(0.45, 0.8, vNwH); nwHair = max(nwHair, nwHm); nwF *= 1.0 - nwHm; nwLb *= 1.0 - nwHm;
+  /* الوجه الخاص: صورته ما فيها شعر على قفا الرقبة، فكانت تبان مربعات بلون الجلد وسط الشعر الطويل من ورا: تنزل لدرجة الشعر نفسها */
+  if (uSm > 0.5) { float hk = nwHm * smoothstep(0.025, 0.06, l); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.0195, 0.0145) * (0.75 + 0.5 * smoothstep(0.02, 0.3, l)), hk); l = mix(l, 0.022, hk); }
   nwEye = 1.0 - smoothstep(0.05, 0.08, length(q - vec2(0.262, 0.935)));
   nwLip = 1.0 - smoothstep(0.55, 1.0, length((q - vec2(0.498, 0.407)) / vec2(0.046, 0.019)));
   float blush = 1.0 - smoothstep(0.3, 1.0, min(length((q - vec2(0.405, 0.372)) / vec2(0.05, 0.04)), length((q - vec2(0.591, 0.372)) / vec2(0.05, 0.04))));
   diffuseColor.rgb *= mix(1.0, 1.22, nwHair);
   nwSss = (1.0 - nwHair) * (1.0 - nwEye);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.14, 0.8, 0.86), nwLip * 0.8 * uF);
-  diffuseColor.rgb *= mix(vec3(1.0), vec3(1.05, 0.95, 0.96), blush * uF);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.14, 0.8, 0.86), nwLip * 0.45 * uF * (1.0 - uSm));
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(1.05, 0.95, 0.96), blush * uF * (1.0 - uSm));
   /* الوجه الخاص: بشرة أنعم ولون أهدى — البقع والمسام الكبيرة تتنعم (الفرق الصغير عن اللون اللي حولها)، والحواجب والجفون والشفايف (فرق كبير) تبقى حادة */
   if (uSm > 0.5) { vec3 nwLo = texture2D(map, vMapUv, 2.6).rgb; float lo = dot(nwLo, vec3(0.299, 0.587, 0.114)), dv = abs(l - lo) / max(lo, 1e-3);
     float sm = nwSss * (1.0 - nwLip) * (1.0 - smoothstep(0.1, 0.26, dv));
@@ -336,7 +345,11 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0, pf = 0, nl = 0.356) {
     diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * pow(clamp(l / nwD, 0.55, 1.5), 0.35) * diffuse, smoothstep(0.025, 0.07, length(c0 - c1)) * smoothstep(-0.85, -0.4, vNwY) * (1.0 - nwHair) * uSm); }
   l = mix(l, uNL, nwLb);
   diffuseColor.rgb = mix(diffuseColor.rgb, uSkin * pow(clamp(l / nwD, 0.55, 1.5), 0.35) * diffuse, nwF);
-  if (vNwC > 0.5 && vNwY > uCut) discard;
+  if (vNwC > 0.5 && vNwY > uCut && vNwH < 0.5) discard;
+#ifdef DOUBLE_SIDED
+  /* البنات: باطن الراس غامق بدل ما يكون شفاف (كانت الغرفة تبان من زوايا الفم لما تضحك، ومن باطن الشعر الطويل)، إلا باطن طرف الرقبة يبقى مخفي */
+  if (!gl_FrontFacing) { if (vNwH < 0.5) { if (vNwY > -0.3) discard; diffuseColor.rgb = vec3(0.022, 0.006, 0.006); nwEye = 0.0; nwLip = 0.0; nwSss = 0.0; } else diffuseColor.rgb *= 0.55; }
+#endif
  }
 #endif`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n vec3 nwN0 = normal;')
@@ -348,10 +361,10 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0, pf = 0, nl = 0.356) {
  roughnessFactor = mix(roughnessFactor, 0.05, nwEye);
  roughnessFactor = mix(roughnessFactor, uSkR, nwF);` + NW_PORE_R('max(nwF, nwSss * (1.0 - nwLip) * (1.0 - nwEye) * mix(0.55, 0.3, uSm))'))
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
- totalEmissiveRadiance += diffuseColor.rgb * mix(mix(0.05, 0.09, uSm) * uF * (1.0 - nwHair) * (1.0 - nwEye), 0.09, nwF);` + NW_RIM(' * (1.0 - nwEye) * smoothstep(1.0, 1.8, length((vMapUv - vec2(0.498, 0.407)) / vec2(0.046, 0.019))) * smoothstep(-0.05, 0.35, vNwO)'));
+ totalEmissiveRadiance += diffuseColor.rgb * mix(mix(0.05, 0.09, uSm) * uF * (1.0 - nwHair) * (1.0 - nwEye), 0.09, nwF);` + NW_RIM(' * (1.0 - nwEye) * smoothstep(1.0, 1.8, length((vec2(vMapUv.x, 1.0 - vMapUv.y) - vec2(0.498, 0.407)) / vec2(0.046, 0.019))) * smoothstep(-0.05, 0.35, vNwO)'));
   };
   m.extensions = { ...(m.extensions || {}), derivatives: true };
-  m.customProgramCacheKey = () => 'nwHead13';
+  m.customProgramCacheKey = () => 'nwHead18';
   return m;
 }
 /* الوجه الخاص بشكل راسه: نفس الراس، بس كل نقطة تتحرك شوي (الإزاحة من ملف الوجه). نسخة وحدة لكل وجه، والباقي مشترك.
@@ -445,7 +458,7 @@ function smoothHead(g) {
   return out;
 }
 /* طرف قطعة الراس تحت: وزن لكل نقطة حسب بعدها عن حافة القطعة الحرة (يتحسب على شكل الراس النهائي، والراس الأدق حافته غير) */
-function rimFade(g, s) {
+function rimFade(g, s, sink) {
   if (!g || !g.attributes.position || g.userData.nwRim) return g;
   const P = g.attributes.position, n = P.count, sk = s.skeleton, B = sk.bones, inv = s.bindMatrix.clone().invert(), m4 = new THREE.Matrix4();
   const at = (nm) => { const i = B.findIndex((b) => b.name === nm); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(m4.copy(sk.boneInverses[i]).invert()).applyMatrix4(inv); };
@@ -463,10 +476,17 @@ function rimFade(g, s) {
     if (bp.length) for (let i = 0; i < n; i++) { if (H[i] > 0.95) continue; const x = P.getX(i), y = P.getY(i), z = P.getZ(i); let m = D2;
       for (let j = 0; j < bp.length; j += 3) { const dx = x - bp[j], dy = y - bp[j + 1], dz = z - bp[j + 2], d = dx * dx + dy * dy + dz * dz; if (d < m) m = d; }
       if (m < D2) { const t = Math.min(1, Math.max(0, (Math.sqrt(m) - 0.25 * D) / (0.75 * D))); rr[i] = 1 - t * t * (3 - 2 * t); } } }
+  /* الشخصيات الجديدة: طرف الرقبة مكمّل تحت اللبس، فمكان الحافة الأصلي محفوظ بملفها */
+  const XR = g.attributes._rim; if (XR) for (let i = 0; i < n; i++) rr[i] = Math.max(rr[i], XR.getX(i));
+  /* رقبة «لين» و«ريم» (والوجه الخاص): جانب الرقبة تحت كان أعرض من الياقة فيطلع فوقها قطع جلد. ينزل شوي تحت القماش (مع اللبس اللي له ياقة بس: الكتف المكشوف يحتاج الرقبة بمكانها) */
+  else if (sink && g.attributes._hair && g.attributes.normal) { const HA = g.attributes._hair, NN = g.attributes.normal, np = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const sx = Math.min(1, Math.max(0, (Math.abs(P.getX(i) - nk.x) / L - 0.3) / 0.25)), w = HA.getX(i) > 0.5 || H[i] > 0.6 ? 0 : Math.max(rr[i], Math.min(1, Math.max(0, (0.35 - H[i]) / 0.35))) * sx * 0.13 * L;
+      np[i * 3] = P.getX(i) - NN.getX(i) * w; np[i * 3 + 1] = P.getY(i) - NN.getY(i) * w; np[i * 3 + 2] = P.getZ(i) - NN.getZ(i) * w; }
+    g.setAttribute('position', new THREE.BufferAttribute(np, 3)); }
   return g;
 }
 /* وزن أسفل الرقبة لكل نقطة براس الشخص: صفر فوق عظمة الرقبة بشوي، وواحد تحتها (مرة وحدة لكل راس) */
-function neckFade(s, body, cover, key, ch) {
+function neckFade(s, body, cover, key, ch, sink) {
   /* نسخة خفيفة لكل جسم ولبس (نفس بيانات الراس مشتركة، بس علامات الرقبة تختلف) */
   const g0 = s.geometry; if (!g0) return g0; const VV = g0.userData.nwV || (g0.userData.nwV = {}); if (VV[key]) return VV[key];
   const g = new THREE.BufferGeometry(); g.index = g0.index; for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]);
@@ -479,7 +499,7 @@ function neckFade(s, body, cover, key, ch) {
   const v = new THREE.Vector3(), H = new Float32Array(n); for (let i = 0; i < n; i++) H[i] = v.fromBufferAttribute(P, i).sub(nk).dot(up) / L;
   /* من فوق عظمة الرقبة بثلث طولها لين تحتها بربع: تدريج على ٥ سم من الرقبة */
   for (let i = 0; i < n; i++) a[i] = Math.max(-1, (0.35 - H[i]) / 0.6);
-  rimFade(g, s);
+  rimFade(g, s, sink);
   /* اللي ينقص (بلبس يبيّن الصدر) بس الطرف اللي قدّام فوق الصدر، والجنب والورا يبقون */
   const fb = body && legFrame(body); if (!fb) return g; const M = meshTo(s, body), nB = nk.clone().applyMatrix4(M), Lb = hd.clone().applyMatrix4(M).distanceTo(nB), BP = body.geometry.attributes.position, hN = nB.dot(fb.up);
   let fz = 0; for (let i = 0; i < BP.count; i++) { v.fromBufferAttribute(BP, i); const h = v.dot(fb.up) - hN; if (h > -3 * Lb && h < -Lb) fz += v.sub(nB).dot(fb.fwd); }
@@ -833,9 +853,11 @@ export async function composeReal(pp, po, opt) {
   P.scene.traverse((s) => {
     if (!s.isSkinnedMesh) return;
     const cov = PEOPLE[pp].g === 'f' && !OD.sw;
-    const hg0 = /_head$/.test(s.name) ? neckFade(s, body, cov, (OD.m || 'o_' + po) + '/' + fg + '/' + (cov ? 'c' : ''), chest) : s.geometry;
-    const hg = face && /_head$/.test(s.name) ? (face.hd && hdShape(hg0, face)) || (face.geo ? faceShape(hg0, face) : hg0) : face && face.hd && /_lash$/.test(s.name) ? hdLash(hg0, face) : hg0;
-    if (hg !== hg0 && /_head$/.test(s.name)) rimFade(hg, s);
+    const sink = cov && OD.c !== 'eve' && OD.c !== 'sea';
+    const hg0 = /_head$/.test(s.name) ? neckFade(s, body, cov, (OD.m || 'o_' + po) + '/' + fg + '/' + (cov ? 'c' : '') + (sink ? (face ? 'f' : 's') : ''), chest, sink && !face) : s.geometry;
+    const hiP = !face && PEOPLE[pp].hi && /_head$/.test(s.name);
+    const hg = hiP ? (hg0.userData.nwHi || (hg0.userData.nwHi = smoothHead(hg0))) : face && /_head$/.test(s.name) ? (face.hd && hdShape(hg0, face)) || (face.geo ? faceShape(hg0, face) : hg0) : face && face.hd && /_lash$/.test(s.name) ? hdLash(hg0, face) : hg0;
+    if (hg !== hg0 && /_head$/.test(s.name)) rimFade(hg, s, sink);
     const fk = pp + '/' + fg + '/' + (OD.m || po) + (face ? '/' + face.id : '');
     /* الراس الأدق رقبته غير: قطعة الصدر (بالبيجاما وغيرها) كانت مثلثاتها تطلع من رقبته، فنرجعها تحت بكل لبس */
     if (/_head$/.test(s.name) && chest && PEOPLE[pp].g === 'f' && (OD.sw || open || (face && face.hd))) chest.geometry = chestUnder(chest, s, hg, OD.sw ? 0.6 : cov ? 0.58 : 99, fk, body);
