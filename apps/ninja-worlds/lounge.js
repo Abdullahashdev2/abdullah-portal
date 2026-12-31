@@ -9,6 +9,7 @@ import { buildHero, blendPose, BASE } from './hero.js';
 import { textSprite, glowSprite } from './fx.js';
 import { icon } from './icons.js';
 import { TV_W, TV_H, TV_Y, ScreenFx, bezelGeo, BEZEL_MAT, screenGeo } from './lounge-screen.js';
+import { FLOOR_D, gapOf, steer, keepOut, trackV, follow } from './lounge-near.js';
 import { dressAvatar, applyLook, cleanLook, HUG_AT, KISS_AT, HUG_PAIR, KISS_PAIR, HAND_N, Life, NetBuf, Hearts, Gyro, Pad, holdPoint, cleanGest, GEST, pic, STYLES, STYLE_N, HAIR, SKIN, BED_TOP, LIE1, LIE2 } from './lounge-presence.js';
 import { FaceCam, FaceHolo, blankVideoTrack, tuneFaceSender } from './lounge-face.js';
 import { WebView, WEB_CSS, routeAddress, cleanWebUrl, cleanSites, siteName, wic } from './lounge-web.js';
@@ -25,6 +26,8 @@ import { PhoneVR, vrLoad } from './lounge-vr.js';
 import { Talk, TALK_CSS, TALK_HTML } from './lounge-talk.js';
 import { ZONE_N, cleanTouch, startTouch, tickTouch, touchSide, pickZone } from './lounge-touch.js';
 import { ownerOk, pwMake, pwCheck, pwShape, pwWait, PW_MIN, newKey, invMake, invCheck, invFrom, INV_DAYS, gatePass, normPw as gNorm } from './lounge-lock.js';
+/* الضمّة والبوسة بالثواني */
+const HUG_LEN = 16, KISS_LEN = 9;
 
 const V3 = THREE.Vector3, _hp = new THREE.Vector3();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -749,7 +752,7 @@ class Lounge {
     if (m.sit || m.floor || (this.walk && this.walk.sit)) { if (this.walk && this.walk.sit) this.walk = null; this.stand(); return; }
     if (this.myHug) this.setHug(false);
     const seat = this.freeSeat(3.5);
-    if (seat) this.goSit(seat[0], seat[1]); else { this.walk = null; m.floor = true; m.spd = 0; }
+    if (seat) this.goSit(seat[0], seat[1]); else { this.walk = null; m.floor = true; m.spd = 0; this.floorRoom(); }
   }
   sitUI() {
     const b = this.$('#lgSit'), up = !!(this.me.sit || this.me.floor || (this.walk && this.walk.sit));
@@ -760,7 +763,7 @@ class Lounge {
     const m = this.me, K = this.keys, o = this.other, pad = this.padS; let dx = 0, dz = 0;
     let kx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), kz = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), mag = kx || kz ? 1 : 0, run = K.ShiftLeft || K.ShiftRight;
     if (pad && Math.hypot(pad.mx, pad.my) > 0.05) { kx = pad.mx; kz = -pad.my; mag = Math.min(1, Math.hypot(kx, kz)); run = mag > 0.92; }
-    let want = 0, face = null;
+    let want = 0, face = null, lead = false, fol = false; const px = m.pos.x, pz = m.pos.z, near = o && !o.sit && !o.floor && !(o.lieK > 0.05);
     this.standHold = Math.max(0, this.standHold - dt);
     /* بالسيارة: كل واحد بمقعده (صاحب المساحة يسوق)، وما فيه مشي */
     if (!this.venue.walk) {
@@ -780,23 +783,32 @@ class Lounge {
       if (this.standHold > 0) return;
       this.walk = null; if (this.myHug) this.setHug(false); if (this.myKiss) this.setKiss(false);
       const y = this.orbit.yaw; dx = -Math.sin(y) * kz + Math.cos(y) * kx; dz = -Math.cos(y) * kz - Math.sin(y) * kx;
-      const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; want = run ? 3.4 : 0.4 + 1.1 * mag;
+      const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; want = run ? 3.4 : 0.4 + 1.1 * mag; lead = true;
     } else if ((hugOn || this.kissOn) && o && !m.sit && !m.floor) {
       /* الضمّة والبوسة: كل واحد يمشي لنص المسافة ويوقف مقابل الثاني */
       const ux = m.pos.x - o.pos.x, uz = m.pos.z - o.pos.z, ul = Math.hypot(ux, uz) || 1, gp = this.kissOn ? 0.34 : 0.36, tx = o.pos.x + (ux / ul) * gp, tz = o.pos.z + (uz / ul) * gp, ex = tx - m.pos.x, ez = tz - m.pos.z, d = Math.hypot(ex, ez);
       if (d > 0.03) { dx = ex / d; dz = ez / d; want = Math.min(1.3, d * 2.5); }
       face = Math.atan2(o.pos.x - m.pos.x, o.pos.z - m.pos.z);
     } else if (this.walk && !m.sit) {
-      const ex = this.walk.x - m.pos.x, ez = this.walk.z - m.pos.z, d = Math.hypot(ex, ez);
-      if (d < 0.06) { const w = this.walk; this.walk = null; if (w.sit) this.sitNow(w.sit[0], w.sit[1]); }
+      const ex = this.walk.x - m.pos.x, ez = this.walk.z - m.pos.z, d = Math.hypot(ex, ez); lead = this.walk.face == null;
+      /* المكان اللي اخترته واقف فيه شريكي: أوقف عنده، ما أدور حواليه */
+      const at = near && !this.walk.sit && !this.touchQ && lead ? Math.hypot(this.walk.x - o.pos.x, this.walk.z - o.pos.z) < 0.6 && Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z) < gapOf(m, o) + 0.05 : false;
+      if (at) this.walk = null;
+      else if (d < 0.06) { const w = this.walk; this.walk = null; if (w.sit) this.sitNow(w.sit[0], w.sit[1]); }
       else { dx = ex / d; dz = ez / d; want = this.walk.face != null ? Math.min(0.45, d * 2 + 0.1) : Math.min(d > 5 ? 3.2 : 1.5, d * 3 + 0.2); if (this.walk.face != null) face = this.walk.face; }
-    } else if (this.holdOn && o && !m.sit && !m.floor && !o.sit && !o.floor && o.spd > 0.25) {
-      /* ماسكين يد: إذا مشى الثاني نمشي جنبه (نفس الجهة) بدون ما تضغط شي */
-      const lx = Math.cos(o.yaw), lz = -Math.sin(o.yaw), side = this.holdSide || 1, tx = o.pos.x + lx * side * 0.62, tz = o.pos.z + lz * side * 0.62, ex = tx - m.pos.x, ez = tz - m.pos.z, d = Math.hypot(ex, ez);
-      if (d > 0.04) { dx = ex / d; dz = ez / d; want = Math.min(3.4, Math.max(o.spd * 0.95, d * 3)); }
+    } else if (this.holdOn && near && !m.sit && !m.floor && !o.bot && !(o.hfAt > performance.now() - 450)) {
+      /* ماسكين يد: إذا مشى الثاني من نفسه نمشي جنبه بدون ما تضغط شي. ولو هو اللي يلحقني ما ألحقه (كانوا يدورون حول بعض بنفس المكان) */
+      const F = this._fo || (this._fo = {}); fol = follow(m, o, this._fs || (this._fs = {}), dt, F); if (fol) { dx = F.x; dz = F.z; want = F.want; face = F.yaw; }
+    } else if (this._fs) { this._fs.side = 0; this._fs.t = 0; }
+    this.folOn = fol;
+    if (lead && near && want > 0) {
+      const hold = this.holdOn, q = this._sd || (this._sd = { x: 0, z: 0, sd: 0 }), d = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z);
+      /* ماسك يدها وهي واقفة بطريقي: أمشي بهدوء لين تصير جنبي. ومن غير مسك يد: ألف حواليها */
+      if (hold) { if (d < 0.8 && (dx * (o.pos.x - m.pos.x) + dz * (o.pos.z - m.pos.z)) / (d || 1) > 0.35) want = Math.min(want, 0.5); }
+      else if (this.walk && !this.touchQ) { q.x = dx; q.z = dz; steer(m, o, q, gapOf(m, o), q); dx = q.x; dz = q.z; }
     }
     m.spd += (want - m.spd) * ease(want > m.spd ? 6 : 10, dt);
-    if (m.spd > 0.02 && (dx || dz)) { m.pos.x += dx * m.spd * dt; m.pos.z += dz * m.spd * dt; this.venue.clampPos(m.pos); m.yaw += wrapA((face != null && m.spd < 0.5 ? face : Math.atan2(dx, dz)) - m.yaw) * ease(10, dt); this.turnT = 0; }
+    if (m.spd > 0.02 && (dx || dz)) { m.pos.x += dx * m.spd * dt; m.pos.z += dz * m.spd * dt; this.venue.clampPos(m.pos); m.yaw += wrapA((face != null && (fol || m.spd < 0.5) ? face : Math.atan2(dx, dz)) - m.yaw) * ease(10, dt); this.turnT = 0; }
     else {
       if (!want) m.spd = m.spd < 0.03 ? 0 : m.spd;
       if (face != null) m.yaw += wrapA(face - m.yaw) * ease(6, dt);
@@ -807,6 +819,13 @@ class Lounge {
         if (this.turnT > 0.6) m.yaw += wrapA(m.look.y - Math.sign(rel) * 0.3 - m.yaw) * ease(3.2, dt);
       }
     }
+    /* المساحة الشخصية: وأنا أمشي ما أدخل بجسمه أبداً (الضمّة والبوسة واللمس لهم مسافاتهم) */
+    if (o && (m.spd > 0.02 || fol) && !m.sit && !m.floor && !hugOn && !this.kissOn && !this.touchQ && !m.touch && !(o.lieK > 0.05) && !(this.walk && (this.walk.sit || this.walk.face != null))) keepOut(m, o, o.floor ? 0.6 : Math.max(gapOf(m, o), this.holdOn ? 0.52 : 0), px, pz, dt);
+  }
+  /* جلست بالأرض وشريكي جالس قريب مرة قدامي: أرجع شوي وأنا أجلس، عشان السيقان ما تتداخل */
+  floorRoom() {
+    const m = this.me, o = this.other; if (!o || o.bot || !o.floor) return; const ux = m.pos.x - o.pos.x, uz = m.pos.z - o.pos.z, l = Math.hypot(ux, uz); if (l >= FLOOR_D - 0.04 || l < 0.05) return;
+    const q = this.venue.clampPos({ x: o.pos.x + (ux / l) * FLOOR_D, z: o.pos.z + (uz / l) * FLOOR_D }); this.sitTr = { ax: m.pos.x, az: m.pos.z, bx: q.x, bz: q.z, t: 0, d: 0.5, yaw: null };
   }
   /* ================= الحضور ================= */
   lookObj() { return cleanLook(this.S.look); }
@@ -1088,16 +1107,21 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     let hugW = 0, kissW = 0, holdW = 0, ctxM = { mate: o, mateTalk: !!(o && o.level > 0.035 && !o.muted) }, ctxO = { mate: m, mateTalk: m.level > 0.035 && !m.muted };
     if (o) {
       const d = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z);
-      if (this.hugOn && d < 0.6) { hugW = 1; this.hugT += dt; if (this.hugT > 4.6) this.setHug(false); }
+      if (this.hugOn && d < 0.6) {
+        hugW = 1; this.hugT += dt;
+        /* الضمّة تبقى ١٦ ثانية أو لين واحد منهم يترك (كانت تفك بعد ٤ ثواني) */
+        if (this.hugT > HUG_LEN) this.setHug(false); else { this.myHug = Math.max(this.myHug, now + 1500); this.oHug = Math.max(this.oHug, now + 1500); }
+      }
       /* البوسة: يقربون بهدوء (ثانية ونص)، العيون تتسكر، الشفايف تلتقي، وبعد ٥ ثواني يبتعدون بنعومة */
-      if (this.kissOn && (d < 0.6 || (m.lieK > 0.9 && o.lieK > 0.9))) { kissW = 1; this.kissT += dt; if (this.kissT > 6.4) this.setKiss(false); }
+      if (this.kissOn && (d < 0.6 || (m.lieK > 0.9 && o.lieK > 0.9))) { kissW = 1; this.kissT += dt; if (this.kissT > KISS_LEN) this.setKiss(false); }
       if (this.holdOn) {
         holdW = 1;
-        if (!this.holdSide) { const lx = Math.cos(o.yaw), lz = -Math.sin(o.yaw); this.holdSide = (m.pos.x - o.pos.x) * lx + (m.pos.z - o.pos.z) * lz > 0 ? 1 : -1; }
         let sofa = null; if (m.sit && o.sit) { const a = this.seatOf(m.sit[0], 0), b = this.seatOf(m.sit[0], 1), sr = this.seatRot(m.sit[0]); if (a && b) sofa = new V3((a.x + b.x) / 2 + Math.sin(sr) * 0.16, SEAT_Y + 0.2, (a.z + b.z) / 2 + Math.cos(sr) * 0.16); }
-        const H = holdPoint(m, o, sofa), dir = new V3(o.pos.x - m.pos.x, 0, o.pos.z - m.pos.z).normalize().multiplyScalar(0.026);
+        /* أي يد: تثبت. لو تغيّرت الجهة فعلاً نترك اليد بنعومة ونمسك بالثانية (ما تنط من يد ليد) */
+        const H = holdPoint(m, o, sofa, this._hk); if (!this._hk) this._hk = H.sa + H.sb; else if (H.sw) { holdW = 0; if (m.holdW < 0.06) this._hk = H.sw; }
+        const dir = new V3(o.pos.x - m.pos.x, 0, o.pos.z - m.pos.z).normalize().multiplyScalar(0.026);
         this._hold = [H.p.clone().sub(dir), H.sa, H.p.clone().add(dir), H.sb];
-      } else this.holdSide = 0;
+      } else if (m.holdW < 0.02) this._hk = '';
       /* بعد ما يتركون: نفس النقطة لين ترجع اليد بنعومة */
       if (this._hold && (holdW || m.holdW > 0.01)) { const Hd = this._hold; ctxM.holdPt = Hd[0]; ctxM.holdSide = Hd[1]; ctxO.holdPt = Hd[2]; ctxO.holdSide = Hd[3]; }
     }
@@ -1738,6 +1762,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
         /* كل رقم نتأكد منه ونحدّه (مكان، اتجاه، راس، وقت المرسل)، والوقت يدخل مخزن التنعيم */
         const q = Number(d.q), ts = Number.isFinite(q) && q >= 0 && q < 1e13 ? q : NaN;
         o.buf.push(ts, { x: num(d.x, -ROOM_R, ROOM_R), z: num(d.z, -ROOM_R, ROOM_R), y: num(d.y, -7, 7), v: num(d.v, 0, 5), ha: d.ha == null ? null : num(d.ha, -7, 7), hp: d.hp == null ? null : num(d.hp, -1.6, 1.6) }, performance.now());
+        if (d.hf === 1) o.hfAt = performance.now();
         if (d.e != null) { const e = cleanExpr(d.e); if (e) { o.netE = e; o.netEAt = performance.now(); } }
         o.netS = Array.isArray(d.s) && typeof d.s[0] === 'string' && this.seatOk(d.s[0]) ? [d.s[0], d.s[1] ? 1 : 0] : null; o.netF = !!d.f;
         o.netB = d.lb === 1 || d.lb === 2 ? d.lb : 0; o.netK = o.netB ? num(d.lk, 0, 1) : 0; o.netR = o.netB ? num(d.kr, -0.6, 0.3) : 0;
@@ -2028,6 +2053,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       if (o.netB) o.lie = o.netB; o.lieK += ((o.netK || 0) - o.lieK) * ease(10, dt); { const ko = o._ko || (o._ko = { x: 0, z: 0, r: 0 }); ko.r += ((o.netR || 0) - ko.r) * ease(10, dt); } if (!o.netB && o.lieK < 0.01) { o.lie = 0; o.lieK = 0; }
     }
     if (this.talk) this.talk.update(dt);
+    trackV(this.me, dt); if (o) trackV(o, dt);
     if (this.touchQ) { const q = this.touchQ, n = performance.now(); if (!o || n - q.at > 9000 || (this.walk && this.walk.sit)) this.touchQ = null; else if (!this.walk && Math.hypot(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z) < 0.7) {
       /* خطوة أخيرة صغيرة لو وقف أبعد من اللازم (اليد تحتاج توصل للشعر فوق) */
       const m = this.me, dd = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z), r0 = q.z === 'hair' || q.z === 'cheek' ? 0.42 : 0.48;
@@ -2076,7 +2102,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     const wall = performance.now() / 1000, wdt = Math.max(0, Math.min(1, wall - (this._wall || wall))); this._wall = wall;
     if (this.on) {
       /* ١٥ مرة بالثانية: مكاني واتجاهي ونظرة راسي + وقتي (عشان التنعيم عند الثاني) */
-      if ((this.sendT -= wdt) <= 0) { this.sendT = 1 / 15; const lk = m.look; this.send({ t: 'p', x: r2(m.pos.x), z: r2(m.pos.z), y: r2(wrapA(m.yaw)), v: r2(m.spd), s: m.sit || 0, f: m.floor ? 1 : 0, lb: m.lie || 0, lk: m.lie ? r2(m.lieK) : 0, kr: m.lie && m._ko ? r2(m._ko.r) : 0, ha: lk ? r2(lk.y) : null, hp: lk ? r2(lk.p) : null, q: Math.round(performance.now()), ...(this.expr.fresh() ? { e: packExpr(this.expr.v) } : {}) }); }
+      if ((this.sendT -= wdt) <= 0) { this.sendT = 1 / 15; const lk = m.look; this.send({ t: 'p', x: r2(m.pos.x), z: r2(m.pos.z), y: r2(wrapA(m.yaw)), v: r2(m.spd), s: m.sit || 0, f: m.floor ? 1 : 0, lb: m.lie || 0, lk: m.lie ? r2(m.lieK) : 0, kr: m.lie && m._ko ? r2(m._ko.r) : 0, ha: lk ? r2(lk.y) : null, hp: lk ? r2(lk.p) : null, hf: this.folOn ? 1 : 0, q: Math.round(performance.now()), ...(this.expr.fresh() ? { e: packExpr(this.expr.v) } : {}) }); }
       if ((this.pingT -= wdt) <= 0) { this.pingT = 3; this.send({ t: 'pi', a: performance.now() }); }
       if (this.role === 'host' && this.media && (this.syncT -= wdt) <= 0) { this.syncT = 2; const st = this.vState(); if (st) this.send({ t: 'vs', ...st }); }
     }

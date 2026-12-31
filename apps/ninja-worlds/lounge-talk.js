@@ -11,6 +11,7 @@
 import { ownerToken } from './cloud-screen.js';
 import { PEOPLE, OUTFITS, COLORS, JEWEL, LENS } from './lounge-real.js';
 import { startTouch, towardOf } from './lounge-touch.js';
+import { FLOOR_D, gapOf, steer, keepOut, follow } from './lounge-near.js';
 
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -228,10 +229,10 @@ export class Talk {
     /* الجلسة: إذا جلست تجي تجلس جنبك، وإذا قمت تقوم معك */
     const dme = Math.hypot(m.pos.x - o.pos.x, m.pos.z - o.pos.z);
     if (m.sit && !o.sit && !this.goal && !this.tw && !L.hugOn && !L.kissOn && !L.bedOn) { this.sitWait = (this.sitWait || 0) + dt; if (this.sitWait > 1.2) { this.sitWait = 0; this.goSit(false); } } else if (!m.sit) this.sitWait = 0;
-    if (m.floor && !o.floor && !o.sit && !this.tw && !L.hugOn && !L.kissOn && !L.bedOn) { if (dme > 1.3) { if (!this.goal) this.goal = { come: 1 }; } else if (!this.goal) { this.flWait = (this.flWait || 0) + dt; if (this.flWait > 0.8) { this.flWait = 0; o.floor = true; o.spd = 0; } } } else if (!m.floor) this.flWait = 0;
+    if (m.floor && !o.floor && !o.sit && !this.tw && !L.hugOn && !L.kissOn && !L.bedOn) { if (dme > 1.4 || dme < FLOOR_D - 0.05) { if (!this.goal) this.goal = { come: 1 }; } else if (!this.goal) { this.flWait = (this.flWait || 0) + dt; if (this.flWait > 0.8) { this.flWait = 0; o.floor = true; o.spd = 0; } } } else if (!m.floor) this.flWait = 0;
     if (!m.sit && !m.floor && (o.sit || o.floor) && !this._stW) this._stW = 1.0;
     if (this._stW && (this._stW -= dt) <= 0) { this._stW = 0; if (!m.sit && !m.floor) this.standUp(); }
-    let want = 0, dx = 0, dz = 0, face = null;
+    let want = 0, dx = 0, dz = 0, face = null, fol = false; const px = o.pos.x, pz = o.pos.z, gap = m.floor || m.sit ? 0.6 : Math.max(gapOf(o, m), L.holdOn ? 0.52 : 0);
     /* السرير: تمشي لجنبها وتستلقي وراسها على صدرك (نفس حركتك) */
     const inBed = L.bedTick(o, dt); if (inBed) { this.goal = null; this.tw = null; if (o.sit) o.sit = null; o.floor = false; }
     if (inBed) { /* السرير ماسك حركتها */ } else if (this.tw) {
@@ -241,21 +242,23 @@ export class Talk {
     } else if (!o.sit && !o.floor) {
       let tx = null, tz = null, stop = 0.06;
       if (L.hugOn || L.kissOn) { const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1, gp = L.kissOn ? 0.34 : 0.36; tx = m.pos.x + (ux / ul) * gp; tz = m.pos.z + (uz / ul) * gp; stop = 0.03; face = Math.atan2(m.pos.x - o.pos.x, m.pos.z - o.pos.z); this.goal = null; }
-      else if (L.holdOn && !m.sit && !m.floor) { if (!this.side) { const lx = Math.cos(m.yaw), lz = -Math.sin(m.yaw); this.side = (o.pos.x - m.pos.x) * lx + (o.pos.z - m.pos.z) * lz > 0 ? 1 : -1; } if (m.spd > 0.25 || dme > 0.9) { tx = m.pos.x + Math.cos(m.yaw) * this.side * 0.62; tz = m.pos.z - Math.sin(m.yaw) * this.side * 0.62; stop = 0.04; } }
+      else if (L.holdOn && !m.sit && !m.floor) { /* ماسكين يد: أنت تقود دايم، وهي تمشي جنبك */ const F = this._fo || (this._fo = {}); fol = follow(o, m, this._fs || (this._fs = {}), dt, F); if (fol) { dx = F.x; dz = F.z; want = F.want; face = F.yaw; } }
       else if (this.goal && this.goal.sit) { tx = this.goal.x; tz = this.goal.z; }
-      else if (this.goal && this.goal.come) { const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1; tx = m.pos.x + (ux / ul) * 0.85; tz = m.pos.z + (uz / ul) * 0.85; if (Math.hypot(tx - o.pos.x, tz - o.pos.z) < 0.08) this.goal = null; }
-      else if (dme < 0.38 && !L.holdOn && !m.touch && !L.touchQ) { const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1; tx = m.pos.x + (ux / ul) * 0.48; tz = m.pos.z + (uz / ul) * 0.48; }
+      else if (this.goal && this.goal.come) { const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1; const cd = m.floor ? FLOOR_D : 0.85; tx = m.pos.x + (ux / ul) * cd; tz = m.pos.z + (uz / ul) * cd; if (cd > dme) face = Math.atan2(-ux, -uz); if (Math.hypot(tx - o.pos.x, tz - o.pos.z) < 0.08) this.goal = null; }
+      else if (dme < gap - 0.02 && !m.touch && !L.touchQ && !o.touch) { const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1; tx = m.pos.x + (ux / ul) * (gap + 0.05); tz = m.pos.z + (uz / ul) * (gap + 0.05); stop = 0.03; face = Math.atan2(-ux, -uz); }
       else if (!L.touchQ && !m.touch && (dme > 2.3 || (m.spd > 0.3 && dme > 1.6))) { this.goal = null; const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1; tx = m.pos.x + (ux / ul) * 1.15; tz = m.pos.z + (uz / ul) * 1.15; }
-      if (!L.holdOn) this.side = 0;
+      if (!L.holdOn && this._fs) { this._fs.side = 0; this._fs.t = 0; }
       if (tx != null) {
         const ex = tx - o.pos.x, ez = tz - o.pos.z, d = Math.hypot(ex, ez);
-        if (d > stop) { dx = ex / d; dz = ez / d; want = Math.min(d > 5 ? 2.8 : 1.35, d * 2.6 + 0.15); if (L.holdOn) want = Math.min(3.4, Math.max(m.spd * 0.95, d * 3)); }
+        if (d > stop) { dx = ex / d; dz = ez / d; want = Math.min(d > 5 ? 2.8 : 1.35, d * 2.6 + 0.15);
+          /* طريقها يعدّي من عندك: تلف حواليك */
+          if (!L.hugOn && !L.kissOn && d > 0.3) { const q = this._sd || (this._sd = { x: 0, z: 0, sd: 0 }); q.x = dx; q.z = dz; steer(o, m, q, gap, q); dx = q.x; dz = q.z; } }
         else if (this.goal && this.goal.sit) { const g = this.goal.sit; this.goal = null; if (L.seatOk(g[0]) && !(m.sit && m.sit[0] === g[0] && m.sit[1] === g[1])) this.sitNow(g); }
       }
     }
     if (!o.sit && !o.floor && !this.tw && !inBed) {
       o.spd += (want - o.spd) * ease(want > o.spd ? 6 : 10, dt);
-      if (o.spd > 0.02 && (dx || dz)) { o.pos.x += dx * o.spd * dt; o.pos.z += dz * o.spd * dt; L.venue.clampPos(o.pos); o.yaw = wrapA(o.yaw + wrapA((face != null && o.spd < 0.5 ? face : Math.atan2(dx, dz)) - o.yaw) * ease(10, dt)); }
+      if (o.spd > 0.02 && (dx || dz)) { o.pos.x += dx * o.spd * dt; o.pos.z += dz * o.spd * dt; L.venue.clampPos(o.pos); o.yaw = wrapA(o.yaw + wrapA((face != null && (fol || o.spd < 0.5) ? face : Math.atan2(dx, dz)) - o.yaw) * ease(10, dt)); if (!L.hugOn && !L.kissOn && !m.touch && !L.touchQ && !(this.goal && this.goal.sit)) keepOut(o, m, gap, px, pz, dt); }
       else { if (o.spd < 0.03) o.spd = 0; const fy = face != null ? face : Math.atan2(m.pos.x - o.pos.x, m.pos.z - o.pos.z), rel = wrapA(fy - o.yaw); if (face != null || Math.abs(rel) > 0.7) o.yaw = wrapA(o.yaw + rel * ease(face != null ? 6 : 2.2, dt)); }
     }
     /* تطالع فيك (وتنزّل عيونها لما تستحي) */

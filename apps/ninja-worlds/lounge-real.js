@@ -1532,7 +1532,7 @@ const TOR = [['Bip01_Pelvis', 0.5], ['Bip01_Spine', 0.5], ['Bip01_Spine1', 0.5],
 const ARMP = [0.55, 1, 0.3, 0.55, 0.8];
 /* لفة الرسغ حول باطن الكف (انحراف الرسغ الطبيعي ±٢٥° تقريباً)، وأطراف الأصابع الأربع */
 const TWV = [0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45], _twT = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _twY = new THREE.Vector3(), _twQ = new THREE.Quaternion();
-const LTM = [1, 1.6, 2.6, 4.5], SEG_UP = { Bip01_Spine: 'Bip01_Spine1', Bip01_Spine1: 'Bip01_Spine2' }, _hsW = new THREE.Vector3(), _hsB = new THREE.Vector3(), _hsN = new THREE.Vector3();
+const WLT = [0.45, 0.8, 1.25, 2, 3.6, 12], LFP = ['Hand', 'Finger0', 'Finger01', 'Finger1', 'Finger2', 'Finger3', 'Finger4'], WTH = [0.3, 0, 0.6, -0.3, 0.9, -0.6, 1.2, 1.5, 1.8, 2.15, -1], WOV = [[0.55, 0.15], [0.8, 0.15], [0.8, 0.5], [0.95, 0.35]], _wS = new THREE.Vector3(), _wE = new THREE.Vector3(), _wP = new THREE.Vector3(), _wU = new THREE.Vector3(), _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3(), _wQ = new THREE.Vector3(), SEG_UP = { Bip01_Spine: 'Bip01_Spine1', Bip01_Spine1: 'Bip01_Spine2' }, _hsW = new THREE.Vector3(), _hsB = new THREE.Vector3(), _hsN = new THREE.Vector3();
 /* مسافة الحوض فوق المقعد وهو جالس (مقاسة من الجلسة على الأرض) */
 const SEAT_G = 0.15;
 const acs = (x) => Math.acos(x < -1 ? -1 : x > 1 ? 1 : x), wq = (o, out) => { o.updateWorldMatrix(true, false); return o.getWorldQuaternion(out); };
@@ -1597,6 +1597,8 @@ export class RealBody {
       _q.setFromUnitVectors(cur, want); rq(B, _q2); _q2.premultiply(_q);
       rq(B.parent, _qi); B.quaternion.copy(_qi.invert().multiply(_q2)); B.updateMatrixWorld(true);
     }
+    /* الترقوة نسبة للصدر بالوقفة العادية (معلّقة بالرقبة بهالهيكل) */
+    const s2 = this.bones.Bip01_Spine2; this.clR = s2 ? ['L', 'R'].map((sd) => this.bones['Bip01_' + sd + '_Clavicle']).filter(Boolean).map((b) => ({ b, p0: b.position.clone(), p: s2.worldToLocal(b.getWorldPosition(new THREE.Vector3())), q: s2.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(b.getWorldQuaternion(_q)).clone() })) : [];
     for (const n in this.bones) { const f = FINGERS.exec(n); if (f) { const b = this.bones[n]; b.rotateZ(CURL[+f[1]] * SEG[f[2]]); b.updateMatrixWorld(true); } }
     for (const m of this.map) rq(m.b, m.qt);
     this.pel0 = this.pel.position.clone(); this.pelW0 = rp(this.pel); this.k = this.pelW0.y / Math.max(0.3, this.hip0.y);
@@ -1657,7 +1659,7 @@ export class RealBody {
   }
   /* كل فريم بعد ما الشخصية العادية تخلص حركتها ولمسها */
   update(dt, av, ctx) {
-    const h = this.h; this.t += dt;
+    const h = this.h; this.t += dt; this.dtN = dt; if (this.clvM) { this.clvM = 0; for (const c of this.clR) c.b.position.copy(c.p0); }
     /* الأصابع اللي فرديناها على جسمه الفريم اللي فات ترجع لوضعها (ما تتراكم) */
     if (this.fqE) { this.fqE = 0; for (let i = 0; i < this.fgB.length; i++) this.fgB[i].quaternion.copy(this.fqS[i]); }
     const C = this.mateV(av);
@@ -1723,6 +1725,9 @@ export class RealBody {
     }
     /* الجسمين يتلامسون بدون ما يدخلون ببعض (الضمة، البوسة، السرير) */
     const tch = C ? Math.max(av.hugW || 0, av.kissW || 0, av.lie ? av.lieK || 0 : 0) : 0;
+    /* الراس يميل بالضمّة والبوسة والترقوة معلّقة بالرقبة، فكان كتف يرتفع ١٣ سم فوق الثاني: الترقوة تتبع الصدر */
+    const cq = Math.max(av.hugW || 0, av.kissW || 0) * (1 - (av.lie ? av.lieK || 0 : 0));
+    if (cq > 0.01) this.clav(cq);
     this.torsoPush(dt, C, tch, !!(av.lie && av.lieK > 0.05));
     /* اللمس: كف الحقيقي يوصل لنفس مكان كف العادية (مسك اليد، الضمة، القلب، الجلسة على الأرض) — والضحكة بالحركة الحقيقية لو موجودة */
     const g = av.gest, hk = g && g.k === 'heart' ? clamp01(g.t / 0.35) * clamp01((g.d - g.t) / 0.45) : 0;
@@ -1734,7 +1739,7 @@ export class RealBody {
     const lw = av.lie ? av.lieK || 0 : 0;
     /* السرير: راسها يرتاح على صدره قبل أي شي */
     if (lw > 0.3 && av.lie === 2 && kw < 0.98) { const x = clamp01((lw - 0.3) / 0.7); this.restHead(av, x * x * (3 - 2 * x) * (1 - kw)); }
-    if (kw > 0.01 && !(av.L && av.L.vr && av.L.vr.on && av.L.me === av)) this.kissAim(av, kw); else this.m0k = 0;
+    if (kw > 0.01 && !(av.L && av.L.vr && av.L.vr.on && av.L.me === av)) { this.kissAim(av, kw); if (cq > 0.01) this.clav(cq); } else this.m0k = 0;
     const cw = clamp01(Math.max(av.holdW || 0, av.hugW || 0, kw * 0.85, hk, mix ? 0 : (av.laughW || 0) * 0.9, av.life.floorW || 0, tw, lw));
     if (cw > 0.01) {
       const selfK = clamp01(1 - Math.max(av.holdW || 0, av.hugW || 0, kw, tw, lw) * 1.5);
@@ -1762,11 +1767,12 @@ export class RealBody {
           if (sn > 0.01) { const d = C.MV.depth(_tg, 0, _cn, 'tnchca'); if (d > -0.16) { _tg.addScaledVector(_cn, d + 0.013); } }
         }
         _pfH = hand; _pfK = kn; ik2(this.bones['Bip01_' + sd + '_UpperArm'], this.bones['Bip01_' + sd + '_Forearm'], palmPt, _tg, _bk, cw * aw);
-        if (sw > 0.01) {
+          if (sw > 0.01) {
           /* الأصابع على ثنيتها الطبيعية (المفرودة كانت مثل النجمة)، والرسغ يلف شوي لين تنطبق الأطراف عليه */
-          this.swivel(sd, C, sw * aw, dt); this.palm(sd, C, sw * aw, true); this.twist(sd, C, sw * aw, dt);
+          { const W = this.wr && this.wr[(kw > 0.5 ? 'kiss' : 'hug') + sd]; if (W && W.on) this.elbow(sd, W, sw * aw); else this.swivel(sd, C, sw * aw, dt); } this.palm(sd, C, sw * aw, true); this.twist(sd, C, sw * aw, dt);
+          this.lift(sd, C, _tg, sw * aw);
           /* بعد ما يلف الكف: نرجّع نقطة الكف لمكانها على سطحه (اللف يحركها شوي)، ونعدّل الكف مرة ثانية، والأصابع تلتف من أبعد (كانت تطلع ١٠ سم بالهوا فوق كتفه) */
-          ik2(this.bones['Bip01_' + sd + '_UpperArm'], this.bones['Bip01_' + sd + '_Forearm'], palmPt, _tg, _bk, cw * aw); this.palm(sd, C, sw * aw * 0.6, true); this.curl(sd, C, sw * aw, 0.13);
+          ik2(this.bones['Bip01_' + sd + '_UpperArm'], this.bones['Bip01_' + sd + '_Forearm'], palmPt, _tg, _bk, cw * aw); this.palm(sd, C, sw * aw * 0.6, true); this.open(sd, C, sw * aw); this.curl(sd, C, sw * aw, 0.13);
         } else { if (this.swA) this.swA[sd] = 0; if (this.twA) this.twA[sd] = 0;
           if (fw > 0.01 && this.lapPalm(sd, fw * aw, av.yaw)) { _pfH = hand; _pfK = kn; ik2(this.bones['Bip01_' + sd + '_UpperArm'], this.bones['Bip01_' + sd + '_Forearm'], palmPt, _tg, _bk, cw * aw); }
         }
@@ -1804,7 +1810,7 @@ export class RealBody {
           this.pn[sd] = _cn.clone().applyQuaternion(H.getWorldQuaternion(_cq).invert());
         }
         this.armL = {}; for (const sd of ['L', 'R']) { const b = (n) => this.bones['Bip01_' + sd + '_' + n]; if (!b('UpperArm') || !b('Forearm') || !b('Hand') || !b('Finger2')) continue;
-          const a = b('UpperArm').getWorldPosition(new THREE.Vector3()), e = b('Forearm').getWorldPosition(new THREE.Vector3()), pp = b('Hand').getWorldPosition(new THREE.Vector3()).lerp(b('Finger2').getWorldPosition(new THREE.Vector3()), 0.6); this.armL[sd] = a.distanceTo(e) + e.distanceTo(pp); }
+          const a = b('UpperArm').getWorldPosition(new THREE.Vector3()), e = b('Forearm').getWorldPosition(new THREE.Vector3()), pp = b('Hand').getWorldPosition(new THREE.Vector3()).lerp(b('Finger2').getWorldPosition(new THREE.Vector3()), 0.6); this.armL[sd] = a.distanceTo(e) + e.distanceTo(pp); (this.armAB || (this.armAB = {}))[sd] = { a: a.distanceTo(e), b: e.distanceTo(pp) }; }
         this.fgB = Object.keys(this.fqB).map((k) => this.bones[k]); this.fq0 = Object.values(this.fqB); this.fqS = this.fq0.map((q) => q.clone());
       }
     }
@@ -1842,24 +1848,69 @@ export class RealBody {
     else if (at === 'waist') { seg = 'Bip01_Spine'; t = 0.9; lat = 2.2; }
     else if (at === 'face') { seg = 'Bip01_Head'; t = 0.24; lat = 1; bk = 0.45; }
     else if (mode === 'hug') { if (low) { seg = sd === 'L' ? 'Bip01_Spine2' : 'Bip01_Spine1'; t = sd === 'L' ? 0.35 : 0.75; lat = 0.6; } else { seg = sd === 'L' ? 'Bip01_Spine1' : 'Bip01_Spine'; t = 0.5; lat = 0.62; } }
-    else if (low) { seg = 'Bip01_Spine2'; t = sd === 'L' ? 0.5 : 0.2; lat = 0.62; }
+    else if (low) { seg = sd === 'L' ? 'Bip01_Spine2' : 'Bip01_Spine1'; t = sd === 'L' ? 0.5 : 0.7; lat = 0.62; }
     else { seg = sd === 'L' ? 'Bip01_Spine1' : 'Bip01_Spine'; t = 0.45; lat = 0.85; }
-    /* لو النقطة أبعد من طول الذراع (الكف يوقف بالنص داخل جسمه أو بالهوا)، ندوّرها على سطحه لجهتي لين توصلها الذراع.
-       الذراع تلف حول جنبه (مو تخترقه)، فالطول المطلوب = من الكتف لجنبه + من جنبه للنقطة. ولو ما وصلت حتى من الجنب نطلع فوق بظهره */
-    const S = this.bones['Bip01_' + sd + '_UpperArm'], reach = (this.armL && this.armL[sd]) || 0.5; if (!S) return null; S.getWorldPosition(_cs);
-    let bd = Infinity, ok = false;
-    for (let sg2 = seg; sg2 && !ok; sg2 = SEG_UP[sg2]) {
-      _cd.copy(_cl).multiplyScalar(sg); if (!C.MV.surf(SEG_I[sg2], t, _cd, 0.05, _hsW)) return null;
-      for (let li = 0; li <= LTM.length; li++) { const lt = li < LTM.length ? lat * LTM[li] : 12;
-        _cd.copy(_cf).multiplyScalar(bk).addScaledVector(_cl, lt * sg).normalize(); if (!C.MV.surf(SEG_I[sg2], t, _cd, 0.013, _cx)) return null;
-        let dd = _cx.distanceTo(_cs); _hsB.lerpVectors(_cs, _cx, 0.6);
-        if (C.MV.depth(_hsB, 0.03, _hsN, 'tnchca') > 0) dd = _cs.distanceTo(_hsW) + _hsW.distanceTo(_cx);
-        if (dd - reach < bd) { bd = dd - reach; out.copy(_cx); } if (dd < reach * 0.95) { ok = true; break; }
-      }
-    }
+    /* ضمّة حيّة: بعد ثانيتين يد وحدة تمسح على ظهره بهدوء (٥ سم رايح جاي كل ٤ ثواني)، والثانية ماسكة قوي */
+    if (mode === 'hug' && sd === (low ? 'R' : 'L') && at !== 'waist') { const h = this.hgT = (av.hugW || 0) > 0.95 ? (this.hgT || 0) + (this.dtN || 0) : 0; t += Math.sin(Math.max(0, h - 2) * 1.55) * 0.3 * clamp01((h - 2) / 1.5); }
+    /* الذراع تلف حول جسمه (كانت تعدّي من داخله وتطلع الكف من ظهره): wrap يختار مكان الكف وزاوية الكوع اللي ما تدخل فيها */
+    const W = this.wrap(av, C, sd, mode, seg, t, lat, bk, sg); if (!W) return null;
+    _cd.copy(_cf).multiplyScalar(bk).addScaledVector(_cl, W.lt * sg).normalize(); if (!C.MV.surf(SEG_I[W.seg], W.tt < 0 ? t : W.tt, _cd, 0.013, out)) return null;
     /* النقطة على سطح قطعة وحدة ممكن تكون داخل قطعة ثانية (أسفل الظهر داخل الورك): نطلعها برا جسمه كله */
-    const dp = C.MV.depth(out, 0, _hsN, 'tnchca'); if (dp > -0.013) out.addScaledVector(_hsN, dp + 0.013);
+    let dp = C.MV.depth(out, 0, _hsN, 'tnchca'); if (dp > -0.013) out.addScaledVector(_hsN, dp + 0.013);
+    /* لو تغيّر الاختيار تتحرك اليد لمكانها الجديد بنعومة (بإحداثيات جسمه) */
+    const c = Math.cos(mate.yaw), z = Math.sin(mate.yaw), dx = out.x - mate.pos.x, dz = out.z - mate.pos.z, lx = dx * c - dz * z, lz = dx * z + dz * c, k = W.on ? ease(7, this.dtN || 0.016) : 1; W.on = true;
+    W.px += (lx - W.px) * k; W.py += (out.y - W.py) * k; W.pz += (lz - W.pz) * k; out.set(mate.pos.x + W.px * c + W.pz * z, W.py, mate.pos.z - W.px * z + W.pz * c);
+    dp = C.MV.depth(out, 0, _hsN, 'tnchca'); if (dp > -0.012) out.addScaledVector(_hsN, dp + 0.012);
     return out;
+  }
+  /* نجرّب أماكن للكف (من نص الظهر لجنبه) وزوايا للكوع، ونختار الأقل دخول بجسمه وبجسمي. الحساب موزّع: مكان واحد كل فريم (والبداية ٣)، والزاوية تتغيّر بنعومة */
+  wrap(av, C, sd, mode, seg, t, lat, bk, sg) {
+    const A = this.bones['Bip01_' + sd + '_UpperArm'], E = this.bones['Bip01_' + sd + '_Forearm'], ab = this.armAB && this.armAB[sd]; if (!A || !E || !ab) return null;
+    const S = this.wr || (this.wr = {}), id = mode + sd, W = S[id] || (S[id] = { key: '', at: -9, k: 0, c: Infinity, cj: -1, ca: 0, cm: 0, ct: 0, j: -1, seg: '', tt: -1, lt: 0, a: 0, ta: 0, on: false, px: 0, py: 0, pz: 0, n: 0, bc: Infinity }), key = seg + lat.toFixed(2) + bk + C.mate.realK;
+    if (W.key !== key || this.t - W.at > 0.4) { W.key = key; W.k = 0; W.c = Infinity; W.cj = -1; W.n = 0; W.j = -1; W.seg = seg; W.tt = -1; W.lt = lat; W.a = W.ta = 0; W.on = false; W.bc = Infinity; } W.at = this.t;
+    /* الأماكن: نفس القطعة بكل الاتجاهات، القطعة اللي فوقها، ومن فوق الكتف (ذراع فوق وذراع تحت مثل الضمّة الحقيقية) */
+    const free = bk < 0 && lat < 2, nl = WLT.length, ovr = free && (seg === 'Bip01_Spine2' || seg === 'Bip01_Neck'), N = free ? nl * 2 + (ovr ? WOV.length : 0) : 1; A.getWorldPosition(_wS);
+    const ru = this.V.thick('Bip01_' + sd + '_UpperArm') * 0.8, rf = this.V.thick('Bip01_' + sd + '_Forearm') * 0.85;
+    /* جولة كاملة كل ٠٫٣ ثانية مهما كان عدد الإطارات (مكان أو مكانين بالإطار على ٦٠) */
+    const b0 = W.n; for (let q = Math.min(b0 ? 5 : 6, Math.max(1, Math.ceil(N * (this.dtN || 0.016) / 0.3))) + (b0 ? 0 : 2); q > 0; q--) {
+      const j = W.k, ov = j >= nl * 2, up = !ov && j >= nl, sgm = ov ? 'Bip01_Spine2' : up ? SEG_UP[seg] || '' : seg, lt = free ? (ov ? WOV[j - nl * 2][1] : WLT[j % nl]) : lat, tt = ov ? WOV[j - nl * 2][0] : up ? Math.min(t, 0.6) : -1;
+      if (sgm) {
+        _cd.copy(_cf).multiplyScalar(bk).addScaledVector(_cl, lt * sg).normalize();
+        if (C.MV.surf(SEG_I[sgm], tt < 0 ? t : tt, _cd, 0.013, _wP)) {
+          const d0 = C.MV.depth(_wP, 0, _hsN, 'tnchca'); if (d0 > -0.013) _wP.addScaledVector(_hsN, d0 + 0.013);
+          _wU.subVectors(_wP, _wS); const far = _wU.length(), d = Math.min(Math.max(far, 0.06), ab.a + ab.b - 0.006); _wU.normalize();
+          const x = (ab.a * ab.a - ab.b * ab.b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, ab.a * ab.a - x * x));
+          this.armRef(sg); _wP.copy(_wS).addScaledVector(_wU, d);
+          for (let i = 0; i < WTH.length; i++) {
+            const th = WTH[i], ch = Math.cos(th) * h, sh = Math.sin(th) * h; _wE.copy(_wS).addScaledVector(_wU, x).addScaledVector(_w1, ch).addScaledVector(_w2, sh);
+            /* الكوع لبرا طبيعي، ولداخل الجسم مو طبيعي. وفوق الكتف مسموح بس للذراع اللي تعدّي من فوق */
+            let c = (ov ? -0.035 : 0) + Math.max(0, far - d) * 4 + Math.max(0, 0.24 - d) * 0.5 + Math.atan(lt) * (free ? 0.012 : 0) + (up ? 0.008 : 0) + (sgm === 'Bip01_Spine2' && lt > 1.9 ? 0.09 : 0) + Math.abs(th - 0.3) * 0.003 + Math.max(0, _wE.y - _wS.y + 0.03) * (ov ? 0.12 : 0.8), mx = 0;
+            for (let k = 0; k < 6; k++) {
+              if (k < 2) _wQ.lerpVectors(_wS, _wE, k ? 0.85 : 0.6); else _wQ.lerpVectors(_wE, _wP, (k - 2) * 0.24);
+              const dp = C.MV.depth(_wQ, k < 2 ? ru : rf * (1 - 0.18 * (k - 2)), _cn, 'tnchca'); if (dp > 0) { c += dp; if (dp > mx) mx = dp; }
+              const ow = this.V.depth(_wQ, 0.02, _cn, 't'); if (k > 1 && ow > 0.01) c += (ow - 0.01) * 0.8;
+              if (c > W.c) break;
+            }
+            c += mx * 2; if (W.j === j) c += Math.min(0.02, Math.abs(th - W.ta) * 0.012) - (W.n < 3 ? 0.008 : 0.045); /* بعد ما تستقر اليد تبقى مكانها، إلا لو صار فيه دخول واضح */
+            if (c < W.c) { W.c = c; W.cj = j; W.cs = sgm; W.ct = tt; W.cl = lt; W.ca = th; W.cm = mx; }
+          }
+        }
+      }
+      if (++W.k >= N) { W.k = 0; W.n++; if (W.cj >= 0) { W.j = W.cj; W.seg = W.cs; W.tt = W.ct; W.lt = W.cl; W.ta = W.ca; W.bc = W.cm; if (W.n === 1) W.a = W.ta; } W.c = Infinity; W.cj = -1; }
+      if (N === 1 || (!b0 && W.n)) break;
+    }
+    W.a += (W.ta - W.a) * ease(6, this.dtN || 0.016); return W;
+  }
+  /* زاوية الكوع: صفر = لتحت، والموجب = لبرا جهة اليد نفسها (مرجع ثابت: كان الظهر، ويضيع لما الذراع تمتد لقدّام) */
+  armRef(sg) { _w1.set(0, -1, 0).addScaledVector(_wU, _wU.y); if (_w1.lengthSq() < 1e-4) _w1.copy(_cl).multiplyScalar(sg); _w1.normalize(); _w2.crossVectors(_wU, _w1); if (_w2.dot(_cl) * sg < 0) _w2.negate(); }
+  /* الكوع بالزاوية اللي اختارها wrap (نلف الذراع كلها حول خط الكتف والكف، فالكف يبقى مكانه) */
+  elbow(sd, W, w) {
+    const A = this.bones['Bip01_' + sd + '_UpperArm'], E = this.bones['Bip01_' + sd + '_Forearm']; A.getWorldPosition(_wS); E.getWorldPosition(_wE); palmPt(_wP); _wU.subVectors(_wP, _wS); if (_wU.lengthSq() < 0.0025) return; _wU.normalize();
+    this.armRef(sd === 'L' ? 1 : -1); _wQ.subVectors(_wE, _wS);
+    const now = Math.atan2(_wQ.dot(_w2), _wQ.dot(_w1)); let a = W.a - now; a = Math.atan2(Math.sin(a), Math.cos(a)) * w; if (Math.abs(a) < 1e-4) return;
+    /* نلف حول خط الذراع: الاتجاه حسب ترتيب المحورين */
+    _wE.crossVectors(_w1, _w2); if (_wE.dot(_wU) < 0) a = -a;
+    _cq.setFromAxisAngle(_wU, a); A.getWorldQuaternion(_cq2).premultiply(_cq); A.parent.getWorldQuaternion(_cq3); A.quaternion.copy(_cq3.invert().multiply(_cq2)); A.updateMatrixWorld(true);
   }
   /* الكوع: ندوّر الذراع حول خط الكتف-الكف (الكف ما يتحرك) ونختار الزاوية اللي ما تدخل فيها الذراع بجسمه ولا بجسمي */
   swivel(sd, C, w, dt) {
@@ -1915,6 +1966,27 @@ export class RealBody {
   }
   /* الأصابع تلتف على ظهره: كل إصبع (غير الإبهام) ينثني لجهة باطن الكف لين يلمس طرفه جلده.
      كانت مفرودة والظهر مدوّر، فأطرافها تطلع بالهوا ٥ سم ورا ظهره. نرجعها الفريم الجاي مثل palm */
+  /* الكف وعقد الأصابع برا القماش: أعمق نقطة منهم تحدد كم نبعّد الكف */
+  lift(sd, C, tg, w) {
+    const f = this.lf || (this.lf = { L: 0, R: 0 }), pre = 'Bip01_' + sd + '_'; let m = 0;
+    for (let i = 0; i < LFP.length; i++) { const b = this.bones[pre + LFP[i]]; if (!b) continue; b.getWorldPosition(_wQ); const d = C.MV.depth(_wQ, 0.008, _cn, 'tnchca'); if (d > m) m = d; }
+    f[sd] += (Math.min(m, 0.022) - f[sd]) * ease(9, this.dtN || 0.016);
+    if (f[sd] > 1e-4 && C.MV.depth(tg, 0, _cn, 'tnchca') > -0.12) tg.addScaledVector(_cn, f[sd] * w);
+  }
+  /* الأصابع اللي أطرافها داخل القماش تنفتح شوي شوي لين تطلع لسطحه */
+  open(sd, C, w) {
+    if (!this.fgB) return; if (!this.fqE) { this.fqE = 1; for (let i = 0; i < this.fgB.length; i++) this.fqS[i].copy(this.fgB[i].quaternion); }
+    const G = this.fgG || (this.fgG = {}); if (!G[sd]) { G[sd] = []; for (let f = 0; f <= 4; f++) { const n = 'Bip01_' + sd + '_Finger' + f, ix = ['', '1', '2'].map((k) => this.fgB.indexOf(this.bones[n + k])).filter((i) => i >= 0); if (ix.length === 3) G[sd].push({ ix, k: 0 }); } }
+    for (const g of G[sd]) {
+      const T = this.fgB[g.ix[2]], M = this.fgB[g.ix[1]]; let k = 0;
+      for (let it = 0; it <= 4; it++) {
+        k = it * 0.25; for (const i of g.ix) this.fgB[i].quaternion.slerpQuaternions(this.fqS[i], this.fq0[i], k); this.fgB[g.ix[0]].updateMatrixWorld(true);
+        T.getWorldPosition(_ft); M.getWorldPosition(_fc); _fc.subVectors(_ft, _fc).multiplyScalar(0.8).add(_ft);
+        if (C.MV.depth(_fc, 0.006, _fn, 'tnchca') < 0.002 && C.MV.depth(_ft, 0.006, _fn, 'tnchca') < 0.002) break;
+      }
+      g.k += (k * w - g.k) * ease(10, this.dtN || 0.016); for (const i of g.ix) this.fgB[i].quaternion.slerpQuaternions(this.fqS[i], this.fq0[i], g.k); this.fgB[g.ix[0]].updateMatrixWorld(true);
+    }
+  }
   curl(sd, C, w, far = 0.09) {
     const H = this.bones['Bip01_' + sd + '_Hand'], pn = this.pn && this.pn[sd]; if (!H || !pn || w < 0.02 || !this.fgB) return;
     if (!this.fqE) { this.fqE = 1; for (let i = 0; i < this.fgB.length; i++) this.fqS[i].copy(this.fgB[i].quaternion); }
@@ -2000,6 +2072,15 @@ export class RealBody {
     this.ccdHead(_kt, w, 0.35);
   }
   /* يحرك مفصل الراس لنقطة T بثني الصدر والرقبة (CCD)، والراس يبقى بنفس ميلته بالعالم؛ kb = كم ناخذ من الحل */
+  clav(w) {
+    const S2 = this.bones.Bip01_Spine2; if (!S2 || !this.clR) return; S2.getWorldQuaternion(_cq2);
+    for (const c of this.clR) {
+      const b = c.b, P = b.parent; P.getWorldQuaternion(_cq3).invert(); _cq3.multiply(_cq2).multiply(c.q); b.quaternion.slerp(_cq3, w);
+      /* أصل الترقوة بعيد ٩ سم عن الرقبة، فميلة الرقبة ترفع الكتف ١١ سم حتى لو الزاوية صح */
+      P.worldToLocal(S2.localToWorld(_cx.copy(c.p))); b.position.lerpVectors(c.p0, _cx, w); b.updateMatrixWorld(true);
+    }
+    this.clvM = 1;
+  }
   ccdHead(T, kb, maxD, fw) {
     const HB = this.bones.Bip01_Head; if (!HB || !HB.parent) return;
     if (maxD && HB.getWorldPosition(_kp).distanceTo(T) > maxD) return;

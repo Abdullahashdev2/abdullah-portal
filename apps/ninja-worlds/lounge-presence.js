@@ -379,13 +379,14 @@ export class Life {
 }
 
 /* نقطة مسك اليد بين شخصين، وأي يد (يمين/يسار) لكل واحد */
-export function holdPoint(a, b, sofaPt) {
+export function holdPoint(a, b, sofaPt, keep) {
   const la = _v.set(Math.cos(a.yaw), 0, -Math.sin(a.yaw)), dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
-  const sa = dx * la.x + dz * la.z > 0 ? 'L' : 'R';
-  const lb = _v2.set(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), sb = -dx * lb.x - dz * lb.z > 0 ? 'L' : 'R';
-  if (sofaPt) return { p: sofaPt.clone(), sa, sb };
+  const ja = dx * la.x + dz * la.z, lb = _v2.set(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), jb = -dx * lb.x - dz * lb.z; let sa = ja > 0 ? 'L' : 'R', sb = jb > 0 ? 'L' : 'R', sw = '';
+  /* keep: اليدين الماسكة الحين (مثلاً 'LR'). sw: صار لازم نبدّل (الثاني صار بالجهة الثانية بوضوح) */
+  if (keep) { const na = sa !== keep[0] && Math.abs(ja) > 0.16 ? sa : keep[0], nb = sb !== keep[1] && Math.abs(jb) > 0.16 ? sb : keep[1]; if (na + nb !== keep) sw = na + nb; sa = keep[0]; sb = keep[1]; }
+  if (sofaPt) return { p: sofaPt.clone(), sa, sb, sw };
   const ra = new V3(a.pos.x, 0.84, a.pos.z).addScaledVector(la, sa === 'L' ? 0.3 : -0.3), rb = new V3(b.pos.x, 0.84, b.pos.z).addScaledVector(lb, sb === 'L' ? 0.3 : -0.3);
-  return { p: ra.add(rb).multiplyScalar(0.5), sa, sb };
+  return { p: ra.add(rb).multiplyScalar(0.5), sa, sb, sw };
 }
 
 /* ---------- مخزن تنعيم الشبكة: نعرض الشخص الثاني متأخر ١٢٠ ملي ثانية، ونكمّل حركته شوي إذا تأخرت الرسالة ---------- */
