@@ -1,6 +1,7 @@
 // 📷 وضع التصوير (المرحلة ٥٩٫٤): تخفي الأزرار، تلف الكاميرا بإصبعك وتقرّب، تختار وقت اليوم والفلتر، وتلتقط صورة تحفظها أو ترسلها.
 // الوقت يوقف وأنت تصوّر (عشان الغروب ما يروح)، والريح والبتلات تكمل.
 import { DAY } from './daynight.js';
+import { padOn } from './pad-play.js';
 
 const AR = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const CYCLE = DAY.day + DAY.dusk + DAY.dark + DAY.night + DAY.dawn;
@@ -29,7 +30,7 @@ export function addPhotoMode(L, o = {}) {
   const title = o.title || 'وادي الأزهار';
   const hud = document.getElementById('survHud');
   const st = document.createElement('style'); st.textContent = `
-body.photoMode>*:not(#gl):not(#phUI):not(#phPrev):not(#guide):not(#pause):not(#fade){visibility:hidden!important}
+body.photoMode>*:not(#gl):not(#phUI):not(#phPrev):not(#guide):not(#pause):not(#fade):not(#padHelp):not(#padBar){visibility:hidden!important}
 #phBtn{pointer-events:auto;width:40px;height:40px;border-radius:12px;border:1px solid #ffffff55;background:#0009;font-size:20px;color:#fff;padding:0;touch-action:manipulation}
 #phUI{position:fixed;inset:0;z-index:40;display:none;touch-action:none;user-select:none;-webkit-user-select:none;font:700 13px system-ui,Tahoma,sans-serif;color:#fff}
 #phUI.on{display:block}
@@ -66,6 +67,7 @@ body.photoMode>*:not(#gl):not(#phUI):not(#phPrev):not(#guide):not(#pause):not(#f
   const $ = (s, r = ui) => r.querySelector(s);
   const gl = () => document.getElementById('gl');
 
+  const TIP = $('.tip').textContent;
   const S = { on: false, zoom: 1, filter: FILTERS[0], baseF: '', frozen: null, n: 0, url: null, blob: null };
   const cam = () => L.cam || {};
   const setZoom = (z) => { S.zoom = Math.max(0.35, Math.min(2.4, z)); cam().zoom = S.zoom; };
@@ -75,7 +77,7 @@ body.photoMode>*:not(#gl):not(#phUI):not(#phPrev):not(#guide):not(#pause):not(#f
     if (S.on || !L.cam) return; S.on = true; document.body.classList.add('photoMode'); ui.classList.add('on');
     S.baseF = (gl() && gl().style.filter) || ''; setZoom(1); applyFilter();
     S.frozen = L.dayClock ? L.dayClock.t : null; $('.tm').value = 'now';
-    $('.tip').style.opacity = '1'; tipT = 3.5; L.snd && L.snd.click && L.snd.click();
+    $('.tip').innerHTML = padOn() ? ['R', 'LT', 'RT', 'A', 'B'].map((k, i) => window.Pad.glyph(k) + [' لف', '', ' تقريب', ' صوّر', ' رجوع'][i]).join('  ') : TIP; $('.tip').style.opacity = '1'; tipT = 5; L.snd && L.snd.click && L.snd.click();
   }
   function exit() {
     if (!S.on) return; S.on = false; document.body.classList.remove('photoMode'); ui.classList.remove('on'); prev.classList.remove('on');

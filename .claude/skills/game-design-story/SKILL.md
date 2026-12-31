@@ -17,6 +17,8 @@ description: Required guide for designing or changing worlds, quests, bosses, mo
 
 ## World design checklist
 
+0. **Fill the three-view card first** (`game-views`): contemplation, virtual reality, gamepad.
+
 1. **One fantasy, one verb.** Each world has a one-line fantasy ("glide between floating islands") and a main verb it teaches or twists (climb, glide, sneak, race, dive). New worlds must add a new verb or a new twist, not just a new skin.
 2. **Hub connection:** a portal in the hub (see how `dunes.js`/w17 was added: `git show dbc3219 --stat`), a reason in the story to go there, and something to bring back (gem, item, ally, map piece).
 3. **Teach → test → twist → master:** introduce a mechanic safely (no fail state), test it with low stakes, twist it once, then a finale that combines it with something known.

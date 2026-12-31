@@ -50,6 +50,7 @@ function live() {
   if (A.stealth.aiming) return [['RT', 'أطلق'], ['A', 'احبس نفسك'], ['Y', 'بدّل السلاح'], ['▲ ▼', 'تكبير وتصغير'], ['B', 'إلغاء']];
   const st = A.player && A.player.state; if (st === 'fly' || st === 'swim') return [['A', 'فوق'], ['B', 'تحت'], ...(st === 'fly' ? [['▲', 'انزل من الطيران']] : [])];
   for (const id of ORDER) { const e = document.getElementById(id + 'Btn'); if (!e) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || (cs.visibility === 'hidden' && !b.contains('pvrOn')) || e.classList.contains('off')) continue; /* داخل النظارة أزرار اللمس مخفية كلها، والموقف نفسه يحدد */ if (id === 'aim' && b.contains('rewmode')) continue; out.push([BTN[id][0], labelOf(id)]); }
+  const ph = document.getElementById('phBtn'); if (ph && !b.contains('pvrOn') && ph.getClientRects().length) out.push(['▶', 'صوّر المكان']);
   return out;
 }
 export function padKeys(vr) {
@@ -70,20 +71,23 @@ export function initPad(api) {
   const tp = document.querySelector('#title .keys'); if (tp) { const k = el('div', 'padK'); for (const [g, t] of [['L', 'امشِ'], ['R', 'الكاميرا'], ['A', 'قفز'], ['X', 'ضرب'], ['B', 'تدحرج'], ['Y', 'تفاعل'], ['LT', 'تصويب أو قدرة'], ['RT', 'خاصة'], ['⧉', 'كل الأزرار']]) { const s = el('span', 'k1'); s.innerHTML = P.glyph(g); s.appendChild(el('span', '', t)); k.appendChild(s); } tp.after(k); }
   for (const [id, k] of [['#pResume', 'start'], ['#gOk', 'start'], ['#startBtn', 'start']]) { const b = document.querySelector(id); if (b) b.setAttribute('data-padkey', k); }
   const EXTRA = ['guide', 'coopReq', 'installSheet', 'coop', 'vMap'];
-  const top = () => { for (const id of EXTRA) { const e = document.getElementById(id); if (e && e.classList.contains('on')) return e; } return api.menu(); };
+  /* 📷 وضع التصوير صفحة لحاله: الأسهم للأزرار، والعصا اليمين تلف، وLT/RT تقريب (main.js) */
+  const shot = () => (document.body.classList.contains('photoMode') ? document.querySelector('#phPrev.on') || document.getElementById('phUI') : null);
+  const top = () => { const ph = shot(); if (ph) return ph; for (const id of EXTRA) { const e = document.getElementById(id); if (e && e.classList.contains('on')) return e; } return api.menu(); };
   const box = () => { const m = top(); if (!m) return null; const d = m.querySelector('.dd'); return d || m; };
   const playing = () => !box();
   window.PadUI = {
     cls: 'navfocus', title: 'أزرار يدك باللعبة', hint: [['A', 'اختيار'], ['B', 'رجوع'], ['⧉', 'كل الأزرار']],
     /* النظارة والصفحات اللي فوق اللعبة لها تحكمها الخاص */
     off: () => api.vr() || api.busy() || playing(), scope: box, skip: (e) => e.classList.contains('pv'),
-    first: (r) => r.classList.contains('dd') ? r.querySelector('.cur') || r.firstElementChild : r.querySelector(r.id === 'title' ? '#startBtn' : r.id === 'pause' ? '#pResume' : r.id === 'guide' ? '#gOk' : '.main,.primary'),
+    first: (r) => r.classList.contains('dd') ? r.querySelector('.cur') || r.firstElementChild : r.querySelector(r.id === 'title' ? '#startBtn' : r.id === 'pause' ? '#pResume' : r.id === 'guide' ? '#gOk' : r.id === 'phUI' ? '.shot' : r.id === 'phPrev' ? '.save' : '.main,.primary'),
     back: () => {
       const m = top(); if (!m) return; const d = m.querySelector('.dd'); if (d) { const b = d.previousElementSibling; d.remove(); if (b) { b.classList.remove('ddOpen'); P.focus(b); } return; }
+      if (m.id === 'phUI' || m.id === 'phPrev') { m.querySelector(m.id === 'phUI' ? '.x' : '.back').click(); return; }
       if (m.id === 'guide') { document.getElementById('gOk').click(); return; } if (EXTRA.includes(m.id)) { const x = { coop: 'coopClose', coopReq: 'coopNo' }[m.id], b = x && document.getElementById(x); if (b) b.click(); else m.classList.remove('on'); return; }
       api.back();
     },
-    onMove: (e) => { api.moved(e); }, keys: () => (playing() && !api.vr() ? padKeys() : null), get help() { return !api.vr(); },
+    onMove: (e) => { api.moved(e); }, keys: () => (shot() ? [['R', 'لف الكاميرا'], ['LT RT', 'تبعيد وتقريب'], ['✚', 'وقت اليوم والفلتر والباقي'], ['A', 'صوّر أو اختر'], ['B', 'رجوع للعبة']] : playing() && !api.vr() ? padKeys() : null), get help() { return !api.vr(); },
     leaving: () => api.save()
   };
 }

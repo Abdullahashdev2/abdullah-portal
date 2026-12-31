@@ -7,6 +7,8 @@ description: Required guide for EVERY new game, world, page, menu or headset sce
 
 The owner's request (Dec 2026): «شريتها … كل الالعاب لها واي لعبه جديده افكر في هذه اليد بالذات». So the pad is not an extra input. A new game is designed on it first, then touch, keyboard and TV remote are added. Nothing ships if one screen needs a finger.
 
+The pad is one of three views every new game is made for: read `game-views` first.
+
 ## The pad
 
 - Xbox layout, Bluetooth on the phone, dongle or cable elsewhere. Two analog sticks (Hall), two analog triggers, LB/RB, A B X Y, round d-pad, ⧉ (view), ☰ (menu), stick presses L3/R3, home, two back buttons that copy a face button, two rumble motors (strong + weak). No gyro.

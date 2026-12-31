@@ -192,13 +192,15 @@
   function box(root) { var a, e = null; for (a = foc && root.contains(foc) ? foc.parentElement : null; a && a !== document.body; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowY) && a.scrollHeight > a.clientHeight + 4) return a; if (root !== document.body && root.scrollHeight > root.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(root).overflowY)) return root; return e || document.scrollingElement || document.documentElement; }
   function move(dx, dy) { if (uh(dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up')) return;
     var root = scope(), had = ok(foc, root) && scp === root, um = ui().move; if (had && um && um(dx, dy, foc)) return; ensure(root); if (!foc) { if (dy) box(root).scrollBy(0, dy * innerHeight * 0.4); return; } if (!had) return;
-    if (dx && foc.tagName === 'INPUT' && foc.type === 'range') return slide(foc, dx); if (dx && foc.tagName === 'SELECT') return cycle(foc, (rtl(foc) ? -1 : 1) * dx);
+    if (dx && foc.tagName === 'INPUT' && foc.type === 'range') return slide(foc, dx); /* قائمة اختيار: لو جنبها زر بنفس الصف ننتقل له (وA يغيّرها)، ولو لحالها يمين/يسار يغيّرها */
+    var sel = dx && foc.tagName === 'SELECT';
     var L = cands(root), a = foc.getBoundingClientRect(), cx = a.left + a.width / 2, cy = a.top + a.height / 2, best = null, bs = 1e9, i;
     for (i = 0; i < L.length; i++) {
-      var el = L[i]; if (el === foc) continue; var b = el.getBoundingClientRect(), x = b.left + b.width / 2 - cx, y = b.top + b.height / 2 - cy, along = dx ? x * dx : y * dy; if (along <= 4) continue;
+      var el = L[i]; if (el === foc) continue; var b = el.getBoundingClientRect(), x = b.left + b.width / 2 - cx, y = b.top + b.height / 2 - cy, along = dx ? x * dx : y * dy; if (along <= 4) continue; if (sel && (b.top >= a.bottom || b.bottom <= a.top)) continue;
       /* الأقرب بالاتجاه، والعناصر المتداخلة بنفس الصف أو العمود لها الأولوية */
       var side = dx ? Math.max(0, Math.max(b.top - a.bottom, a.top - b.bottom)) * 2 + Math.abs(y) * 0.6 : Math.max(0, Math.max(b.left - a.right, a.left - b.right)) * 2 + Math.abs(x) * 0.35, gap = dx ? Math.max(0, dx > 0 ? b.left - a.right : a.left - b.right) : Math.max(0, dy > 0 ? b.top - a.bottom : a.top - b.bottom), s = gap + along * 0.3 + side; if (s < bs) { bs = s; best = el; }
     }
+    if (sel && !best) return cycle(foc, (rtl(foc) ? -1 : 1) * dx);
     if (best) mark(best); else if (dy) box(root).scrollBy({ top: dy * innerHeight * 0.45, behavior: 'smooth' });
   }
   function press() {

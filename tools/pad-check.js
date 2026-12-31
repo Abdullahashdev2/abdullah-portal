@@ -33,6 +33,23 @@ const PAGES = [
 /* صفحات ما تحتاج يد: تحويل لصفحة ثانية، أو جوال يصير هو اليد */
 const SKIP = ['worlds/index.html', 'apps/sleep/index.html', 'pad.html', 'apps/ninja-worlds/pad.html'];
 
+/* 🌿🥽🎮 قاعدة المناظير الثلاثة (.claude/skills/game-views): كل تطبيق بـ config.js له سطر هنا.
+   «باقي: …» مسموح بس للقديم (OLD). أي لعبة جديدة لازم الثلاثة جاهزة قبل النشر. */
+const VIEWS = {
+  'sleep': { calm: 'روقان كله تأمل', vr: 'عشر أماكن وسينما', pad: 'كله' },
+  'ninja-worlds': { calm: 'باقي: وادي الأزهار بس، والعوالم الثانية لا', vr: 'كل العوالم', pad: 'كله' },
+  'saeq-albatal': { calm: 'قيادة الروقان وطيران الروقان', vr: 'باقي', pad: 'كله' },
+  'ali-draws': { calm: 'باقي: تتمشّى بدون خسارة، بس ما فيه وضع تأمل', vr: 'باقي', pad: 'كله' },
+  'memory-game': { calm: 'باقي', vr: 'باقي', pad: 'كله' },
+};
+const OLD = ['sleep', 'ninja-worlds', 'saeq-albatal', 'ali-draws', 'memory-game'];
+function views() {
+  const src = require('fs').readFileSync(path.join(ROOT, 'config.js'), 'utf8'), w = {}; new Function('window', src + ';window.__c = typeof CONFIG !== "undefined" ? CONFIG : null;')(w);
+  const c = Object.values(w).find((x) => x && Array.isArray(x.apps)); if (!c) { console.log('❌ ما قريت قائمة التطبيقات من config.js'); return 1; }
+  let bad = 0; for (const a of c.apps) { const v = VIEWS[a.id]; if (!v || !v.calm || !v.vr || !v.pad) { bad++; console.log(`❌ ${a.id}: ما له سطر كامل بـ VIEWS (تأمل، واقع افتراضي، يد)`); continue; } const left = ['calm', 'vr', 'pad'].filter((k) => /^باقي/.test(v[k])); if (left.length && !OLD.includes(a.id)) { bad++; console.log(`❌ ${a.id}: لعبة جديدة وناقصها ${left.join('، ')}`); } else console.log(`${left.length ? '🟡' : '✅'} ${a.name}: 🌿 ${v.calm} | 🥽 ${v.vr} | 🎮 ${v.pad}`); }
+  return bad;
+}
+
 async function check(b, g, out) {
   const L = [], T = (n, ok, i) => { L.push((ok ? '   ✅ ' : '   ❌ ') + n + (ok || i === undefined ? '' : ' ' + JSON.stringify(i))); if (!ok) L.bad = true; }, cls = g.cls || 'pad-f';
   const c = await b.newContext({ viewport: { width: g.w || 915, height: g.h || 412 }, hasTouch: true, isMobile: (g.w || 915) < 950, serviceWorkers: 'block' }); await c.addInitScript(fakePad, { mode: 'android' }); await c.addInitScript((ls) => { for (const k in ls) if (localStorage.getItem(k) == null) localStorage.setItem(k, ls[k]); }, g.ls || {});
@@ -56,7 +73,9 @@ async function check(b, g, out) {
 }
 (async () => {
   let bad = 0; const want = process.argv.slice(2), list = PAGES.filter((g) => !want.length || want.includes(g.n));
+  const wrong = want.filter((n) => n !== 'views' && !PAGES.some((g) => g.n === n)); if (wrong.length) { console.log('❌ ما فيه صفحة بهالاسم: ' + wrong.join('، ') + '. الأسماء: ' + PAGES.map((g) => g.n).join(' ')); process.exit(1); }
   /* أي صفحة جديدة بالمشروع لازم تكون هنا وفيها المحرّك */
+  if (!want.length || want[0] === 'views') { bad += views(); if (want[0] === 'views') process.exit(bad ? 1 : 0); }
   if (!want.length) {
     const fs = require('fs'), all = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '*.html'], { cwd: ROOT }).toString().trim().split('\n').filter((f) => !/^(docs|tools|\.claude|private-worlds)\//.test(f) && !SKIP.includes(f));
     for (const f of all) { const u = '/' + f.replace(/index\.html$/, ''); if (!/shared\/pad\.js/.test(fs.readFileSync(path.join(ROOT, f), 'utf8'))) { bad++; console.log('❌ ' + f + ': ما فيها apps/shared/pad.js'); } if (!PAGES.some((g) => g.u === u)) { bad++; console.log('❌ ' + f + ': ما هي بقائمة PAGES (tools/pad-check.js)'); } }

@@ -61,6 +61,17 @@ window.PORTAL = {
   */
   news: [
     {
+      id: "photo-pad-93",
+      app: "ninja-worlds",
+      date: "2027-01-01",
+      title: "📷 صوّر وادي الأزهار بيدك",
+      items: [
+        "🎮 بوادي الأزهار اضغط ▶ باليد: يوقف اللعب وتصوّر المكان على راحتك",
+        "🎯 العصا اليمين تلف، RT يقرّب وLT يبعّد، A يصوّر، B يرجّعك",
+        "🌅 غيّر وقت اليوم والفلتر، وخفِ البطل لو تبي المنظر لحاله",
+      ],
+    },
+    {
       id: "gamepad-92",
       date: "2027-01-01",
       title: "🎮 يد التحكم بكل مكان: مدار وكل الألعاب والنظارة",
@@ -2118,7 +2129,7 @@ window.PORTAL = {
       category: "kids",
       url: "apps/ninja-worlds/",
       open: "inside",
-      version: "24.2",
+      version: "24.3",
       leaderboard: { unit: "💎" },
       cover: "assets/covers/ninja-worlds.webp", accent: "#a78bfa", genre: "مغامرة • عالم مفتوح", featured: true,
       tagline: "عوالم كثيرة… ولعبة وحدة",

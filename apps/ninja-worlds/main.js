@@ -1465,15 +1465,18 @@ function readInput() {
   if (remote.on) { ix += remote.mx; iy += remote.my; }
   if (gp) {
     const R = padRead(gp), cf = ikDt * 60; /* لف الكاميرا بالوقت الحقيقي: نفس السرعة على شاشة ٦٠ و١٢٠ */
-    ix += R.lx; iy -= R.ly; if (!VR.phone) { cam.dx += R.rx * 14 * cf; cam.dy += R.ry * 10 * cf; }
+    const pho = document.body.classList.contains('photoMode'); /* 📷 التصوير: البطل واقف، والأزرار لصفحة التصوير */
+    if (!pho) { ix += R.lx; iy -= R.ly; } if (!VR.phone) { cam.dx += R.rx * 14 * cf; cam.dy += R.ry * 10 * cf; }
     const B = (i) => gp.buttons[i] && gp.buttons[i].pressed, st = player.state, C = document.body.classList; gj = B(0); ga = B(2) || B(5); gr = B(1); gx = B(3); gs = B(7); gaim = B(6);
     if (player.driving) { iy += R.rt - R.lt; gs = gaim = false; gr = gr || B(4); } /* 🚗 الزناد = بنزين وفرامل بالتدريج */
     else if (st === 'fly' || st === 'swim') { gj = gj || gs; gr = gr || gaim; gs = gaim = false; }
     else { if (stealth.aiming) { ga = ga || gs; gs = false; } if (B(4)) { if (C.contains('ropemode')) grope = true; else gr = true; } }
+    if (pho) { gj = ga = gr = gx = gs = gaim = false; if (level.photo && R.rt !== R.lt) level.photo.setZoom((cam.zoom || 1) * Math.pow(0.35, (R.rt - R.lt) * ikDt)); }
+    else if (edge('gpho', B(15)) && !VR.phone && !VR.on && !player.driving && level.photo) { window.Pad && window.Pad.quiet && window.Pad.quiet(); document.getElementById('phBtn').click(); }
     /* LT: ضغطة سريعة = تصويب يثبت، ومطوّل = يصوّب وأنت ضاغط ويطلع لما تترك */
     if (gaim) aimHold += ikDt; else { if (aimHold > 0.35 && stealth.aiming) aimOut = true; aimHold = 0; }
     if (edge('gstart', B(9))) togglePause();
-    if (!stealth.aiming) { gfly = !level.padUp && B(12); gprone = B(13); } grun = B(10);
+    if (!stealth.aiming && !pho) { gfly = !level.padUp && B(12); gprone = B(13); } grun = B(10) && !pho;
     if (stealth.aiming) { if (edge('gzi', B(12))) stealth.zoomStep(1); if (edge('gzo', B(13))) stealth.zoomStep(-1); }
   }
   if (__virt) { ix += __virt.mx || 0; iy += __virt.my || 0; }
@@ -1488,7 +1491,7 @@ function readInput() {
     actP: edge('act', !!(keys.KeyE || keys.KeyF)) || edge('gx', gx) || vin.act > 0,
     spP: edge('sp', !!(keys.KeyL || keys.KeyQ)) || edge('gs', gs) || vin.sp > 0,
     aimP: edge('aim', !!keys.KeyR) || edge('gaim', gaim) || vin.aim > 0 || aimOut,
-    throwP: edge('throw', !!keys.KeyG) || edge('gthrow', !!(gp && gp.buttons[11] && gp.buttons[11].pressed)) || vin.throw > 0,
+    throwP: edge('throw', !!keys.KeyG) || edge('gthrow', !!(gp && !document.body.classList.contains('photoMode') && gp.buttons[11] && gp.buttons[11].pressed)) || vin.throw > 0,
     flyP: edge('fly', !!keys.KeyV) || edge('gfly', !!gfly) || vin.fly > 0,
     ropeP: edge('rope', !!keys.KeyH) || edge('grope', grope) || vin.rope > 0,
     runP: edge('run', !!keys.KeyB) || edge('grun', !!grun) || vin.run > 0,
