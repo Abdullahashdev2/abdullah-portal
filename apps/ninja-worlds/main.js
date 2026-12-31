@@ -65,7 +65,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = 
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 /* 🥽 الواقع الافتراضي (vr.js): وقت الجلسة حلقة النظارة تشغّل نفس frame() والـ rAF العادي يوقف (rafId) */
-const VR = { on: false, pre: null, post: null }; let rafId = 0;
+const VR = { on: false, pre: null, post: null, draw: null, phone: null }; let rafId = 0; /* draw/phone: نظارة الجوال (phone-vr-game.js) */
 /* لو الجوال طيّح الرسم (WebGL context lost) — كانت تطلع شاشة سوداء والصوت شغال: نعيد التحميل بجودة أخف ونرجّعه لنفس العالم */
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
@@ -137,7 +137,7 @@ const MPB = [3.2, 2.4, 1.5, 1.0, 0.7], DYN = [1, 0.9, 0.8, 0.7, 0.6], qCtl = mak
 let qN = 0, fpsTrim = 60, qPrev = 1, qUp = null, qHeavyDown = false, qHeavyLvl = -1; const qFS = { fps: 60, miss: 0 };
 const dynIdx = () => { let b = 0; for (let i = 1; i < DYN.length; i++) if (Math.abs(DYN[i] - dynS) < Math.abs(DYN[b] - dynS)) b = i; return b; };
 function basePR(i) { const q = QL[i], d = Math.min(devicePixelRatio, q.dpr); return qMode === 'ultra' || qMode === 'auto' ? Math.min(d, Math.max(1, Math.sqrt(MPB[i] * 1e6 / Math.max(1, innerWidth * innerHeight)))) : d; }
-function qPR() { if (LITE) return; const q = QL[qLevel]; renderer.setPixelRatio(STREAM_MODE ? (q.dpr >= 1.6 ? 1.5 : q.dpr >= 1.3 ? 1.2 : 1) : basePR(qLevel) * (qMode === 'ultra' ? dynS : 1)); }
+function qPR() { if (VR.phone) { renderer.setPixelRatio(Math.min(devicePixelRatio, 3)); return; } /* 🥽 المرور الأخير (العدسة) بدقة الشاشة نفسها */ if (LITE) return; const q = QL[qLevel]; renderer.setPixelRatio(STREAM_MODE ? (q.dpr >= 1.6 ? 1.5 : q.dpr >= 1.3 ? 1.2 : 1) : basePR(qLevel) * (qMode === 'ultra' ? dynS : 1)); }
 try { const m = localStorage.getItem('nw_q'); if (m === 'ultra' || m == null) { qMode = 'ultra'; qLevel = LOW ? 2 : 1; const sv = +localStorage.getItem('nw_qstart'); if (sv >= 1 && sv <= 4) qLevel = sv; /* ⚡ (15.7) المستوى اللي ناسب جوالك آخر مرة */ } else if (m !== 'auto') { qMode = +m; qLevel = +m; } } catch (e) {}
 /* ⚡ (15.7) الأسطح الخشنة (أرض، جدران، صخر، قماش) بالجوال: نشيل لمعة الانعكاس الضعيفة اللي ما تبين أصلاً على سطح خشن.
    قسناها: ~١٢٪ أسرع بالرسم، والشكل نفسه تقريباً (اللمعة على الخشن أقل من ٤٪). المعادن والأسطح الناعمة تبقى بلمعتها كاملة */
@@ -298,6 +298,7 @@ function skyPrep() {
 function skyDone(on) { if (on) { sky.visible = true; scene.background = null; } }
 function renderFrame() { const sk = skyPrep(); try { renderFrame0(); } finally { skyDone(sk); } }
 function renderFrame0() {
+  if (VR.draw) { VR.draw(); return; } /* 🥽 نظارة الجوال: صورة لكل عين */
   if (!post || VR.on) { if (!VR.on) renderer.setRenderTarget(null); renderer.render(scene, camera); return; } /* 🥽 بالنظارة: بدون توهّج (أسرع)، ونرسم على إطار النظارة نفسه */
   /* ☀️ أشعة النور (العوالم اللي فيها cfg.rays): وين الشمس على الشاشة، وتخف لما تطلع برا الصورة */
   if (post.comp.uniforms.rays) { let r = 0; const want = cfg && cfg.rays && !(effCfg && effCfg.night) ? cfg.rays : 0;
@@ -314,7 +315,7 @@ function renderFrame0() {
   pass(post.comp, null);
 }
 var sprintFov = 0;
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 72 : 62; sprintFov = 0; camera.updateProjectionMatrix(); makePost(); sparks.mat.uniforms.scale.value = dust.mat.uniforms.scale.value = motes.mat.uniforms.scale.value = h * 0.6 * renderer.getPixelRatio(); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = VR.phone ? 1.2 : w / h; camera.fov = VR.phone ? 100 : w < h ? 72 : 62; sprintFov = 0; camera.updateProjectionMatrix(); makePost(); sparks.mat.uniforms.scale.value = dust.mat.uniforms.scale.value = motes.mat.uniforms.scale.value = h * 0.6 * renderer.getPixelRatio(); }
 
 const sparks = new Particles(900, true), dust = new Particles(400, false), motes = new Particles(500, true);
 scene.add(sparks.points, dust.points, motes.points);
@@ -542,7 +543,7 @@ function updateDrawDist(dt) {
    نشتغل بطبقة الرسم (layers) مو .visible، عشان ما نخرب منطق اللعبة اللي يظهّر ويخفي الأشياء. كل خُمس ثانية، ومع هامش عشان ما ترمش */
 function buildLiteCull() {
   for (const it of liteList) it.o.layers.enable(0);
-  liteList = []; if (!LITE || !level) return;
+  liteList = []; if ((!LITE && !VR.phone) || !level) return;
   const s = new V(), keep = new Set(); level.group.updateMatrixWorld(true);
   /* الشظايا والأغراض ونقاط الحفظ والبوابات تبقى تبين من بعيد (اللاعب يدوّر عليها بعينه) */
   for (const arr of [level.shards, level.items, level.checkpoints, level.portals]) for (const x of arr || []) for (const k in x) { const v = x[k]; if (v && v.isObject3D) v.traverse((o) => keep.add(o)); }
@@ -558,13 +559,27 @@ function buildLiteCull() {
 }
 function updateLiteCull(dt) {
   if (!liteList.length || (liteT -= dt) > 0) return; liteT = 0.2;
-  if (!_lc) _lc = new V(); const cut = LCUT[Math.max(0, Math.min(LCUT.length - 1, liteLvl))], W = renderer.domElement.width || 800, f = W / (2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect), c = camera.position;
+  if (!_lc) _lc = new V(); const ph = VR.phone, cut = ph ? HCUT[hcLvl] : LCUT[Math.max(0, Math.min(LCUT.length - 1, liteLvl))], W = renderer.domElement.width || 800, f = ph ? hcF : W / (2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect), c = camera.position;
   for (const it of liteList) {
     const o = it.o; _lc.copy(it.c).applyMatrix4(o.matrixWorld); const d = Math.max(0.1, _lc.distanceTo(c)), on = (o.layers.mask & 1) === 1, px = 2 * it.r / d * f;
     const show = it.glow ? d < (on ? cut[1] + 2 : cut[1]) : px > (on ? cut[0] : cut[0] + 2);
     if (show !== on) { if (show) o.layers.enable(0); else o.layers.disable(0); }
   }
 }
+/* 🥽 نظارة الجوال ترسم العالم مرتين (عين وعين): نخفي «الصغير البعيد» بنفس طريقة التلفزيون، والدرجة تتغيّر لحالها من عدد أوامر الرسم الفعلي (هدفنا تحت ٤٠٠ للعينين) */
+const HCUT = [[5, 70], [8, 50], [11, 38], [15, 28], [20, 21], [27, 15]]; let hcLvl = 1, hcF = 500, hcN = 0, hcC = 0, hqSv = null;
+function headCull(st) {
+  if (st.rt) hcF = st.rt.height / st.rng[1]; hcC = Math.max(hcC, st.calls); hcN++;
+  if (hcN > 3 && st.calls > 380 && hcLvl < HCUT.length - 1) { hcLvl++; hcN = hcC = 0; liteT = 0; return; } /* نشدّ بسرعة، ونرخي بهدوء */
+  if (hcN < 240) return; if (hcC < 270 && hcLvl > 0) hcLvl--; hcN = 0; hcC = 0;
+}
+/* 🥽 دخلت نظارة الجوال أو طلعت: جودة تناسب رسمتين (بدون توهّج، ظل خفيف)، وبعدها يرجع كل شي مثل ما كان */
+function headset(on) {
+  const LS = (v) => { try { if (v === undefined) return localStorage.getItem('nw_qstart'); if (v === null) localStorage.removeItem('nw_qstart'); else localStorage.setItem('nw_qstart', v); } catch (e) {} return null; };
+  if (on) { hqSv = { l: qLevel, d: dynS, p: qHeavyPending, k: LS() }; if (!LITE && qLevel < 3) applyQuality(3); else { qPR(); resize(); } LS(hqSv.k); hcLvl = 1; hcN = hcC = 0; buildLiteCull(); warmSoon(); return; }
+  if (!hqSv) return; const v = hqSv; hqSv = null; dynS = v.d; buildLiteCull(); if (!LITE && v.l !== qLevel) applyQuality(v.l); else { qPR(); if (LITE) applyLite(); resize(); } qHeavyPending = v.p; LS(v.k); warmSoon();
+}
+const pointScale = (v) => { sparks.mat.uniforms.scale.value = dust.mat.uniforms.scale.value = motes.mat.uniforms.scale.value = v; };
 /* 🌦️ نطبّق الطقس/الوقت على العالم الحالي (بدون إعادة تحميل) */
 function nativeWx() { const off = weather.custom && weather.wx !== 'auto'; if (level.snowMesh) level.snowMesh.visible = !off; if (level.rainMesh && off) level.rainMesh.visible = false; }
 function applyWeather() { effCfg = weather.eff(cfg); applyAtmo(effCfg); normalFog = scene.fog; tuneEnv(); nativeWx(); if (sfx.ctx) sfx.amb(ambFor()); wxLabel(); }
@@ -848,6 +863,7 @@ function menuSelect() { const m = activeMenu(); if (!m) return; const bs = menuB
 function menuBack() { if (vault.back() || lore.back()) return; if ($('#looks').classList.contains('on')) { $('#looks').classList.remove('on'); return; } if ($('#modePick').classList.contains('on')) mpClose(true); else if ($('#keypad').classList.contains('on')) kpPress('x'); else if ($('#volSheet').classList.contains('on')) $('#volSheet').classList.remove('on'); else if ($('#devSheet').classList.contains('on')) $('#devSheet').classList.remove('on'); else if ($('#codeSheet').classList.contains('on')) $('#codeSheet').classList.remove('on'); else if ($('#ctlSheet').classList.contains('on')) $('#ctlSheet').classList.remove('on'); else if ($('#prog').classList.contains('on')) $('#prog').classList.remove('on'); else if ($('#radio').classList.contains('on')) stealth.closeRadio(); else if ($('#tv').classList.contains('on')) closeTV(); else if (paused && $('#pause').classList.contains('on')) togglePause(false); else if (TV_LINK && !started) goTV(); }
 let gpPrev = {};
 function menuPoll(dt) {
+  if (VR.phone) return; /* 🥽 نظارة الجوال تقرأ اليد والأزرار بنفسها */
   navCool = Math.max(0, navCool - dt);
   const m = activeMenu(); if (!m) { document.querySelectorAll('.navfocus').forEach((b) => b.classList.remove('navfocus')); return; }
   let y = remote.on ? remote.my : 0, x = remote.on ? remote.mx : 0;
@@ -1069,7 +1085,7 @@ $('#pHQ').onclick = () => dropdown($('#pHQ'), [['ultra', '⚡ فائق: أعلى
 $('#pUpg').onclick = () => { renderShop(); $('#upgList').classList.toggle('on'); };
 /* ⏸ ١٧.١: قائمة الاستراحة بتبويبات ومربعات بأيقوناتنا. الأزرار نفسها (ونصوصها تتغير من الكود)، ونزيّنها:
    الإيموجي يصير أيقونة، و«الاسم: القيمة» يصير عنوان وتحته القيمة */
-const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help', pVault: 'shield', pVR: 'vr', pStory: 'story', pHero: 'crown', pHap: 'vibrate', pSmooth: 'pulse', pDev: 'wrench' };
+const PZ_IC = { pLooks: 'palette', pResume: 'play', pCheck: 'flag', pHub: 'home', pUpg: 'cart', pProg: 'chart', pChar: 'person', pOutfit: 'shirt', pCoop: 'users', pSkin: 'cube', pSkinOff: 'undo', pCode: 'key', pWx: 'cloud', pTod: 'clock', pSecret: 'eye', pData: 'map', pTV: 'tv', pTVmode: 'tv', pMirror: 'mirror', pSound: 'sound', pVol: 'sliders', pHQ: 'hq', pCtl: 'pad', pGuides: 'book', pHelp: 'help', pVault: 'shield', pVR: 'vr', pPhoneVR: 'vr', pStory: 'story', pHero: 'crown', pHap: 'vibrate', pSmooth: 'pulse', pDev: 'wrench' };
 const EMO = /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\s]+/u;
 function pzDeco(b) {
   if (!b || !PZ_IC[b.id] || b.querySelector(':scope > .pi')) return;
@@ -1912,7 +1928,7 @@ function frame(now, xrf) {
   // ما نسمح بوقت سالب (كان يطيّر الكاميرا بعيد)، وأقصى خطوة ٠٫١ث (لو التبويب تأخر ما تقفز الدنيا)
   let dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now; clockReal += dt; ikDt = dt; if (!VR.on) qTick(dt);
-  guidePoll();
+  if (!VR.phone) guidePoll();
   if (VR.on) VR.pre(dt, xrf);
   if (!paused && !guideOn && started && !manual) simulate(dt); // 📖 بطاقة الشرح توقّف كل شي
   if (G.storyTick && !paused && started) G.storyTick(dt); /* 📖 مخرج القصة */
@@ -1939,21 +1955,21 @@ function frame(now, xrf) {
   if (hero.sword.visible) { const b = hero.sword.localToWorld(tmpA.set(0, 0, 0.2)), t = hero.sword.localToWorld(tmpB.set(0, 0, 1.05)); trail.update(b, t, player.state === 'attack' || player.state === 'slam' || player.state === 'charge', dt); } else trail.update(tmpA, tmpA, false, dt);
   sparks.update(dt); dust.update(dt); motes.update(dt);
   updateCamera(dt); applySwell(dt);
-  { /* 🏃 وأنت مسرّع الكاميرا توسع شوي (إحساس بالسرعة) */ const want = sprint.on && Math.hypot(player.vel.x, player.vel.z) > 5.5 ? 5 : 0, nx = sprintFov + (want - sprintFov) * (1 - Math.pow(0.03, dt)); if (!stealth.aiming && Math.abs(nx - sprintFov) > 0.01) { camera.fov += nx - sprintFov; camera.updateProjectionMatrix(); sprintFov = nx; } }
+  { /* 🏃 وأنت مسرّع الكاميرا توسع شوي (إحساس بالسرعة) */ const want = sprint.on && Math.hypot(player.vel.x, player.vel.z) > 5.5 ? 5 : 0, nx = sprintFov + (want - sprintFov) * (1 - Math.pow(0.03, dt)); if (!VR.on && !stealth.aiming && Math.abs(nx - sprintFov) > 0.01) { camera.fov += nx - sprintFov; camera.updateProjectionMatrix(); sprintFov = nx; } }
   if (remote.on && (tvSendT -= dt) <= 0) { tvSendT = 0.35; sendTV({ hp: player.hp, max: player.maxHp, sh: $('#shards').textContent, sp: !!G.upg.spin }); sendLayout(padLayout()); }
   { if (player.onGround) blobY = player.pos.y; const hgt = Math.max(0, player.pos.y - blobY), k = Math.max(0, 1 - hgt / 4); blob.visible = k > 0.05 && !player.driving && player.state !== 'swim' && !player.inLocker && !cam.noHero; blob.position.set(player.pos.x, blobY + 0.03, player.pos.z); blob.scale.setScalar((player.prone ? 1.6 : 1) * (0.7 + 0.3 * k)); blob.material.opacity = k; }
   if (VR.on) VR.post(dt);
   sun.position.copy(player.pos).addScaledVector(lightDir, 60); sun.target.position.copy(player.pos);
   sky.position.copy(camera.position);
   if (fm) FM.lap('anim');
-  if (LITE && lock30 && !xrf) { skipFrame = !skipFrame; if (skipFrame) return; }
+  if (LITE && lock30 && !xrf && !VR.on) { skipFrame = !skipFrame; if (skipFrame) return; }
   // underwater look
   const cw = G.waterAt(camera.position), uw = !!(cw && camera.position.y < cw.y1);
   scene.fog = uw ? waterFog : normalFog; $('#uw').classList.toggle('on', uw); if (sfx.ctx && uw !== sfx._uw) { sfx._uw = uw; sfx.amb(uw ? 'dive' : ambFor()); }
   if (G.crowd.on) G.crowd.render(tNow, camera);
   weather.update(dt, camera, cam.roof);
   if (fm) FM.lap('weather');
-  updateDrawDist(dt); if (LITE) updateLiteCull(dt);
+  updateDrawDist(dt); if (LITE || VR.phone) updateLiteCull(dt);
   gfxTick(dt, { lite: LITE, q: qLevel, post, hemi, sun, hero: hero && hero.root, renderer, scene, camera, sky, skyC, blob, enemies, npc, level }); /* ✨ تدريج + حافة نور البطل + (١٨٫٣) ظل التلامس والماء والسما */
   { const ad = takeAdded(scene); if (!ad || ad.length) warmNow(ad); } /* ⚡ ١٨٫٣ شي جديد انضاف (مؤثر/عدو/موديل): نجهّزه قبل ما ينرسم */
   pollWarm(renderer); holdLights(); /* 💡 عدد الأنوار ثابت = ما فيه إعادة بناء شيدرات لو نور اختفى */
@@ -1982,4 +1998,12 @@ window.__G = { camera, get post() { return post; }, showDone: () => showDone(), 
 initSmooth({ renderer, scene, get post() { return post; }, skyScene: () => skyC.sc, get level() { return level; }, get player() { return player; }, get enemies() { return enemies; }, get cars() { return cars; }, get crowd() { return G.crowd; }, world: () => worldId,
   quality: () => ({ mode: String(qMode), name: LITE ? 'TV ' + LITE_W[liteLvl] + 'p' : QL[qLevel].name, dyn: qMode === 'ultra' ? dynS : null, lite: LITE, ctl: qCtl.S.n, trim: fpsTrim, pend: qHeavyPending }) });
 /* 🥽 الواقع الافتراضي: الزر بالإعدادات يطلع لو الجهاز يدعم (أو ?vr=1 للتجربة) */
-import('./vr.js').then((m) => { VR.ctx = { THREE, renderer, scene, camera, cam, sun, vin, get scarf() { return scarf; }, LOW, say: (t) => say(t), togglePause: (v) => togglePause(v), closeGuide: () => closeGuide(), resize: () => resize(), setVirt: (v) => { __virt = v; }, frame: (t, f) => frame(t, f), stopRaf: () => cancelAnimationFrame(rafId), startRaf: () => { cancelAnimationFrame(rafId); last = performance.now(); rafId = requestAnimationFrame(frame); }, get paused() { return paused; }, get started() { return started; }, get guideOn() { return guideOn; }, get player() { return player; }, get hero() { return hero; }, get skin() { return skin; }, get level() { return level; }, menu: { active: () => activeMenu(), buttons: (m) => menuButtons(m), nav: (d) => menuNav(d), select: () => menuSelect(), back: () => menuBack() } }; m.initVR(VR, VR.ctx); window.__G.vr = VR; }).catch((e) => console.warn('vr', e));
+import('./vr.js').then((m) => { VR.ctx = { THREE, renderer, scene, camera, cam, sun, vin, get scarf() { return scarf; }, LOW, say: (t) => say(t), togglePause: (v) => togglePause(v), closeGuide: () => closeGuide(), resize: () => resize(), setVirt: (v) => { __virt = v; }, frame: (t, f) => frame(t, f), stopRaf: () => cancelAnimationFrame(rafId), startRaf: () => { cancelAnimationFrame(rafId); last = performance.now(); rafId = requestAnimationFrame(frame); }, get paused() { return paused; }, get started() { return started; }, get guideOn() { return guideOn; }, get player() { return player; }, get hero() { return hero; }, get skin() { return skin; }, get level() { return level; }, menu: { active: () => activeMenu(), buttons: (m) => menuButtons(m), nav: (d) => menuNav(d), select: () => menuSelect(), back: () => menuBack() } }; m.initVR(VR, VR.ctx); window.__G.vr = VR; phoneVR(); }).catch((e) => console.warn('vr', e));
+/* 🥽 نظارة الجوال (الجوال داخل نظارة بلاستيك فيها عدستين): الملف ينزل بالجوال بس */
+function phoneVR() {
+  if (!(Math.min(screen.width, screen.height) < 620 && 'DeviceOrientationEvent' in window && (navigator.maxTouchPoints > 0 || /[?&]vrtest/.test(location.search)))) return;
+  VR.ctx.pointScale = pointScale; VR.ctx.npcPos = () => (npc && npc.root ? npc.root.position : null);
+  VR.ctx.game = { stealth, sfx, enemies, get cars() { return cars; }, get worldId() { return worldId; }, get loading() { return loading; }, get fading() { return fading; }, get prompt() { return promptKind; }, get flyOK() { return !!G.flyOK(); }, get city() { return cars.list.length > 0; }, get valley() { return !!(cfg && cfg.valley); },
+    get demo() { return !!G.demo; }, get cine() { return !!(level && level.cine); }, get sprint() { return sprint.on; }, get save() { return SAVE; }, names: WORLD_NAMES, allowed: (id) => allowed(id), waterAt: (p) => G.waterAt(p), go: (id) => goWorld(id, worldId), start: () => $('#startBtn').click(), headset, headCull };
+  import('./phone-vr-game.js').then((m) => { VR.phoneApp = m.initPhoneVR(VR, VR.ctx); }).catch((e) => console.warn('phone-vr', e));
+}

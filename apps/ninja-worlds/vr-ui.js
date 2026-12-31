@@ -60,6 +60,7 @@ function heart(g, x, y, k, full) {
 
 export function createVrUi(o) {
   const { THREE, ctx, S, api } = o;
+  const PN = o.phone || null; /* 🥽 نظارة الجوال: نفس اللوحة، بس الاختيار بالنظر أو زر السماعة، ومعها صفحات العوالم وإعدادات النظارة */
   const $ = (s) => document.querySelector(s);
   const U = { built: false, kind: null, page: 'main', items: [], fi: 0, key: '', next: 0, A: 0, yaw: 0, anc: null, follow: false, press: 0, sel: null, selA: 0,
     navT: 0, navHeld: false, hand: 'right', rays: [], prevItem: {}, toastA: 0, toastKey: '', toastOn: false, toastYaw: 0, hudKey: '', hudA: 0, hudYaw: 0, iconGen: 0, bannerT: 0, banner: null, local: false, timer: 0, th: null };
@@ -128,10 +129,10 @@ export function createVrUi(o) {
     /* ستارة خفيفة تعتّم العالم ورا القائمة (مثل خلفية قائمة الاستراحة بالجوال) — وتمنع تعارض العمق بالعين */
     dimMat = new THREE.MeshBasicMaterial({ color: 0x02030a, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
     dim = new THREE.Mesh(new THREE.SphereGeometry(1.1, 20, 12), dimMat); dim.renderOrder = 1e6 - 2; dim.frustumCulled = false; dim.visible = false; dim.name = 'vrDim';
-    [cvT, gT] = canvas(TW, TH); texT = tex(cvT, false); matT = uiMat(texT);
+    [cvT, gT] = canvas(TW, TH); texT = tex(cvT, !!PN); matT = uiMat(texT);
     meshT = new THREE.Mesh(new THREE.PlaneGeometry(TOAST_W, TOAST_H), matT); meshT.position.z = -TOAST_D; meshT.renderOrder = 1e6 + 1; meshT.frustumCulled = false;
-    toastG = new THREE.Group(); toastG.name = 'vrToast'; toastG.add(meshT); toastG.visible = false;
-    [cvH, gH] = canvas(HW, HH); texH = tex(cvH, false); matH = uiMat(texH);
+    if (PN) meshT.scale.setScalar(0.9); toastG = new THREE.Group(); toastG.name = 'vrToast'; toastG.add(meshT); toastG.visible = false;
+    [cvH, gH] = canvas(HW, HH); texH = tex(cvH, !!PN); matH = uiMat(texH);
     meshH = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62 * HH / HW), matH); meshH.renderOrder = 1e6; meshH.frustumCulled = false;
     hudG = new THREE.Group(); hudG.name = 'vrHud'; hudG.add(meshH); hudG.visible = false;
     /* شعاع اليد: أسطوانة رفيعة تتلاشى لآخرها + نقطة على اللوحة */
@@ -189,6 +190,14 @@ export function createVrUi(o) {
     return { t, s: s ? clean(s.textContent) : '', main: b.classList.contains('main'), dis: !!b.disabled, on: b.classList.contains('on') };
   }
   function volume() { const s = sfx(); return s && s.vol ? (s.vol.master ?? 0.85) : 0.85; }
+  /* «خيارات أكثر» بنظارة الجوال: أزرار الاستراحة اللي تنفع وأنت لابسها. ولو زر فتح قائمة منسدلة نعرض خياراتها */
+  const MORE = ['pWx', 'pTod', 'pChar', 'pOutfit', 'pProg', 'pUpg', 'pGuides', 'pSecret', 'pHero'];
+  function moreEls() { const d = $('.dd'); if (d) return [...d.querySelectorAll('button')]; if ($('#upgList') && $('#upgList').classList.contains('on')) return [...document.querySelectorAll('#upgList .buy')]; return MORE.map((k) => document.getElementById(k)).filter((b) => b && !b.hidden && b.style.display !== 'none'); }
+  function moreModel() {
+    const d = $('.dd'), shop = !d && $('#upgList') && $('#upgList').classList.contains('on'), bs = moreEls(), row = d && d.previousElementSibling;
+    return { kind: 'more', id: d ? 'dd' : shop ? 'shop' : 'more', title: d ? lab(row).split(' — ')[0].split(':')[0] || 'اختر' : shop ? 'المتجر' : 'خيارات أكثر', sub: shop ? clean(($('.shopHead') || {}).textContent) : '',
+      items: bs.map((b) => { if (shop) { const r = b.closest('.u'), n = r && r.querySelector('b'); return { t: clean(n ? n.textContent : b.textContent), s: clean(b.textContent) }; } if (d) return { t: clean(b.textContent.replace('✓', '')), s: '', on: b.classList.contains('cur') }; const i = btnInfo(b); if (!i.s && !b.querySelector('.pt')) i.t = lab(b); const q = b.querySelector('.pt'); return q ? { t: clean(q.querySelector('b').textContent), s: clean(q.querySelector('small').textContent) } : i; }), foc: 0 };
+  }
   function model() {
     /* شاشة التحميل (بين العوالم): بالنظارة ما تبان، فنعرض اسم العالم والتقدّم على اللوحة */
     const ld = $('#loader');
@@ -205,10 +214,11 @@ export function createVrUi(o) {
     const m = ctx.menu && ctx.menu.active();
     if (m && m.id === 'pause') {
       if (U.page === 'help') return { kind: 'help', pads: (S.pads || 0) > 0 };
+      if (PN && U.page === 'more') return moreModel();
       const st = $('#pzStats'), sp = (c) => clean(((st && st.querySelector('.' + c)) || {}).textContent);
       const s = sfx();
       return { kind: 'pause', world: clean(($('#pzWorld') || {}).textContent), stats: [sp('g'), sp('s'), sp('c')], resume: lab($('#pResume')) || 'كمّل اللعب',
-        check: vis($('#pCheck')) ? lab($('#pCheck')) : '', hub: vis($('#pHub')) ? lab($('#pHub')) : '', mode: S.mode, turn: S.cfg.turn, vig: S.cfg.vig, vol: Math.round(volume() * 100), mute: !!(s && s.on === false) };
+        check: vis($('#pCheck')) ? lab($('#pCheck')) : '', hub: vis($('#pHub')) ? lab($('#pHub')) : '', mode: S.mode, vw: PN ? clean(PN.view()) : '', turn: S.cfg.turn, vig: S.cfg.vig, vol: Math.round(volume() * 100), mute: !!(s && s.on === false) };
     }
     if (m && m.id === 'done') {
       return { kind: 'done', title: clean(($('#doneTitle') || {}).textContent), msg: clean(($('#doneMsg') || {}).textContent), btn: clean(($('#doneBtn') || {}).textContent) || 'رجوع للساحة',
@@ -241,7 +251,7 @@ export function createVrUi(o) {
     if (small) { txt(g, fit(g, small, 900, 34, 700), PW - 190, 74, 34, C.mute, 700); txt(g, fit(g, title, 900, 64, 900), PW - 190, 128, 64, C.txt, 900); }
     else txt(g, fit(g, title, 900, 66, 900), PW - 190, 106, 66, C.txt, 900);
   }
-  function footer(g, t) { txt(g, fit(g, t, PW - 160, 32, 700), PW / 2, PH - 50, 32, C.mute, 700, 'center'); }
+  function footer(g, t) { if (PN && !t.startsWith('لحظة')) t = PN.foot; txt(g, fit(g, t, PW - 160, 32, 700), PW / 2, PH - 50, 32, C.mute, 700, 'center'); }
   function drawBtn(g, th, it) {
     const { x, y, w, h } = it; rr(g, x, y, w, h, 28);
     if (it.main) { const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, th.a1); gr.addColorStop(1, th.a2); g.fillStyle = gr; g.fill(); }
@@ -270,6 +280,7 @@ export function createVrUi(o) {
   }
   const click = (sel) => () => { const b = $(sel); if (b && !b.disabled) b.click(); };
   function drawPause(g, th, m) {
+    if (PN) return drawPhonePause(g, th, m);
     header(g, th, 'pause', 'استراحة', m.world);
     /* الجواهر والنجوم والكوينز (يسار الرأس) */
     let x = 60; [['gem', m.stats[0]], ['star', m.stats[1]], ['coin', m.stats[2]]].forEach(([n, v]) => {
@@ -309,13 +320,45 @@ export function createVrUi(o) {
     footer(g, 'وجّه يدك على الزر واضغط الزناد · العصا: تنقّل · A: اختيار · B أو Y: كمّل اللعب');
     return it;
   }
+  function drawPhonePause(g, th, m) {
+    header(g, th, 'pause', 'استراحة', m.world);
+    let x = 60; [['gem', m.stats[0]], ['star', m.stats[1]], ['coin', m.stats[2]]].forEach(([n, v]) => {
+      if (!v) return; const w = 96 + tw(g, v, 38, 800); rr(g, x, 70, w, 72, 36); g.fillStyle = 'rgba(255,255,255,.06)'; g.fill();
+      ic(g, n, x + 42, 106, 40, n === 'gem' ? '#7dd3fc' : n === 'star' ? th.a1 : '#fcd34d'); ltr(g, () => txt(g, v, x + 74, 108, 38, C.txt, 800, 'left')); x += w + 16;
+    });
+    g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(60, 186, PW - 120, 2);
+    const it = [], R0 = 816, W1 = 724, L0 = 60, H1 = 118, G1 = 18; let y = 214, ly = 214;
+    const R1 = (o2) => { it.push({ x: R0, y, w: W1, h: H1, ...o2 }); y += H1 + G1; }, L1 = (o2) => { it.push({ x: L0, y: ly, w: W1, h: H1, ...o2 }); ly += H1 + G1; };
+    R1({ id: 'resume', t: m.resume, ic: 'play', main: true, act: click('#pResume') });
+    R1({ id: 'worlds', t: 'العوالم', s: 'روح لأي عالم من هنا', ic: 'globe', act: () => PN.worlds() });
+    if (m.hub) R1({ id: 'hub', t: m.hub, ic: 'home', act: click('#pHub') });
+    if (m.check) R1({ id: 'check', t: m.check, ic: 'flag', act: click('#pCheck') });
+    if (y < 700) R1({ id: 'moves', t: 'الحركات', s: 'تدحرج، جري، ضربة دوّارة', ic: 'dojo', act: () => PN.moves() });
+    L1({ id: 'view', t: 'الكاميرا', s: m.vw, ic: 'eye', act: () => { api.setMode(S.mode === 'tp' ? 'fp' : 'tp', true); snd.toggle(S.mode === 'fp'); } });
+    L1({ id: 'gset', t: 'إعدادات النظارة', s: 'الصوت، السطوع، التحكم، العدسة', ic: 'vr', act: () => PN.settings() });
+    /* الصوت: − النسبة + (تبقى تطالع الزر ويكمّل) */
+    const vy = ly; rr(g, L0, vy, W1, H1, 28); g.fillStyle = 'rgba(255,255,255,.065)'; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.10)'; g.stroke();
+    ic(g, 'sound', L0 + W1 - 54, vy + H1 / 2, 48, C.txt); txt(g, 'الصوت', L0 + W1 - 100, vy + H1 / 2 + 3, 42, C.txt, 800);
+    const vb = (id, bx, sign) => {
+      it.push({ id, x: bx, y: vy + 11, w: 96, h: 96, t: sign > 0 ? 'أعلى' : 'أوطى', nodraw: true, rep: true, act: () => { const s = sfx(); if (!s || !s.setVol) return; const v = Math.max(0, Math.min(1.2, Math.round((volume() + sign * 0.1) * 20) / 20)); s.setVol('master', v); if (sign > 0 && s.on === false && s.toggle) s.toggle(); snd.move(Math.round(v * 10)); } });
+      rr(g, bx, vy + 11, 96, 96, 24); g.fillStyle = 'rgba(' + th.ar + ',.18)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(' + th.ar + ',.6)'; g.stroke();
+      g.fillStyle = th.a1; g.fillRect(bx + 27, vy + 56, 42, 7); if (sign > 0) g.fillRect(bx + 44, vy + 38, 7, 42);
+    };
+    vb('volUp', L0 + 366, 1); vb('volDn', L0 + 16, -1); ltr(g, () => txt(g, m.mute ? 'مطفي' : m.vol + '%', L0 + 240, vy + H1 / 2 + 3, 42, th.a1, 800, 'center')); ly += H1 + G1;
+    L1({ id: 'more', t: 'خيارات أكثر', s: 'الطقس، الوقت، الشخصية، المتجر', ic: 'sliders', act: () => { document.querySelectorAll('.dd').forEach((d) => d.remove()); if ($('#upgList')) $('#upgList').classList.remove('on'); U.page = 'more'; snd.select(); } });
+    L1({ id: 'help', t: 'وش يسوي كل زر؟', ic: 'help', act: () => { U.page = 'help'; snd.select(); } });
+    if (y < 780) R1({ id: 'exit', t: 'اطلع من النظارة', ic: 'close', warn: true, act: () => { snd.back(); api.exit(); } });
+    for (const b of it) if (!b.nodraw) drawBtn(g, th, b);
+    footer(g, ''); return it;
+  }
+  const HELPP = [['زر التشغيل (بالسماعة)', 'يقفز، يضرب، أو يستخدم'], ['زر التالي', 'تمشي وين تطالع، ومرة ثانية توقف'], ['زر السابق', 'يوقّفك، وبعدها يفتح القائمة'], ['ثبّت نظرك على الأرض', 'تروح لها لحالك'], ['ثبّت نظرك على بوابة أو غرض', 'تروح له وتستخدمه'], ['الأزرار اللي تحت نظرك', 'القائمة، امشِ، اقفز، وزر اللحظة']];
   const HELP = [['العصا اليسرى', 'تمشي (قدّام = وين تطالع)'], ['A أو الزناد اليمين', 'قفز'], ['B', 'ضرب'], ['X', 'تدحرج'], ['القبضة (الزر الجانبي)', 'تمسك وتشيل وتفتح'], ['الزناد اليسار', 'الضربة الدوّارة'],
     ['ضغطة العصا اليسرى', 'جري'], ['العصا اليمنى يمين/يسار', 'تلف حولك'], ['العصا اليمنى فوق/تحت', 'قرّب وبعّد المنظر'], ['ضغطة العصا اليمنى', 'تغيّر الكاميرا'], ['Y', 'قائمة الاستراحة'], ['بالقوائم', 'وجّه يدك واضغط الزناد']];
   const HELP0 = [['ضغطة على الشاشة', 'قفز'], ['ضغطة طويلة', 'مشي تلقائي باتجاه نظرك'], ['بالقوائم', 'طالع الزر واضغط الشاشة']];
   function drawHelp(g, th, m) {
-    header(g, th, 'pad', 'التحكم بالنظارة', m.pads ? 'يد التحكم' : 'بدون يد تحكم');
+    header(g, th, 'pad', PN ? 'وش يسوي كل زر؟' : 'التحكم بالنظارة', PN ? 'نظارة الجوال' : m.pads ? 'يد التحكم' : 'بدون يد تحكم');
     g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(60, 186, PW - 120, 2);
-    const rows = m.pads ? HELP : HELP0, half = Math.ceil(rows.length / 2);
+    const rows = PN ? HELPP : m.pads ? HELP : HELP0, half = Math.ceil(rows.length / 2);
     rows.forEach(([k, v], i) => {
       const col = i < half ? 0 : 1, r = i % half, x1 = col === 0 ? PW - 70 : PW / 2 - 40, y = 228 + r * 92;
       txt(g, fit(g, k, 660, 31, 800), x1, y, 31, th.a1, 800); txt(g, fit(g, v, 660, 40, 700), x1, y + 42, 40, C.txt, 700);
@@ -364,6 +407,7 @@ export function createVrUi(o) {
     return it;
   }
   function drawMenu(g, th, m) {
+    if (PN) return drawPhoneMenu(g, th, m);
     header(g, th, m.id === 'modePick' ? 'play' : 'pad', m.title, '');
     if (m.sub) txt(g, fit(g, m.sub, 1400, 38, 700), PW / 2, 214, 38, C.mute, 700, 'center');
     const bs = m.items, n = bs.length, it = [];
@@ -382,6 +426,20 @@ export function createVrUi(o) {
     footer(g, 'وجّه يدك على الزر واضغط الزناد · العصا: تنقّل · A: اختيار · B: رجوع');
     return it;
   }
+  /* قائمة أزرار أي شاشة ثانية، على صفحات (زر «كمّل» بدل السحب بالإصبع)، ومعها «رجوع» دايم */
+  function drawPhoneMenu(g, th, m) {
+    header(g, th, m.id === 'modePick' ? 'play' : m.id === 'shop' ? 'cart' : 'pad', m.title, '');
+    if (m.sub) txt(g, fit(g, m.sub, 1400, 38, 700), PW / 2, 206, 38, C.mute, 700, 'center');
+    const bs = m.items, n = bs.length, it = [], long = bs.some((b) => b.s || b.t.length > 22), cols = n > 5 && !long ? 3 : n > 4 ? 2 : 1, top = m.sub ? 244 : 200, rh = long || cols === 1 ? 116 : 100, gap = 16, bot = 780;
+    const rows = Math.floor((bot - top + gap) / (rh + gap)), per = rows * cols, pages = Math.max(1, Math.ceil(n / per)); if (U.mk !== m.kind + m.id) { U.mk = m.kind + m.id; U.pg = Math.floor(Math.max(0, m.foc) / per); } U.pg = Math.min(U.pg || 0, pages - 1);
+    const cw = cols === 1 ? 1100 : (PW - 120 - gap * (cols - 1)) / cols, right = cols === 1 ? PW / 2 + 550 : PW - 60;
+    for (let i = U.pg * per; i < Math.min(n, (U.pg + 1) * per); i++) { const b = bs[i], k = i - U.pg * per, c = k % cols, r = Math.floor(k / cols); it.push({ id: 'm' + i, dom: i, x: right - (c + 1) * cw - c * gap, y: top + r * (rh + gap), w: cw, h: rh, t: b.t, s: b.s, main: b.main, dis: b.dis, on: b.on }); }
+    for (const b of it) { b.act = () => { if (m.kind === 'more') { const e = moreEls()[b.dom]; if (e) e.click(); snd.select(); return; } const bs2 = ctx.menu.buttons(ctx.menu.active()); if (bs2[b.dom]) bs2[b.dom].click(); }; }
+    const fy = 806, two = pages > 1, bw = 460;
+    if (two) it.push({ id: 'pg', x: PW / 2 + 12, y: fy, w: bw, h: 96, t: 'كمّل (' + (U.pg + 1) + ' من ' + pages + ')', ic: 'down', center: true, act: () => { U.pg = (U.pg + 1) % pages; U.key = ''; snd.tab(); } });
+    it.push({ id: 'bk', x: two ? PW / 2 - bw - 12 : PW / 2 - bw / 2, y: fy, w: bw, h: 96, t: 'رجوع', ic: 'back', center: true, act: () => back() });
+    it.forEach((b) => drawBtn(g, th, b)); return it;
+  }
   function drawLoading(g, th, m) {
     badge(g, th, 'globe', PW / 2, 250, 76);
     txt(g, fit(g, m.title, 1400, 70, 900), PW / 2, 410, 70, C.txt, 900, 'center');
@@ -395,17 +453,17 @@ export function createVrUi(o) {
   function drawPaused(g, th) {
     header(g, th, 'pause', 'اللعبة واقفة', '');
     const it = [{ id: 'resume', x: PW / 2 - 380, y: 380, w: 760, h: 118, t: 'كمّل اللعب', ic: 'play', main: true, center: true, act: () => ctx.togglePause(false) },
-      { id: 'exit', x: PW / 2 - 380, y: 530, w: 760, h: 96, t: 'اطلع من الواقع الافتراضي', ic: 'close', warn: true, center: true, act: () => api.exit() }];
+      { id: 'exit', x: PW / 2 - 380, y: 530, w: 760, h: 96, t: PN ? 'اطلع من النظارة' : 'اطلع من الواقع الافتراضي', ic: 'close', warn: true, center: true, act: () => api.exit() }];
     it.forEach((b) => drawBtn(g, th, b)); footer(g, 'وجّه يدك على الزر واضغط الزناد · Y: كمّل');
     return it;
   }
   function drawPanel(m) {
     const g = gP, th = U.th; g.direction = 'rtl'; g.textBaseline = 'middle'; bgPanel(g, th);
-    const it = m.kind === 'pause' ? drawPause(g, th, m) : m.kind === 'help' ? drawHelp(g, th, m) : m.kind === 'guide' ? drawGuide(g, th, m) : m.kind === 'done' ? drawDone(g, th, m) : m.kind === 'menu' ? drawMenu(g, th, m) : m.kind === 'loading' ? drawLoading(g, th, m) : drawPaused(g, th);
+    const it = m.kind === 'pause' ? drawPause(g, th, m) : m.kind === 'help' ? drawHelp(g, th, m) : m.kind === 'guide' ? drawGuide(g, th, m) : m.kind === 'done' ? drawDone(g, th, m) : m.kind === 'menu' || m.kind === 'more' ? drawMenu(g, th, m) : m.kind === 'loading' ? drawLoading(g, th, m) : drawPaused(g, th);
     texP.needsUpdate = true; return it;
   }
   function defaultFocus(m, it) {
-    if (m.kind === 'menu') { const i = it.findIndex((b) => b.dom === m.foc); return i < 0 ? 0 : i; }
+    if (m.kind === 'menu' && !PN) { const i = it.findIndex((b) => b.dom === m.foc); return i < 0 ? 0 : i; }
     const i = it.findIndex((b) => b.main); return i < 0 ? 0 : i;
   }
 
@@ -438,18 +496,18 @@ export function createVrUi(o) {
   }
   function drawHud(m) {
     const g = gH; g.direction = 'rtl'; g.textBaseline = 'middle'; g.clearRect(0, 0, HW, HH);
-    rr(g, 6, 6, HW - 12, HH - 12, 36); g.fillStyle = 'rgba(8,12,32,.8)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(125,211,252,.45)'; g.stroke();
+    rr(g, 6, 6, HW - 12, PN && !m.fwd ? 104 : HH - 12, 36); g.fillStyle = 'rgba(8,12,32,.8)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(125,211,252,.45)'; g.stroke();
     for (let i = 0; i < m.max; i++) heart(g, 960 - i * 66, 26, 54, i < m.hp);
     ic(g, 'gem', 74, 54, 56, '#7dd3fc'); ltr(g, () => txt(g, m.gems || '0', 112, 56, 46, '#e0f2fe', 800, 'left'));
-    const hint = m.pads ? 'Y: القائمة · ضغطة العصا اليمنى: ' + (m.mode === 'tp' ? 'من عيون البطل' : 'الطاولة') : 'ضغطة: قفز · ضغطة طويلة: مشي تلقائي';
-    txt(g, fit(g, hint + (m.fwd ? ' · مشي تلقائي' : ''), HW - 60, 32, 700), HW - 30, 146, 32, '#cbd5e1', 700);
+    const hint = PN ? '' : m.pads ? 'Y: القائمة · ضغطة العصا اليمنى: ' + (m.mode === 'tp' ? 'من عيون البطل' : 'الطاولة') : 'ضغطة: قفز · ضغطة طويلة: مشي تلقائي';
+    if (hint || m.fwd) txt(g, fit(g, hint + (m.fwd ? (hint ? ' · ' : '') + 'مشي تلقائي' : ''), HW - 60, 32, 700), HW - 30, 146, 32, '#cbd5e1', 700);
     texH.needsUpdate = true;
   }
 
   /* ---------- 🔄 كل فريم ---------- */
   function refresh() {
     const m = model(), th = U.th, key = m ? JSON.stringify(m) + th.a1 + U.iconGen : '';
-    const kind = m ? (m.kind === 'help' ? 'pause' : m.kind) : null;
+    const kind = m ? (m.kind === 'help' || m.kind === 'more' ? 'pause' : m.kind) : null;
     if (kind !== U.kind) {
       const was = U.kind; U.kind = kind; U.key = '';
       if (!kind) { U.page = 'main'; U.items = []; }
@@ -457,10 +515,10 @@ export function createVrUi(o) {
       if (kind) applyTheme();
     }
     if (m && key !== U.key) {
-      const sub = m.kind + (m.kind === 'menu' ? m.id : ''), first = U.sub !== sub; U.sub = sub;
+      const sub = m.kind + (m.kind === 'menu' || m.kind === 'more' ? m.id + (PN ? U.pg || 0 : '') : ''), first = U.sub !== sub; U.sub = sub;
       U.key = key; const old = U.items[U.fi]; U.items = drawPanel(m);
       if (first) U.fi = defaultFocus(m, U.items);
-      else if (m.kind === 'menu') U.fi = defaultFocus(m, U.items);
+      else if (m.kind === 'menu' && !PN) U.fi = defaultFocus(m, U.items);
       else { const j = old ? U.items.findIndex((b) => b.id === old.id) : -1; U.fi = j >= 0 ? j : Math.min(U.fi, U.items.length - 1); }
       if (first && U.items[U.fi]) U.sel = null;
     }
@@ -479,18 +537,23 @@ export function createVrUi(o) {
   }
   function back() {
     const m = U.kind;
-    if (m === 'pause') { if (U.page === 'help') { U.page = 'main'; snd.back(); } else ctx.togglePause(false); }
+    if (m === 'pause') {
+      if (PN && U.page === 'more' && $('.dd')) { const d = $('.dd'), b = d.previousElementSibling; if (b) b.classList.remove('ddOpen'); d.remove(); snd.back(); }
+      else if (PN && U.page === 'more' && $('#upgList') && $('#upgList').classList.contains('on')) { $('#upgList').classList.remove('on'); snd.back(); }
+      else if (U.page !== 'main') { U.page = 'main'; snd.back(); } else ctx.togglePause(false);
+    }
     else if (m === 'menu') ctx.menu.back();
+    else if (m === 'done' && PN) click('#doneBtn')();
     else if (m === 'guide') click('#gOk')();
     else if (m === 'paused') ctx.togglePause(false);
     U.next = 0;
   }
   function move(dx, dy) {
     let j = navPick(U.items, U.fi, dx, dy);
-    if (j < 0 && U.kind === 'menu' && dy) { ctx.menu.nav(dy); U.next = 0; snd.move(); return; }
+    if (!PN && j < 0 && U.kind === 'menu' && dy) { ctx.menu.nav(dy); U.next = 0; snd.move(); return; }
     if (j < 0) return;
     const it = U.items[j];
-    if (U.kind === 'menu' && it.dom != null) { const cur = U.items[U.fi]; const d = it.dom - (cur && cur.dom != null ? cur.dom : 0); if (d) ctx.menu.nav(d); }
+    if (!PN && U.kind === 'menu' && it.dom != null) { const cur = U.items[U.fi]; const d = it.dom - (cur && cur.dom != null ? cur.dom : 0); if (d) ctx.menu.nav(d); }
     U.fi = j; snd.move(j); api.haptic && api.haptic(U.hand, 0.12, 12);
   }
   function input(dt, v) {
@@ -502,7 +565,7 @@ export function createVrUi(o) {
       if (mag < 0.3) { U.navHeld = false; U.navT = 0; }
       else if (mag > 0.55 && U.navT <= 0) { if (Math.abs(y) >= Math.abs(x)) move(0, y > 0 ? -1 : 1); else move(x > 0 ? 1 : -1, 0); U.navT = U.navHeld ? 0.12 : 0.35; U.navHeld = true; }
     }
-    if (U.kind === 'menu' && ctx.menu && ctx.menu.active() && !ctx.menu.active().querySelector('.navfocus')) ctx.menu.nav(0);
+    if (!PN && U.kind === 'menu' && ctx.menu && ctx.menu.active() && !ctx.menu.active().querySelector('.navfocus')) ctx.menu.nav(0);
     /* الأشعة: وين تأشّر كل يد — اليد اللي تحرّكت على زر جديد هي اللي تختار */
     for (const r of U.rays) { if (r.item !== U.prevItem[r.hand]) { U.prevItem[r.hand] = r.item; if (r.item >= 0) U.hand = r.hand; } }
     const pr = U.rays.find((r) => r.item >= 0 && r.hand === U.hand) || U.rays.find((r) => r.item >= 0);
@@ -540,14 +603,14 @@ export function createVrUi(o) {
     U.next -= dt; U.bannerT = Math.max(0, U.bannerT - dt);
     if (U.next <= 0 || U.iconGen !== U.lastGen) { U.next = 0.12; U.lastGen = U.iconGen; refresh(); }
     /* ---- اللوحة: تظهر بنعومة وتطلع شوي لفوق، وتلحق اتجاه راسك بكسل (مو ملصوقة بعيونك) ---- */
-    let on = !!U.kind; U.A += ((on ? 1 : 0) - U.A) * ease(on ? 0.2 : 0.3, dt); if (!on && U.A < 0.01) U.A = 0;
-    panel.visible = U.A > 0.004; dim.visible = panel.visible; matP.opacity = U.A; dimMat.opacity = 0.5 * U.A;
+    let on = !!U.kind && !v.hide; U.A += ((on ? 1 : 0) - U.A) * ease(on ? 0.2 : 0.3, dt); if (!on && U.A < 0.01) U.A = 0;
+    panel.visible = U.A > 0.004; dim.visible = panel.visible; matP.opacity = U.A; dimMat.opacity = (U.kind === 'loading' && PN ? 1 : 0.5) * U.A;
     const hy = v.local ? 0 : v.headYaw;
     if (!v.local) {
       const hp = v.head;
       if (!U.anc || U.recenter) { U.anc = (U.anc || new THREE.Vector3()).copy(hp); U.yaw = hy; U.recenter = false; U.follow = false; }
       if (U.snapAnc) { U.anc.copy(hp); U.snapAnc = false; } else U.anc.lerp(hp, ease(0.1, dt));
-      const dY = wrapA(hy - U.yaw); if (Math.abs(dY) > 0.6) U.follow = true; if (U.follow) { U.yaw += dY * ease(0.08, dt); if (Math.abs(dY) < 0.05) U.follow = false; }
+      const dY = wrapA(hy - U.yaw); if (Math.abs(dY) > (PN ? 1.05 : 0.6)) U.follow = true; if (U.follow) { U.yaw += dY * ease(0.08, dt); if (Math.abs(dY) < 0.05) U.follow = false; }
       panel.position.copy(U.anc); dim.position.copy(hp);
       panel.rotation.set(PITCH - 0.035 * (1 - U.A), U.yaw + Math.PI, 0, 'YXZ');
     } else { panel.position.set(0, 0, 0); dim.position.set(0, 0, 0); panel.rotation.set(PITCH - 0.035 * (1 - U.A), 0, 0, 'YXZ'); }
@@ -556,7 +619,7 @@ export function createVrUi(o) {
     pickRays(v);
     if (U.kind && !U.local) input(dt, v);
     if (U.next <= 0) refresh();
-    on = !!U.kind;
+    on = !!U.kind && !v.hide;
     /* الزر المختار: الإطار ينزلق له بنعومة */
     const it = on ? U.items[U.fi] : null;
     if (it) {
@@ -570,17 +633,23 @@ export function createVrUi(o) {
     toastG.visible = U.toastA > 0.004; matT.opacity = U.toastA;
     if (U.toastSnap) { U.toastYaw = hy; U.toastSnap = false; }
     const tdY = wrapA(hy - U.toastYaw); if (Math.abs(tdY) > 0.35) U.toastYaw += tdY * ease(0.1, dt);
-    const tYaw = on ? (v.local ? 0 : U.yaw) : U.toastYaw, tPitch = on ? 0.27 : -0.16;
+    const tYaw = on ? (v.local ? 0 : U.yaw) : U.toastYaw, tPitch = on ? 0.27 : PN ? -0.29 : -0.16;
     if (v.local) toastG.position.set(0, 0, 0); else toastG.position.copy(on ? U.anc : v.head);
     toastG.rotation.set(tPitch, v.local ? (on ? 0 : wrapA(tYaw - hy)) : tYaw + Math.PI, 0, 'YXZ');
     /* ---- القلوب والجواهر: تحت يمين، مايلة تواجه عينك ---- */
-    const hOn = !on && !v.noHud; U.hudA += ((hOn ? 1 : 0) - U.hudA) * ease(0.15, dt);
+    const hOn = !on && !v.noHud && !v.hide, sd = PN ? PN.side() : 1; U.hudA += ((hOn ? 1 : 0) - U.hudA) * ease(0.15, dt);
     hudG.visible = U.hudA > 0.01; matH.opacity = U.hudA;
     const hdY = wrapA(hy - U.hudYaw); if (Math.abs(hdY) > 0.5) U.hudYaw += hdY * ease(0.06, dt); else U.hudYaw += hdY * ease(0.02, dt);
     if (v.local) { hudG.position.set(0, 0, 0); hudG.rotation.set(0, 0, 0); } else { hudG.position.copy(v.head); hudG.rotation.set(0, U.hudYaw + Math.PI, 0); }
-    meshH.position.set(0.44, -0.44, -0.85); meshH.rotation.set(-0.38, -0.5, 0, 'YXZ');
+    meshH.position.set(0.44 * sd, -0.44, -0.85); meshH.rotation.set(-0.38, -0.5 * sd, 0, 'YXZ');
     drawRays();
   }
+  /* ---------- 🥽 نظارة الجوال: وش تحت النظر، والتنقل بزر واحد ---------- */
+  const _pk = { i: -1, d: 1.6, id: '', rep: false };
+  function pick(o2, d) { if (!U.kind || U.A < 0.5) return null; ray.set(o2, d); ray.far = 6; const h = ray.intersectObject(meshP, false)[0]; if (!h || !h.uv) return null; _pk.i = hitItem(U.items, h.uv.x * PW, (1 - h.uv.y) * PH, 12); const it = U.items[_pk.i]; _pk.d = h.distance; _pk.id = (U.sub || '') + (it ? it.id : ''); _pk.rep = !!(it && it.rep); return _pk; }
+  function focus(i) { if (U.items[i] && U.fi !== i) { U.fi = i; snd.move(i); } }
+  /* ترتيب «التالي»: من فوق لتحت باليمين وبعدها اليسار (نفس ترتيب الرسم). ولو كنا بأول زر و«السابق» = رجوع */
+  function step(dir) { const n = U.items.length; if (!n) return false; let j = U.fi + dir; if (j < 0) return false; if (j >= n) j = 0; U.fi = j; snd.move(j); return true; }
   /* لفّة بالعصا: كل اللوحات تلف معك (تبقى بنفس مكانها قدّامك، والعالم هو اللي يلف) */
   function snap(d) { U.hudYaw += d; U.toastYaw += d; if (U.kind) { U.yaw += d; U.snapAnc = true; } }
   /* وقت ضغطة «اختيار» من مصدر بدون أزرار (نظارة كرتون: النظر = المؤشر) */
@@ -606,5 +675,5 @@ export function createVrUi(o) {
     const [x, y, z] = panelLocal(it.x + it.w / 2, it.y + it.h / 2); meshP.updateMatrixWorld(true); return meshP.localToWorld(V0.set(x, y, z)).toArray();
   }
   const canvases = () => (U.built ? { panel: cvP, toast: cvT, hud: cvH } : null);
-  return { build, attach, detach, release, frame, selectSrc, snap, preview, summary, itemCenter, canvases, get built() { return U.built; }, get kind() { return U.kind; }, get state() { return U; } };
+  return { build, attach, detach, release, frame, pick, focus, step, back, dir: move, press: () => activate(U.fi, 'none'), selectSrc, snap, preview, summary, itemCenter, canvases, get built() { return U.built; }, get kind() { return U.kind; }, get state() { return U; } };
 }

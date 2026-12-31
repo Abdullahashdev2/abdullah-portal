@@ -53,7 +53,7 @@ export const ui = {
   get pack() { return pack; },
   setPack(p) { pack = p; try { localStorage.setItem('nw_uipack', p); } catch (e) {} if (p !== 'off') setTimeout(() => ui.select(), 30); },
   /* تنقّل بين الأزرار: النغمة تطلع مع مكان الزر، فتحس بالقائمة بأذنك */
-  move(i = 0) { const now = performance.now(); if (now - lastMove < 45 || !ensure()) return; lastMove = now; voice(deg(i) + 12, ctx.currentTime, 0.55, pack === 'crystal' ? 0.5 : 0.18); },
+  move(i = 0) { i = Math.round(i) || 0; const now = performance.now(); if (now - lastMove < 45 || !ensure()) return; lastMove = now; voice(deg(i) + 12, ctx.currentTime, 0.55, pack === 'crystal' ? 0.5 : 0.18); },
   select() { if (!ensure()) return; lastSel = performance.now(); const t = ctx.currentTime, r = R(); voice(r, t, 0.9); voice(r + 7, t + 0.055, 0.8); },
   back() { if (!ensure()) return; const t = ctx.currentTime, r = R(); voice(r + 7, t, 0.7); voice(r, t + 0.06, 0.6); },
   tab() { if (!ensure()) return; const t = ctx.currentTime, r = R(); voice(r + 4, t, 0.6, 0.2); voice(r + 9, t + 0.04, 0.45, 0.2); },
