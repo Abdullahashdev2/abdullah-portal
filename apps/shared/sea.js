@@ -80,11 +80,11 @@ function half(f) { const o = new Uint16Array(f.length); for (let i = 0; i < f.le
 
 /* ---------- سماء مصوّرة (صورة ٣٦٠ نصها الأعلى): نفس الدالة للقبة وللانعكاس ---------- */
 export const SKY_GLSL = /* glsl */`
-uniform sampler2D uSky; uniform float uSkyRot, uSkyLow;
+uniform sampler2D uSky; uniform float uSkyRot, uSkyLow, uSkyHdr;
 vec2 skyUv(vec3 d){ float a = atan(-d.z, d.x); return vec2(.5 - a * .15915494 - uSkyRot, (asin(clamp(d.y, -1., 1.)) * .63661977 - uSkyLow) / (1. - uSkyLow)); }
 vec3 skyAt(vec3 d, float lod){ vec2 u = skyUv(d); u.y = clamp(u.y, .004, .996); return textureLod(uSky, u, lod).rgb; }
-/* الصورة ألوانها جاهزة للعين؛ للانعكاس نرجّعها لقوة الضوء */
-vec3 unTone(vec3 c){ return c / max(1.06 - c * .9, vec3(.28)); }
+/* الصورة ألوانها جاهزة للعين؛ للانعكاس نرجّعها لقوة الضوء (السماء الحية uSkyHdr جاهزة بقوتها) */
+vec3 unTone(vec3 c){ return uSkyHdr > .5 ? c : c / max(1.06 - c * .9, vec3(.28)); }
 `;
 /* قمر حقيقي بالليل (uMoon: اتجاهه وقوته): قرص ببقعه وهالة خفيفة حوله */
 const MOON = /* glsl */`uniform vec4 uMoon;
@@ -100,14 +100,15 @@ export function skyDome(U, r = 900) {
     fragmentShader: SKY_GLSL + MOON + 'uniform float uDim; varying vec3 vD; void main(){ vec3 d = normalize(vD); float l = log2(max(length(dFdx(d)), length(dFdy(d))) * float(textureSize(uSky, 0).x) * .1592 + 1e-5); vec3 c = skyAt(d, max(0., l)); if (uMoon.w > 0.) c = moon(c, d); gl_FragColor = vec4(c * uDim, 1.);\n#include <colorspace_fragment>\n}' });
   const s = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 24), m); s.frustumCulled = false; s.renderOrder = 40; return s;
 }
-export function skyUniforms() { return { uSky: { value: null }, uSkyRot: { value: 0 }, uSkyLow: { value: -0.06 }, uDim: { value: 1 }, uMoon: { value: new THREE.Vector4(0, 1, 0, 0) } }; }
+export function skyUniforms() { return { uSky: { value: null }, uSkyRot: { value: 0 }, uSkyLow: { value: -0.06 }, uSkyHdr: { value: 0 }, uDim: { value: 1 }, uMoon: { value: new THREE.Vector4(0, 1, 0, 0) } }; }
 
 /* شبكة دائرية: كثيفة قدام العين وتتباعد للأفق */
-function radial(rings, segs, r0, r1) {
+function radial(rings, segs, r0, r1, far) {
   const p = [], ix = [], g = new THREE.BufferGeometry(); p.push(0, 0, 0);
   for (let i = 0; i < rings; i++) { const r = r0 * Math.pow(r1 / r0, i / (rings - 1)); for (let j = 0; j < segs; j++) { const a = ((j + (i % 2) * 0.5) / segs) * Math.PI * 2; p.push(Math.cos(a) * r, 0, Math.sin(a) * r); } }
   for (let j = 0; j < segs; j++) ix.push(0, 1 + ((j + 1) % segs), 1 + j);
   for (let i = 0; i < rings - 1; i++) for (let j = 0; j < segs; j++) { const a = 1 + i * segs + j, b = 1 + i * segs + ((j + 1) % segs), c = a + segs, d = b + segs; if (i % 2) ix.push(a, b, d, a, d, c); else ix.push(a, b, c, b, d, c); }
+  if (far) { const t = []; for (let i = ix.length - 3; i >= 0; i -= 3) t.push(ix[i], ix[i + 1], ix[i + 2]); ix.length = 0; for (const x of t) ix.push(x); } /* البعيد أول: الماء الشفاف ما يكتب العمق، فالقمم القريبة لازم تنرسم آخر شي */
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g;
 }
 const WAVE_GLSL = /* glsl */`
@@ -163,7 +164,7 @@ void main(){
   vec3 R = reflect(-V, N); R.y = abs(R.y) + sg * .18; R = normalize(R); vec2 fu = fwidth(skyUv(R)); fu.x = fu.x > .5 ? 0. : fu.x; float fl = log2(max(fu.x * 4096., fu.y * 1085.) + 1.) * .9; vec3 sky = unTone(skyAt(R, clamp(max(log2(1. + sg * 260.), fl), 1.2, 7.5)));
   /* لمعة الشمس: شكلها من ميول الموج نفسها */
   vec3 Hv = normalize(V + uSun); float hy = max(Hv.y, .05); vec2 zt = -Hv.xz / hy - (-N.xz / N.y) * 1.; zt = Hv.xz / hy - N.xz / max(N.y, .2); float e = dot(zt, zt) / (2. * var), Fs = .02 + .98 * pow(1. - max(dot(V, Hv), 0.), 5.);
-  float gl = exp(-min(e, 30.)) / (6.2832 * var) * Fs / (4. * max(NV, .1) * hy * hy * hy); vec3 sun = uSunC * min(gl, 40.) * smoothstep(-.02, .05, uSun.y);
+  float gl = exp(-min(e, 30.)) / (6.2832 * var) * Fs / (4. * max(NV, .1) * hy * hy * hy); vec3 sun = uSunC * min(gl, 40.) * smoothstep(-.02, .05, uSun.y + .025 * uSkyHdr); if (uSkyHdr > .5) sun /= 1. + .16 * max(sun.r, max(sun.g, sun.b));
   /* لون الماء: العميق غامق، والقمم قدام الشمس يبان فيها النور */
   float back = pow(max(dot(-V, normalize(vec3(uSun.x, .0, uSun.z))), 0.), 3.), crest = clamp(vH * .9 + .35, 0., 1.6);
   vec3 body = uDeep + uScat * (.35 + .65 * (1. - NV)) * (.30 + crest * (.5 + back * 1.3)) * (1. - F);
@@ -225,7 +226,7 @@ export class Sea {
     if (o.map) { U.uMap = o.map; U.uMapS = { value: o.mapS || 8192 }; }
     const sh = !!o.shore, mp = o.map ? 'uniform sampler2D uMap; uniform float uMapS; uniform vec3 uShal;' : '', put = (s) => s.replace('SKY_GLSL', SKY_GLSL).replace('WAVE_GLSL', WAVE_GLSL).replace('SHORE_V', sh ? SHORE_U : mp).replace('SHORE_F', sh ? SHORE_U.replace(', uTime', '') + SHORE_FN : mp);
     this.mat = new THREE.ShaderMaterial({ uniforms: U, defines: sh ? { SHORE: 1 } : o.map ? { SMAP: 1 } : {}, vertexShader: put(SEA_V), fragmentShader: put(SEA_F), fog: false, transparent: sh, depthWrite: !sh });
-    this.mesh = new THREE.Mesh(radial(o.rings || 120, o.segs || 150, 0.6, o.rad || 4200), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = o.order == null ? 30 : o.order;
+    this.mesh = new THREE.Mesh(radial(o.rings || 120, o.segs || 150, 0.6, o.rad || 4200, sh), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = o.order == null ? 30 : o.order;
     bakeAll().then((r) => {
       if (this.dead) return; for (const k of ['uNA', 'uNB', 'uDA']) U[k].value.dispose();
       U.uNA.value = arr(half(r.a.nor), A.N, A.F, THREE.HalfFloatType, true); U.uNB.value = arr(half(r.b.nor), B.N, B.F, THREE.HalfFloatType, true); U.uDA.value = arr(half(r.a.disp), A.N, A.F, THREE.HalfFloatType, false);

@@ -9,9 +9,9 @@ def enc(x,r=RNG): return np.clip(x/r,0,1)**(1/3.)
 if sys.argv[1]=='geo':
     import bpy; bpy.ops.wm.open_mainfile(filepath=BL); M=[]; rows=[]
     VL={s:(np.load(O+f'vl_{s}.npy').astype(np.float32) if os.path.exists(O+f'vl_{s}.npy') else None) for s in STS}; off=0; ioff=0; fv=open(O+'raw/v.bin','wb'); fi=open(O+'raw/i.bin','wb')
-    def emit(name,zone,pos,nor,uv,lm,aux,vl):
+    def emit(name,zone,pos,nor,uv,lm,aux,vl,box=None):
         global off,ioff
-        lo=pos.min(0); ext=float((pos.max(0)-lo).max()) or 1; ulo=uv.min(0); ue=np.maximum(uv.max(0)-ulo,1e-6); n=len(pos); st=32 if vl is not None else 20; a=np.zeros((n,st),np.uint8)
+        lo,hi=box or (pos.min(0),pos.max(0)); ext=float((hi-lo).max()) or 1; ulo=uv.min(0); ue=np.maximum(uv.max(0)-ulo,1e-6); n=len(pos); st=32 if vl is not None else 20; a=np.zeros((n,st),np.uint8)
         a[:,0:6]=np.round((pos-lo)/ext*65535).astype('<u2').view(np.uint8).reshape(n,6); a[:,6:8]=np.round(np.clip(aux,0,1)*65535).astype('<u2').reshape(n,1).view(np.uint8); a[:,8:11]=np.round(np.clip(nor,-1,1)*127).astype(np.int8).view(np.uint8); a[:,12:16]=np.round((uv-ulo)/ue*65535).astype('<u2').view(np.uint8).reshape(n,4); a[:,16:20]=np.round(np.clip(lm,0,1)*65535).astype('<u2').view(np.uint8).reshape(n,4)
         if vl is not None:
             for k in range(3): a[:,20+k*4:23+k*4]=np.round(vl[k]*255).astype(np.uint8)
@@ -29,11 +29,13 @@ if sys.argv[1]=='geo':
     for z in ZZ+('VW' if SITE=='drive' else 'V'):
         if z=='W': VL={s:(np.load(O+f'vl_{s}W.npy').astype(np.float32) if os.path.exists(O+f'vl_{s}W.npy') else None) for s in STS}
         o=bpy.data.objects['Z_'+z]; p,n,u,l,ax,lv,tl,mi=grab(o); vl=None
+        # الصخر والعشب يتقاسمون نفس النقاط: نفس شبكة التقريب للاثنين، وإلا تطلع شقوق تبيّن السماء
+        hl=[i for i,m in enumerate(o.data.materials) if m.name in ('cliff','grass')]; hp=p[tl.reshape(-1,3)[np.isin(mi,hl)].ravel()] if z in 'VW' and len(hl)>1 else p[:0]; HB=(hp.min(0),hp.max(0)) if len(hp) else None
         for i,m in enumerate(o.data.materials):
             t=tl.reshape(-1,3)[mi==i].ravel()
             if not len(t): continue
             if z in 'VW': vl=[enc((VL[s][lv[t]] if VL[s] is not None else np.ones((len(t),3)))*2**EX[s]*{'day':.5,'sunset':.85,'night':1.2}[s]) for s in STS]
-            emit(m.name,z,p[t],n[t],u[t],l[t],ax[t],vl); print(z,m.name,len(t)//3)
+            emit(m.name,z,p[t],n[t],u[t],l[t],ax[t],vl,HB if m.name in ('cliff','grass') else None); print(z,m.name,len(t)//3)
     X={}
     for o in bpy.data.objects:
         if o.name.startswith('X_') and o.type=='MESH': X.setdefault(o.data.materials[0].name,[]).append(o)

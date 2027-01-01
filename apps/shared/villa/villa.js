@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from '../../saeq-albatal/lib/libs/meshopt_decoder.module.js';
 import { Sea, skyDome, skyUniforms, SKY_GLSL, WAVE_GLSL, SHORE_GLSL, shoreWob, swashAt } from '../sea.js';
 
-const V = 1, FV = { 'beach.bin': 2, 'beach-lm-day-T.webp': 2, 'beach-lm-sunset-T.webp': 2, 'beach-lm-night-T.webp': 2 }, HERE = new URL('./', import.meta.url).href, url = (f) => HERE + f + '?v=' + (FV[f] || V);
+const V = 1, FV = { 'beach.bin': 3, 'beach-lm-day-T.webp': 2, 'beach-lm-sunset-T.webp': 2, 'beach-lm-night-T.webp': 2 }, HERE = new URL('./', import.meta.url).href, url = (f) => HERE + f + '?v=' + (FV[f] || V);
 const PI = Math.PI, V3 = THREE.Vector3;
 /* السيارة أكبر ٨٪ من الموديل المحسوب. WHEEL: نقرّب الدركسون للسايق (على محوره) عشان يمسكه وظهره على المقعد */
 export const CAR_K = 1.08, WHEEL = { c: [-0.4, 0.835, 2.205], a: [0, 0.4, 0.917], r: 0.178, d: 0.08 };
@@ -46,6 +46,9 @@ vec3 rfBox(vec3 p, vec3 r){ vec3 a = (uRfB - p) / r, b = (uRfA - p) / r, m = max
 const BEND = 'uniform vec4 uBd; float bend(float d){ return uBd.x * .5 * d * d + uBd.y / uBd.z * (d * cos(uBd.w) - (sin(uBd.w + uBd.z * d) - sin(uBd.w)) / uBd.z); }';
 const VS = /* glsl */`
 attribute float aux; attribute vec2 lmuv; attribute vec3 vl0, vl1, vl2; uniform vec4 uUv; uniform vec3 uS; uniform float uTime;
+#ifdef VLIVE
+attribute vec4 vb0; attribute vec2 vb1; attribute vec3 vbL; uniform vec3 uB[6], uBL;
+#endif
 BEND_GLSL
 varying vec2 vUv, vLm; varying vec3 vW, vN, vL; varying float vM;
 void main(){
@@ -57,7 +60,9 @@ void main(){
   w.x -= bend(2.6 - w.z);
   #endif
   vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal);
-  #ifdef VLIT
+  #ifdef VLIVE
+  vec4 b0 = vb0 * vb0 * vb0; vec2 b1 = vb1 * vb1 * vb1; vL = uB[0] * b0.x + uB[1] * b0.y + uB[2] * b0.z + uB[3] * b0.w + uB[4] * b1.x + uB[5] * b1.y + uBL * vbL * vbL * vbL;
+  #elif defined(VLIT)
   vec3 l = vl0 * uS.x + vl1 * uS.y + vl2 * uS.z; vL = l * l * l * 4.;
   #endif
   gl_Position = projectionMatrix * viewMatrix * w;
@@ -162,8 +167,9 @@ const FLAME_F = /* glsl */`
 uniform float uTime, uI; varying vec2 vU; varying float vS;
 float h(vec2 p){ p = fract(p * vec2(.3183, .3678) + .1); p *= 17.; return fract(p.x * p.y * (p.x + p.y)); }
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-void main(){ vec2 u = vU; float t = mod(uTime, 60.) * 1.9 + vS * 7.; float d = n(vec2(u.x * 3.2 + vS * 5., u.y * 2.4 - t)) * .6 + n(vec2(u.x * 7. + vS * 3., u.y * 5. - t * 1.7)) * .4; float x = (u.x - .5) * 2. + (d - .5) * .9 * u.y; float w = (1. - u.y) * (.45 + .55 * smoothstep(0., .22, u.y)); float f = smoothstep(0., .55, w - abs(x) * .9 + (d - .5) * .55 * u.y) * smoothstep(.0, .08, u.y); f *= 1. - smoothstep(.55, 1., u.y + (d - .5) * .5);
-  vec3 c = mix(vec3(1., .16, .02), vec3(1., .62, .18), smoothstep(.2, .7, f)); c = mix(c, vec3(1., .93, .62), smoothstep(.72, 1., f) * (1. - u.y)); gl_FragColor = vec4(c * f * uI * 1.5, 1.); TONE }`;
+void main(){ vec2 u = vU; float t = mod(uTime, 60.) * 1.9 + vS * 7.; float d = n(vec2(u.x * 3.2 + vS * 5., u.y * 2.4 - t)) * .6 + n(vec2(u.x * 7. + vS * 3., u.y * 5. - t * 1.7)) * .4; float x = (u.x - .5) * 2. + (d - .5) * .9 * u.y; float w = (1. - u.y) * (.45 + .55 * smoothstep(0., .22, u.y)); float f = smoothstep(0., .55, w - abs(x) * .9 + (d - .5) * .55 * u.y) * smoothstep(.0, .2, u.y); f *= 1. - smoothstep(.55, 1., u.y + (d - .5) * .5);
+  vec3 c = mix(vec3(1., .16, .02), vec3(1., .62, .18), smoothstep(.2, .7, f)); c = mix(c, vec3(1., .93, .62), smoothstep(.72, 1., f) * (1. - u.y)); c = c * c * 1.35; gl_FragColor = vec4(c, 1.); TONE
+  float k = min(1., f * 1.25) * uI; gl_FragColor.rgb *= k; gl_FragColor.a = k * .82; }`;
 /* المرايا: كاميرا ثانية ورا المقاعد تصوّر الطريق، وكل مراية تاخذ من الصورة الاتجاه اللي تعكسه لعينك فعلاً */
 const MIR_F = /* glsl */`
 uniform sampler2D uRr; uniform vec3 uSeat; uniform vec2 uRt; uniform float uRon; varying vec2 vUv, vLm; varying vec3 vW, vN, vL; varying float vM;
@@ -188,7 +194,7 @@ export const SITES = {
   /* سيارة مكشوفة على طريق ساحلي: السيارة ثابتة، وبلاطات الطريق (١٤٤ م) والبحر يمشون. الشمس فوق البحر يمين */
   drive: { bin: 'drive.bin', pre: 'drive-', props: 'props', level: -9.5, zone: () => 'T', vz: (m) => (m.z === 'W' ? 'R' : 'T'), az: { day: 62, sunset: 56, night: 60 }, exp: { day: 0.84, sunset: 0.8, night: 1.25 }, fire: false, fr: [[0, -60, 0], [0, -60, 0]], solid: [], bounds: [-0.6, 0.6, 2, 3.2],
     road: { size: CAR_K, len: 144, from: -3, to: 1, k0: 0.0014, k1: 0.0007, wave: 0.01496, lamps: [-48, 0, 48], far: ['rocks', 'flower', 'bark', 'dark'], wheels: [[-0.72, -1], [0.72, 1]], wz: [-1.35, 1.3] }, spots: { sofas: [], start: { x: -0.4 * CAR_K, z: 2.73, yaw: PI } } },
-  hub: { bin: 'hub.bin', pre: 'hub-', props: 'props_hub', level: -2.2, zone: () => 'T', vz: () => 'T', fire: false, fr: [[0, -60, 0], [0, -60, 0]] },
+  hub: { bin: 'hub.bin', pre: 'hub-', props: 'props_hub', level: -2.2, zone: () => 'T', vz: () => 'T', fire: false, still: 1, fr: [[0, -60, 0], [0, -60, 0]] },
 };
 /* حدود كل مكان لمسبار الانعكاس */
 const ZBS = { villa: { G: [[-1, 1.6, 0], [-9, 0, -6.2], [9, 4.3, 8]], B: [[12.6, 1.5, -2.4], [9.3, 0, -6.1], [16.3, 3.1, 1.6]], T: [[3, 1.9, -10], [-60, -10, -900], [60, 90, 40]] }, hub: { T: [[0, 1.6, 0], [-60, -2.4, -60], [60, 90, 60]] }, beach: { T: [[0, 1.6, 0], [-300, -0.5, -900], [300, 300, 200]] }, drive: { T: [[0, 0.95, 2.6], [-60, -9.5, -900], [900, 300, 600]], R: [[0, 0.95, 2.6], [-60, -9.5, -900], [900, 300, 600]] } };
@@ -220,11 +226,11 @@ export class Villa {
     this.group = new THREE.Group(); this.o = o; this.k = null; this.t = 0; this.tx = {}; this.own = []; this.S = {}; this.flick = 1;
     const sky = this.sky = skyUniforms(); this.sea = new Sea({ sky, level: Q.level, order: 30, shore: Q.shore }); this.dome = skyDome(sky); this.group.add(this.sea.mesh, this.dome);
     const u = (v) => ({ value: v }), C = this.C = { uExpo: u(1), uSat: u(1), uDim: u(1), uTime: u(0), uS: u(new V3(1, 0, 0)), uKey: u(new V3(0, 0.5, -0.8)), uTv: u(new V3(0, -50, 0)), uTvN: u(new V3(1, 0, 0)), uTvC: u(new THREE.Color(0, 0, 0)), uFr: u(Q.fr.map((a) => new V3(...a))), uFrI: u(new THREE.Vector2()), uFrC: u(new THREE.Color(1, 0.42, 0.13)) };
-    Object.assign(C, { uHl: u(0), uSz: u(0), uBd: u(new THREE.Vector4(0, 0, 0.01, 0)) }); this.s = 0; this.v = 0; this.Z = {}; for (const [k, b] of Object.entries(ZBS[this.key])) this.Z[k] = { uRf: u(null), uLm: u(null), uRfC: u(new V3(...b[0])), uRfA: u(new V3(...b[1])), uRfB: u(new V3(...b[2])) };
+    Object.assign(C, { uB: u([0, 1, 2, 3, 4, 5].map(() => new V3())), uBL: u(new V3()), uHl: u(0), uSz: u(0), uBd: u(new THREE.Vector4(0, 0, 0.01, 0)) }); this.s = 0; this.v = 0; this.Z = {}; for (const [k, b] of Object.entries(ZBS[this.key])) this.Z[k] = { uRf: u(null), uLm: u(null), uRfC: u(new V3(...b[0])), uRfA: u(new V3(...b[1])), uRfB: u(new V3(...b[2])) };
     this.lamp = { glow: new THREE.MeshBasicMaterial({ color: 0xffffff }), led: new THREE.MeshBasicMaterial({ color: 0xffffff }) }; if (Q.road) for (const k of ['hlamp', 'tlamp', 'dial']) this.lamp[k] = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this._c = C;
   }
-  async load(time) {
+  async load(time, live) {
     const [buf] = await Promise.all([fetch(url(this.site.bin)).then((r) => { if (!r.ok) throw new Error('villa ' + r.status); return r.arrayBuffer(); }), MeshoptDecoder.ready]); if (this.dead) return this;
     const dv = new DataView(buf), hl = dv.getUint32(4, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))), base = 8 + hl; this.prog(0.25);
     if (this.site.road) { const t = await tex('m-dial-d.webp', true, false, 8); this.lamp.dial.map = t; this.own.push(t); }
@@ -235,6 +241,8 @@ export class Villa {
     if (this.site.road) this.shadowPlane();
     if (this.site.fire) this.flames(); if (this.key === 'villa') this.sill();
     /* لو وقت ما انحمل (نت ضعيف)، نفتح أقرب وقت جاهز بدل ما يعلّق المكان */
+    /* السماء الحية أول (live: {R, mode, lat, lon, cov})، وإذا الجهاز أو النت ما ساعد نرجع للأوقات الجاهزة */
+    if (live) { try { if (await this.goLive(live.R, live)) { this.ready = true; this.prog(1); return this; } } catch (e) { console.warn('live', e && e.message); } if (this.dead) return this; }
     const want = ST[time] ? time : timeNow(); let err = null, ok = false; for (const k of [want, ...['sunset', 'night', 'day'].filter((x) => x !== want)]) { try { await this.set(k); ok = true; break; } catch (e) { err = e; } } if (!ok) throw err; this.ready = true; this.prog(1); return this;
   }
   prog(v) { if (this.o.onProgress) this.o.onProgress(v); }
@@ -243,10 +251,10 @@ export class Villa {
     if (this.site.road && m.z !== 'R' && m.z !== 'W' && m.z !== 'V') this.nearWheel(vb, m);
     const g = new THREE.BufferGeometry(), u16 = new THREE.InterleavedBuffer(new Uint16Array(vb.buffer), m.st / 2), i8 = new THREE.InterleavedBuffer(new Int8Array(vb.buffer), m.st), A = THREE.InterleavedBufferAttribute;
     g.setAttribute('position', new A(u16, 3, 0, true)); g.setAttribute('aux', new A(u16, 1, 3, true)); g.setAttribute('normal', new A(i8, 3, 8, true)); g.setAttribute('uv', new A(u16, 2, 6, true)); g.setAttribute('lmuv', new A(u16, 2, 8, true));
-    if (m.st === 32) { const u8 = new THREE.InterleavedBuffer(vb, 32); for (let k = 0; k < 3; k++) g.setAttribute('vl' + k, new A(u8, 3, 20 + k * 4, true)); }
+    if (m.st === 32) { m.vl = this._vl = (this._vl || 0) + 1; const u8 = new THREE.InterleavedBuffer(vb, 32); for (let k = 0; k < 3; k++) g.setAttribute('vl' + k, new A(u8, 3, 20 + k * 4, true)); }
     g.setIndex(new THREE.BufferAttribute(m.is === 4 ? new Uint32Array(ib.buffer) : new Uint16Array(ib.buffer), 1));
     g.boundingSphere = new THREE.Sphere(new V3((m.c[0] - m.lo[0]) / m.ext, (m.c[1] - m.lo[1]) / m.ext, (m.c[2] - m.lo[2]) / m.ext), m.r / m.ext);
-    const o = new THREE.Mesh(g, m.z === 'X' ? this.special(m) : this.mat(m)); o.position.set(m.lo[0], m.lo[1], m.lo[2]); o.scale.setScalar(m.ext); o.updateMatrix(); o.matrixAutoUpdate = false; o.name = m.z + '_' + m.n; o.userData.villa = 1;
+    const o = new THREE.Mesh(g, m.z === 'X' ? this.special(m) : this.mat(m)); o.position.set(m.lo[0], m.lo[1], m.lo[2]); o.scale.setScalar(m.ext); o.updateMatrix(); o.matrixAutoUpdate = false; o.name = m.z + '_' + m.n; o.userData.villa = 1; if (m.vl) o.userData.vl = m.vl - 1;
     if (m.n === 'glass') o.renderOrder = 60; else if (m.n === 'water') o.renderOrder = 55; else if (m.n === 'sheer') o.renderOrder = 58; else if (m.z === 'R') o.renderOrder = 6; else if (m.z === 'G' || m.z === 'B') o.renderOrder = m.n === 'floor' || m.n === 'ceil' || m.n === 'wall' ? 2 : 1; else o.renderOrder = 5;
     return o;
   }
@@ -295,12 +303,12 @@ export class Villa {
   paint(i) { const p = PAINTS[i] || PAINTS[0]; if (this.paintU) this.paintU.value.set(p.c[0], p.c[1], p.c[2], i === 5 ? 0.12 : 0.07); }
   /* المشي: v م/ث. كم لفّة الطريق عند السيارة (لميلان الدركسون والرأس) */
   drive(dt) {
-    const Q = this.site.road, s0 = this.s, n = this.k === 'night'; this.s += this.v * dt; const s = this.s, L = Q.len, f = s % L, w = Q.wave, B = this.C.uBd.value; B.set(Q.k0, Q.k1, w, (w * s) % (2 * PI)); this.C.uSz.value = s % 9; this.sea.U.uOrg.value.y = -(s % 46080); this.curve = Q.k0 + Q.k1 * Math.sin(B.w);
+    const Q = this.site.road, s0 = this.s; this.s += this.v * dt; const s = this.s, L = Q.len, f = s % L, w = Q.wave, B = this.C.uBd.value; B.set(Q.k0, Q.k1, w, (w * s) % (2 * PI)); this.C.uSz.value = s % 9; this.sea.U.uOrg.value.y = -(s % 46080); this.curve = Q.k0 + Q.k1 * Math.sin(B.w);
     const off = (d) => B.x * 0.5 * d * d + (B.y / w) * (d * Math.cos(B.w) - (Math.sin(B.w + w * d) - Math.sin(B.w)) / w); let best = 1e9;
     for (const t of this.tiles) { const z = f + t.k * L; t.o.matrix.elements[14] = t.z + z; t.o.matrixWorldNeedsUpdate = true; const d = 2.6 - (t.c + z), o = off(d), e = Math.max(Math.abs(off(d + 72) - o), Math.abs(off(d - 72) - o)); t.o.boundingSphere.center.x = t.x - o / t.e; t.o.boundingSphere.radius = t.o.geometry.boundingSphere.radius + e / t.e; }
     const R0 = 0.33 * Q.size; for (const r of this.wheels) r.rotation.x = r.userData.sd > 0 ? (s / R0) % (2 * PI) : -(s / R0) % (2 * PI);
     /* عمود النور اللي نمر تحته الحين */
-    let lz = 0; for (let k = -1; k <= 1; k++) for (const a of Q.lamps) { const z = a + f + k * L, d = Math.abs(z - 2.6); if (d < best) { best = d; lz = z; } } const on = n ? 1 : 0; this.C.uFr.value[0].set(-4.5 - off(2.6 - lz), 6.5, lz); this.C.uFrC.value.setRGB(1, 0.72, 0.44); this.lampZ = lz; this.lampD = best; this.lampOn = on; this.pass = s !== s0 && best < 2.5;
+    let lz = 0; for (let k = -1; k <= 1; k++) for (const a of Q.lamps) { const z = a + f + k * L, d = Math.abs(z - 2.6); if (d < best) { best = d; lz = z; } } const on = this.nf(); this.C.uFr.value[0].set(-4.5 - off(2.6 - lz), 6.5, lz); this.C.uFrC.value.setRGB(1, 0.72, 0.44); this.lampZ = lz; this.lampD = best; this.lampOn = on; this.pass = s !== s0 && best < 2.5;
   }
   /* عتبة خشب عند باب غرفة النوم: تسد الفراغ بين بلاط الصالة وخشب الغرفة */
   sill() {
@@ -309,21 +317,56 @@ export class Villa {
   }
   flames() {
     const mk = (pts, w, h) => { const g = new THREE.InstancedBufferGeometry(), b = new THREE.PlaneGeometry(w, h); b.translate(0, h / 2, 0); g.index = b.index; g.attributes.position = b.attributes.position; g.attributes.uv = b.attributes.uv; g.setAttribute('off', new THREE.InstancedBufferAttribute(new Float32Array(pts.flat()), 4)); g.instanceCount = pts.length; const m = new THREE.Mesh(g, this.flM); m.frustumCulled = false; m.renderOrder = 57; this.group.add(m); return m; };
-    this.flM = new THREE.ShaderMaterial({ uniforms: { uTime: this.C.uTime, uI: { value: 1 } }, vertexShader: FLAME_V, fragmentShader: put(FLAME_F), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
-    if (this.site.fl) { this.fl = this.site.fl.map(([x, y, z, r, n, w, h]) => { const p = []; for (let i = 0; i < n; i++) { const q = i * 2.4; p.push([x + Math.cos(q) * r * (i ? 1 : 0), y, z + Math.sin(q) * r * (i ? 1 : 0), (i * 0.61) % 1]); } return mk(p, w, h); }); return; }
+    this.flM = new THREE.ShaderMaterial({ uniforms: { uTime: this.C.uTime, uI: { value: 1 } }, vertexShader: FLAME_V, fragmentShader: put(FLAME_F), transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide, fog: false });
+    if (this.site.fl) { this.fl = this.site.fl.map(([x, y, z, r, n, w, h]) => { const p = []; for (let i = 0; i < n; i++) { const q = i * 2.4; p.push([x + Math.cos(q) * r * (i ? 1 : 0), y, z + Math.sin(q) * r * (i ? 1 : 0), (i * 0.61) % 1]); } if (r > 0.1) this.embers(x, y + 0.07, z, 0.7); return mk(p, w, h); }); return; }
     const a = []; for (let i = 0; i < 9; i++) a.push([8.66 + (i % 2) * 0.1, 0.5, -0.02 + i * 0.28, (i * 0.37) % 1]); const b = []; for (let i = 0; i < 6; i++) { const q = i * 2.4; b.push([8.5 + Math.cos(q) * 0.17 * (i ? 1 : 0), 0.16, -13 + Math.sin(q) * 0.17 * (i ? 1 : 0), (i * 0.61) % 1]); }
-    this.fl = [mk(a, 0.42, 0.46), mk(b, 0.56, 0.95)];
+    this.fl = [mk(a, 0.42, 0.46), mk(b, 0.56, 0.95)]; this.embers(8.5, 0.2, -13, 0.5);
+  }
+  /* جمر الموقد: رماد غامق فيه شقوق تتنفّس، بدل رمل مضوي أبيض تحت النار */
+  embers(x, y, z, rad) {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(rad, 28).rotateX(-PI / 2), (this.emM = this.emM || new THREE.ShaderMaterial({ uniforms: { uTime: this.C.uTime, uDim: this.C.uDim, uF: { value: 1 } }, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      vertexShader: 'varying vec2 vU; void main(){ vU = position.xz * 9.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform float uTime, uDim, uF; varying vec2 vU; vec2 h(vec2 p){ p = fract(p * vec2(.3183, .3678) + .1) * 17.; float q = p.x * p.y * (p.x + p.y); return fract(vec2(q, q * 7.31 + p.x)); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i).x, h(i + vec2(1, 0)).x, f.x), mix(h(i + vec2(0, 1)).x, h(i + vec2(1, 1)).x, f.x), f.y); }
+      void main(){ vec2 v = vU * 2.3 + 40. + .7 * vec2(n(vU * 2.), n(vU * 2. + 31.)), g = floor(v), f = fract(v); float a = 9., b = 9., id = 0.; vec2 m = vec2(0); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), q = h(g + o), d = o + .15 + .7 * q - f; float l = dot(d, d); if (l < a) { b = a; a = l; id = q.x; m = d; } else b = min(b, l); } float e = sqrt(b) - sqrt(a), r = length(vU) / 9. / ${rad.toFixed(3)};
+      float t = uTime * .16, pt = smoothstep(.42, .78, n(vU * .8 + vec2(t, -t * .7)) * .65 + n(vU * 1.9 - t) * .45) * (1. - smoothstep(.15, .8, r)), gp = 1. - smoothstep(0., .34, e), top = .5 + .5 * smoothstep(-.35, .35, m.y + m.x * .5), ash = smoothstep(.35, .95, r + .35 * n(vU * 3.) - .2);
+      vec3 c = mix(vec3(.022, .019, .018), vec3(.13, .12, .115), clamp(ash + .35 * id * top, 0., 1.)) * (.35 + .65 * (1. - gp)) * (.6 + .6 * top) + vec3(1.5, .25, .022) * uF * pt * (gp * 1.25 + .22 * id) * (.8 + .2 * sin(uTime * (1.3 + id) + id * 20.)); gl_FragColor = vec4(c * uDim, 1. - smoothstep(.84, 1., r)); ${TONE} }` })));
+    m.position.set(x, y, z); m.updateMatrix(); m.matrixAutoUpdate = false; m.renderOrder = 20; m.userData.villa = 1; this.group.add(m); this.own.push(m.geometry, m.material);
   }
   /* الوقت: نحمّل خرائط الضوء والسماء لهذا الوقت بس */
   async set(k) {
-    if (!ST[k]) k = 'sunset'; if (this.k === k) return; const tok = (this._tok = (this._tok || 0) + 1), s = ST[k], old = this.S;
+    if (!ST[k]) k = 'sunset'; if (this.k === k && !this.live) return; const tok = (this._tok = (this._tok || 0) + 1), s = ST[k], old = this.S;
     const Zk = Object.keys(this.Z), pr = this.site.pre, L = await Promise.all(Zk.flatMap((z) => [tex(`${pr}lm-${k}-${z}.webp`, false, false, 4), tex(`${pr}rf-${k}-${this.site.road ? 'T' : z}.webp`, false, true, 1)]).concat([tex(`sky-${k}.webp`, true, true, 2), fetch(url(pr + 'sh.json')).then((r) => r.json())])); if (this.site.road) { const t = await tex(`${pr}shd-${k}.webp`, false, false, 2); t.userData.sh = 1; L.splice(Zk.length * 2, 0, t); } if (tok !== this._tok || this.dead) { for (const t of L) if (t.isTexture) t.dispose(); return; }
-    for (const t of Object.values(old)) if (t && t.isTexture) t.dispose(); const S = this.S = { sky: L[L.length - 2] }; Zk.forEach((z, i) => { S['l' + z] = L[i * 2]; S['r' + z] = L[i * 2 + 1]; }); this.SH = L[L.length - 1][k];
+    this.liveOff(); for (const t of Object.values(old)) if (t && t.isTexture) t.dispose(); const S = this.S = { sky: L[L.length - 2] }; Zk.forEach((z, i) => { S['l' + z] = L[i * 2]; S['r' + z] = L[i * 2 + 1]; }); this.SH = L[L.length - 1][k];
     if (this.shU) { const t = L.find((x) => x.isTexture && x.userData.sh); this.shU.value = S.shd = t; } for (const z of Zk) { this.Z[z].uLm.value = S['l' + z]; this.Z[z].uRf.value = S['r' + z]; } if (this.glassU) this._gz = null;
     const az = this.site.az ? this.site.az[k] : s.az, a = (az * PI) / 180, e = (s.el * PI) / 180; this.sun = new V3(Math.cos(a) * Math.cos(e), Math.sin(e), -Math.sin(a) * Math.cos(e)); this.sky.uSky.value = S.sky; this.sky.uMoon.value.set(this.sun.x, this.sun.y, this.sun.z, k === 'night' ? 1 : 0); this.sky.uSkyRot.value = (s.su - az) / 360; this.sea.look({ sun: this.sun.toArray(), ...s.sea });
     this.C.uS.value.set(k === 'day' ? 1 : 0, k === 'sunset' ? 1 : 0, k === 'night' ? 1 : 0); this.C.uKey.value.set(this.sun.x * 0.6, 0.45, -0.8).normalize(); this.C.uExpo.value = s.exp * (this.site.exp ? this.site.exp[k] : 1); this.C.uSat.value = s.sat; if (this.tint) this.tint.value.setRGB(...(k === 'night' ? [0.01, 0.07, 0.09] : k === 'sunset' ? [0.03, 0.12, 0.14] : [0.05, 0.3, 0.34]));
     if (this.slC) this.slC.value.set(...(k === 'day' ? [0.13, 0.08, 0.05] : k === 'sunset' ? [0.1, 0.045, 0.022] : [0.035, 0.017, 0.008]));
     this.k = k; this.st = s; this.update(0, null, 0);
+  }
+  /* كم دخل الليل (٠ لـ ١)، وكم حنا بالغروب */
+  nf() { return this.live ? this.LS.nf : this.k === 'night' ? 1 : 0; }
+  sf() { return this.live ? this.LS.sf : this.k === 'sunset' ? 1 : 0; }
+  /* 🌌 السماء الحية: شمس وقمر ونجوم حقيقية، وضوء المكان يتغيّر معها. o: { mode, lat, lon, at } */
+  async goLive(R, o = {}) {
+    const tok = (this._tok = (this._tok || 0) + 1);
+    if (!this.H) {
+      const [{ Heavens, canLive }, { LiveLight }] = await Promise.all([import('../heavens/heavens.js'), import('./live.js')]); if (!canLive(R)) throw new Error('no-live');
+      const H = new Heavens({ sky: this.sky, az: this.key === 'drive' ? 56 : 108, cov: o.cov }), G = new LiveLight(this, R, url); try { await Promise.all([H.load(R), G.load()]); } catch (e) { H.dispose(); G.dispose(); throw e; }
+      if (tok !== this._tok || this.dead) { H.dispose(); G.dispose(); return false; } this.H = H; this.G = G;
+    }
+    this.R = R; if (o.cov != null) this.H.cov = o.cov; this.H.place(o.lat, o.lon).start(o.mode || 'now', o.at); if (!this.live) { for (const t of Object.values(this.S)) if (t && t.isTexture) t.dispose(); this.S = {}; this.H.attach(); this.G.on(); this.domeM0 = this.dome.material; this.dome.material = this.H.domeM; this.group.add(this.H.group); this.live = true; this.LS = { lamp: 1, fire: 0, exp: 1, sat: 1, nf: 0, sf: 0 }; }
+    this.st = this.LS; this.H._a = 1e9; this.H._lt = null; this.H.update(0, null, R); this.liveLook(); this.G.all(); this.update(0, null, 0); return true;
+  }
+  cov(v) { if (this.H) { this.H.cov = v; this.H._lt = null; this.H._a = 1e9; } }
+  liveOff() { if (!this.live) return; this.live = false; this.dome.material = this.domeM0; this.H.detach(); this.G.dispose(); this.H.dispose(); this.H = this.G = null; this.k = null; }
+  /* كل ما تحركت الشمس شوي: لون البحر، اللمبات، والظل */
+  liveLook() {
+    const H = this.H, L = this.LS, e = H.sunEl, st = (a, b) => { const t = Math.max(0, Math.min(1, (e - a) / (b - a))); return t * t * (3 - 2 * t); }, nf = (L.nf = 1 - st(-6.5, 1.5)), c = H.sunC, sn = Math.max(0, Math.sin((e * PI) / 180)); L.sf = (1 - st(4, 12)) * (1 - nf); const k = e > 9 ? 'day' : e > -4 ? 'sunset' : 'night'; L.lamp = 1.1 + 2.5 * (1 - st(-5, 8)); L.fire = 1 - st(4, 12);
+    const E = (i) => c.getComponent(i) * sn + H.skyC.getComponent(i) * 0.85 + H.glowC.getComponent(i) * 0.15, a = E(0), b = E(1), d = E(2), up = e > -0.9, mk = H.moonK, M = H.U.uMoonC.value; this.sun = up || mk < 0.02 ? H.sun : H.moon;
+    this.sea.look({ sun: this.sun.toArray(), sunC: up ? [c.x * PI, c.y * PI, c.z * PI] : [M.x * mk, M.y * mk, M.z * mk], deep: [0.005 * a, 0.029 * b, 0.046 * d], scat: [0.01 * a, 0.085 * b, 0.1 * d], haze: [a * 0.75, b * 0.75, d * 0.75], shal: [0.14 * a, 0.34 * b, 0.34 * d], foam: 0.9 });
+    const q = this.C.uKey.value; if (up || mk > 0.02) q.set(this.sun.x * 0.6, 0.45, Math.min(-0.3, this.sun.z * 0.9)).normalize(); else q.set(0, 0.5, -0.8).normalize(); this.C.uExpo.value = 1.06 + 0.5 * (1 - st(2, 12)) + 0.7 * nf; L.exp = this.C.uExpo.value; this.C.uSat.value = 1.05; if (this.tint) this.tint.value.setRGB(0.05 * a + 0.008 * nf, 0.27 * b + 0.06 * nf, 0.31 * d + 0.08 * nf); if (this.slC) this.slC.value.set(0.11 * a + 0.03 * nf, 0.065 * b + 0.014 * nf, 0.04 * d + 0.006 * nf);
+    this.G.apply(H, 3.3 * (1 - st(-6, 5)) + 0.25); if (k !== this.k) { this.k = k; if (this.shU) { const t0 = (this._sk = k); tex(`${this.site.pre}shd-${k}.webp`, false, false, 2).then((t) => { if (this._sk !== t0 || !this.live || this.dead) { t.dispose(); return; } if (this.S.shd) this.S.shd.dispose(); this.shU.value = this.S.shd = t; }, () => {}); } }
   }
   /* إضاءة الشخصيات من نفس المكان: ٩ أرقام لكل مسبار، ونخلط الأقرب */
   probe(p, out) {
@@ -331,8 +374,8 @@ export class Villa {
     for (const q of this.SH) { if (this.site.zone(q[0][0], q[0][2]) !== z) continue; const d = (q[0][0] - p.x) ** 2 + (q[0][2] - p.z) ** 2, a = 1 / (d * d + 0.35); w += a; for (let i = 0; i < 9; i++) { co[i].x += q[i + 1][0] * a; co[i].y += q[i + 1][1] * a; co[i].z += q[i + 1][2] * a; } }
     if (w) { const k = (1 / w) * (1 - 0.7 * (this.ci || 0)); for (const c of co) c.multiplyScalar(k); }
     /* فانوس قريب (سرير العريش): ضوء دافي من جهته، ما يلقطه المسبار لأنه أبعد من متر */
-    if (this.site.warm && this.k !== 'day') for (const [x, y, zz, e] of this.site.warm) {
-      const dx = x - p.x, dy = y - (p.y || 0) - 0.9, dz = zz - p.z, d = dx * dx + dy * dy + dz * dz, a = (e / (d * 0.5 + 0.55)) * (this.k === 'night' ? 1 : 0.5) * (1 - 0.7 * (this.ci || 0)); if (a < 0.02) continue;
+    if (this.site.warm && (this.live ? this.LS.nf > 0.05 : this.k !== 'day')) for (const [x, y, zz, e] of this.site.warm) {
+      const dx = x - p.x, dy = y - (p.y || 0) - 0.9, dz = zz - p.z, d = dx * dx + dy * dy + dz * dz, a = (e / (d * 0.5 + 0.55)) * (this.live ? this.LS.nf : this.k === 'night' ? 1 : 0.5) * (1 - 0.7 * (this.ci || 0)); if (a < 0.02) continue;
       THREE.SphericalHarmonics3.getBasisAt(_wd.set(dx, dy, dz).normalize(), _wb); for (let i = 0; i < 9; i++) { const b = _wb[i] * a; co[i].x += b; co[i].y += b * 0.7; co[i].z += b * 0.42; }
     }
     return out;
@@ -340,9 +383,9 @@ export class Villa {
   /* ضوء الشاشة: لونه يجي من متوسط الصورة */
   screen(pos, nrm, col, k) { this.C.uTv.value.copy(pos); this.C.uTvN.value.copy(nrm); this.C.uTvC.value.copy(col).multiplyScalar(k); }
   update(dt, cam, ci = 0) {
-    this.t += dt; this.ci = ci; const t = this.t, C = this.C, s = this.st; if (!s) return; C.uTime.value = t; C.uDim.value = 1 - 0.72 * ci; this.sky.uDim.value = 1 - 0.5 * ci; this.sea.update(dt, cam || undefined);
-    const f = 0.78 + 0.16 * Math.sin(t * 11.3) * Math.sin(t * 7.1) + 0.1 * Math.sin(t * 23.7 + Math.sin(t * 5)); C.uFrI.value.set(0.5 * (f - 0.6) * s.fire, 0.9 * (f - 0.55) * s.fire); if (this.fl) { for (const f of this.fl) f.visible = s.fire > 0; this.flM.uniforms.uI.value = 1 - 0.4 * ci; }
-    if (this.site.road) { this.drive(dt); const nn = this.k === 'night', q = nn ? 1 : 0; C.uFrI.value.set(nn ? 24 : 0, 0); C.uHl.value = nn ? 1.5 : this.k === 'sunset' ? 0.35 : 0; this.lamp.hlamp.color.setScalar(nn ? 9 : this.k === 'sunset' ? 5 : 1); this.lamp.tlamp.color.setRGB(nn ? 2.4 : this.k === 'sunset' ? 1.4 : 0.5, 0.02, 0.015); this.lamp.dial.color.setRGB(...(nn ? [1.5, 1.25, 1] : this.k === 'sunset' ? [1, 0.9, 0.8] : [0.9, 0.9, 0.9])); this.rl.uniforms.uI.value.setRGB(...(this.k === 'day' ? [0.5, 0.5, 0.5] : [7, 5, 3])); }
+    this.t += dt; this.ci = ci; const t = this.t, C = this.C, s = this.st; if (!s) return; if (this.live) { if (this.H.update(dt, cam, this.R)) this.liveLook(); if (dt > 0) this.G.step(this.H.speed > 2 ? 3 : 1, cam && this.site.zone((cam.position || cam).x, (cam.position || cam).z)); } C.uTime.value = t; C.uDim.value = 1 - 0.72 * ci; this.sky.uDim.value = 1 - 0.5 * ci; this.sea.update(dt, cam || undefined);
+    const f = 0.78 + 0.16 * Math.sin(t * 11.3) * Math.sin(t * 7.1) + 0.1 * Math.sin(t * 23.7 + Math.sin(t * 5)); C.uFrI.value.set(0.5 * (f - 0.6) * s.fire, 0.9 * (f - 0.55) * s.fire); if (this.fl) { for (const f of this.fl) f.visible = s.fire > 0; if (this.emM) this.emM.uniforms.uF.value = Math.min(1, s.fire); this.flM.uniforms.uI.value = (1 - 0.4 * ci) * Math.min(1, s.fire * 1.6); }
+    if (this.site.road) { this.drive(dt); const n = this.nf(), q = this.sf() * (1 - n), w = Math.max(n, q); C.uFrI.value.set(24 * n, 0); C.uHl.value = 1.5 * n + 0.35 * q; this.lamp.hlamp.color.setScalar(1 + 8 * n + 4 * q); this.lamp.tlamp.color.setRGB(0.5 + 1.9 * n + 0.9 * q, 0.02, 0.015); this.lamp.dial.color.setRGB(0.9 + 0.6 * n + 0.1 * q, 0.9 + 0.35 * n, 0.9 + 0.1 * n - 0.1 * q); this.rl.uniforms.uI.value.setRGB(0.5 + 6.5 * w, 0.5 + 4.5 * w, 0.5 + 2.5 * w); }
     const l = s.lamp * (1 - 0.8 * ci); this.lamp.glow.color.setRGB(l, l * 0.84, l * 0.62); this.lamp.led.color.setRGB(l * 1.1, l * 0.94, l * 0.72);
     if (cam && this.glassU) { const p = cam.isVector3 ? cam : cam.position, z = this.site.zone(p.x, p.z); if (z !== this._gz && this.Z[z].uRf.value) { this._gz = z; for (const k of ['uRf', 'uRfC', 'uRfA', 'uRfB']) this.glassU[k].value = this.Z[z][k].value; } }
   }
@@ -359,7 +402,7 @@ export class Villa {
     try { R.autoClear = true; R.setRenderTarget(this.rrt); R.render(scene, this.rc); U.uRon.value = 1; } finally { R.setRenderTarget(t0); R.autoClear = ac; sm.autoUpdate = a; sm.needsUpdate = n; M.visible = true; }
   }
   dispose() {
-    this.dead = true; if (this.rrt) { this.rrt.dispose(); this.rrt = null; } this.sea.dispose(); for (const t of this.own) t.dispose(); for (const t of Object.values(this.S)) if (t && t.isTexture) t.dispose();
+    this.dead = true; if (this.live) { this.dome.material = this.domeM0; this.G.dispose(); this.H.dispose(); this.live = false; } if (this.rrt) { this.rrt.dispose(); this.rrt = null; } this.sea.dispose(); for (const t of this.own) t.dispose(); for (const t of Object.values(this.S)) if (t && t.isTexture) t.dispose();
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); this.group.removeFromParent();
   }
 }
