@@ -4,6 +4,7 @@
 // الموديلات واللقطات من مكتبة Microsoft Rocketbox (رخصة MIT، الشكر بصفحة الشروط)، محوّلة ومضغوطة بـ models/people/v3.
 import * as THREE from 'three';
 import { BED_TOP } from './lounge-presence.js';
+import { crown, stitch, hairFrame, hairUniforms, hairVert, hairMat, hairSet, HAIR_FP, HAIR_LIT } from './lounge-hair.js';
 import { GLTFLoader } from 'gltf';
 import { MeshoptDecoder } from '../saeq-albatal/lib/libs/meshopt_decoder.module.js';
 import { clone as skClone } from '../saeq-albatal/lib/utils/SkeletonUtils.js';
@@ -94,12 +95,12 @@ export function cleanReal(o) {
 }
 
 const V = 5, DIR = 'models/people/v3/';
-const GL = {};
-const glb = (f) => (GL[f] = GL[f] || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(DIR + f + '.glb?v=' + V).catch((e) => { delete GL[f]; throw e; }));
+const GL = {}, VF = { o_m_jacket: 6, f_gown_one: 6 };
+const glb = (f) => (GL[f] = GL[f] || new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(DIR + f + '.glb?v=' + (VF[f] || V)).catch((e) => { delete GL[f]; throw e; }));
 /* خامة قصّة الفستان (مشتركة بين كل اللي يلبسونها، ما تنحذف) */
 /* رقم نسخة الخامات لحالها (عامل الخدمة يحفظ ملفات models للأبد) */
 const TX = {}, TXV = 5;
-const txLoad = (f) => (TX[f] = TX[f] || new THREE.TextureLoader().loadAsync(DIR + 'tx/' + f + '.webp?v=' + TXV).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch((e) => { delete TX[f]; throw e; }));
+const txLoad = (f) => (TX[f] = TX[f] || new THREE.TextureLoader().loadAsync(DIR + 'tx/' + f + '.webp?v=' + (VF[f] || TXV)).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }).catch((e) => { delete TX[f]; throw e; }));
 export const preloadReal = (pp, po) => { const O = OUTFITS[po] || {}; return Promise.all([glb('p_' + pp), glb(O.m || 'o_' + po), O.tx ? txLoad(O.tx) : null, O.lg ? glb(O.lg) : null, O.lg ? txLoad('f_legs') : null, O.cx ? txLoad(O.cx) : null, O.rf ? glb(O.rf) : null]); };
 
 /* البشرة بجسم اللبس: الخامة فيها قناع للبشرة (قناة الشفافية) ومضبوطة على لون مرجعي (200,145,108 = سطوع 0.356)، ونلوّنها بلون بشرة الشخص */
@@ -299,17 +300,19 @@ ${fab ? FAB_GLSL : ''}
 }
 /* لمسة الجمال على خامة الراس (كل الأشخاص بنفس ترتيب الخامة): الشعر مطفي بدل لمعة البلاستيك، والعيون تلمع،
    والبنات: بشرة أنعم ودافية، شفايف وردية بلمعة خفيفة، وحمرة خدود هادية */
-function beautyHead(m0, f, skin, skR = 0.62, cut = 0, pf = 0, nl = 0.356) {
+function beautyHead(m0, f, skin, skR = 0.62, cut = 0, pf = 0, nl = 0.356, HU = null) {
   /* وجه واحد بس: قطعة الراس كانت تنرسم من الجهتين، فوين ما ينقص طرفها قدّام يبان باطن طرفها اللي ورا (شكل مكسّر تحت الرقبة) */
   const m = m0.clone(); m.side = f ? THREE.DoubleSide : THREE.FrontSide; if (f) m.normalScale.set(0.55, 0.55);
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uF = { value: f ? 1 : 0 }; sh.uniforms.uSm = { value: pf ? 1 : 0 }; sh.uniforms.uNL = { value: nl }; sh.uniforms.uNR = { value: pf ? nl : 0.356 }; sh.uniforms.uSkin = { value: skin || new THREE.Vector3(0.8, 0.56, 0.36) }; sh.uniforms.uSkR = { value: skR }; sh.uniforms.uCut = { value: cut || 99 };
     sh.uniforms.uRim = RIM; sh.uniforms.uPore = { value: poreTex() }; sh.uniforms.uPoreS = m.userData.uPS || (m.userData.uPS = { value: 0 }); sh.uniforms.uScat = { value: scatOf(sh.uniforms.uSkin.value) }; sh.uniforms.uHC = m.userData.uHC || (m.userData.uHC = { value: new THREE.Vector3() });
     /* أسفل الرقبة (طرف قطعة الراس فوق الجسم) ياخذ لون جلد الجسم نفسه بالتدريج، فما يبان حد بين لونين */
-    sh.vertexShader = 'attribute float nwY;\nattribute float nwC;\nattribute float nwR;\nattribute float _hair;\nvarying float vNwH;\nvarying float vNwY;\nvarying float vNwC;\nvarying float vNwR;\nuniform vec3 uHC;\nvarying float vNwO;\n' + sh.vertexShader.replace('void main() {', 'void main() {\n vNwY = nwY; vNwC = nwC; vNwR = nwR; vNwH = _hair; vNwO = dot(normalize(normal), normalize(position - uHC + vec3(1e-5)));');
+    Object.assign(sh.uniforms, HU);
+    sh.vertexShader = 'attribute float nwY;\nattribute float nwC;\nattribute float nwR;\nattribute float _hair;\nvarying float vNwH;\nvarying float vNwY;\nvarying float vNwC;\nvarying float vNwR;\nuniform vec3 uHC;\nvarying float vNwO;\n' + sh.vertexShader.replace('void main() {', 'void main() {\n vNwY = nwY; vNwC = nwC; vNwR = nwR; vNwH = _hair; vNwO = dot(normalize(normal), normalize(position - uHC + vec3(1e-5)));'); sh.vertexShader = hairVert(sh.vertexShader);
     /* جلد حقيقي: الضو يدخل الجلد شوي ويطلع دافي (أحمر خفيف) عند حد الظل، بدل ما يقطع فجأة مثل البلاستيك. على الجلد بس (مو الشعر ولا العين) */
-    sh.fragmentShader = 'uniform float uF;\nuniform float uSm;\nuniform float uNL;\nuniform float uNR;\nuniform vec3 uSkin;\nuniform float uSkR;\nuniform float uCut;\nvarying float vNwH;\nvarying float vNwY;\nvarying float vNwC;\nvarying float vNwR;\nvarying float vNwO;\nfloat nwSss = 0.0;\n' + NW_PORE_U + sh.fragmentShader
-      .replace('#include <lights_physical_pars_fragment>', NW_SSS())
+    sh.fragmentShader = 'uniform float uF;\nuniform float uSm;\nuniform float uNL;\nuniform float uNR;\nuniform vec3 uSkin;\nuniform float uSkR;\nuniform float uCut;\nvarying float vNwH;\nvarying float vNwY;\nvarying float vNwC;\nvarying float vNwR;\nvarying float vNwO;\nfloat nwSss = 0.0;\n' + NW_PORE_U + HAIR_FP + sh.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', NW_SSS().replace('* uScat; }', '* uScat; }' + HAIR_LIT))
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + hairSet('max(smoothstep(0.6, 0.95, vNwH), smoothstep(0.8, 1.0, nwHair) * (1.0 - smoothstep(0.012, 0.04, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))))) * (1.0 - nwEye) * (1.0 - nwLip)'))
       .replace('void main() {', 'void main() {\n float nwHair = 0.0, nwLip = 0.0, nwEye = 0.0, nwPw = 0.0;\n vec4 nwPt = vec4(0.5, 0.5, 1.0, 0.5);\n float nwF = max(smoothstep(0.0, 1.0, vNwY), vNwR), nwLb = max(smoothstep(0.2, 0.9, vNwY), vNwR);\n if (vNwC > 0.5 && uCut < 50.0) { nwF = max(nwF, smoothstep(uCut - 0.3, uCut, vNwY)); nwLb = max(nwLb, smoothstep(uCut - 0.35, uCut - 0.05, vNwY)); }\n nwF = max(nwF, uSm * smoothstep(-0.85, -0.25, vNwY));\n float nwD = uSm > 0.5 ? mix(dot(uSkin, vec3(0.299, 0.587, 0.114)), uNR, nwLb) : 0.356;')
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
@@ -365,7 +368,7 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0, pf = 0, nl = 0.356) {
  totalEmissiveRadiance += diffuseColor.rgb * mix(mix(0.05, 0.09, uSm) * uF * (1.0 - nwHair) * (1.0 - nwEye), 0.09, nwF);` + NW_RIM(' * (1.0 - nwEye) * smoothstep(1.0, 1.8, length((vec2(vMapUv.x, 1.0 - vMapUv.y) - vec2(0.498, 0.407)) / vec2(0.046, 0.019))) * smoothstep(-0.05, 0.35, vNwO)'));
   };
   m.extensions = { ...(m.extensions || {}), derivatives: true };
-  m.customProgramCacheKey = () => 'nwHead18';
+  m.customProgramCacheKey = () => 'nwHead19';
   return m;
 }
 /* الوجه الخاص بشكل راسه: نفس الراس، بس كل نقطة تتحرك شوي (الإزاحة من ملف الوجه). نسخة وحدة لكل وجه، والباقي مشترك.
@@ -529,7 +532,6 @@ function neckFade(s, body, cover, key, ch, sink) {
   return g;
 }
 /* الشعر: أنعم ومطفي شوي (لمعة البلاستيك تبيّن أنه كروت) */
-function hairMat(m0) { const m = m0.clone(); m.roughness = Math.max(m.roughness, 0.72); m.metalness = 0; return m; }
 /* القوام: نحرّك نقاط جسم اللبس بوضعه الأصلي، بقدر أوزانها على عظام الجذع والحوض (الذراعين ما تتأثر).
    البنات: خصر أنحف، ورك أعرض وأدور شوي. الرجال: صدر وأكتاف أعرض، خصر أنحف */
 const TORSO = ['Bip01_Pelvis', 'Bip01_Spine', 'Bip01_Spine1', 'Bip01_Spine2', 'Bip01_Spine3', 'Bip01_L_Thigh', 'Bip01_R_Thigh', 'Bip01_L_Clavicle', 'Bip01_R_Clavicle', 'Bip01_Neck'];
@@ -815,6 +817,7 @@ export async function composeReal(pp, po, opt) {
   const obj = skClone(O.scene); obj.name = 'real';
   const bones = {}; let body = null, chest = null;
   obj.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { if (/_body$/.test(o.name)) body = o; else if (/_chest$/.test(o.name)) chest = o; } });
+  if (body && po === 'f_dress') body.geometry = stitch(body.geometry, body.skeleton);
   const host = (body || chest).parent, sc = new THREE.Color('#' + (face && face.sk ? face.sk : PEOPLE[pp].t)), skin = new THREE.Vector3(sc.r, sc.g, sc.b), mats = [], skels = [], geos = [];
   /* الوجه الخاص: الجسم كله على نفس درجة وجهها — مرجع السطوع هو جلد الجسم عند الرقبة، والتفاوت بين مناطق الخامة يخف، فيصير جلد واحد */
   const NR = face ? { value: 0.356 } : null;
@@ -852,7 +855,7 @@ export async function composeReal(pp, po, opt) {
   /* قطعة الصدر بفساتين السهرة والبحر: نفس درجة جلد الجسم بالضبط (خامتها القديمة كانت أفتح وأغمق بأماكن، فيبان شكل V) */
   if (chest) { const m = chest.material.clone(); m.color.setRGB(1, 1, 1); if (CXT) m.map = CXT; skinTint(m, skin, !OD.sw, OD.sw ? cloth : null, skR, fab, OD.sw ? 1 : 0, /* لون جلد ثابت بنفس سطوع الجلد اللي حوله (جسم المايوه أغمق من جسم الفستان) */ OD.sw ? neckLum(body, -3.4, -0.5, 3.6, 0.274) : OD.m === 'o_f_dress' && OD.tx ? neckLum(body, -3.4, -0.5, 3.6, 0.356) : 0, BF && body ? frameTo(BF, meshTo(body, chest)) : null, NR); m.roughness = skR; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 2; poreLater(chest, m); chest.material = m; mats.push(m); skels.push(chest.skeleton); }
   P.scene.traverse((s) => {
-    if (!s.isSkinnedMesh) return;
+    if (!s.isSkinnedMesh) return; if (pp === 'nawaf' && /_head$/.test(s.name)) s.geometry = crown(s.geometry, s.skeleton);
     const cov = PEOPLE[pp].g === 'f' && !OD.sw;
     const sink = cov && OD.c !== 'eve' && OD.c !== 'sea';
     const hg0 = /_head$/.test(s.name) ? neckFade(s, body, cov, (OD.m || 'o_' + po) + '/' + fg + '/' + (cov ? 'c' : '') + (sink ? (face ? 'f' : 's') : ''), chest, sink && !face) : s.geometry;
@@ -865,7 +868,7 @@ export async function composeReal(pp, po, opt) {
     /* الراس الأدق (الوجه الخاص) رقبته غير: جلد الجسم عند الرقبة (بعض اللبس) كانت نقاطه تطلع من فوق رقبة الراس (مثلثات غامقة). نرجعها تحت سطح الرقبة نفسه */
     if (/_head$/.test(s.name) && body && face && face.hd) body.geometry = chestUnder(body, s, hg, OD.sw ? 0.6 : cov ? 0.58 : 99, fk + '/b', null);
     if (face && /_head$/.test(s.name)) { const ms = skinOfFace(face, hg); if (ms) skin.copy(ms); }
-    const mt = /_head$/.test(s.name) ? beautyHead(s.material, PEOPLE[pp].g === 'f', skin, skR, OD.sw ? 0.6 : cov ? 0.58 : 0, face ? 1 : 0, NR ? (NR.value = neckLum(body)) : neckLum(body)) : /_lash$/.test(s.name) ? hairMat(s.material) : s.material; if (mt !== s.material) mats.push(mt);
+    const mt = /_head$/.test(s.name) ? beautyHead(s.material, PEOPLE[pp].g === 'f', skin, skR, OD.sw ? 0.6 : cov ? 0.58 : 0, face ? 1 : 0, NR ? (NR.value = neckLum(body)) : neckLum(body), hairUniforms(s.skeleton, hairFrame(P.scene))) : /_lash$/.test(s.name) ? hairMat(s.material, s.skeleton, hairFrame(P.scene)) : s.material; if (mt !== s.material) mats.push(mt);
     /* الوجه الخاص: نفس قالب الراس، بس خامة وجهه (الخامة مشتركة ومحفوظة، ما تنحذف مع الخامة).
        ومع شكل راسه: تجاعيد القالب المرسومة (خط الابتسامة) أخف، لأن الوجه الجديد ناعم */
     if (face && /_head$/.test(s.name)) { mt.map = face.tex; if (face.hd) mt.normalScale.set(0.12, 0.12); else if (face.geo) mt.normalScale.set(0.3, 0.3); mt.needsUpdate = true; }

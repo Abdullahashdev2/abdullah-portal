@@ -685,12 +685,18 @@ export class PhoneVR {
     _f.set(Math.sin(this.hy), 0, Math.cos(this.hy)); e.addScaledVector(_f, 0.03 + 0.12 * clamp((-this.hp - 0.35) / 0.75, 0, 1) * (1 - Math.max(m.hugW || 0, m.kissW || 0, m.lieK || 0)));
     /* الضمّة: راس شريكك جنب راسك، فنرجّع العين شوي لورا وفوق عشان ما تدخل داخل طرحته أو شعره */
     const hw = m.hugW || 0; if (hw > 0.01) { e.x -= Math.sin(m.yaw) * 0.15 * hw; e.z -= Math.cos(m.yaw) * 0.15 * hw; e.y += 0.04 * hw; }
+    /* على ظهرك بالسرير وراس شريكك على صدرك: كأن المخدة رافعتك شوي، فتشوف البحر والغرفة من فوق راسه */
+    if (m.lie === 1 && m.lieK > 0) { const w = m.lieK * (1 - (m.kissW || 0)); e.y += 0.13 * w; e.x -= Math.sin(m.yaw) * 0.05 * w; e.z -= Math.cos(m.yaw) * 0.05 * w; }
     this.clear(e, dt);
     if (!this.eye) this.eye = e.clone(); else { this.eye.x = e.x; this.eye.z = e.z; this.eye.y += (e.y - this.eye.y) * ease(m.spd > 0.3 ? 9 : 22, dt); }
     cam.position.copy(this.eye); cam.updateMatrixWorld(true);
     this.cam.position.copy(cam.position); this.cam.quaternion.copy(cam.quaternion); this.cam.updateMatrixWorld(true);
     /* قص الجسم فوق الرقبة (عشان ما نشوف داخل الراس) */
-    if (m.real && m.real.bones.Bip01_Neck) { m.real.bones.Bip01_Neck.getWorldPosition(_e3); this.clip.constant = _e3.y + 0.035 - (m.lieK > 0.3 ? 0 : 0.13 * (m.kissW || 0)); }
+    if (m.real && m.real.bones.Bip01_Neck) { m.real.bones.Bip01_Neck.getWorldPosition(_e3); this.clip.constant = _e3.y + 0.035 - (m.lieK > 0.3 ? 0 : 0.13 * (m.kissW || 0));
+      /* مستلقي: القص يمشي مع ميلان الرقبة، مو أفقي (وإلا يختفي صدرك وتشوف داخل القميص) */
+      const C = this.clip, k = m.lieK || 0, sp = m.real.bones.Bip01_Spine2; C.normal.set(0, -1, 0);
+      if (k > 0.01 && sp) { const ax = _t.copy(_e3).sub(sp.getWorldPosition(_w)).normalize(), h = C.constant - _e3.y; C.normal.lerp(ax.negate(), k).normalize(); C.constant = -C.normal.dot(_e3) + h * (1 - k) + 0.02 * k; }
+    }
     m.tag.visible = false; m.ring.visible = false; m.spk.visible = false; if (L.other) L.other.tag.visible = false;
     this.uiTick(dt);
   }
