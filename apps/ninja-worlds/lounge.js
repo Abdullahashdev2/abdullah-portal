@@ -698,7 +698,7 @@ class Lounge {
     if (S) {
       if (!this.fixO[k]) {
         const M = (this.fixO[k] = new Map()), add = (o, w, h, d) => { const g = o.k === 'tv' ? this.makeGroup(o) : new THREE.Group(); if (w) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HITM); b.position.y = h / 2; b.visible = false; g.add(b); } g.position.set(o.x, 0, o.z); g.rotation.y = o.r; g.userData.lid = o.id; g.visible = false; this.scene.add(g); M.set(o.id, { o, g, ex: g.userData.ex || {}, light: null, seed: 0, fix: 1 }); };
-        add({ k: 'tv', v: 1, ...S.tv }); for (const q of S.sofas) add({ k: 'sofa', v: 0, ...q }, 2.3, 0.95, 1); add({ k: 'bed', v: 0, ...S.bed }, 1.9, 0.75, 2.3);
+        if (S.tv) add({ k: 'tv', v: 1, ...S.tv }); for (const q of S.sofas) add({ k: 'sofa', v: 0, ...q }, 2.3, 0.95, 1); if (S.bed) add({ k: 'bed', v: 0, ...S.bed }, 1.9, 0.75, 2.3);
       }
       to = this.objsV = this.fixO[k];
     }
@@ -2039,7 +2039,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   }
   /* الفيلا تنزل وأنتم بمكانكم (أول مرة بس)، وبعدها الانتقال */
   async villaGo(k, tok, go, fromNet, quiet) {
-    const V = this.venue, ready = V.vs[k] && V.vs[k].ready, P = placeOf(k), nm = k === 'home' ? 'الفيلا تجهز… ' : 'الشاطئ يجهز… '; let last = 0, t0 = performance.now();
+    const V = this.venue, ready = V.vs[k] && V.vs[k].ready, P = placeOf(k), nm = { home: 'الفيلا تجهز… ', car: 'السيارة تجهز… ' }[k] || 'الشاطئ يجهز… '; let last = 0, t0 = performance.now();
     if (!ready) this.toast(P.ic + ' ' + nm, 4000);
     const ok = await V.prepare(k, (p) => { const n = Math.floor(p * 10), t = performance.now(); if (tok === this._plTok && n > last && p < 1 && t - t0 > 900) { last = n; t0 = t; this.toast(P.ic + ' ' + nm + AR(n * 10) + '٪', 4000); } });
     if (tok !== this._plTok || !this.alive) return;

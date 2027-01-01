@@ -2,7 +2,7 @@
 import sys,os,json,math; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import ph,numpy as np
 from PIL import Image
-SITE=os.environ.get('SITE',''); PRE=SITE+'-' if SITE else ''; TX=R=ph.R; TX=R+'/out/tex/'; O=R+('/out_'+SITE+'/' if SITE else '/out/'); BL=R+('/baked_'+SITE+'.blend' if SITE else '/baked.blend'); ZZ='T' if SITE in ('hub','beach') else 'GBT'; OUT=os.path.join(ph.R if 'ph' in globals() else os.path.dirname(os.path.abspath(__file__)),'../../apps/shared/villa/'); os.makedirs(OUT,exist_ok=True); os.makedirs(O+'raw',exist_ok=True); STS=('day','sunset','night')
+SITE=os.environ.get('SITE',''); PRE=SITE+'-' if SITE else ''; TX=R=ph.R; TX=R+'/out/tex/'; O=R+('/out_'+SITE+'/' if SITE else '/out/'); BL=R+('/baked_'+SITE+'.blend' if SITE else '/baked.blend'); ZZ='T' if SITE in ('hub','beach') else 'TR' if SITE=='drive' else 'GBT'; OUT=os.path.join(ph.R if 'ph' in globals() else os.path.dirname(os.path.abspath(__file__)),'../../apps/shared/villa/'); os.makedirs(OUT,exist_ok=True); os.makedirs(O+'raw',exist_ok=True); STS=('day','sunset','night')
 import light
 EX={'day':1.35,'sunset':.95,'night':1.55}; GAIN={('day','B'):1.9,('day','G'):1.15,('day','T'):.42,('sunset','T'):.80,('night','T'):1.25}; RNG=4.
 def enc(x,r=RNG): return np.clip(x/r,0,1)**(1/3.)
@@ -26,12 +26,13 @@ if sys.argv[1]=='geo':
         c=me.color_attributes.get('AUX'); ax=np.zeros(len(me.loops),np.float32)
         if c: a=np.empty(len(c.data)*4,np.float32); c.data.foreach_get('color_srgb',a); ax=a.reshape(-1,4)[:,0]
         return swz(co)[lv],swz(cn),U('UV'),U('LM'),ax,lv,tl,mi
-    for z in ZZ+'V':
+    for z in ZZ+('VW' if SITE=='drive' else 'V'):
+        if z=='W': VL={s:(np.load(O+f'vl_{s}W.npy').astype(np.float32) if os.path.exists(O+f'vl_{s}W.npy') else None) for s in STS}
         o=bpy.data.objects['Z_'+z]; p,n,u,l,ax,lv,tl,mi=grab(o); vl=None
         for i,m in enumerate(o.data.materials):
             t=tl.reshape(-1,3)[mi==i].ravel()
             if not len(t): continue
-            if z=='V': vl=[enc((VL[s][lv[t]] if VL[s] is not None else np.ones((len(t),3)))*2**EX[s]*{'day':.5,'sunset':.85,'night':1.2}[s]) for s in STS]
+            if z in 'VW': vl=[enc((VL[s][lv[t]] if VL[s] is not None else np.ones((len(t),3)))*2**EX[s]*{'day':.5,'sunset':.85,'night':1.2}[s]) for s in STS]
             emit(m.name,z,p[t],n[t],u[t],l[t],ax[t],vl); print(z,m.name,len(t)//3)
     X={}
     for o in bpy.data.objects:
@@ -58,15 +59,17 @@ if sys.argv[1]=='tex':
                 for dy,dx in ((0,1),(0,-1),(1,0),(-1,0)): mm=np.roll(m,(dy,dx),(0,1)); acc+=np.roll(x,(dy,dx),(0,1))*mm[...,None]; w+=mm
                 q=(~m)&(w>0); x[q]=acc[q]/w[q][:,None]; m|=q
             x[~m]=x[c].mean(0); sv(enc(x),f'{PRE}lm-{s}-{z}.webp',88)
+        if os.path.exists(O+f'shd_{s}.npy'): a=np.load(O+f'shd_{s}.npy').astype(np.float32); sv(np.repeat(a[...,None],3,-1)**(1/2.2),f'{PRE}shd-{s}.webp',88)
         for z in ZZ:
             f=O+f'rf_{s}_{z}.npy'
             if os.path.exists(f): a=np.load(f).astype(np.float32)*2**EX[s]*{'day':.45,'sunset':.8,'night':1.2}[s]; sv(enc(a,12.),f'{PRE}rf-{s}-{z}.webp',88)
     print('total',tot//1024)
 if sys.argv[1]=='mats':
-    SZ={'floor':1024,'terr':1024,'wall':512,'ceil':1024,'stone':1024,'walnut':512,'oak':512,'blackoak':512,'bwood':1024,'linen':512,'cotton':256,'wool':512,'velvet':256,'grass':1024,'cliff':1024,'bark':512,'marble':1024,'pool':512,'slat':1024,'props':2048,'props_hub':1024,'props_beach':1024,'sand':1024,'rocks':1024}; t=0
+    SZ={'floor':1024,'terr':1024,'wall':512,'ceil':1024,'stone':1024,'walnut':512,'oak':512,'blackoak':512,'bwood':1024,'linen':512,'cotton':256,'wool':512,'velvet':256,'grass':1024,'cliff':1024,'bark':512,'marble':1024,'pool':512,'slat':1024,'props':2048,'props_hub':1024,'props_beach':1024,'sand':1024,'rocks':1024,'tan':512,'asphalt':1024,'dial':1024}; t=0
     for k,n in SZ.items():
         if len(sys.argv)>2 and k not in sys.argv[2:]: continue
         for c in 'dn':
+            if k=='dial' and c=='n': continue
             im=Image.open(TX+f'{k}_{c}.png').convert('RGB'); im=im if im.size[0]==n else im.resize((n,n),Image.LANCZOS); f=OUT+f'm-{k}-{c}.webp'; im.save(f,quality=82 if c=='d' else 80,method=5); t+=os.path.getsize(f)
     print('mats',t//1024,'KB')
 if sys.argv[1]=='sh':

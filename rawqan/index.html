@@ -166,6 +166,8 @@ body.noamb #veil{background:radial-gradient(90% 60% at 80% -10%,#312e81 0%,trans
 @media (min-width:700px){.lives{grid-template-columns:repeat(3,1fr)}}
 .lv{position:relative;aspect-ratio:16/11;border-radius:22px;overflow:hidden;text-align:start;border:1px solid var(--line);transition:transform .35s var(--spring)}
 .lv:active{transform:scale(.96)}
+a.lv{color:inherit;text-decoration:none}.lv.big{grid-column:1/-1;aspect-ratio:2/1}@media (min-width:700px){.lv.big{grid-column:auto;aspect-ratio:16/11}}
+@media (max-width:380px){#reals .lv:not(.big) .nw{display:none}#reals .lv small{-webkit-line-clamp:1}}
 .lv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .6s var(--ease)}
 .lv:hover img{transform:scale(1.06)}
 .lv .lo{position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.8),transparent 60%);padding:11px;display:flex;flex-direction:column;justify-content:flex-end}
@@ -495,6 +497,9 @@ body.leaving::after{content:"";position:fixed;inset:0;z-index:120;background:rad
    <div class="hero rise" style="--i:0"><small>مشاهد حيّة · تترسم لحظة بلحظة</small><h1>شاشتك صارت <em>نافذة</em></h1><p>مو فيديو يتكرر: كل لقطة تترسم على كرت الشاشة بدقة شاشتك نفسها، حتى 4K، وبدون أي قطع</p></div>
    <button class="cast glass glow rise" style="--i:1;margin:0 0 12px" id="vrB" type="button" hidden><span class="ci" id="vrI"></span><span><b>ادخل جوّا المشهد بالنظارة</b><small>حط الجوال داخل نظارتك وتصير جالس بالمكان نفسه: تلتفت حولك، وتتحكم بنظرك أو بأزرار السماعة</small></span></button>
    <button class="cast glass glow rise" style="--i:1;margin:0 0 12px" id="cinB" type="button"><span class="ci" id="cinI"></span><span><b>السينما</b><small>فيلم من جوالك على شاشة ضخمة قدّامك داخل النظارة: صالة سينما، أو تحت النجوم، أو وأنت مستلقي</small></span></button>
+   <h2 class="sec rise" style="--i:1"><span id="reI"></span>أماكن حقيقية تدخلها</h2>
+   <div class="lives" id="reals"></div>
+   <h2 class="sec rise" style="--i:1"><span id="liI"></span>مشاهد تتحرك</h2>
    <div class="lives" id="lives"></div>
    <button class="cast glass glow rise" style="--i:3" id="tvB" type="button"><span class="ci" id="tvI"></span><span><b>شغّله على التلفزيون</b><small>افتح الرابط بمتصفح التلفزيون، وتحكّم بالأسهم. يبقى شغّال طول ما تبي</small></span></button>
    <h2 class="sec rise" style="--i:4"><span id="scI"></span>أجواء صوتية</h2>

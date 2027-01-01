@@ -4,7 +4,7 @@ import ph,light,numpy as np
 from mathutils import Vector,Matrix
 from PIL import Image
 SITE=os.environ.get('SITE',''); R=ph.R; O=R+('/out_'+SITE+'/' if SITE else '/out/'); TX=R+'/out/tex/'; BL=R+('/baked_'+SITE+'.blend' if SITE else '/baked.blend'); os.makedirs(O,exist_ok=True); cmd=sys.argv[1]; S=None; TH=int(os.environ.get('TH','4'))
-ZN={'G':2048,'B':1536,'T':1536 if os.environ.get('SITE')=='hub' else 2048}; VERTM=('dune','reed','frond','bark','grass','cliff','rocks','leaf','sheer')
+ZN={'G':2048,'B':1536,'T':1536 if os.environ.get('SITE')=='hub' else 2048,'R':1536}; VERTM=('dune','reed','frond','bark','grass','cliff','rocks','leaf','sheer')
 # ---- أطلس القطع الجاهزة ----
 BIG={'mid_century_lo''unge_chair':1024}; MID=('dining_chair_02','modern_arm_chair_01_pillow','modern_coffee_table_02_base','modern_wooden_cabinet','potted_plant_01_leaves','potted_plant_02_leaves','book_encyclopedia_set_01_cover','art1','art2')
 METAL=('brass_candleholders_0','brass_vase'); ROCK=('coast_rocks_05','rock_09','stone_fire_pit')
@@ -54,8 +54,9 @@ if cmd=='prep':
     im=bpy.data.materials['ph_coast_rocks_05']; d=[n.image for n in im.node_tree.nodes if n.type=='TEX_IMAGE']
     for i in d: Image.open(bpy.path.abspath(i.filepath)).convert('RGB').resize((1024,1024)).save(TX+('rocks_d.png' if 'diff' in i.name else '_rn.png' if 'nor' in i.name else '_rr.png'))
     a=np.asarray(Image.open(TX+'_rn.png')).copy(); a[...,2]=np.asarray(Image.open(TX+'_rr.png'))[...,1]; Image.fromarray(a).save(TX+'rocks_n.png'); rocks=B.mat('rocks')
-    Z={'G':[],'B':[],'T':[],'V':[],'X':[]}
+    Z={'G':[],'B':[],'T':[],'V':[],'X':[],'R':[],'W':[]}
     for g,l in B.GROUP.items():
+        if g=='occ': continue
         for o in l:
             me=o.data; nm=o.name.split('.')[0]; co=[o.matrix_world@Vector(b) for b in o.bound_box]; c=sum(co,Vector())/8; x,y,z=c.x,c.z,-c.y; hi=max(v.z for v in co)
             uvn=me.uv_layers[0]; 
@@ -71,11 +72,16 @@ if cmd=='prep':
                     if any(k in n for k in METAL): aux[q]=1
                     uv[q]=np.array([rx,ry])+u*rs; me.materials[i]=leaf if isleaf else props
                 elif n in ('brass','steel'): aux[lm==i]=1
+            if 'aux' in o: aux[:]=o['aux']
+            if SITE=='drive':
+                for i,m in enumerate(me.materials):
+                    if m.name in ('chrome','mirror'): aux[lm==i]=1
             uvn.data.foreach_set('uv',uv.ravel()); uvn.name='UV'; setattr_col(o,aux)
             if flame:
                 bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.material_index in flame],context='FACES'); bm.to_mesh(me); bm.free()
             mm=me.materials[0].name
             if g=='special' and mm!='sheer': z0='X'
+            elif SITE=='drive': z0={'car':'T','road':'R','tile':'W','far':'V'}[g]
             elif mm in VERTM or g=='plant': z0='V'
             elif g=='ext' or SITE in ('hub','beach'): z0='T'
             elif x>9.25 and z<1.9 and y<3.6: z0='B'
@@ -84,15 +90,20 @@ if cmd=='prep':
             else: z0='G'
             Z[z0].append(o)
     for o in Z['X']: o.name='X_'+o.data.materials[0].name
-    for k in 'GBTV':
+    for k in 'GBTVRW':
         if not Z[k]: continue
         t=time.time(); o=join(Z[k],'Z_'+k); me=o.data
         for l in [l for l in me.uv_layers if l.name!='UV']: me.uv_layers.remove(l)
         me.calc_loop_triangles(); print(k,'tris',len(me.loop_triangles),[m.name for m in me.materials])
-        if k=='V': continue
+        if k in 'VW': continue
         lm=me.uv_layers.new(name='LM'); me.uv_layers.active=lm; me.uv_layers['UV'].active_render=True
-        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60),island_margin=0,area_weight=.0,correct_aspect=True,scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True,rotate_method='AXIS_ALIGNED',shape_method='AABB',scale=True,margin_method='FRACTION',margin=3.2/ZN[k]); bpy.ops.object.mode_set(mode='OBJECT')
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(78 if SITE=='drive' and k=='T' else 60),island_margin=0,area_weight=.0,correct_aspect=True,scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True,rotate_method='AXIS_ALIGNED',shape_method='AABB',scale=True,margin_method='FRACTION',margin=3.2/ZN[k]); bpy.ops.object.mode_set(mode='OBJECT')
+        if k=='R': B.lmuv_road(me)
         uv=np.empty(len(me.loops)*2,np.float32); me.uv_layers['LM'].data.foreach_get('uv',uv); uv=uv.reshape(-1,2); ti=np.array([t.loops for t in me.loop_triangles]); a=uv[ti]; e1=a[:,1]-a[:,0]; e2=a[:,2]-a[:,0]; ar=np.abs(e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0]).sum()/2; wa=sum(t.area for t in me.loop_triangles); print('  LM fill',round(float(ar),2),'area m2',round(wa),'texel cm',round(100*math.sqrt(wa/ar)/ZN[k],2),'sec',round(time.time()-t,1),uv.min(),uv.max())
+    if SITE=='drive':   # نسخ مجاورة للطريق: للظل والضوء بس
+        for n in ('Z_R','Z_W','X_rlamp'):
+            for o in [q for q in bpy.data.objects if q.name.split('.')[0]==n]:
+                for k in (-1,1): c=bpy.data.objects.new('occ_n',o.data); c.matrix_world=Matrix.Translation((0,k*B.LT,0))@o.matrix_world; S.collection.objects.link(c)
     json.dump(B.SOLID,open(O+'solid.json','w')); bpy.ops.wm.save_as_mainfile(filepath=BL); sys.exit()
 bpy.ops.wm.open_mainfile(filepath=BL); S=bpy.context.scene
 def oidn(a,hdr=True,kind=b'RT'):
@@ -121,7 +132,24 @@ def sel(o):
     o.hide_set(False); o.select_set(True); bpy.context.view_layer.objects.active=o
 if cmd=='bake':
     st,mul,spp=sys.argv[2],float(sys.argv[3]),int(sys.argv[4]); flat(st); S.cycles.samples=spp
-    for z in (sys.argv[5] if len(sys.argv)>5 else ('T' if SITE in ('hub','beach') else 'GBT')):
+    def vis(car,near=True):   # السيارة ما ترمي ظل ثابت على الطريق (هي اللي تمشي)، والأعمدة ما تضوي السيارة
+        for q in bpy.data.objects:
+            n=q.name
+            if n.startswith('Z_T') or (n.startswith('X_') and n.split('.')[0]!='X_rlamp') or (n.startswith(('lathe','tube')) and q.name!='SEA'): q.hide_render=not car
+            if n.startswith('X_rlamp') or (n.startswith('occ_n') and q.data.materials and q.data.materials[0].name=='rlamp'): q.hide_render=car
+            if n=='Z_S': q.hide_render=True
+        bpy.context.view_layer.update()
+    def shadow():
+        o=bpy.data.objects['Z_S']; im=bpy.data.images.new('SHD',448,512,alpha=True,float_buffer=True); nt=o.data.materials[0].node_tree; n=nt.nodes.get('BK') or nt.nodes.new('ShaderNodeTexImage'); n.name='BK'; n.image=im
+        for q in nt.nodes: q.select=False
+        n.select=True; nt.nodes.active=n; L=[]; S.cycles.samples=spp*2
+        for c in (True,False):
+            vis(c); bpy.data.objects['Z_S'].hide_render=False; bpy.data.objects['Z_R'].hide_render=True; bpy.context.view_layer.update(); sel(o); bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=0,use_clear=True); a=np.empty(448*512*4,np.float32); im.pixels.foreach_get(a); L.append(oidn(a.reshape(512,448,4)[::-1,:,:3].copy()))
+        bpy.data.objects['Z_R'].hide_render=False; bpy.data.objects['Z_S'].hide_render=True; S.cycles.samples=spp; w=np.array([.3,.59,.11],np.float32); r=np.clip((L[0]@w)/np.maximum(L[1]@w,1e-4),0,1); np.save(O+f'shd_{st}.npy',r.astype(np.float16)); print('BAKED',st,'S',r.shape,r.min().round(3),r.mean().round(3),flush=True)
+    for z in (sys.argv[5] if len(sys.argv)>5 else ('T' if SITE in ('hub','beach') else 'TRS' if SITE=='drive' else 'GBT')):
+        if SITE=='drive':
+            if z=='S': shadow(); continue
+            vis(z=='T')
         N=int(ZN[z]*mul); im=bpy.data.images.new('LM_'+z,N,N,alpha=True,float_buffer=True); im.generated_color=(0,0,0,0); o=bpy.data.objects['Z_'+z]
         for m in o.data.materials:
             nt=m.node_tree; n=nt.nodes.get('BK') or nt.nodes.new('ShaderNodeTexImage'); n.name='BK'; n.image=im
@@ -130,22 +158,32 @@ if cmd=='bake':
         o.data.uv_layers.active=o.data.uv_layers['LM']; o.data.uv_layers['UV'].active_render=True; sel(o); t=time.time(); S.render.bake.margin=max(2,int(4*mul)); S.render.bake.margin_type='EXTEND'; bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=max(2,int(4*mul)),use_clear=True)
         a=np.empty(N*N*4,np.float32); im.pixels.foreach_get(a); a=a.reshape(N,N,4)[::-1]; cov=a[...,3]>0; x=oidn(a[...,:3].copy()); np.save(O+f'lm_{st}_{z}{"" if mul==1 else "_t"}.npy',np.concatenate([x,cov[...,None]],-1).astype(np.float16)); print('BAKED',st,z,N,'sec',round(time.time()-t),'mean',x[cov].mean(0).round(3),'p99',np.percentile(x[cov],99).round(2),flush=True)
 if cmd=='vert':
-    st,spp=sys.argv[2],int(sys.argv[3]); flat(st); S.cycles.samples=spp; o=bpy.data.objects['Z_V']; sel(o); me=o.data; a=me.color_attributes.new('L_'+st,'FLOAT_COLOR','POINT'); me.color_attributes.active_color=a; S.render.bake.target='VERTEX_COLORS'; t=time.time(); bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},target='VERTEX_COLORS'); v=np.empty(len(a.data)*4,np.float32); a.data.foreach_get('color',v); v=v.reshape(-1,4)[:,:3]
-    # تنعيم على الجيران: التشويش يروح
-    e=np.empty(len(me.edges)*2,np.int32); me.edges.foreach_get('vertices',e); e=e.reshape(-1,2)
-    for _ in range(2): w=np.ones(len(v)); s=v.copy(); np.add.at(s,e[:,0],v[e[:,1]]); np.add.at(s,e[:,1],v[e[:,0]]); np.add.at(w,e[:,0],1); np.add.at(w,e[:,1],1); v=s/w[:,None]
-    np.save(O+f'vl_{st}.npy',v.astype(np.float16)); print('VERT',st,len(v),round(time.time()-t),v.mean(0))
+    st,spp=sys.argv[2],int(sys.argv[3]); flat(st); S.cycles.samples=spp
+    for zz in ('V','W') if SITE=='drive' else ('V',):
+        if SITE=='drive':
+            for q in bpy.data.objects:
+                if q.name.startswith(('Z_T','Z_S','lathe','tube')) or (q.name.startswith('X_') and not q.name.startswith('X_rlamp')): q.hide_render=True
+        o=bpy.data.objects['Z_'+zz]; sel(o); me=o.data; a=me.color_attributes.new('L_'+st,'FLOAT_COLOR','POINT'); me.color_attributes.active_color=a; S.render.bake.target='VERTEX_COLORS'; t=time.time(); bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},target='VERTEX_COLORS'); v=np.empty(len(a.data)*4,np.float32); a.data.foreach_get('color',v); v=v.reshape(-1,4)[:,:3]
+        # تنعيم على الجيران: التشويش يروح
+        e=np.empty(len(me.edges)*2,np.int32); me.edges.foreach_get('vertices',e); e=e.reshape(-1,2)
+        for _ in range(2): w=np.ones(len(v)); s=v.copy(); np.add.at(s,e[:,0],v[e[:,1]]); np.add.at(s,e[:,1],v[e[:,0]]); np.add.at(w,e[:,0],1); np.add.at(w,e[:,1],1); v=s/w[:,None]
+        np.save(O+f'vl_{st}{"W" if zz=="W" else ""}.npy',v.astype(np.float16)); print('VERT',st,len(v),round(time.time()-t),v.mean(0))
 if cmd=='probe':
     st=sys.argv[2]; su=light.setup(st); S.render.engine='CYCLES'; c=S.cycles; c.max_bounces=7; c.transparent_max_bounces=12; c.sample_clamp_indirect=5; S.render.threads_mode='FIXED'; S.render.threads=TH; S.render.use_persistent_data=True; S.render.image_settings.file_format='OPEN_EXR'; S.view_settings.view_transform='Raw'
     cam=bpy.data.cameras.new('p'); cam.type='PANO'; cam.panorama_type='EQUIRECTANGULAR'; co=bpy.data.objects.new('p',cam); S.collection.objects.link(co); S.camera=co; cam.clip_start=.02; cam.clip_end=6000; co.rotation_euler=(math.pi/2,0,0)   # ينظر للبحر (+y) = مركز الصورة
     def shot(p,w,spp,name):
+        if SITE=='drive':
+            for q in bpy.data.objects:
+                if q.name.startswith(('Z_T','lathe','tube')) or (q.name.startswith('X_') and not q.name.startswith('X_rlamp')): q.hide_render=w>100
+                if q.name=='Z_S' or q.name.startswith('X_rlamp'): q.hide_render=True
         co.location=(p[0],-p[2],p[1]); S.render.resolution_x=w; S.render.resolution_y=w//2; c.samples=spp; c.use_denoising=w>100; S.render.filepath=O+'_p.exr'; bpy.ops.render.render(write_still=True); i=bpy.data.images.load(O+'_p.exr'); a=np.empty(w*(w//2)*4,np.float32); i.pixels.foreach_get(a); bpy.data.images.remove(i); return a.reshape(w//2,w,4)[::-1,:,:3].copy()
     t=time.time(); 
-    for k,p in ((('T',(0.,1.6,0.)),) if SITE in ('hub','beach') else (('G',(-1.,1.6,0.)),('B',(12.6,1.5,-2.4)),('T',(3.,1.9,-10.)))): np.save(O+f'rf_{st}_{k}.npy',shot(p,512,64,k).astype(np.float16))
+    for k,p in ((('T',(0.,1.6 if SITE!='drive' else .95,0. if SITE!='drive' else 2.6)),) if SITE in ('hub','beach','drive') else (('G',(-1.,1.6,0.)),('B',(12.6,1.5,-2.4)),('T',(3.,1.9,-10.)))): np.save(O+f'rf_{st}_{k}.npy',shot(p,512,64,k).astype(np.float16))
     print('REFL',round(time.time()-t)); G=[]
     xs=[-7.6,-4.6,-1.4,2.2,5.2,7.8]; zs=[-5,-2,1.5,4.5,6.8]
     P=[(x,1.15,z) for z in zs for x in xs]+[(x,1.15,z) for z in (-4.8,-1.9) for x in (10.2,13,15.5)]+[(x,1.15,z) for z in (-15.,-9.,-7.) for x in (-10.8,-4,2,8,14)]+[(13,.9,.6)]
     if SITE=='hub': P=[(0.,1.2,0.)]
+    elif SITE=='drive': P=[(x,1.05,2.72) for x in (-.4,.4)]+[(0.,1.5,2.6)]
     elif SITE=='beach': P=[(x,1.2,z) for x,z in ((0,1.),(2.7,1.),(1.3,-.6),(4.2,-.6),(2.7,-2.2),(-3.,1.),(-6.9,3.1),(-6.9,.9),(-3.,5.),(3.,5.5),(8.,0.),(8.,-3.4),(-1.,-4.),(12.,-2.),(-11.,-2.5),(16.6,-3.),(0.,12.),(-10.,11.),(10.,12.),(20.,3.))]
     jj,ii=np.mgrid[0:16,0:32]; th=(jj+.5)/16*math.pi; f=((ii+.5)/32-.5)*2*math.pi; dx,dy,dz=np.sin(th)*np.sin(f),np.cos(th),-np.sin(th)*np.cos(f); w=np.sin(th)*(math.pi/16)*(2*math.pi/32)
     Y=np.stack([np.full_like(dx,.282095),.488603*dy,.488603*dz,.488603*dx,1.092548*dx*dy,1.092548*dy*dz,.315392*(3*dz*dz-1),1.092548*dx*dz,.546274*(dx*dx-dy*dy)],0)

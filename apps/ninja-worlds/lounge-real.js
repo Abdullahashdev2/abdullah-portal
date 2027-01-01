@@ -1577,6 +1577,9 @@ function ik2(A, B, palm, t, back, w) {
   A.updateMatrixWorld(true);
 }
 
+/* الدركسون بالسيارة: مركزه، محوره لجهة السايق، فوقه، ويمينه. وثنية مفاصل الأصابع عليه */
+const _sC = new THREE.Vector3(-0.4, 0.835, 2.205), _sA = new THREE.Vector3(0, 0.4, 0.917).normalize(), _sX = new THREE.Vector3(1, 0, 0), _sU = new THREE.Vector3().crossVectors(_sA, _sX).normalize(), STC = [0.75, 1.15, 0.7];
+const _sr = new THREE.Vector3(), _sf = new THREE.Vector3(), _sp = new THREE.Vector3(), _st = new THREE.Vector3(), _sa = new THREE.Vector3(), _sb = new THREE.Vector3(), _sc = new THREE.Vector3(), _sm = new THREE.Matrix4(), _sn = new THREE.Matrix4(), _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), _sq3 = new THREE.Quaternion();
 export class RealBody {
   /* c = نتيجة composeReal (لكل شخصية نسختها)، h = الشخصية العادية المخفية، F = وجهها */
   constructor(c, h, F) {
@@ -1811,7 +1814,38 @@ export class RealBody {
       }
       if (C) C.MV.full = false;
     }
+    this.steer(dt, av, ctx, kw, lw);
     this.face(dt, av);
+  }
+  /* السايق: الكفين ماسكين الدركسون عند ١٠ ودقيقتين، والأصابع ملفوفة عليه. لو مسك يد شريكه أو أشّر، يده هذي تترك الدركسون بنعومة */
+  steer(dt, av, ctx, kw, lw) {
+    const L = av.L, st = av.sit, on = !!(L && L.venue && L.venue.k === 'car' && st && st[0] === '_car' && !(L.sitTr && L.me === av)), drv = !!(st && st[1] === 0); this.whW = this.whW || 0;
+    this.whW += ((on ? 1 : 0) - this.whW) * ease(on ? 3 : 9, dt); if (this.whW < 0.02 || !this.volume() || !this.pn) return; const g = av.gest, rel = g ? clamp01(g.t / 0.3) * clamp01((g.d - g.t) / 0.4) : 0;
+    for (const sd of ['L', 'R']) {
+      const H = this.bones['Bip01_' + sd + '_Hand'], K = this.bones['Bip01_' + sd + '_Finger2'], N = this.pn[sd]; if (!H || !K || !N) continue; const sg = sd === 'L' ? -1 : 1;
+      let w = this.whW * (1 - kw) * (1 - lw) * (1 - Math.max(ctx && ctx.holdSide === sd ? av.holdW || 0 : 0, av.touch && av.touch.s === sd ? av.touch.w : 0, sd === 'R' || (g && (g.k === 'heart' || g.k === 'laugh')) ? rel : 0)); w = clamp01(w); w = w * w * (3 - 2 * w); if (w < 0.01) continue;
+      /* الراكب: كفّه مرتاح على فخذه (مو بالهوا فوقه) */
+      if (!drv) {
+        const th = this.bones['Bip01_' + sd + '_Thigh'], ca = this.bones['Bip01_' + sd + '_Calf']; if (!th || !ca) continue; th.getWorldPosition(_st).lerp(ca.getWorldPosition(_sa), 0.7); _st.y += this.V.thick('Bip01_' + sd + '_Thigh') * 0.92 + 0.016; _st.x -= sg * 0.01;
+        const A = this.bones['Bip01_' + sd + '_UpperArm'], F = this.bones['Bip01_' + sd + '_Forearm']; _bk.set(sg * 0.55, -0.6, 1).normalize(); for (let it = 0; it < 2; it++) { _pfH = H; _pfK = K; ik2(A, F, palmPt, _st, _bk, w); this.lapPalm(sd, w, av.yaw); } _pfH = H; _pfK = K; ik2(A, F, palmPt, _st, _bk, w); continue;
+      }
+      /* نصف القطر والمماس بمستوى الدركسون (نفس أرقام الموديل) */
+      const a = 0.42, c = Math.cos(a) * sg, q = Math.sin(a); _sr.copy(_sX).multiplyScalar(c).addScaledVector(_sU, q);
+      _sf.copy(_sA).multiplyScalar(-1).addScaledVector(_sU, 0.42).addScaledVector(_sr, -0.28).normalize(); _sp.copy(_sr).multiplyScalar(-1); _sp.addScaledVector(_sf, -_sp.dot(_sf)).normalize();
+      _st.copy(_sC).addScaledVector(_sr, 0.178 + 0.03).addScaledVector(_sf, -0.018); _bk.set(sg * 0.5, -1, 0.2).normalize();
+      const A = this.bones['Bip01_' + sd + '_UpperArm'], F = this.bones['Bip01_' + sd + '_Forearm'];
+      for (let it = 0; it < 2; it++) {
+        _pfH = H; _pfK = K; ik2(A, F, palmPt, _st, _bk, w);
+        /* نلف الكف: أصابعه لقدّام وباطنه لنص الدركسون */
+        K.getWorldPosition(_sa).sub(H.getWorldPosition(_sb)).normalize(); H.getWorldQuaternion(_sq); _sb.copy(N).applyQuaternion(_sq); _sb.addScaledVector(_sa, -_sb.dot(_sa)).normalize();
+        _sm.makeBasis(_sa, _sb, _sc.crossVectors(_sa, _sb)); _sn.makeBasis(_sf, _sp, _sc.crossVectors(_sf, _sp)); _sq2.setFromRotationMatrix(_sn.multiply(_sm.transpose())); if (w < 0.999) _sq2.slerp(_l0, 1 - w);
+        H.parent.getWorldQuaternion(_sq3); _sq.premultiply(_sq2); H.quaternion.copy(_sq3.invert().multiply(_sq)); H.updateMatrixWorld(true);
+      }
+      if (!this.fqE) { this.fqE = 1; for (let i = 0; i < this.fgB.length; i++) this.fqS[i].copy(this.fgB[i].quaternion); }
+      const pre = 'Bip01_' + sd + '_Finger', ax = _sc.crossVectors(_sf, _sp);
+      for (let i = 0; i < this.fgB.length; i++) { const B = this.fgB[i]; if (B.name.indexOf(pre) === 0 && B.name.charAt(pre.length) !== '0') B.quaternion.slerp(this.fq0[i], w); } H.updateMatrixWorld(true);
+      for (let f = 1; f <= 4; f++) for (let j = 0; j < 3; j++) { const B = this.bones[pre + f + (j ? j : '')]; if (!B) continue; _sq.setFromAxisAngle(ax, STC[j] * w); B.getWorldQuaternion(_sq2).premultiply(_sq); B.parent.getWorldQuaternion(_sq3); B.quaternion.copy(_sq3.invert().multiply(_sq2)); B.updateMatrixWorld(true); }
+    }
   }
   /* الجلسة على الأرض: باطن الكف لتحت على الركبة. نص اللفة من الساعد ونصها من الرسغ (الرسغ لحاله يلتوي) */
   lapPalm(sd, w, yaw) {
@@ -1827,12 +1861,12 @@ export class RealBody {
     if (this.V === undefined && this.mix && this.t > 0.8) {
       try { this.V = new Vol(this); if (!this.V.ok) this.V = null; } catch (e) { this.V = null; }
       if (this.V) {
-        /* باطن الكف: عمودي على الأصابع والعرض (السبابة للخنصر)، وجهته لجهة الجسم والإيدين نازلة (الكف يطالع الفخذ) */
+        /* باطن الكف: عمودي على الأصابع والعرض (السبابة للخنصر)، وجهته من ترتيب الأصابع نفسه (يمين/يسار)، فتصح بأي وضعية حتى لو بدأ جالس */
         this.pn = {}; this.bones.Bip01_Spine.getWorldPosition(_cd);
         for (const sd of ['L', 'R']) {
           const H = this.bones['Bip01_' + sd + '_Hand'], f2 = this.bones['Bip01_' + sd + '_Finger2'], f1 = this.bones['Bip01_' + sd + '_Finger1'], f4 = this.bones['Bip01_' + sd + '_Finger4']; if (!H || !f2 || !f1 || !f4) continue;
           H.getWorldPosition(_cp); f2.getWorldPosition(_cx).sub(_cp); f1.getWorldPosition(_cy); f4.getWorldPosition(_cz); _cy.sub(_cz);
-          _cn.crossVectors(_cx, _cy).normalize(); _cs.subVectors(_cd, _cp); _cs.y = 0; if (_cn.dot(_cs) < 0) _cn.negate();
+          _cn.crossVectors(_cx, _cy).normalize(); if (sd === 'R') _cn.negate();
           this.pn[sd] = _cn.clone().applyQuaternion(H.getWorldQuaternion(_cq).invert());
         }
         this.armL = {}; for (const sd of ['L', 'R']) { const b = (n) => this.bones['Bip01_' + sd + '_' + n]; if (!b('UpperArm') || !b('Forearm') || !b('Hand') || !b('Finger2')) continue;

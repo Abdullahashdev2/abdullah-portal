@@ -276,7 +276,7 @@
   function awake(on) { if (!N.wakeLock) return; if (on && !wl && !wlB && !document.hidden) { wlB = true; N.wakeLock.request('screen').then(function (l) { wl = l; wlB = false; l.addEventListener('release', function () { wl = null; }); }).catch(function () { wlB = false; }); } else if (!on && wl) { wl.release().catch(function () {}); wl = null; } }
 
   /* ---------- كل فريم ---------- */
-  var run = false, lastT = 0, qd = [], hello = false, gone = 0, hx = 0, hy = 0, wasOff = false, wake = 0;
+  var run = false, lastT = 0, qd = [], tk = [], hello = false, gone = 0, hx = 0, hy = 0, wasOff = false, wake = 0;
   function use(v) { if (P.using === v) return; P.using = v; if (!v && P.helpOn) help(false); document.documentElement.classList.toggle('pad-on', v); if (!v && foc) foc.classList.remove(cls); try { dispatchEvent(new CustomEvent('pad-using', { detail: v })); } catch (e) { /* */ } }
   function tick(t) {
     var g = read()[0]; if (!g) { if (!gone) gone = t; if (t - gone > 1500) { run = false; lastT = 0; use(false); awake(false); return; } requestAnimationFrame(tick); return; } gone = 0; requestAnimationFrame(tick);
@@ -313,7 +313,8 @@
     curve: function (v) { return v * (0.45 + 0.55 * Math.abs(v)); },
     down: function (i) { var g = out()[0]; return !!(g && g.buttons[i].pressed); },
     /* ضغطة وحدة: ترجع true مرة لكل ضغطة، وتنتظرك ٢٥٠ مللي ثانية لو اللعبة فوّتت فريم */
-    take: function (i) { var t = qd[i]; if (!t || mute) return false; qd[i] = 0; return performance.now() - t < 250; },
+    /* الضغطة عمرها ربع ثانية. ولو الجهاز علّق لحظة والصورة تأخرت، تنتظر الصورة الجاية وما تضيع */
+    take: function (i) { var n = performance.now(), g = n - (tk[i] || 0), t = qd[i]; tk[i] = n; if (!t || mute) return false; qd[i] = 0; return n - t < (g > 210 && g < 800 ? g + 40 : 250); },
     setCfg: function (o) { for (var k in o) cfg[k] = o[k]; save(); cfg = load(); P.cfg = cfg; }, cleanMap: cleanMap, focus: function (el) { mark(el, true); }, refocus: function () { if (foc) foc.classList.remove(cls); foc = null; scp = null; }, get focused() { return foc; }
   };
   /* ركّب المستمعين حتى قبل ما توصل اليد: هذا اللي يخلي كروم الأندرويد ياخذ أزرارها للصفحة بدل النظام */

@@ -111,11 +111,11 @@ vec4 arrB(vec2 p){ vec2 u = p / LB; float f = floor(uFB.x), n = ${B.F}.; return 
 `;
 const SEA_V = /* glsl */`
 precision highp sampler2DArray;
-uniform sampler2DArray uDA; uniform vec2 uFA; uniform vec3 uCtr; uniform float uKA, uChop, uLvl;
+uniform sampler2DArray uDA; uniform vec2 uFA, uOrg; uniform vec3 uCtr; uniform float uKA, uChop, uLvl;
 varying vec3 vW; varying float vH, vDep;
 SHORE_V
 void main(){
-  vec3 p = position; p.xz += uCtr.xz; float d = length(position.xz), fd = 1. - smoothstep(160., 620., d); vec2 u = p.xz / ${A.L.toFixed(1)}; float f = floor(uFA.x);
+  vec3 p = position; p.xz += uCtr.xz; float d = length(position.xz), fd = 1. - smoothstep(160., 620., d); vec2 u = (p.xz + uOrg) / ${A.L.toFixed(1)}; float f = floor(uFA.x);
   vec4 q = mix(textureLod(uDA, vec3(u, f), 0.), textureLod(uDA, vec3(u, mod(f + 1., ${A.F}.)), 0.), fract(uFA.x));
   vDep = 99.; float sh = 1.;
   #ifdef SHORE
@@ -128,13 +128,13 @@ void main(){
   vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); gl_Position.z = min(gl_Position.z, gl_Position.w * .99999);
 }`;
 const SEA_F = /* glsl */`
-uniform vec3 uSun, uSunC, uDeep, uScat, uHaze; uniform float uVa, uVb, uTime, uHazeD, uFoam, uDim, uExpo;
+uniform vec2 uOrg; uniform vec3 uSun, uSunC, uDeep, uScat, uHaze; uniform float uVa, uVb, uTime, uHazeD, uFoam, uDim, uExpo;
 varying vec3 vW; varying float vH, vDep;
 SKY_GLSL
 WAVE_GLSL
 SHORE_F
 void main(){
-  vec3 V = cameraPosition - vW; float D = length(V); V /= D; vec2 p = vW.xz;
+  vec3 V = cameraPosition - vW; float D = length(V); V /= D; vec2 p = vW.xz + uOrg;
   vec4 a = arrA(p), b = arrB(p), c = arrB(p * .31 + 7.3);
   float nr = 1. - smoothstep(30., 260., D), md = 1. - smoothstep(200., 900., D);
   vec2 sA = a.xy * uKA, sB = b.xy * uKB, sC = c.xy * uKB * .8, sD = arrB(p * 3.3 + uTime * .11).xy * uKB * .62; float nn = 1. - smoothstep(6., 45., D);
@@ -193,7 +193,7 @@ export class Sea {
   constructor(o = {}) {
     this.t = 0; this.ready = false; this.skyU = o.sky || skyUniforms(); const one = half([0, 0, 0, 0.5]);
     const U = this.U = { ...this.skyU, uNA: { value: arr(one.slice(), 1, 1, THREE.HalfFloatType, false) }, uNB: { value: arr(one.slice(), 1, 1, THREE.HalfFloatType, false) }, uDA: { value: arr(new Uint16Array(4), 1, 1, THREE.HalfFloatType, false) },
-      uFA: { value: new THREE.Vector2() }, uFB: { value: new THREE.Vector2() }, uKA: { value: o.waves == null ? 1 : o.waves }, uKB: { value: 1 }, uChop: { value: 1 }, uCtr: { value: new THREE.Vector3() }, uLvl: { value: o.level || 0 }, uTime: { value: 0 },
+      uFA: { value: new THREE.Vector2() }, uFB: { value: new THREE.Vector2() }, uKA: { value: o.waves == null ? 1 : o.waves }, uKB: { value: 1 }, uChop: { value: 1 }, uCtr: { value: new THREE.Vector3() }, uOrg: { value: new THREE.Vector2() }, uLvl: { value: o.level || 0 }, uTime: { value: 0 },
       uSun: { value: new THREE.Vector3(0, 0.3, -1).normalize() }, uSunC: { value: new THREE.Color(1, 0.9, 0.7) }, uDeep: { value: new THREE.Color(0.01, 0.045, 0.06) }, uScat: { value: new THREE.Color(0.02, 0.1, 0.1) }, uHaze: { value: new THREE.Color(0.7, 0.75, 0.8) }, uVa: { value: 0.01 }, uVb: { value: 0.02 }, uHazeD: { value: 0.0006 }, uFoam: { value: 1 }, uDim: { value: 1 }, uExpo: { value: 1 },
       uShZ: { value: o.shore ? o.shore.z : 0 }, uSlope: { value: o.shore ? o.shore.slope : 0.1 }, uShal: { value: new THREE.Color(0.2, 0.42, 0.42) } };
     const sh = !!o.shore, put = (s) => s.replace('SKY_GLSL', SKY_GLSL).replace('WAVE_GLSL', WAVE_GLSL).replace('SHORE_V', sh ? SHORE_U : '').replace('SHORE_F', sh ? SHORE_U.replace(', uTime', '') + SHORE_FN : '');

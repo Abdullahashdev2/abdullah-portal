@@ -7,6 +7,11 @@ export const APPS = [
   { id: 'rawqan', ic: '🌙', nm: 'روقان', sub: 'تروق وتنام', url: '/rawqan/' },
   { id: 'villa', ic: '🏡', nm: 'الفيلا', sub: 'بيتك على البحر', url: '/rawqan/villa.html' },
 ];
+/* أماكن روقان الثانية: تنفتح من قائمة الأماكن (مو باب بالساحة) */
+export const PLACES = [
+  { id: 'shore', ic: '🏖️', nm: 'شاطئ العريش', url: '/rawqan/villa.html?at=shore' },
+  { id: 'drive', ic: '🚗', nm: 'مشوار البحر', url: '/rawqan/villa.html?at=drive' },
+];
 const HUB = { id: 'hub', ic: '🪐', nm: 'مدار', url: '/vr/' }, DKEY = 'midar_vr_doors';
 /* أبواب زيادة محفوظة بجوالك (بعض الأنظمة تضيف بابها): روابط من نفس الموقع بس، والأسماء نص قصير */
 export function extraDoors() {
@@ -15,7 +20,7 @@ export function extraDoors() {
   return out;
 }
 export const allDoors = () => [...APPS, ...extraDoors()];
-const find = (id) => (id === 'hub' ? HUB : allDoors().find((a) => a.id === id) || HUB);
+const find = (id) => (id === 'hub' ? HUB : [...allDoors(), ...PLACES].find((a) => a.id === id) || HUB);
 /* أنا داخل الإطار؟ نرجّع الصفحة اللي ماسكتنا */
 export const inShell = () => { try { const p = window.parent; return p !== window && p.__vrShell && p.__vrShell.on ? p.__vrShell : null; } catch (e) { return null; } };
 /* الصفحة انفتحت عشان تدخل النظارة على طول؟ */

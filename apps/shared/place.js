@@ -37,10 +37,10 @@ const CSS = `.plc{position:fixed;inset:0;width:100%;height:100%;display:block;ba
 @media (prefers-reduced-motion:reduce){.plU,.plL,.plF{transition-duration:.12s}}`;
 
 /* o = { site:'villa'|'hub', title, start:{x,z,yaw}, push(p), spots:[{nm,ic,x,z,yaw,eye?,sit?}], cards:[{id,ic,nm,sub,go()}],
-         special(m), built(place), tick(place,dt), look(o,d) هدف تحت النظر, fire(g), lit(id) إبراز, pages, rows, act(k), menuRows, near(p)->{sea,in,fire,pan}, music } */
+         fixed (جالس: ما فيه مشي)، axis(r,dt,place) العصا وهو جالس، sound(ac,place)، tip، special(m), built(place), tick(place,dt), look(o,d) هدف تحت النظر, fire(g), lit(id) إبراز, pages, rows, act(k), menuRows, near(p)->{sea,in,fire,pan}, music } */
 export class Place {
   constructor(o) {
-    this.o = o; this.C = load(); this.t = 0; this.pos = new V3(o.start.x, 0, o.start.z); this.eyeH = EYE; this.ey = EYE; this.yaw = o.start.yaw || 0; this.pit = 0; this.vy = 0; this.vp = 0; this.spd = 0; this.spot = null; this.go2 = null; this.idle = 0; this.calm = false; this.bar = true; this.pv = new V3(); this.air = new Air(); this.air.v = this.C.vol; this.pr = {}; this.q = 1; this.fp = []; this.K = {}; this.dm = 0; this.T = { k: 'sp', id: '', d: 2, dw: 1, o: null }; this.eye = new V3();
+    this.o = o; this.C = load(); this.t = 0; this.pos = new V3(o.start.x, 0, o.start.z); this.eyeH = this.ey = o.start.eye || EYE; this.yaw = o.start.yaw || 0; this.pit = o.start.pit || 0; this.vy = 0; this.vp = 0; this.spd = 0; this.spot = (o.spots || []).includes(o.start) ? o.start : null; this.go2 = null; this.idle = 0; this.calm = false; this.bar = true; this.pv = new V3(); this.air = new Air(); this.air.v = this.C.vol; this.pr = {}; this.q = 1; this.fp = []; this.K = {}; this.dm = 0; this.T = { k: 'sp', id: '', d: 2, dw: 1, o: null }; this.eye = new V3();
     if (!document.getElementById('plcCss')) { const s = document.createElement('style'); s.id = 'plcCss'; s.textContent = CSS; document.head.appendChild(s); }
     this.loop = this.loop.bind(this);
   }
@@ -67,10 +67,10 @@ export class Place {
     T.append(h, E('div', 'plN', o.title), E('div', 'plS'), this.tB, q); if (vrPhone()) { const b = E('button', 'plB pri', '🥽 النظارة', () => this.shell()); b.id = 'plVr'; T.append(b); }
     const D = E('div', 'plD'); this.cd = {}; for (const c of o.cards || []) { const b = E('button', 'plC', '', () => c.go(this)); const n = E('b', '', c.ic + ' ' + c.nm), s = E('span', '', c.sub || ''); b.append(n, s); b.dataset.id = c.id; this.cd[c.id] = b; D.append(b); }
     U.append(T, D); document.body.append(U); const L = (this.ldEl = E('div', 'plL')); L.append(E('div', '', o.title)); this.ld = L.appendChild(document.createElement('i')); this.fEl = E('div', 'plF'); this.mEl = E('div', 'plM'); this.mEl.setAttribute('role', 'status'); document.body.append(L, this.fEl, this.mEl); this.tName();
-    window.PadUI = { title: 'أزرار يدك هنا', off: () => !this.bar || this.calm, scope: () => this.U, first: () => D.querySelector('.plC.on') || D.firstElementChild || q, hot: (k) => (k === 'start' ? (this.barSet(false), true) : false), back: () => { this.barSet(false); return true; }, keys: () => [['L', 'تمشي'], ['R', 'تلتفت'], ['LB RB', 'المكان اللي قبل واللي بعد'], ...(o.padKeys || []), ['Y', 'الوقت: نهار، غروب، ليل'], ['X', 'تأمّل: تختفي الأزرار'], ['☰', 'تطلع الأزرار وتختفي'], ['⧉', 'مطوّل: مدار']] };
+    window.PadUI = { title: 'أزرار يدك هنا', off: () => !this.bar || this.calm, scope: () => this.U, first: () => D.querySelector('.plC.on') || D.firstElementChild || q, hot: (k) => (k === 'start' ? (this.barSet(false), true) : false), back: () => { this.barSet(false); return true; }, keys: () => [['L', o.lName || 'تمشي'], ['R', 'تلتفت'], ['LB RB', 'المكان اللي قبل واللي بعد'], ...(o.padKeys || []), ['Y', 'الوقت: نهار، غروب، ليل'], ['X', 'تأمّل: تختفي الأزرار'], ['☰', 'تطلع الأزرار وتختفي'], ['⧉', 'مطوّل: مدار']] };
   }
   tName() { const k = this.C.time; this.tB.textContent = k === 'auto' ? '🕰️ وقتك الحين' : TIM[k].ic + ' ' + TIM[k].nm; }
-  barSet(v) { this.bar = v; this.calm = false; this.U.classList.toggle('off', !v); this.idle = 0; if (!v && !this._bt) { this._bt = true; this.msg(window.Pad && window.Pad.using ? 'العصا تمشي وتلتفت. ☰ يرجّع الأزرار' : 'اسحب تطالع، والمس الأرض تمشي', 3800); } }
+  barSet(v) { this.bar = v; this.calm = false; this.U.classList.toggle('off', !v); this.idle = 0; if (!v && !this._bt) { this._bt = true; this.msg(window.Pad && window.Pad.using ? (this.o.fixed ? 'العصا اليمين تلتفت. ☰ يرجّع الأزرار' : 'العصا تمشي وتلتفت. ☰ يرجّع الأزرار') : this.o.fixed ? 'اسحب تطالع حولك' : 'اسحب تطالع، والمس الأرض تمشي', 3800); } }
   rest(v) { this.calm = v; this.U.classList.toggle('off', v || !this.bar); this.idle = 0; this.dr = null; if (v) this.msg('🌿 خذ راحتك. أي لمسة ترجّع الأزرار', 2600); }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.C)); } catch (e) { /* */ } }
   async nextTime() { const A = ['auto', 'day', 'sunset', 'night'], i = A.indexOf(this.C.time); let n = A[(i + 1) % 4]; if (n !== 'auto' && n === this.time() && this.C.time === 'auto') n = A[(A.indexOf(n) + 1) % 4]; await this.setTime(n); }
@@ -96,9 +96,9 @@ export class Place {
   /* لمسة: على هدف (باب) يفتح، على الأرض تمشي لها */
   tap(x, y) {
     const r = (this._r = this._r || new THREE.Raycaster()); r.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 }, this.cam); const o = r.ray.origin, d = r.ray.direction, g = this.o.look ? this.o.look(o, d, this) : null; if (g) { this.o.fire(g, this); return; }
-    if (d.y < -0.04) { const t = -o.y / d.y; if (t < 14) { this.spot = null; this.go2 = { x: o.x + d.x * t, z: o.z + d.z * t, t: 0 }; } }
+    if (!this.o.fixed && d.y < -0.04) { const t = -o.y / d.y; if (t < 14) { this.spot = null; this.go2 = { x: o.x + d.x * t, z: o.z + d.z * t, t: 0 }; } }
   }
-  sound() { if (!this.ac) { try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } setTimeout(() => this.air.start(this.ac), 60); } if (this.ac.state !== 'running' && !document.hidden) this.ac.resume().catch(() => {}); }
+  sound() { if (!this.ac) { try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } setTimeout(() => { if (!this.ac) return; this.air.start(this.ac); if (this.o.sound) this.o.sound(this.ac, this); }, 60); } if (this.ac.state !== 'running' && !document.hidden) this.ac.resume().catch(() => {}); }
   /* نروح لمكان جاهز: بالشاشة العادية غمضة ناعمة، وبالنظارة غمضة العين (ما نلف الدنيا أبداً) */
   goSpot(s, snap) {
     if (!s) return; this.go2 = null; this.idle = 0; const put = () => { this.spot = s; this.pos.set(s.x, s.y || 0, s.z); this.eyeH = this.ey = s.eye || EYE; this.yaw = s.yaw || 0; this.pit = s.pit || 0; this.vy = this.vp = 0; }, K = this.core;
@@ -117,7 +117,7 @@ export class Place {
       look: (a, d) => me.gaze(a, d), hint: (g) => (g.k === 'sp' ? '⏯ ' + g.o.nm : g.k && o.hint ? o.hint(g, me) : ''), fire: (g) => (g.k === 'sp' ? me.goSpot(g.o) : o.fire(g, me)),
       press: (k, g, K) => { if (k === 'sel') { if (g.k === 'sp') me.goSpot(g.o); else if (g.k) o.fire(g, me); else if (o.sel) o.sel(me); else K.menu(); } else if (k === 'next') (o.next || ((d) => me.step(d)))(1, me); else K.menu(); },
       padHit: (n, K) => { if (o.padHit && o.padHit(n, me)) return true; if (n === 4 || n === 5) (o.next || ((d) => me.step(d)))(n === 5 ? 1 : -1, me); else if (n === 3) me.nextTime(); else if (n === 2) { me.vol(me.air.v > 0 ? 0 : 0.7); K.say(me.air.v ? '🔊 صوت المكان' : '🔇 هدوء', 1400); } else if (n === 11) { K.lie(!K.tl); } else return false; return true; },
-      padKeys: () => [['L', 'تمشي'], ['R', 'لفّة ٣٠ درجة'], ['LB RB', 'المكان اللي قبل واللي بعد'], ...(o.padKeys || []), ['X', 'صوت المكان'], ['Y', 'نهار، غروب، ليل'], ['R3', 'مستلقي أو جالس'], ['B', 'القائمة']],
+      padKeys: () => [['L', o.lName || 'تمشي'], ['R', 'لفّة ٣٠ درجة'], ['LB RB', 'المكان اللي قبل واللي بعد'], ...(o.padKeys || []), ['X', 'صوت المكان'], ['Y', 'نهار، غروب، ليل'], ['R3', 'مستلقي أو جالس'], ['B', 'القائمة']],
       rows: () => (o.rows ? o.rows(me) : [{ k: 'sp+', t: '◀ مكان ثاني' }, { k: 'tm', t: '🌇 الوقت' }]),
       act: (k, K) => {
         if (o.act && o.act(k, me)) return true; if (k === 'sp+') { me.step(1); return true; } if (k === 'tm') { me.nextTime(); return true; } if (k.startsWith('sp:')) { K.shut(); me.goSpot(o.spots[+k.slice(3)]); return true; }
@@ -140,12 +140,13 @@ export class Place {
   }
   marks(hov) { const A = this.o.spots || [], m = this._mm || (this._mm = new THREE.Matrix4()); if (!this.mk) return; A.forEach((s, i) => { const d = Math.hypot(s.x - this.pos.x, s.z - this.pos.z), k = s === this.spot || d < 1 ? 0.0001 : (s === hov ? 1.5 : 1) * clamp(d * 0.2, 0.7, 1.7); m.makeScale(k, 1, k).setPosition(s.x, (s.y || 0) + (s.my || 0.02), s.z); this.mk.setMatrixAt(i, m); }); this.mk.instanceMatrix.needsUpdate = true; }
   gaze(o, d) {
-    const g = this.o.look ? this.o.look(o, d, this) : null; if (g) { this.hv = null; return g; } let b = null, bd = 0.1; for (const s of this.o.spots || []) { if (s === this.spot) continue; _a.set(s.x - o.x, (s.my || 0.02) + (s.y || 0) - o.y, s.z - o.z); const l = _a.length(); if (l < 1.3) continue; const a = Math.acos(clamp(_a.dot(d) / l, -1, 1)), m = Math.max(0.06, 0.28 / l); if (a < m && a < bd + m * 0.2) { bd = a; b = s; } }
+    const g = this.o.look ? this.o.look(o, d, this) : null; if (g) { this.hv = null; return g; } let b = null, bd = 0.1; for (const s of (!this.o.noMarks && this.o.spots) || []) { if (s === this.spot) continue; _a.set(s.x - o.x, (s.my || 0.02) + (s.y || 0) - o.y, s.z - o.z); const l = _a.length(); if (l < 1.3) continue; const a = Math.acos(clamp(_a.dot(d) / l, -1, 1)), m = Math.max(0.06, 0.28 / l); if (a < m && a < bd + m * 0.2) { bd = a; b = s; } }
     this.hv = b; if (!b) return null; const T = this.T; T.id = b.nm; T.o = b; T.d = clamp(_a.set(b.x - o.x, -o.y, b.z - o.z).length(), 1, 8); return T;
   }
 
   /* ===== كل فريم ===== */
   walk(dt, mx, my, yaw) {
+    if (this.o.fixed) { this.spd = 0; this.ey += (this.eyeH - this.ey) * ease(5, dt); return; }
     const l = Math.hypot(mx, my); let want = 0; if (l > 0.05) { want = Math.min(1, l) * 1.7; this.go2 = null; } _f.set(-Math.sin(yaw), 0, -Math.cos(yaw)); _u.set(Math.cos(yaw), 0, -Math.sin(yaw)); _a.set(0, 0, 0); if (want) _a.addScaledVector(_u, mx / l).addScaledVector(_f, -my / l);
     if (!want && this.go2) { const G = this.go2; _a.set(G.x - this.pos.x, 0, G.z - this.pos.z); const d = _a.length(); G.t += dt; if (d < 0.08 || G.t > 9) { this.go2 = null; _a.set(0, 0, 0); } else { _a.multiplyScalar(1 / d); want = Math.min(1.7, 0.35 + d * 1.6); } }
     if (want) { if (this.spot) { this.spot = null; this.pos.y = 0; } this.eyeH = EYE; } this.pv.lerp(_a.multiplyScalar(want), ease(9, dt)); const v = this.pv.length(); this.spd = clamp(v / 1.5, 0, 1); if (v > 0.01) { this.pos.addScaledVector(this.pv, dt); if (!this.spot) this.o.push(this.pos); } this.ey += (this.eyeH - this.ey) * ease(5, dt);
@@ -168,6 +169,7 @@ export class Place {
       this.walk(dt, mx, my, this.yaw); if (mx || my) this.idle = 0; this.yaw += this.vy * dt; this.pit = clamp(this.pit + this.vp * dt, -1.35, 1.35); const e = ease(6, dt); this.vy -= this.vy * e; this.vp -= this.vp * e; this.drift(dt);
       this.fit(); const c = this.cam; c.position.set(this.pos.x + (this.dx || 0), this.pos.y + this.ey, this.pos.z + (this.dz || 0)); c.rotation.set(this.pit, this.yaw, 0, 'YXZ'); c.updateMatrixWorld(); if (this.mk) this.mk.visible = false; this.step1(dt, c, wrapA(this.yaw + PI)); this.R.info.reset(); this.R.setRenderTarget(null); this.R.render(this.S, c); this.auto2(raw);
     }
+    if (this.o.axis && !(K && K.top())) this.o.axis(K || this.calm || !this.bar ? r : null, dt, this);
     const W = this.w || []; for (let i = W.length - 1; i >= 0; i--) { const w = W[i]; w.t -= dt; if (w.t < 0 || w.f()) { W.splice(i, 1); w.r(); } }
   }
   step1(dt, cam, h) {
@@ -176,7 +178,7 @@ export class Place {
   /* 🌿 تركته ٢٥ ثانية؟ يتمشّى بك بين أجمل الزوايا (بالشاشة العادية بس، بالنظارة أبداً) */
   drift(dt) {
     const A = this.o.spots || [], on = (this.calm ? this.idle > 6 : this.idle > 25) && A.length && !document.hidden; if (!on) { if (this.dx || this.dz) { const e = ease(3, dt); this.dx -= this.dx * e; this.dz -= this.dz * e; if (Math.abs(this.dx) + Math.abs(this.dz) < 0.002) this.dx = this.dz = 0; } this.dr = null; return; }
-    const D = this.dr || (this.dr = { t: 0, n: 0 }); if (!this.calm && this.bar) this.U.classList.add('off'), (this._df = true); D.t += dt; const k = Math.sin(Math.min(1, D.t / 14) * PI * 0.5); this.yaw += Math.sin(D.t * 0.16 + D.n) * 0.011 * dt; this.dx = -Math.sin(this.yaw) * 0.5 * k; this.dz = -Math.cos(this.yaw) * 0.5 * k;
+    const D = this.dr || (this.dr = { t: 0, n: 0 }); if (!this.calm && this.bar) this.U.classList.add('off'), (this._df = true); D.t += dt; const k = Math.sin(Math.min(1, D.t / 14) * PI * 0.5); this.yaw += Math.sin(D.t * 0.16 + D.n) * 0.011 * dt; const mv = this.spot && this.spot.still ? 0 : 0.5 * k; this.dx = -Math.sin(this.yaw) * mv; this.dz = -Math.cos(this.yaw) * mv;
     if (D.t > 15) { D.t = 0; D.n++; const i = A.indexOf(this.spot), id = this.idle, s = A[(i + 1) % A.length]; this.fEl.classList.add('on'); setTimeout(() => { if (!this.on || this.idle < 1 || (this.core && this.core.on)) { this.fEl.classList.remove('on'); return; } this.goSpot(s, true); this.idle = id; this.dx = this.dz = 0; this.fEl.classList.remove('on'); }, 380); }
   }
   /* الشاشة العادية: الدقة تنزل وترتفع حسب قوة الجهاز */

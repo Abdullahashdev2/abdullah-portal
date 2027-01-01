@@ -28,3 +28,25 @@ export class Air {
   set(sea, inn, fire, p = 0) { if (!this.ac) return; const t = this.ac.currentTime; this.g.gain.setTargetAtTime(sea * this.v * 1.5, t, 0.5); this.lp.frequency.setTargetAtTime(inn ? 850 : 5200, t, 0.35); this.fg.gain.setTargetAtTime(fire * this.v * 0.5, t, 0.3); if (this.pan) this.pan.pan.setTargetAtTime(clamp(p, -0.8, 0.8), t, 0.1); }
   stop() { if (!this.ac) return; for (const s of [this.src, this.fs]) try { s.stop(); s.disconnect(); } catch (e) { /* */ } this.ac = null; }
 }
+
+/* صوت السيارة: الطريق تحت الكفرات، الهوا، ومكينة هادية. يتبع السرعة، ونفخة هوا عند كل عمود نور */
+export class Ride {
+  constructor(v = 1) { this.v = v; this.g = []; }
+  start(ac, out) {
+    if (this.ac || !ac) return; this.ac = ac; this.out = ac.createGain(); this.out.gain.value = 0; this.out.connect(out || ac.destination); const n = ac.sampleRate * 3, b = (this.nz = ac.createBuffer(1, n, ac.sampleRate)), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const src = (f, hz, q) => { const s = ac.createBufferSource(), l = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; s.loop = true; l.type = f; l.frequency.value = hz; l.Q.value = q; g.gain.value = 0; s.connect(l); l.connect(g); g.connect(this.out); s.start(0, Math.random() * 2.5); this.g.push(s, l, g); return { g, l }; };
+    const osc = (hz, k, lp) => { const o = ac.createOscillator(), l = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = hz; l.type = 'lowpass'; l.frequency.value = lp; g.gain.value = k; o.connect(l); l.connect(g); g.connect(this.out); o.start(); this.g.push(o, l, g); return { o, g }; };
+    this.road = src('lowpass', 420, 0.5); this.wind = src('bandpass', 760, 0.45); this.e1 = osc(41, 0.05, 210); this.e2 = osc(82.6, 0.025, 260); this.out.gain.setTargetAtTime(this.v, ac.currentTime, 0.5);
+  }
+  /* m/ث. ينادى كل فريم أو أقل */
+  set(speed) {
+    const ac = this.ac; if (!ac) return; const t = ac.currentTime; if (t - (this.lt || 0) < 0.1) return; this.lt = t; const k = clamp(speed / 15, 0, 1.7), gust = 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.11), hz = 24 + 17 * k + Math.sin(t * 0.21) * 1.2 * k;
+    this.road.g.gain.setTargetAtTime(0.2 * k, t, 0.5); this.road.l.frequency.setTargetAtTime(260 + 160 * k, t, 0.5); this.wind.g.gain.setTargetAtTime((0.06 + 0.05 * gust) * k * k, t, 0.6); this.e1.o.frequency.setTargetAtTime(hz, t, 0.5); this.e2.o.frequency.setTargetAtTime(hz * 2.014, t, 0.5); this.out.gain.setTargetAtTime(this.v, t, 0.3);
+  }
+  pass() {
+    const ac = this.ac; if (!ac) return; const t = ac.currentTime + 0.01, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = this.nz; f.type = 'bandpass'; f.frequency.setValueAtTime(1500, t); f.frequency.exponentialRampToValueAtTime(700, t + 0.6); f.Q.value = 0.8; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.18); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    s.connect(f); f.connect(g); g.connect(this.out); s.start(t, Math.random() * 2, 0.75);
+  }
+  stop() { if (!this.ac) return; for (const n of this.g) { try { if (n.stop) n.stop(); n.disconnect(); } catch (e) { /* */ } } try { this.out.disconnect(); } catch (e) { /* */ } this.g = []; this.ac = null; }
+}

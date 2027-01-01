@@ -56,6 +56,7 @@ export class App {
       act: (k) => {
         if (k === 'nx') { me.next(1); return true; } if (k === 'snd') { me.sound(); return true; } if (k === 'do') { me.touch(me.last && me.t - me.lastT < 12 ? me.last : me.cur && me.cur.look[0]); return true; }
         if (k === 'vo+' || k === 'vo-') { h.vol(h.vol() + (k === 'vo+' ? 10 : -10)); me.re(); return true; }
+        if (k.startsWith('rl:')) { me.core.travel(k.slice(3)); return true; }
         if (k.startsWith('pl:')) { me.core.shut(); me.go(k.slice(3)); return true; }
         if (k.startsWith('tm:')) { h.timer(+k.slice(3)); me.had = false; me.re(); return true; }
         if (k === 'lie') { me.lie(); return true; }
@@ -64,7 +65,8 @@ export class App {
       },
       pages: {
         menu: () => ({ title: '🌙 روقان', sub: (me.id ? sc(me.id).e + ' ' + sc(me.id).n + '   ' : '') + me.core.clock(), rows: [[{ k: 'go:places', t: '🏞️ الأماكن' }, { k: 'snd', t: h.playing() ? '🔇 سكّت الصوت' : '🔊 شغّل الصوت' }], me.core.adj('vo', 'صوت الجو ' + AR(h.vol()) + '٪'), [{ k: 'go:timer', t: '⏱️ المؤقت: ' + me.tmNm() }, { k: 'go:set', t: '⚙️ الإعدادات' }], [{ k: 'hub', t: '🪐 مدار' }, { k: 'close', t: '✕ سكّر' }, { k: 'exit', t: '🚪 اطلع' }]], d: 1.3, down: 0.12 }),
-        places: () => { const rows = []; for (let i = 0; i < LIVE.length; i += 2) rows.push(LIVE.slice(i, i + 2).map((s) => ({ k: 'pl:' + s.id, t: s.e + ' ' + s.n, on: s.id === me.id }))); return { title: '🏞️ وين نروح؟', rows: [...rows, me.core.bk()], d: 1.4, down: 0.12 }; },
+        places: () => { const rows = []; for (let i = 0; i < LIVE.length; i += 2) rows.push(LIVE.slice(i, i + 2).map((s) => ({ k: 'pl:' + s.id, t: s.e + ' ' + s.n, on: s.id === me.id }))); return { title: '🏞️ وين نروح؟', rows: [...rows, [{ k: 'go:reals', t: '🏡 أماكن حقيقية' }, ...me.core.bk()]], d: 1.4, down: 0.12 }; },
+        reals: () => ({ title: '🏡 أماكن حقيقية', sub: 'تتمشّى فيها كأنك هناك', rows: [[{ k: 'rl:villa', t: '🏡 الفيلا' }, { k: 'rl:shore', t: '🏖️ الشاطئ' }], [{ k: 'rl:drive', t: '🚗 مشوار البحر' }], me.core.bk()], d: 1.3, down: 0.12 }),
         timer: () => { const rows = []; for (let i = 0; i < TIMERS.length; i += 2) rows.push(TIMERS.slice(i, i + 2).map(([v, t]) => ({ k: 'tm:' + v, t, on: h.timer() === v }))); return { title: '⏱️ يطفي الصوت بعد', sub: 'بتنام؟ شيل النظارة عن وجهك أول', rows: [...rows, me.core.bk()], d: 1.3, down: 0.12 }; },
       },
       setRows: () => [[{ k: 'warm', t: '🌡️ دفء الألوان: ' + WARM_NM[me.C.warm] }, { k: 'lie', t: me.core.tl ? '🪑 رجّعني جالس' : '🛏️ أنا مستلقي' }]],

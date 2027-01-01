@@ -20,6 +20,12 @@ async function placePlay(p, T) {
   if (await bar()) { await tap(p, 'B'); } T('B hides the bar', await is(false)); const a = await at(); await stick(p, 'L', 0, -1); T('left stick walks', await moved(a, false), a); await stick(p, 'L', 0, 0);
   const b = await at(); await stick(p, 'R', 1, 0); T('right stick looks', await moved(b, true), b); await stick(p, 'R', 0, 0); await frames(p, 3); await hold(p, 'MENU'); const up = await is(true); await hold(p, 'MENU', 0); T('☰ shows the bar', up);
 }
+/* المشوار: جالس بالسيارة. العصا الشمال تسرّع وتهدّي، واليمين تلتفت */
+async function drivePlay(p, T) {
+  const is = (f, v) => p.waitForFunction(f, v, { timeout: 15000, polling: 80 }).then(() => true).catch(() => false);
+  await tap(p, 'B'); T('B hides the bar', await is(() => window.__place.bar === false)); const v0 = await p.evaluate(() => window.__place.v.v); await stick(p, 'L', 0, -1); T('left stick goes faster', await is((v) => window.__place.v.v > v + 0.4, v0), v0); await stick(p, 'L', 0, 0);
+  const y = await p.evaluate(() => window.__place.yaw); await stick(p, 'R', 1, 0); T('right stick looks', await is((a) => Math.abs(window.__place.yaw - a) > 0.05, y), y); await stick(p, 'R', 0, 0); await frames(p, 3); await hold(p, 'MENU'); const up = await is(() => window.__place.bar === true); await hold(p, 'MENU', 0); T('☰ shows the bar', up);
+}
 /* lite = صفحة فحص تغطّي نفسها باختبارات ثقيلة: نتأكد من المحرّك والأخطاء بس.
    min = أقل عدد أزرار لازم اليد توصلها بالأسهم. cls = صنف التركيز لو الصفحة لها شكلها الخاص */
 const PAGES = [
@@ -28,6 +34,8 @@ const PAGES = [
   { n: 'tv', u: '/tv/', w: 960, h: 540, min: 0, custom: true, portal: true },
   { n: 'rawqan', u: '/rawqan/', w: 412, h: 780, min: 6 },
   { n: 'villa', u: '/rawqan/villa.html', w: 740, h: 340, min: 4, gl: true, ready: (p) => till(p, () => window.__place && window.__place.on, 30000), play: placePlay },
+  { n: 'shore', u: '/rawqan/villa.html?at=shore', w: 740, h: 340, min: 4, gl: true, ready: (p) => till(p, () => window.__place && window.__place.on, 30000), play: placePlay },
+  { n: 'drive', u: '/rawqan/villa.html?at=drive', w: 740, h: 340, min: 4, gl: true, ready: (p) => till(p, () => window.__place && window.__place.on, 30000), play: drivePlay },
   { n: 'vrhub', u: '/vr/', w: 740, h: 340, min: 4, gl: true, ready: (p) => till(p, () => window.__place && window.__place.on, 30000), play: placePlay },
   { n: 'rahhal', u: '/apps/saeq-albatal/', w: 740, h: 340, min: 4, ls: { sb2_settings: JSON.stringify({ gfx: 'classic', quality: 'eco' }) }, play: async (p, T) => {
     await go(p, '[data-go=play]'); await p.waitForTimeout(700); if (await on(p, '#howto')) { await tap(p, 'A'); await p.waitForTimeout(400); } T('starts with A', await on(p, '#game')); await p.waitForTimeout(3600);
@@ -47,7 +55,7 @@ const SKIP = ['worlds/index.html', 'apps/sleep/index.html', 'pad.html', 'apps/ni
 /* 🌿🥽🎮 قاعدة المناظير الثلاثة (.claude/skills/game-views): كل تطبيق بـ config.js له سطر هنا.
    «باقي: …» مسموح بس للقديم (OLD). أي لعبة جديدة لازم الثلاثة جاهزة قبل النشر. */
 const VIEWS = {
-  'sleep': { calm: 'روقان كله تأمل', vr: 'عشر أماكن وسينما', pad: 'كله' },
+  'sleep': { calm: 'روقان كله تأمل', vr: 'عشر مشاهد وسينما وثلاث أماكن حقيقية', pad: 'كله' },
   'ninja-worlds': { calm: 'باقي: وادي الأزهار بس، والعوالم الثانية لا', vr: 'كل العوالم', pad: 'كله' },
   'saeq-albatal': { calm: 'قيادة الروقان وطيران الروقان', vr: 'باقي', pad: 'كله' },
   'ali-draws': { calm: 'باقي: تتمشّى بدون خسارة، بس ما فيه وضع تأمل', vr: 'باقي', pad: 'كله' },

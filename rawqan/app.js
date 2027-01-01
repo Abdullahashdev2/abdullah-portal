@@ -376,6 +376,12 @@ $('#micB').onclick = () => {
 };
 
 /* ---------- 🖼️ المشاهد ---------- */
+/* أماكن واقعية بإضاءة محسوبة شعاع شعاع: تتمشّى فيها، أو تتركها تتأمّل لحالها، أو تدخلها بالنظارة */
+const REALS = [['villa', 'villa.html', '🏡 فيلا على البحر', 'صالة ومسبح ومدفأة وغرفة نوم'], ['shore', 'villa.html?at=shore', '🏖️ شاطئ العريش', 'بساط ونار وموج يوصل رجلك'], ['drive', 'villa.html?at=drive', '🚗 مشوار البحر', 'سيارة مكشوفة على طريق الساحل']];
+function renderReals() {
+  const box = $('#reals'); if (!box) return; box.innerHTML = '';
+  REALS.forEach(([id, u, n, d], i) => { const a = document.createElement('a'); a.className = 'lv rise' + (i ? '' : ' big'); a.style.setProperty('--i', String(1 + i * .25)); a.href = u; a.innerHTML = '<img alt="" loading="lazy" src="live/r-' + id + '.webp"><span class="lo"><b></b><small></small></span><span class="nw">جديد</span>'; a.querySelector('b').textContent = n; a.querySelector('small').textContent = d; a.addEventListener('click', () => { vib(8); snd.open(); }); box.appendChild(a); });
+}
 function renderLives() {
   const box = $('#lives'); box.innerHTML = '';
   LIVE.forEach((sc, i) => {
@@ -821,9 +827,9 @@ function updUI() {
 
 /* ---------- البداية ---------- */
 $('#logo').innerHTML = LOGO; $('#sparkI').innerHTML = ic('sparkle'); $('#micB').innerHTML = ic('mic'); $('#askGo').innerHTML = ic('send');
-[['#moI', 'sparkle'], ['#recI', 'heart'], ['#scI', 'wave'], ['#brI', 'breath'], ['#lgI', 'chart'], ['#acI', 'me'], ['#stI', 'gear']].forEach(([s, i]) => { $(s).innerHTML = ic(i); });
+[['#moI', 'sparkle'], ['#recI', 'heart'], ['#scI', 'wave'], ['#reI', 'globe'], ['#liI', 'sparkle'], ['#brI', 'breath'], ['#lgI', 'chart'], ['#acI', 'me'], ['#stI', 'gear']].forEach(([s, i]) => { $(s).innerHTML = ic(i); });
 if (!st.ambScene) st.ambScene = byHour(new Date().getHours());
-renderTabs(); greet(); renderSugs(); renderMoments(); renderRecs(); renderFeat(); renderLives(); renderSceneTabs(); renderScenes(); renderGroups(); renderTiles();
+renderTabs(); greet(); renderSugs(); renderMoments(); renderRecs(); renderFeat(); renderLives(); renderReals(); renderSceneTabs(); renderScenes(); renderGroups(); renderTiles();
 renderTimers(); renderBreaths(); renderLog(); renderLight(); renderNightly(); renderTonight(); renderPlus(); renderOpts(); updUI(); setMedia();
 amb.set(st.ambScene); ambSync();
 /* ✦ شاشة الدخول: الشعار يتنفّس ويطلع الاسم، وبعدها تنكشف الواجهة بهدوء */

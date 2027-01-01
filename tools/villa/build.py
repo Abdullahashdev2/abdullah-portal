@@ -328,7 +328,7 @@ def land():
     for i in range(16): x=rnd.uniform(-40,46); z=-25.5-rnd.random()*6+abs(x)*.05; model('coast_rocks_05',x,-10.6-rnd.random()*.6,z,ry=rnd.random()*6,s=1.1+rnd.random()*1.8,g='ext',dec=1500)
     for i in range(7): model('coast_rocks_05',(-15.5 if i%2 else 20)+rnd.uniform(-3,3),-.5,-15+i*3.2,ry=rnd.random()*6,s=.5+rnd.random()*.6,g='ext',dec=1500)
     for x,z,hh,s in ((-14.6,-8.5,6.8,1),(-16.5,-3.5,8.2,2),(19.4,-10.5,7.2,3),(21.5,-5,8.6,4),(-7.4,12.5,6.6,5),(-3.9,14.5,7.8,6),(-12.,12.5,7.4,7),(25,-14,6.2,8)): palm(x,h(x,z) if abs(x)>14 else -.3,z,hh,s)
-def palm(x,y,z,hh,seed):
+def palm(x,y,z,hh,seed,nf=24,kl=3):
     rnd=random.Random(seed); la=rnd.random()*6.28; ln=.5+rnd.random()*1.1; n=12; V=[];F=[]; seg=14; cx=lambda t:x+math.cos(la)*ln*t*t; cz=lambda t:z+math.sin(la)*ln*t*t
     for j in range(seg+1):
         t=j/seg; r=(.20-.08*t+.10*max(0,1-t*9))*(1+.05*(j%2))
@@ -336,12 +336,12 @@ def palm(x,y,z,hh,seed):
     for j in range(seg):
         for i in range(n): q=j*n; F.append((q+i,q+n+i,q+n+(i+1)%n,q+(i+1)%n))
     mesh('trunk',V,F,'bark','ext',smooth=True); top=Vector((cx(1),y-.2+hh,cz(1))); V=[];F=[]
-    for k in range(24):
-        az=k*2.399+rnd.random()*.3; el=1.15-1.75*(k/24)+rnd.random()*.15; L=2.5+rnd.random()*.7; p=top.copy(); pts=[]; e=el; D=12
+    for k in range(nf):
+        az=k*2.399+rnd.random()*.3; el=1.15-1.75*(k/nf)+rnd.random()*.15; L=2.5+rnd.random()*.7; p=top.copy(); pts=[]; e=el; D=12
         for i in range(D+1): pts.append(p.copy()); p=p+Vector((math.cos(az)*math.cos(e),math.sin(e),math.sin(az)*math.cos(e)))*(L/D); e-=.115+.05*(i/D)
         side=Vector((-math.sin(az),0,math.cos(az)))
-        for i in range(1,D*3):
-            t=i/(D*3); q=t*D; a=int(q); c=pts[a].lerp(pts[min(a+1,D)],q-a); dr=(pts[min(a+1,D)]-pts[a]).normalized(); ll=(.62*math.sin(min(1,t*1.25+.12)*math.pi*.92)+.1)
+        for i in range(1,D*kl):
+            t=i/(D*kl); q=t*D; a=int(q); c=pts[a].lerp(pts[min(a+1,D)],q-a); dr=(pts[min(a+1,D)]-pts[a]).normalized(); ll=(.62*math.sin(min(1,t*1.25+.12)*math.pi*.92)+.1)
             for sd in (-1,1):
                 tip=c+(side*sd*.80+dr*.62+Vector((0,-.34-rnd.random()*.22,0)))*ll; w=dr*.032; b=len(V); mid=c.lerp(tip,.45)+Vector((0,.03,0))
                 V+= [T(*(c-w)),T(*(c+w)),T(*(mid+w*.9)),T(*(mid-w*.9)),T(*tip)]; F+=[(b,b+1,b+2,b+3),(b+3,b+2,b+4)]
