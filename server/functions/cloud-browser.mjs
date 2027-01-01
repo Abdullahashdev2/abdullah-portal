@@ -33,10 +33,13 @@ export function startBody({ region, url, profile } = {}) {
   return b;
 }
 
+/* إضافات تحسّن التصفح: بدون نوافذ إعلانات تقفز لك، عربي أول، وصورة ٣٠ فريم. «حادّ» للكلام الصغير (ياخذ نت أكثر) */
+export const extrasOf = (b) => ({ adblock: true, fps: 30, locale: { language: 'ar,en' }, quality: { mode: b && b.sharp === true ? 'sharp' : 'smooth' } });
+
 /* طرق الفتح بالترتيب: طلبنا الكامل، ثم نشيل منه شي شي لين تقبل الخدمة. كلها لها مهلات إطفاء عشان ما تبقى جلسة منسية.
    tag واحد لكل المحاولات: لو محاولة فتحت جلسة وما وصلنا ردها، اللي بعدها ترجع نفس الجلسة بدل ما تفتح ثانية */
-export function startPlans(b) {
-  const out = [b], add = (x) => { if (!out.some((y) => JSON.stringify(y) === JSON.stringify(x))) out.push(x); };
+export function startPlans(b, extras) {
+  const out = extras ? [{ ...b, ...extras }, b] : [b], add = (x) => { if (!out.some((y) => JSON.stringify(y) === JSON.stringify(x))) out.push(x); };
   if (typeof b.profile === 'string') add({ ...b, profile: true });
   const { profile, ...np } = b; add(np);
   add({ ...np, region: b.region === 'NA' ? 'EU' : 'NA' });
@@ -103,7 +106,7 @@ export default async (req, env, fetchFn = fetch) => {
   }
   if (body.action !== 'start') return json(400, { error: 'action?' });
 
-  const plans = startPlans({ ...startBody(body), tag: 'cb-' + crypto.randomUUID() }), t0 = Date.now();
+  const plans = startPlans({ ...startBody(body), tag: 'cb-' + crypto.randomUUID() }, body.lite === true ? null : extrasOf(body)), t0 = Date.now();
   let r = null, want = null; const whys = [];
   for (const p of plans) {
     /* ما ننتظر للأبد: لو طالت المحاولات نوقف ونقول السبب */
@@ -128,5 +131,5 @@ export default async (req, env, fetchFn = fetch) => {
   }
   const d = await r.json().catch(() => ({}));
   if (!UUID.test(String(d.session_id || '')) || !embedOk(d.embed_url)) return json(502, { error: 'رد غريب من خدمة المتصفح السحابي' });
-  return json(200, { id: d.session_id, embed: d.embed_url, admin: String(d.admin_token || '').slice(0, 200), profile: typeof want.profile === 'string' ? want.profile : want.profile ? d.session_id : '', timeout: want.timeout });
+  return json(200, { id: d.session_id, embed: d.embed_url, admin: String(d.admin_token || '').slice(0, 200), profile: typeof want.profile === 'string' ? want.profile : want.profile ? d.session_id : '', timeout: want.timeout, lite: !want.quality && want.profile === plans[0].profile });
 };

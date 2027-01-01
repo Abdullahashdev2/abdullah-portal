@@ -10,13 +10,15 @@ let f = mk(), [s, d] = await J(await fn(R({ idToken: 'owner', action: 'start', r
 ok(s === 200 && d.id === SID && d.embed === EMB && d.profile === SID, 'owner start → 200 + embed + profile=session');
 const body = JSON.parse(f.calls.find((c) => c.url.startsWith('https://engine')).init.body);
 ok(body.region === 'AS' && body.start_url === 'https://example.com/' && body.profile === true && body.kiosk === true && body.timeout.inactive === 1200, 'start body: region, start_url, profile:true, kiosk, timeouts');
+ok(body.adblock === true && body.quality.mode === 'smooth' && body.fps === 30 && d.lite === false, 'extras: no ad pop-ups, smooth picture, 30 fps');
+{ const f2 = mk(), [, d2] = await J(await fn(R({ idToken: 'owner', action: 'start', sharp: true }), env, f2)), b2 = JSON.parse(f2.calls.find((c) => c.url.startsWith('https://engine')).init.body), f3 = mk(), [, d3] = await J(await fn(R({ idToken: 'owner', action: 'start', lite: true }), env, f3)), b3 = JSON.parse(f3.calls.find((c) => c.url.startsWith('https://engine')).init.body); ok(b2.quality.mode === 'sharp' && !('quality' in b3) && d3.lite === true, 'sharp for reading; lite skips the extras'); }
 ok(f.calls.find((c) => c.url.startsWith('https://engine')).init.headers.authorization === 'Bearer k', 'key sent only to the engine');
 [s, d] = await J(await fn(R({ idToken: 'other', action: 'start' }), env, mk())); ok(s === 403, 'other account → 403');
 [s, d] = await J(await fn(R({ idToken: 'unver', action: 'start' }), env, mk())); ok(s === 403, 'unverified email → 403');
 [s, d] = await J(await fn(R({ idToken: 'bad', action: 'start' }), env, mk())); ok(s === 403, 'bad token → 403');
 [s, d] = await J(await fn(R({ idToken: 'owner', action: 'start' }), { OWNER_EMAIL: 'boss@x.com' }, mk())); ok(s === 503 && d.code === 'no-key', 'no key → 503 no-key');
 [s, d] = await J(await fn(R({ idToken: 'owner', action: 'start' }), { HYPERBEAM_API_KEY: 'k' }, mk())); ok(s === 403, 'no OWNER_EMAIL → closed');
-f = mk({ badProfile: true }); [s, d] = await J(await fn(R({ idToken: 'owner', action: 'start', profile: SID }), env, f)); ok(s === 200 && f.calls.filter((c) => c.url.startsWith('https://engine')).length === 2, 'stale profile → retried with a fresh one');
+f = mk({ badProfile: true }); [s, d] = await J(await fn(R({ idToken: 'owner', action: 'start', profile: SID }), env, f)); ok(s === 200 && f.calls.filter((c) => c.url.startsWith('https://engine')).length === 3 && d.lite === false, 'stale profile → retried with a fresh one');
 [s, d] = await J(await fn(R({ idToken: 'owner', action: 'start' }), env, mk({ st: 401 }))); ok(s === 502 && d.code === 'bad-key', 'rejected key → bad-key');
 [s, d] = await J(await fn(R({ idToken: 'owner', action: 'start' }), env, mk({ st: 402 }))); ok(s === 502 && d.code === 'quota', 'no credit → quota');
 [s, d] = await J(await fn(R({ idToken: 'owner', action: 'start' }), env, mk({ emb: 'https://evil.com/x' }))); ok(s === 502, 'foreign embed url refused');
@@ -44,7 +46,7 @@ ok(embedOk(EMB) && !embedOk('http://a.hyperbeam.com') && !embedOk('https://hyper
   const go = async (reply, extra = {}) => { const g = eng(reply); const [st, d] = await J(await fn(R({ idToken: 'owner', action: 'start', region: 'AS', url: 'example.com', ...extra }), e2, g)); return { st, d, b: g.bodies }; };
   const err = (st, code, message) => [st, JSON.stringify({ code, message })];
   let x = await go((b) => ('profile' in b ? err(400, 'err_x', 'profiles are not enabled') : 'ok'));
-  ok(x.st === 200 && x.b.length === 2 && x.d.profile === '' && x.b[1].kiosk === true, 'profile refused → opens without saved logins');
+  ok(x.st === 200 && x.b.length === 3 && x.d.profile === '' && x.b[2].kiosk === true, 'profile refused → opens without saved logins');
   x = await go((b) => (b.region === 'AS' ? err(503, 'err_y', 'region has no capacity') : 'ok')); ok(x.st === 200 && x.b.at(-1).region === 'NA', 'region full → another region');
   x = await go((b) => (b.timeout.absolute > 3600 ? err(400, 'err_t', 'bad timeout') : 'ok')); ok(x.st === 200 && x.b.at(-1).timeout.absolute === 3600, 'long session refused → shorter one');
   ok(x.b.every((b) => b.timeout && b.timeout.offline <= 600 && b.timeout.inactive <= 1200 && b.timeout.absolute <= 14400), 'every try keeps its shut-off timers');

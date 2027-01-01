@@ -3,14 +3,14 @@
    - بالنظر بس (بدون أزرار): سهمين ▲▼ جنب الشاشة تطالعهم فتتحرك الصفحة، وزر «👆 اضغط» ثم تثبّت نظرك على الرابط.
    - الكتابة: كيبورد عربي/إنجليزي/أرقام قدامك، أو بصوتك.
    - «وضع المشاهدة»: المؤشر يختفي، ⏯ يشغّل ويوقّف، ⏭ يقدّم. والعدسة تكبّر الجزء اللي تطالعه.
-   - كلام الصفحة يكبر لحاله داخل النظارة (نصغّر مقاس الصفحة)، ويرجع عادي لما تطلع.
+   - كلام الصفحة يكبر لحاله داخل النظارة (نكبّر الصفحة نفسها فيبقى حاد)، ويرجع عادي لما تطلع.
    اللي تكتبه أو تقوله ما ينحفظ. نحفظ بس أسماء آخر المواقع بجهازك، وتقدر تمسحها. */
 import * as THREE from 'three';
 import { uvToPage, hostOf, freeLeft, HOME } from './cloud-screen.js';
 import { TV_Y, CHORD, SAG } from './lounge-screen.js';
 import { cleanSites, cleanWebUrl, siteName } from './lounge-web.js';
 
-const KEY = 'nw_lgw', SZ = [[1280, 720], [960, 540], [768, 432]], SZ_NM = ['عادي', 'كبير', 'أكبر'];
+const KEY = 'nw_lgw', SZ = [1, 1.33, 1.67], SZ_NM = ['عادي', 'كبير', 'أكبر'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (k, dt) => 1 - Math.exp(-k * dt);
 const AR = (n) => String(n).replace(/[0-9]/g, (c) => '٠١٢٣٤٥٦٧٨٩'[c]);
 const HOST_OK = /^[^\s/<>"'\\]{3,80}$/;
@@ -26,7 +26,7 @@ function load() {
 export class VrWeb {
   constructor(V) {
     this.V = V; this.L = V.L; this.P = load(); this.g = { k: 'web', x: 0, y: 0, sx: 0.5, sy: 0.5, d: 1 }; this.vm = false; this.rg = { k: 'rail', dir: 1, d: 1 }; this.pt = { x: 0.5, y: 0.5 }; this.ptT = 0; this.seen = 0;
-    this.arm = 0; this.fl = 0; this.sc = 0; this.scT = 0; this.mvT = 0; this.mx = -1; this.my = -1; this.rt = 0; this.an = { x: -9, y: -9, n: 0 }; this.size = 0; this.was = false; this.url = ''; this.rec = null; this.kb = { t: '', to: 'page', ly: 'ar' };
+    this.arm = 0; this.fl = 0; this.sc = 0; this.scT = 0; this.mvT = 0; this.mx = -1; this.my = -1; this.rt = 0; this.an = { x: -9, y: -9, n: 0 }; this.size = -1; this.was = false; this.url = ''; this.rec = null; this.kb = { t: '', to: 'page', ly: 'ar' };
     const c = this.c = document.createElement('canvas'); c.width = 160; c.height = 400; this.tex = new THREE.CanvasTexture(c); this.tex.colorSpace = THREE.SRGBColorSpace;
     this.rail = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.7), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false, toneMapped: false, fog: false })); this.rail.renderOrder = 7; this.rail.visible = false; this.hov = 0; this.drawRail(); this.L.scene.add(this.rail);
   }
@@ -54,13 +54,13 @@ export class VrWeb {
   /* ---------- كل فريم ---------- */
   tick(dt, g) {
     const V = this.V, C = this.C, cs = this.cs, live = this.live, now = performance.now();
-    if (live !== this.was) { this.was = live; this.size = 0; this.sc = 0; this.vm = false; this.pend = 0; if (live) this.hello(); else if (['web', 'webx', 'webgo', 'webv', 'kb'].includes(V.cur) && V.top()) V.shut(); }
+    if (live !== this.was) { this.was = live; this.size = -1; this.sc = 0; this.vm = false; this.pend = 0; if (live) this.hello(); else if (['web', 'webx', 'webgo', 'webv', 'kb'].includes(V.cur) && V.top()) V.shut(); }
     this.fl = Math.max(0, this.fl - dt); if (this.arm > 0) this.arm -= dt; const hv = live && g.k === 'rail' ? -g.dir : 0; if (hv !== this.hov) { this.hov = hv; this.drawRail(); }
     if (!live) { this.rail.visible = false; return; }
-    if (C.focus) C.setFocus(false); if (this.pend) this.settle(dt);
+    if (C.pg.on) C.pg.close(); if (C.focus) C.setFocus(false); if (this.pend) this.settle(dt);
     /* الصفحة البيضاء قريبة من عيونك بالظلام: ننزّل سطوعها شوي */
     { const tv = C.tv(), u = tv && tv.ex.scr.material.userData.u; if (u && u.uBright.value === 1) u.uBright.value = 0.84; }
-    if (cs.admin && this.size !== this.P.z) { this.size = this.P.z; cs.size(SZ[this.P.z][0], SZ[this.P.z][1]); }
+    if (cs.admin && this.size !== this.P.z) { this.size = this.P.z; const q = this.lay(); cs.layout(q.w, q.h, q.z); }
     if (cs.url !== this.url) { this.url = cs.url; this.visit(hostOf(cs.url)); if (V.cur === 'web' && V.top() === 'set') V.page('web'); }
     /* السهمين جنب الشاشة (يمين)، بنفس كبرها */
     { const tv = C.tv(), r = this.rail; r.visible = !!tv && !this.vm && !V.top() && V.cd <= 0; if (r.visible) { const M = tv.ex.scr.matrixWorld; _s.setFromMatrixScale(M); r.position.copy(_a.set(CHORD / 2 + 0.26, TV_Y, SAG).applyMatrix4(M)); r.scale.setScalar(_s.x); r.lookAt(V.cam.position); r.updateMatrixWorld(); } }
@@ -75,6 +75,7 @@ export class VrWeb {
     /* التمرير على دفعات ناعمة بدل قفزة وحدة */
     if ((this.scT -= dt) <= 0 && Math.abs(this.sc) > 1) { this.scT = 0.04; const d = Math.sign(this.sc) * Math.min(Math.abs(this.sc), Math.max(24, Math.abs(this.sc) * 0.35)); this.sc -= d; cs.wheel(Math.round(d)); }
   }
+  lay() { return { w: 1280, h: 720, z: SZ[this.P.z] || 1 }; }
   hello() {
     const L = this.L, V = this.V; this.cs.volume = this.P.v; V.shut(); if (!L.cinT) L.setCinema(true);
     V.sayLong('🌐 المتصفح جاهز', V.sigN ? 'طالع الرابط واضغط ⏯ · ⏭ ينزّل الصفحة · ⏮ أزرار المتصفح' : 'الأسهم جنب الشاشة تحرّك الصفحة، وزر 👆 يضغط اللي تطالعه', 7000);
@@ -175,7 +176,7 @@ export class VrWeb {
   dispose() {
     const r = this.rec; this.rec = null; clearTimeout(this._rt); if (r) try { r.abort(); } catch (e) { /* */ }
     if (this.cs.view.z > 1) this.cs.setView(1);
-    if (this.size && this.live && this.cs.admin) this.cs.size(SZ[0][0], SZ[0][1]);
+    if (this.size >= 0 && this.live && this.cs.admin) setTimeout(() => { if (this.C && this.live && !(this.L.vr && this.L.vr.on)) this.C.relayout(); }, 60);
     { const tv = this.C.tv(), u = tv && tv.ex.scr.material.userData.u; if (u && this.live) u.uBright.value = 1; }
     this.rail.removeFromParent(); this.rail.geometry.dispose(); this.rail.material.dispose(); this.tex.dispose();
   }

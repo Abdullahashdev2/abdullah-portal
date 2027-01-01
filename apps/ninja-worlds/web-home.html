@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- صفحة البداية للمتصفح السحابي: تنفتح داخله هو، فالتحكم فيها بمؤشره (لمس، يد، ريموت، نظارة) -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>البداية</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html{background:#070a12;color-scheme:dark}
+body{min-height:100vh;color:#eef2f8;font-family:"Noto Kufi Arabic","Noto Sans Arabic","Segoe UI",Tahoma,sans-serif;display:flex;flex-direction:column;justify-content:center;gap:clamp(20px,4vh,44px);padding:clamp(18px,4vw,56px);background:radial-gradient(120% 80% at 50% 0,#14213a 0,#0a0f1c 46%,#070a12 100%)}
+main{width:min(1040px,100%);margin:0 auto}
+form{display:flex;gap:10px}
+input{flex:1;min-width:0;height:68px;border-radius:20px;border:2px solid #2b3a57;background:#0c1322;color:#fff;font-family:inherit;font-size:24px;font-weight:600;padding:0 22px;outline:none}
+input::placeholder{color:#8fa0bd}
+input:focus{border-color:#ffd27a}
+form button{height:68px;padding:0 30px;border:0;border-radius:20px;background:#ffd27a;color:#241a05;font-family:inherit;font-size:22px;font-weight:800;cursor:pointer}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:clamp(20px,4vh,40px)}
+a{display:flex;flex-direction:column;justify-content:space-between;gap:14px;min-height:132px;padding:18px 20px;border-radius:22px;background:#111a2c;color:#fff;text-decoration:none;border:2px solid transparent}
+a b{font-size:22px;line-height:1.45;font-weight:800}
+a small{font-size:16px;color:#9fb0cd;direction:ltr;text-align:right}
+a:hover,a:focus-visible{border-color:#ffd27a;background:#18243c;outline:none}
+p{color:#9fb0cd;font-size:17px;line-height:1.8;margin-top:clamp(18px,3vh,30px)}
+@media (max-width:860px){nav{grid-template-columns:repeat(2,1fr)}a{min-height:112px;padding:16px}a b{font-size:20px}}
+@media (max-width:430px){form button{padding:0 18px}input{font-size:20px;padding:0 16px}}
+</style>
+</head>
+<body>
+<main>
+<form id="f"><input id="q" aria-label="ابحث أو اكتب عنوان" placeholder="ابحث أو اكتب عنوان" autocomplete="off" autocapitalize="off" spellcheck="false"><button>ابحث</button></form>
+<nav>
+<a href="https://www.youtube.com/"><b>فيديو</b><small>youtube.com</small></a>
+<a href="https://archive.org/details/feature_films"><b>أفلام قديمة مجانية</b><small>archive.org</small></a>
+<a href="https://vimeo.com/watch"><b>أفلام قصيرة</b><small>vimeo.com</small></a>
+<a href="https://plus.nasa.gov/"><b>وثائقيات الفضاء</b><small>plus.nasa.gov</small></a>
+<a href="https://ar.wikipedia.org/"><b>الموسوعة</b><small>ar.wikipedia.org</small></a>
+<a href="https://artsandculture.google.com/"><b>متاحف ومعارض</b><small>artsandculture.google.com</small></a>
+<a href="https://lichess.org/"><b>شطرنج</b><small>lichess.org</small></a>
+<a href="https://www.openstreetmap.org/"><b>خرائط</b><small>openstreetmap.org</small></a>
+</nav>
+<p>بعض المواقع تمنع المتصفحات السحابية. إذا علّق موقع على صفحة الفحص، ارجع وجرّب غيره.</p>
+</main>
+<script>
+document.getElementById('f').addEventListener('submit', function (e) {
+  e.preventDefault(); var s = document.getElementById('q').value.trim().slice(0, 400); if (!s) return;
+  var site = !/\s/.test(s) && (/^https?:\/\//i.test(s) || /^[^\s\/]+\.[a-z\u0600-\u06ff]{2,}(:\d+)?(\/|$)/i.test(s)), u = null;
+  if (site) try { u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s); } catch (x) { u = null; }
+  location.href = u ? u.href : 'https://duckduckgo.com/?q=' + encodeURIComponent(s);
+});
+</script>
+</body>
+</html>

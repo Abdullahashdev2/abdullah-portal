@@ -3,10 +3,11 @@
 // صاحب الحساب يفتحه (السيرفر يتأكد)، وشريكه ينضم لنفس المتصفح عبر الاتصال المباشر بينكم — تشوفون وتتحكمون بنفس الصفحة.
 // الرسمات: صفر زيادة على الشاشة (نفس السطح)، + مؤشر صغير (١) لما تستخدم الريموت، + مؤشر الشريك (١) لما يحرك.
 import * as THREE from 'three';
-import { CloudScreen, embedOk, uvToPage, hostOf, searchOrUrl, FREE_MIN } from './cloud-screen.js';
+import { CloudScreen, embedOk, uvToPage, hostOf, searchOrUrl, HOME, FREE_MIN } from './cloud-screen.js';
 import { TV_W, TV_H, TV_Y, CURVE_R } from './lounge-screen.js';
 import { icon } from './icons.js';
 import { wic } from './lounge-web.js';
+import { CloudPage, PAGE_CSS } from './lounge-cloud-page.js';
 
 const TH = TV_W / CURVE_R;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -32,9 +33,14 @@ export const CLOUD_CSS = `
 .lgCbWhy{font:600 14px/1.6 ui-monospace,monospace;color:#fde68a;margin:6px 0;user-select:text}.lgCbSt ol{margin:6px 0 0;padding-inline-start:22px}.lgCbSt li{margin:4px 0}.lgCbSt a{color:#7dd3fc;font-weight:800;display:inline-block;padding:4px 0}
 .lgCbSt button{font:800 14px/1 ui-monospace,monospace;direction:ltr;color:#f8fafc;background:rgba(125,211,252,.16);border:1px solid rgba(125,211,252,.4);border-radius:10px;padding:10px 12px;min-height:44px;max-width:100%;overflow-wrap:anywhere;cursor:pointer}
 .lgCb.wait .lgWRow button:not(.dng){opacity:.35;pointer-events:none}
-@media (max-height:460px){.lgCb{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 72px)}.lgCb:not(.showA) .lgCbA{display:none}.lgCbU{display:flex!important}}
+.lgCb button[hidden]{display:none!important}.lgCb .lgWRow{flex-wrap:wrap}.lgCb .lgWRow button{flex:0 1 auto}.lgCbS{flex:1}
+#lgCbTx{gap:1px;align-items:baseline;line-height:48px}#lgCbTx b{font-size:25px}#lgCbTx small{font-size:15px}
+@media (max-width:640px){.lgCb .lgWRow button{flex:1 1 40px;min-width:40px;padding:0 4px}.lgCb .lgWRow button.wide{flex:2 1 96px}.lgCb .lgWRow button.wide span{display:inline}.lgCbS{flex-basis:100%;height:0}}
+@media (max-width:360px){.lgCb .lgWRow button.wide{font-size:13px}}
+@media (max-height:460px){.lgPg .lgCb{bottom:0}.lgCb{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 72px)}.lgCb:not(.showA) .lgCbA{display:none}.lgCbU{display:flex!important}}
 @media (min-width:1600px) and (min-height:900px){.lgCbA input{height:56px;font-size:19px}.lgCbT{font-size:16px}}
-`;
+.lgCbQ{display:flex;gap:6px;margin:2px 0 6px}.lgCbQ button{flex:1;min-height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font-weight:800;font-size:14px;cursor:pointer;padding:6px}.lgCbQ button.on{background:rgba(125,211,252,.18);border-color:rgba(125,211,252,.6);color:#e0f2fe}
+` + PAGE_CSS;
 
 /* مؤشر مرسوم: سهم أبيض بحد غامق (نفسه للشريك بلونه) */
 function cursorTex(col) {
@@ -49,14 +55,15 @@ export class CloudLink {
     this.L = L; this.focus = false; this.held = {}; this.cap = null; this.lastP = null; this.padT = 0; this.sT = 0; this.mT = 0; this._kv = ''; this._netT = 0;
     /* تلفزيون (ما فيه فأرة ولا لمس): الأسهم تحرك مؤشر، وOK يضغط — مثل متصفحات التلفزيون */
     this.tvMode = !matchMedia('(pointer:fine)').matches && !('ontouchstart' in window) && !(navigator.maxTouchPoints > 0);
-    this.cs = new CloudScreen({ renderer: L.R, people: () => (L.on && L.other && !L.other.bot ? 2 : 1), toast: (m, ms) => L.toast(m, ms), onState: (s, why) => this.onState(s, why), onTexture: () => this.attach(), onSize: () => this.attach(), onUrl: (u) => this.urlUI(u), onTabs: (n) => this.tabsUI(n) });
+    this.cs = new CloudScreen({ renderer: L.R, people: () => (L.on && L.other && !L.other.bot ? 2 : 1), toast: (m, ms) => L.toast(m, ms), onState: (s, why) => this.onState(s, why), onTexture: () => this.attach(), onSize: () => { this.attach(); if (this.pg && this.pg.on) this.pg.place(); }, onFrame: (f) => { if (this.pg && this.pg.on) this.pg.draw(f); }, layout: () => this.roomLayout(), onWall: (h, k) => this.wall(h, k), gain: () => (this.pg && this.pg.on ? this.pg.gain() : 1.6), onUrl: (u) => this.urlUI(u), onTabs: (n) => this.tabsUI(n) });
+    try { this.txt = [1, 1.25, 1.5].includes(+localStorage.getItem('nw_cb_tx')) ? +localStorage.getItem('nw_cb_tx') : 1; } catch (e) { this.txt = 1; }
     const bar = this.bar = document.createElement('div'); bar.className = 'lgCb lgGl'; bar.id = 'lgCb'; bar.hidden = true;
     bar.innerHTML = `<div class="lgCbA"><input id="lgCbAd" dir="ltr" placeholder="ابحث أو اكتب عنوان" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go" aria-label="العنوان"><span class="lgCbT" id="lgCbT"></span></div>
       <div class="lgWRow"><button id="lgCbBk" aria-label="رجوع" title="رجوع">${wic('bk')}</button><button id="lgCbFw" aria-label="تقدّم" title="تقدّم">${wic('fw')}</button><button id="lgCbRe" aria-label="تحديث" title="تحديث">${wic('re')}</button><button id="lgCbHm" aria-label="الصفحة الأولى" title="الصفحة الأولى">${icon('home')}</button>
       <button class="lgCbU" id="lgCbU" aria-label="العنوان" title="العنوان">${cic('link')}</button>
       <button id="lgCbTb" hidden aria-label="اقفل التبويب" title="اقفل التبويب">${wic('tab')}<span id="lgCbTbN"></span></button>
-      <span style="flex:1"></span>
-      <button id="lgCbKb" aria-label="كيبورد" title="كيبورد">${cic('kbd')}<span>كيبورد</span></button><button id="lgCbFo"></button><button id="lgCbFu" aria-label="ملء الشاشة" title="ملء الشاشة">${wic('full')}</button><button class="dng" id="lgCbX" aria-label="أطفيه" title="أطفيه">${icon('close')}</button></div>`;
+      <span class="lgCbS"></span>
+      <button id="lgCbTx" aria-label="حجم الكلام" title="حجم الكلام"><b>ع</b><small>ع</small></button><button id="lgCbKb" aria-label="كيبورد" title="كيبورد">${cic('kbd')}<span>كيبورد</span></button><button class="noPg" id="lgCbFo"></button><button class="wide noPg" id="lgCbPg" aria-label="الصفحة كاملة" title="الصفحة كاملة">${wic('full')}<span>الصفحة كاملة</span></button><button class="wide on onlyPg" id="lgCbSc" aria-label="اعرضها على شاشة الغرفة" title="اعرضها على شاشة الغرفة">${icon('tv')}<span>على الشاشة</span></button><button class="dng" id="lgCbX" aria-label="أطفيه" title="أطفيه">${icon('close')}</button></div>`;
     L.root.appendChild(bar);
     const $ = (s) => bar.querySelector(s); this.$ = $;
     $('#lgCbBk').onclick = () => this.cs.back(); $('#lgCbFw').onclick = () => this.cs.forward(); $('#lgCbRe').onclick = () => this.cs.reload(); $('#lgCbHm').onclick = () => this.cs.home();
@@ -64,10 +71,11 @@ export class CloudLink {
     $('#lgCbKb').onclick = () => this.keyboard();
     $('#lgCbTb').onclick = () => this.cs.closeTab();
     $('#lgCbFo').onclick = () => this.setFocus(!this.focus);
-    $('#lgCbFu').onclick = () => L.setCinema(!L.cinT);
+    $('#lgCbPg').onclick = () => this.pg.open(); $('#lgCbSc').onclick = () => { this.pg.close(true); try { localStorage.setItem('nw_cb_pg', '1'); } catch (e) { /* */ } if (innerHeight > innerWidth) L.toast('لف الجوال بالعرض والشاشة تكبر', 3200); };
+    $('#lgCbTx').onclick = () => { this.txt = this.txt >= 1.5 ? 1 : this.txt + 0.25; try { localStorage.setItem('nw_cb_tx', String(this.txt)); } catch (e) { /* */ } if (this.pg.on) this.pg.relayout(); else this.relayout(); L.toast(this.cs.admin ? 'حجم الكلام: ' + (this.txt === 1 ? 'عادي' : this.txt === 1.25 ? 'كبير' : 'أكبر') : 'حجم الكلام يغيّره اللي فتح المتصفح', 1500); };
     $('#lgCbX').onclick = () => L.stopAll(true);
     const ad = $('#lgCbAd');
-    ad.addEventListener('focus', () => { ad.value = this.cs.url || ''; ad.select(); });
+    ad.addEventListener('focus', () => { ad.value = this.cs.url && this.cs.url !== HOME ? this.cs.url : ''; ad.select(); });
     ad.addEventListener('blur', () => { this.urlUI(this.cs.url); bar.classList.remove('showA'); });
     /* كيبورد الجوال: حقل مخفي، ونرسل الفرق بين اللي انكتب واللي قبله (يشتغل حتى مع الكتابة التنبؤية) */
     const k = this.inp = document.createElement('input'); k.className = 'lgCbK'; k.id = 'lgCbK'; k.setAttribute('autocomplete', 'off'); k.setAttribute('autocapitalize', 'off'); k.setAttribute('aria-label', 'اكتب بالصفحة'); k.spellcheck = false; L.root.appendChild(k);
@@ -79,6 +87,7 @@ export class CloudLink {
     });
     k.addEventListener('compositionstart', () => { this._comp = true; }); k.addEventListener('compositionend', () => { this._comp = false; });
     k.addEventListener('blur', () => { k.value = ''; this._kv = ''; this.focusUI(); });
+    this.pg = new CloudPage(this); this._rs = () => { clearTimeout(this._rT); this._rT = setTimeout(() => { if (this.live && !this.pg.on) this.relayout(); }, 500); }; addEventListener('resize', this._rs);
     this.cur = this.mkCursor('#ffffff'); this.peerCur = this.mkCursor('#fbbf24');
     /* التلفزيون يتشاف من بعيد: المؤشر أكبر */
     if (this.tvMode) { this.cur.scale.setScalar(1.6); this.peerCur.scale.setScalar(1.4); }
@@ -99,6 +108,28 @@ export class CloudLink {
     const n = li('أضف متغير نوعه Secret، وهذا اسمه (اضغط تنسخه):'), b = document.createElement('button'); b.type = 'button'; b.textContent = 'HYPERBEAM_API_KEY'; b.onclick = async () => { let ok = false; try { await navigator.clipboard.writeText('HYPERBEAM_API_KEY'); ok = true; } catch (e) { /* */ } this.L.toast(ok ? 'انتسخ الاسم' : 'ما انتسخ. اكتبه مثل ما هو', 1800); }; n.append(b);
     li('الصق المفتاح بخانة القيمة واحفظ، وارجع اضغط «افحص» هنا.'); box.appendChild(ol); p('المفتاح سرّي: حطه بلوحة السيرفر بس، ولا ترسله لأحد.'); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
+  /* ---------- مقاس الصفحة وحجم كلامها ----------
+     الشاشة بالغرفة ممكن تكون صغيرة عليك (جوال طولي): نكبّر كلام الصفحة بقدرها، والدقة ما تنزل */
+  roomLayout() {
+    if (this.L.vr && this.L.vr.on && this.L.vr.wb) return this.L.vr.wb.lay();
+    const W = innerWidth, H = innerHeight, sw = Math.min(W * 0.95, H * 1.65), big = sw * (devicePixelRatio || 1) >= 1500 && !('ontouchstart' in window), t = this.txt || 1;
+    const lw = clamp(this.tvMode ? 960 : sw * 2.1, 760, 1366) / t; return big ? { w: 1600, h: 900, z: 1600 / lw } : { w: 1280, h: 720, z: 1280 / lw };
+  }
+  relayout() { const q = this.roomLayout(); return this.cs.layout(q.w, q.h, q.z); }
+  /* الموقع يفحصك أو رفضك: نقولها بوضوح (وما نتجاوز فحصه) */
+  wall(h, k) {
+    const L = this.L, n = h || 'هالموقع', m = k === 'deny' ? n + ' رافض يفتح هنا: هو يمنع المتصفحات السحابية، والخلل مو من عندك. جرّب موقع ثاني، أو شغّل فيلم من جوالك' : n + ' يتأكد إنك إنسان. انتظر ثواني، ولو طلع مربع اضغطه. إذا ظل معلّق فهو يمنع المتصفحات السحابية، وجرّب غيره';
+    L.toast(m, 9000);
+  }
+  /* الصفحة كاملة ↔ الغرفة: أزرار الشريط */
+  pageUI() { this.focusUI(); this.bar.classList.remove('showA'); }
+  /* المفتاح اشتغل من قبل على هالجهاز؟ وقتها أي عنوان ينفتح هنا على طول */
+  get ready() { try { return localStorage.getItem('nw_cb_ok') === '1'; } catch (e) { return false; } }
+  get sharp() { try { return localStorage.getItem('nw_cb_q') === 'sharp'; } catch (e) { return false; } }
+  qualUI(box) {
+    if (!box) return; box.textContent = ''; const s = this.sharp;
+    for (const [v, t] of [['', '🎬 أسلس (للأفلام)'], ['sharp', '📖 أحدّ (للقراءة)']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.classList.toggle('on', (v === 'sharp') === s); b.onclick = () => { try { if (v) localStorage.setItem('nw_cb_q', v); else localStorage.removeItem('nw_cb_q'); } catch (e) { /* */ } this.qualUI(box); this.L.toast(v ? 'الكلام يصير أحدّ، وياخذ نت أكثر بثلاث مرات. يبدأ من المرة الجاية' : 'الحركة أسلس، والنت أقل. يبدأ من المرة الجاية', 3400); }; box.appendChild(b); }
+  }
   get live() { return this.cs.state === 'live'; }
   get on() { return this.cs.on; }
   mkCursor(col) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), new THREE.MeshBasicMaterial({ map: cursorTex(col), transparent: true, depthWrite: false, toneMapped: false, fog: false })); m.renderOrder = 6; m.visible = false; m.userData.nobatch = true; return m; }
@@ -113,8 +144,11 @@ export class CloudLink {
     L.toast('نجهّز المتصفح السحابي… ثواني', 4000);
     const e = await this.cs.start({ url });
     if (!e) return;
+    try { localStorage.setItem('nw_cb_ok', '1'); } catch (x) { /* */ }
     L.send({ t: 'cb', e });
     this.setFocus(true);
+    /* بالجوال نبدأ بالصفحة كاملة (تكتب وتختار براحتك)، وبعدها «على الشاشة» */
+    const phone = !this.tvMode && !(L.vr && L.vr.on) && matchMedia('(pointer:coarse)').matches; if (phone) { this.pg.open(true); if (this.pg.on) { L.toast(L.padS ? 'يدك: A يضغط · X كيبورد · B يرجع · Y على الشاشة' : 'اختر اللي تبيه من هنا، وبعدها اضغط «على الشاشة»', 4600); return; } }
     /* بالتلفزيون: الشاشة تكبر على طول (وضع السينما) عشان الصفحة تنقرا من الكنبة */
     if (this.tvMode && !L.cinT) L.setCinema(true);
     if (!(L.vr && L.vr.on)) L.toast(this.tvMode ? 'الأسهم تحرك المؤشر وOK يضغط — «رجوع» يرجعك للغرفة' : 'المس الشاشة أو حرّك الماوس عليها وتصفّح — اسحب لتحت وفوق عشان تمرّر', 4600);
@@ -135,7 +169,7 @@ export class CloudLink {
     const L = this.L;
     if (s === 'live') { this.bar.hidden = false; this.bar.classList.remove('wait'); L.root.classList.add('bar'); this.attach(); this.urlUI(this.cs.url); }
     if (s === 'off') {
-      this.bar.hidden = true; this.bar.classList.remove('wait', 'showA'); this.setFocus(false); this.tabsUI(1); this.cur.visible = this.peerCur.visible = false;
+      this.pg.close(); this.bar.hidden = true; this.bar.classList.remove('wait', 'showA'); this.setFocus(false); this.tabsUI(1); this.cur.visible = this.peerCur.visible = false;
       const tv = this.tv(); if (tv && tv.ex.scr.material.map === this.cs.tex) L.clearScreen();
       if (!L.media && !(L.web && L.web.on)) L.root.classList.remove('bar');
       /* انطفى من السيرفر (مهلة) وأنا صاحبه → نقول لشريكي */
@@ -151,7 +185,7 @@ export class CloudLink {
     if (this.cur.parent !== tv.ex.scr) { tv.ex.scr.add(this.cur); tv.ex.scr.add(this.peerCur); }
   }
   tabsUI(n) { const b = this.$('#lgCbTb'); b.hidden = !(n > 1); this.$('#lgCbTbN').textContent = 'اقفل التبويب (' + AR(n) + ')'; }
-  urlUI(u) { const ad = this.$('#lgCbAd'); if (document.activeElement !== ad) ad.value = u ? hostOf(u) : ''; }
+  urlUI(u) { const ad = this.$('#lgCbAd'); if (document.activeElement !== ad) ad.value = u && u !== HOME ? hostOf(u) : ''; }
 
   /* ---------- وضع «تحكّم بالصفحة» ---------- */
   setFocus(on) {
@@ -208,7 +242,7 @@ export class CloudLink {
       return true;
     }
     if (!this.focus) return false;
-    if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack' || (this.tvMode && e.key === 'Backspace')) { e.preventDefault(); if (dn) this.setFocus(false); return true; }
+    if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack' || (this.tvMode && e.key === 'Backspace')) { e.preventDefault(); if (dn) { if (this.pg.on) this.pg.close(); else this.setFocus(false); } return true; }
     if (this.tvMode && /^Arrow/.test(e.key)) { e.preventDefault(); this.held[e.key] = dn; this.cs.cur.on = true; return true; }
     if (this.tvMode && e.key === 'Enter') { e.preventDefault(); if (dn && !e.repeat) this.cs.cursorClick(); return true; }
     if (e.isComposing) return true;
@@ -219,7 +253,9 @@ export class CloudLink {
   pad(p, dt) {
     if (!this.live || !p) return false; const h = p.hit;
     if (!this.focus) return false; /* برا الصفحة: أزرار الشريط بالأسهم الدائرية مثل باقي الشاشة (lounge-pad.js) */
-    if (h[1]) { this.setFocus(false); return true; }
+    if (h[1]) { if (this.pg.on) this.pg.close(); else this.setFocus(false); return true; }
+    /* Y: الصفحة كاملة ↔ على الشاشة */
+    if (h[3]) { if (this.pg.on) this.pg.close(true); else this.pg.open(); return true; }
     const c = this.cs.cur; c.on = true;
     let ax = p.mx, ay = p.my; if (h[14]) c.x = clamp(c.x - 0.02, 0, 1); if (h[15]) c.x = clamp(c.x + 0.02, 0, 1); if (h[12]) c.y = clamp(c.y - 0.03, 0, 1); if (h[13]) c.y = clamp(c.y + 0.03, 0, 1);
     this.cs.cursorMove(ax, ay, dt); this.edge(ay, dt);
@@ -232,6 +268,7 @@ export class CloudLink {
 
   /* ---------- كل فريم ---------- */
   update(dt) {
+    this.pg.update(dt);
     if (!this.live) { if (this.cur.visible || this.peerCur.visible) this.cur.visible = this.peerCur.visible = false; return; }
     const tv = this.tv(); if (!tv) return;
     if (this.cs.frames && tv.ex.scr.material.map !== this.cs.tex) this.attach();
@@ -253,5 +290,5 @@ export class CloudLink {
     /* عدّاد الجلسة لصاحبها (الخدمة بالدقيقة) */
     if ((this.mT -= dt) <= 0) { this.mT = 1; const t = this.$('#lgCbT'); if (this.cs.owner) { const m = this.cs.minutes; t.textContent = '⏱ ' + AR(m) + ' د'; t.classList.toggle('warm', m >= 60); } else t.textContent = ''; }
   }
-  dispose() { this.cs.dispose(); this.bar.remove(); this.inp.remove(); for (const m of [this.cur, this.peerCur]) { m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } }
+  dispose() { removeEventListener('resize', this._rs); clearTimeout(this._rT); this.cs.dispose(); this.pg.dispose(); this.bar.remove(); this.inp.remove(); for (const m of [this.cur, this.peerCur]) { m.removeFromParent(); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } }
 }

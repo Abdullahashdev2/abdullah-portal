@@ -354,7 +354,7 @@ const CSS = `
 .lgBar button{width:42px;height:42px;flex:none;display:grid;place-items:center;border:0;border-radius:12px;background:transparent;color:#f1f5f9;cursor:pointer;padding:0}
 .lgBar input{flex:1;min-width:40px;accent-color:#fbbf24;touch-action:pan-x}
 .lgBar span{font-weight:800;font-size:14px;color:#cbd5e1;min-width:86px;text-align:center;font-variant-numeric:tabular-nums}
-.lgToast{position:absolute;z-index:4;top:calc(max(10px,env(safe-area-inset-top)) + 60px);left:50%;transform:translate(-50%,-8px);max-width:min(520px,calc(100vw - 28px));padding:11px 18px;border-radius:16px;font-weight:800;font-size:15.5px;line-height:1.5;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+.lgToast{position:absolute;z-index:4;top:calc(max(10px,env(safe-area-inset-top)) + 60px);left:50%;width:max-content;transform:translate(-50%,-8px);max-width:min(520px,calc(100vw - 28px));padding:11px 18px;border-radius:16px;font-weight:800;font-size:15.5px;line-height:1.5;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
 .lgToast.on{opacity:1;transform:translate(-50%,0)}
 .lgSheet{position:absolute;z-index:5;inset:0;display:none;place-items:center;background:rgba(2,3,8,.7);padding:16px}
 .lgSheet.on{display:grid}
@@ -1905,26 +1905,29 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     if (this.panelOn && this._panel === 'screen') { this.closePanel(); return; }
     const canShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia), on = !!(this.media || this.shareIn || this.shareOut || this.web.on);
     const cbOn = this.cloud.on;
-    this.panel('screen', icon('tv') + '<span>الشاشة</span>', `<div id="lgFmBx">${this.film.html()}</div><button class="lgBtn" id="lgCbGo">${icon('globe')} ${cbOn ? 'أطفي المتصفح السحابي' : 'المتصفح السحابي: أي موقع، باللمس والريموت'}</button>
-      <p class="lgNote">متصفح كامل يشتغل على سيرفر وينعرض على الشاشة: كل المواقع تفتح، وتتحكمون فيه أنتم الاثنين بنفس الصفحة. يفتحه صاحب الحساب بس، ويطفى لحاله لو تركتوه.</p>
-      ${this.role === 'guest' ? '' : `<button class="lgBtn" id="lgCbCk">${icon('shield')} افحص المتصفح والدقايق المجانية</button><div id="lgCbSt" class="lgCbSt" role="status" hidden></div>`}
-      <p>${cbOn ? 'اكتب عنوان أو كلمات بحث — تنفتح بالمتصفح السحابي.' : 'أو اكتب عنوان أي موقع، أو الصق رابط فيديو.'}</p>
-      <div class="lgIn"><input id="lgUrl" dir="ltr" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go"><button class="lgBtn pri" id="lgPlay">${icon('play')} افتح</button></div>
+    const gst = this.role === 'guest', rdy = !gst && this.cloud.ready;
+    this.panel('screen', icon('tv') + '<span>الشاشة</span>', `<div class="lgIn"><input id="lgUrl" dir="ltr" placeholder="ابحث أو اكتب عنوان" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go" aria-label="ابحث أو اكتب عنوان"><button class="lgBtn pri" id="lgPlay">${icon('play')} افتح</button></div>
+      <button class="lgBtn" id="lgCbGo">${icon('globe')} ${cbOn ? 'أطفي المتصفح' : 'افتح المتصفح'}</button>
+      <p class="lgNote">${gst ? 'المتصفح يفتحه صاحب الحساب، وبعدها تتحكمون فيه أنتم الاثنين بنفس الصفحة.' : 'متصفح كامل: تختار من جوالك، وبعدها «على الشاشة» ينعرض بالغرفة. روابط الفيديو المعروفة تشتغل عندكم الاثنين بنفس اللحظة.'}</p>
+      <div id="lgFmBx">${this.film.html()}</div>
       <button class="lgBtn" id="lgFavT" hidden></button>
       <div class="lgLab">المفضلة</div><div class="lgSites" id="lgFav"></div>
       <div class="lgLab">آخر المواقع</div><div class="lgSites" id="lgRec"></div>
+      ${gst ? '' : `<div class="lgLab">صورة المتصفح</div><div class="lgCbQ" id="lgCbQ"></div><button class="lgBtn" id="lgCbCk">${icon('shield')} افحص المتصفح والدقايق المجانية</button><div id="lgCbSt" class="lgCbSt" role="status" hidden></div>`}
       <button class="lgBtn" id="lgShr" ${canShare ? '' : 'disabled'}>${icon('screen')} ${this.shareOut ? 'وقّف مشاركة شاشتي' : 'شارك شاشتي أو تبويب'}</button>
-      <div class="lgRow"><button class="lgBtn" id="lgMvTv">${icon('move')} انقل الشاشة</button><button class="lgBtn" id="lgOff" ${on ? '' : 'disabled'}>${icon('close')} أطفيها</button></div>
-      <p class="lgNote">روابط الفيديو تشتغل عندكم الاثنين بنفس اللحظة. أي موقع ثاني ينفتح عند شريكك بنفس العنوان، لكن داخل الصفحة كل واحد يتصفح لحاله. المس الشاشة أو حرّك الماوس عليها عشان تتحكم بالصفحة.</p>
-      <p class="lgNote">بصراحة: مواقع كبيرة كثيرة ترفض تنفتح داخل صفحة ثانية (حماية منهم)، وقتها افتحها بتبويب و${canShare ? 'شارك التبويب (فعّل «مشاركة صوت التبويب» عشان يسمع شريكك)' : 'شارك الشاشة من متصفح الكمبيوتر'}. المواقع والاشتراكات المحمية غالباً تطلع سودا بالمشاركة — هذي حماية منهم مو خلل عندنا. وحقوق المحتوى مسؤوليتكم.</p>`);
+      <div class="lgRow"><button class="lgBtn" id="lgMvTv">${icon('move')} انقل الشاشة</button><button class="lgBtn" id="lgOff" ${on || cbOn ? '' : 'disabled'}>${icon('close')} أطفيها</button></div>
+      <p class="lgNote">بصراحة: بعض المواقع تمنع المتصفحات السحابية أو تطلع سودا بالمشاركة. هذي حماية منهم مو خلل عندنا، وقتها جرّب موقع ثاني أو شغّل فيلم من جوالك. وحقوق المحتوى مسؤوليتكم.</p>`);
+    this.cloud.qualUI(this.$('#lgCbQ'));
     this.film.bind(); const url = this.$('#lgUrl'); url.oninput = () => { url.style.borderColor = ''; };
     if (this.web.on) url.value = this.web.url;
-    this.$('#lgCbGo').onclick = () => { if (this.cloud.on) { this.closePanel(); this.stopAll(true); } else this.cloud.start(url.value.trim() || undefined); };
+    this.$('#lgCbGo').onclick = () => { if (this.cloud.on) { this.closePanel(); this.stopAll(true); } else this.cloud.start(url.value.trim() || undefined); }; this.$('#lgCbGo').disabled = gst && !cbOn;
     if (cbOn && this.cloud.cs.url) url.value = this.cloud.cs.url;
     { const c = this.$('#lgCbCk'); if (c) c.onclick = () => this.cloud.status(this.$('#lgCbSt'), c); }
     this.$('#lgPlay').onclick = () => {
       if (this.cloud.on) { if (url.value.trim()) { this.cloud.cs.open(url.value); url.blur(); this.closePanel(); this.cloud.setFocus(true); } return; }
       const r = routeAddress(url.value, parseMedia);
+      /* موقع أو كلمات بحث: بالمتصفح الكامل إذا جاهز (المواقع ما ترفضه مثل الإطار العادي) */
+      if (rdy && (r.k === 'web' || r.err === 'word')) { url.blur(); this.cloud.start(url.value.trim()); return; }
       if (r.err) { url.style.borderColor = '#f87171'; this.toast(r.err === 'word' ? 'اكتب عنوان موقع، مثل example.com — البحث ما ينفتح داخل الشاشة' : r.err === 'empty' ? 'اكتب عنوان الموقع أو رابط الفيديو' : 'هذا العنوان ما يصلح — لازم يبدأ بـ https://'); return; }
       url.blur(); this.closePanel(); this.stopAll(true);
       if (r.k === 'web') this.openWeb(r.u); else this.setSource(r);
@@ -1944,7 +1947,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       for (const u of list) {
         const row = document.createElement('div'), b = document.createElement('button'), x = document.createElement('button');
         row.className = 'lgSite'; b.textContent = siteName(u); b.title = u;
-        b.onclick = () => { const w = cleanWebUrl(u); if (!w) return; this.closePanel(); if (this.cloud.on) { this.cloud.cs.open(w); this.cloud.setFocus(true); return; } this.stopAll(true); this.openWeb(w); };
+        b.onclick = () => { const w = cleanWebUrl(u); if (!w) return; this.closePanel(); if (this.cloud.on) { this.cloud.cs.open(w); this.cloud.setFocus(true); return; } if (this.role !== 'guest' && this.cloud.ready) { this.cloud.start(w); return; } this.stopAll(true); this.openWeb(w); };
         x.innerHTML = icon('close'); x.setAttribute('aria-label', 'شيله'); x.onclick = () => { const k = rm ? 'fav' : 'recent'; S[k] = S[k].filter((v) => v !== u); this.persist(); this.sitesUI(); };
         row.append(b, x); box.appendChild(row);
       }
@@ -2116,7 +2119,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   loop = (now) => {
     if (!this.alive) return; this.raf = requestAnimationFrame(this.loop); const Y = this.steady; if (Y.skip(now)) return;
     const raw = (now - this.last) / 1000, dt = Math.max(0, Math.min(0.1, raw)); this.last = now; this.t += dt;
-    Y.frame(now, raw); this.tick(dt); if (this.wd && this.wd.on) this.wd.render(dt); else if (this.vr && this.vr.on) this.vr.render(dt); else { this.R.render(this.scene, this.cam); this.post(); }
+    Y.frame(now, raw); this.tick(dt); if (this.wd && this.wd.on) this.wd.render(dt); else if (this.vr && this.vr.on) this.vr.render(dt); else if (!this.cloud.pg.on) { this.R.render(this.scene, this.cam); this.post(); }
   };
   /* الرسم رجع بعد ما الجوال سحب ذاكرته: نعيد الصور اللي نرسمها مرة وحدة (انعكاس السيارة، إضاءة غرفة اللبس، الظلال) */
   redraw() { this.venue.relit(); this.wd.relit(); }
