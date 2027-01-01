@@ -10,6 +10,8 @@ import { MeshoptDecoder } from '../saeq-albatal/lib/libs/meshopt_decoder.module.
 import { clone as skClone } from '../saeq-albatal/lib/utils/SkeletonUtils.js';
 import { applyPose, BASE } from './hero.js';
 import { Vol, SEG_I } from './lounge-contact.js';
+import { carPose, nestBody, nestHands } from './lounge-seat.js';
+import { carPt, CAR_K, WHEEL } from '../shared/villa/villa.js';
 
 /* الأشخاص (أسماء من عندنا، وجوه شرقية، بدون غطاء راس) — t = لون البشرة عند الرقبة */
 export const PEOPLE = {
@@ -77,7 +79,7 @@ export const overSwap = (po) => { const O = OUTFITS[po]; return !O ? null : O.un
 /* مكان الكف فوق عظم الركبة بالجلسة على الأرض (متر): لفوق، ولورا على الفخذ */
 const LAP_Y = 0.09, LAP_B = 0.02, _lA = new THREE.Vector3(), _lB = new THREE.Vector3(), _lC = new THREE.Vector3(), _lD = new THREE.Vector3(), _lQ = new THREE.Quaternion(), _lP = new THREE.Quaternion(), _lR = new THREE.Quaternion(), _l0 = new THREE.Quaternion();
 /* نلف عظمة بإحداثيات العالم */
-const turnW = (b, q) => { b.parent.getWorldQuaternion(_lP); b.getWorldQuaternion(_lR); b.quaternion.copy(_lP.invert().multiply(q).multiply(_lR)); b.updateMatrixWorld(true); };
+export const turnW = (b, q) => { b.parent.getWorldQuaternion(_lP); b.getWorldQuaternion(_lR); b.quaternion.copy(_lP.invert().multiply(q).multiply(_lR)); b.updateMatrixWorld(true); };
 export const outfitName = (po, oc) => (OUTFITS[po] ? (COLORS[oc] ? (OUTFITS[po].b || OUTFITS[po].n) + ' ' + COLORS[oc].n : OUTFITS[po].n) : '');
 /* القوام: البنات (خصر أنحف وورك أعرض)، والرجال (أكتاف أعرض وخصر أنحف) */
 export const FIGS = { f: ['طبيعي', 'ممشوق', 'أنثوي', 'منحني'], m: ['طبيعي', 'رياضي', 'عريض'] };
@@ -1584,7 +1586,7 @@ function ik2(A, B, palm, t, back, w) {
 }
 
 /* الدركسون بالسيارة: مركزه، محوره لجهة السايق، فوقه، ويمينه. وثنية مفاصل الأصابع عليه */
-const _sC = new THREE.Vector3(-0.4, 0.835, 2.205), _sA = new THREE.Vector3(0, 0.4, 0.917).normalize(), _sX = new THREE.Vector3(1, 0, 0), _sU = new THREE.Vector3().crossVectors(_sA, _sX).normalize(), STC = [0.75, 1.15, 0.7];
+const _sA = new THREE.Vector3(...WHEEL.a).normalize(), _sC = carPt(...WHEEL.c, new THREE.Vector3()).addScaledVector(_sA, WHEEL.d * CAR_K), _sX = new THREE.Vector3(1, 0, 0), _sU = new THREE.Vector3().crossVectors(_sA, _sX).normalize(), STC = [0.75, 1.15, 0.7];
 const _sr = new THREE.Vector3(), _sf = new THREE.Vector3(), _sp = new THREE.Vector3(), _st = new THREE.Vector3(), _sa = new THREE.Vector3(), _sb = new THREE.Vector3(), _sc = new THREE.Vector3(), _sm = new THREE.Matrix4(), _sn = new THREE.Matrix4(), _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), _sq3 = new THREE.Quaternion();
 export class RealBody {
   /* c = نتيجة composeReal (لكل شخصية نسختها)، h = الشخصية العادية المخفية، F = وجهها */
@@ -1758,6 +1760,8 @@ export class RealBody {
         ca.updateWorldMatrix(true, false); ca.getWorldQuaternion(_q2); ft.quaternion.copy(_q2.invert().multiply(_qf)); ft.updateMatrixWorld(true);
       }
     }
+    /* السيارة: الرجول قدّام على أرضيتها (كانت نازلة على الشارع)، والورك على الجلدة */
+    { const on = !!(av.sit && av.sit[0] === '_car' && av.L && av.L.venue && av.L.venue.k === 'car'); this.carW = on ? Math.min(1, (this.carW || 0) + dt * 4) : 0; if (this.carW > 0) carPose(this, av, this.carW); }
     /* الجسمين يتلامسون بدون ما يدخلون ببعض (الضمة، البوسة، السرير) */
     const tch = C ? Math.max(av.hugW || 0, av.kissW || 0, av.lie ? av.lieK || 0 : 0) : 0;
     /* الراس يميل بالضمّة والبوسة والترقوة معلّقة بالرقبة، فكان كتف يرتفع ١٣ سم فوق الثاني: الترقوة تتبع الصدر */
@@ -1821,9 +1825,13 @@ export class RealBody {
       if (C) C.MV.full = false;
     }
     if (lw > 0.55) this.bedLegs(clamp01((lw - 0.55) / 0.35));
+    if (av.nes) nestBody(this, av, C);
     this.steer(dt, av, ctx, kw, lw);
+    if (av.nes) nestHands(this, av, C);
     this.face(dt, av);
   }
+  /* الكف يوصل لنقطة (والكوع باتجاه pole) */
+  reach(sd, tg, pole, w) { const b = (n) => this.bones['Bip01_' + sd + '_' + n]; _pfH = b('Hand'); _pfK = b('Finger2'); ik2(b('UpperArm'), b('Forearm'), palmPt, tg, pole, w); }
   /* السرير: الركبة والكعب وطرف القدم ما ينزلون تحت الفراش (وقت البوسة هي ترفع صدرها فكانت ساقها تغوص بالفراش) */
   bedLegs(w) {
     for (const sd of ['L', 'R']) for (let i = 0; i < 3; i++) {
@@ -1846,9 +1854,9 @@ export class RealBody {
         const A = this.bones['Bip01_' + sd + '_UpperArm'], F = this.bones['Bip01_' + sd + '_Forearm']; _bk.set(sg * 0.55, -0.6, 1).normalize(); for (let it = 0; it < 2; it++) { _pfH = H; _pfK = K; ik2(A, F, palmPt, _st, _bk, w); this.lapPalm(sd, w, av.yaw); } _pfH = H; _pfK = K; ik2(A, F, palmPt, _st, _bk, w); continue;
       }
       /* نصف القطر والمماس بمستوى الدركسون (نفس أرقام الموديل) */
-      const a = 0.42, c = Math.cos(a) * sg, q = Math.sin(a); _sr.copy(_sX).multiplyScalar(c).addScaledVector(_sU, q);
+      const a = 0.05, c = Math.cos(a) * sg, q = Math.sin(a); _sr.copy(_sX).multiplyScalar(c).addScaledVector(_sU, q);
       _sf.copy(_sA).multiplyScalar(-1).addScaledVector(_sU, 0.42).addScaledVector(_sr, -0.28).normalize(); _sp.copy(_sr).multiplyScalar(-1); _sp.addScaledVector(_sf, -_sp.dot(_sf)).normalize();
-      _st.copy(_sC).addScaledVector(_sr, 0.178 + 0.03).addScaledVector(_sf, -0.018); _bk.set(sg * 0.5, -1, 0.2).normalize();
+      _st.copy(_sC).addScaledVector(_sr, WHEEL.r * CAR_K + 0.03).addScaledVector(_sf, -0.018); _bk.set(sg * 0.5, -1, 0.2).normalize();
       const A = this.bones['Bip01_' + sd + '_UpperArm'], F = this.bones['Bip01_' + sd + '_Forearm'];
       for (let it = 0; it < 2; it++) {
         _pfH = H; _pfK = K; ik2(A, F, palmPt, _st, _bk, w);

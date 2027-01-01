@@ -263,6 +263,8 @@ export class Talk {
     }
     /* تطالع فيك (وتنزّل عيونها لما تستحي) */
     if (m.real || m.root) { const hy = (o.sit || o.floor ? 0.75 : 1.5), my = (m.sit || m.floor ? 0.95 : 1.55), dd = Math.max(0.3, dme); o.look = o.look || {}; o.look.y = Math.atan2(m.pos.x - o.pos.x, m.pos.z - o.pos.z) + (this.shyT > 0 ? 0.35 : 0); o.look.p = this.shyT > 0 ? -0.32 : Math.max(-0.4, Math.min(0.35, Math.atan2(my - hy, dd))); }
+    /* راسها على كتفك: تطالع قدّام معك، مو بوجهك من ٥ سم */
+    if (o.nes && !o.nes.car && o.look) { const k = o.nes.w * 0.85; o.look.y = o.yaw + wrapA(o.look.y - o.yaw) * (1 - k); o.look.p += (-0.08 - o.look.p) * k; }
     if (this.shyT > 0) this.shyT -= dt;
     /* لحظات إنسانية: تطالع بعيد شوي وترجع لك (مو تحدّق طول الوقت) */
     if (this.say <= 0 && !this.busy && this.shyT <= 0 && !L.hugOn && !L.kissOn && !L.bedOn && !m.touch && !L.touchQ && this.leanW < 0.1 && o.look && (m.real || m.root)) {
@@ -272,9 +274,8 @@ export class Talk {
     /* تسوّي شعرها ورا أذنها بين فترة وفترة */
     if ((this.tuckT -= dt) <= 0) { this.tuckT = 32 + Math.random() * 40; if (!o.touch && !m.touch && !L.touchQ && !o.gest && !L.hugOn && !L.kissOn && !L.bedOn && !L.holdOn && o.spd < 0.1 && this.say <= 0) { startTouch(o, 'tuck', Math.random() < 0.5 ? 'L' : 'R'); o.touch.self = true; } }
     /* راسها على كتفك: جالسين على نفس الكنبة وماسكين يد بعض شوي */
-    const same = m.sit && o.sit && m.sit[0] === o.sit[0] && !this.tw;
-    this.leanT = same && L.holdOn ? this.leanT + dt : 0; const lt = this.leanT > 1.8 ? 1 : 0; this.leanW += (lt - this.leanW) * ease(lt ? 1.4 : 3, dt);
-    if (same) { const st = L.seatOf(o.sit[0], o.sit[1]), sm = L.seatOf(m.sit[0], m.sit[1]); if (st && sm) { const dx = sm.x - st.x, dz = sm.z - st.z, dl = Math.hypot(dx, dz) || 1, k = 0.44 * this.leanW; o.pos.x = st.x + (dx / dl) * k; o.pos.z = st.z + (dz / dl) * k; } o.lean = this.leanW > 0.01 ? { w: this.leanW, s: towardOf(o, m) >= 0 ? 1 : -1 } : null; } else { o.lean = null; this.leanW = 0; }
+    /* (القرب نفسه بـ lounge-seat: nestTick) */
+    this.leanW = o.nes ? o.nes.w : 0; o.lean = this.leanW > 0.01 && !(o.real && m.real) ? { w: this.leanW * 0.6, s: towardOf(o, m) >= 0 ? 1 : -1 } : null;
     /* لو سكتّ شوي وهي معك: تبدأ هي سالفة (مرات قليلة عشان الحصة) */
     this.quietT += dt;
     if (this.dock && this.quietT > 120 + this.selfN * 60 && this.selfN < 5 && !this.busy && this.say <= 0 && dme < 4 && document.visibilityState === 'visible') { this.selfN++; this.ask('[He has been quiet for a minute or two. Gently start a small warm topic, or ask him something about his day or your story, in one or two sentences.]', true); }

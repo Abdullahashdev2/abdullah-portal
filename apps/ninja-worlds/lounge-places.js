@@ -1,7 +1,7 @@
 /* أماكن «مساحتنا»: كل مكان مشهد خفيف (رسمات قليلة مدموجة)، يتبدّل بنعومة، والاثنين يشوفون نفس المكان.
    الليل (الأصلي)، والفيلا والشاطئ ومشوار السيارة: أماكن واقعية ضوءها محسوب (../shared/villa). */
 import * as THREE from 'three';
-import { Villa, SITES, push, ground, timeNow } from '../shared/villa/villa.js';
+import { Villa, SITES, push, ground, timeNow, CAR_K } from '../shared/villa/villa.js';
 import { Way, near, camFit, cast } from '../shared/villa/room.js';
 import { Air, Ride } from '../shared/villa/air.js';
 
@@ -29,7 +29,7 @@ function shadowTex() {
   r.addColorStop(0, 'rgba(0,0,0,.62)'); r.addColorStop(0.55, 'rgba(0,0,0,.3)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-const CAR_Z = 2.6, SEAT_X = 0.4, SEAT_Z = 0.15, CAR_V = 15; /* السرعة: ١٥ م/ث (٥٤ كم/س) */
+const CAR_Z = 2.6, SEAT_X = 0.4 * CAR_K, SEAT_Z = 0.17, CAR_V = 15; /* السرعة: ١٥ م/ث (٥٤ كم/س) */
 
 /* ---------- أصوات المكان (تتولّد بالكود، خفيفة، وتنخفض وقت الكلام) ---------- */
 class Amb {

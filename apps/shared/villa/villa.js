@@ -7,6 +7,10 @@ import { Sea, skyDome, skyUniforms, SKY_GLSL, WAVE_GLSL, SHORE_GLSL, shoreWob, s
 
 const V = 1, HERE = new URL('./', import.meta.url).href, url = (f) => HERE + f + '?v=' + V;
 const PI = Math.PI, V3 = THREE.Vector3;
+/* السيارة أكبر ٨٪ من الموديل المحسوب. WHEEL: نقرّب الدركسون للسايق (على محوره) عشان يمسكه وظهره على المقعد */
+export const CAR_K = 1.08, WHEEL = { c: [-0.4, 0.835, 2.205], a: [0, 0.4, 0.917], r: 0.178, d: 0.08 };
+/* نقطة بالموديل (قبل التكبير) ← مكانها بالعالم */
+export const carPt = (x, y, z, o) => o.set(x * CAR_K, y * CAR_K, 2.6 + (z - 2.6) * CAR_K);
 /* ترتيب: سمت الشمس (درجة، من الشرق عكس الساعة والبحر ٩٠)، مكانها بالصورة، ارتفاعها */
 const ST = {
   day: { nm: 'نهار', ic: '☀️', az: 122, su: -34, el: 47.9, exp: 0.8, sat: 1, lamp: 1.1, sea: { sunC: [9, 8.6, 8], deep: [0.006, 0.035, 0.055], scat: [0.012, 0.11, 0.12], haze: [0.75, 0.8, 0.85], shal: [0.16, 0.42, 0.42], foam: 1 }, key: [1, 0.97, 0.92, 0.9], fire: 0 },
@@ -180,7 +184,7 @@ export const SITES = {
     spots: { tv: { id: 'btv', x: 3.2, z: 8.8, r: PI }, sofas: [{ id: 'bs1', x: 2.7, z: 1.55, r: PI }, { id: 'bs2', x: 3.2, z: 3.45, r: 0 }], bed: { id: 'bbed', x: -6.9, z: 3.32, r: PI }, start: { x: -0.9, z: -0.9, yaw: PI } } },
   /* سيارة مكشوفة على طريق ساحلي: السيارة ثابتة، وبلاطات الطريق (١٤٤ م) والبحر يمشون. الشمس فوق البحر يمين */
   drive: { bin: 'drive.bin', pre: 'drive-', props: 'props', level: -9.5, zone: () => 'T', vz: (m) => (m.z === 'W' ? 'R' : 'T'), az: { day: 62, sunset: 56, night: 60 }, exp: { day: 0.84, sunset: 0.8, night: 1.25 }, fire: false, fr: [[0, -60, 0], [0, -60, 0]], solid: [], bounds: [-0.6, 0.6, 2, 3.2],
-    road: { len: 144, from: -3, to: 1, k0: 0.0014, k1: 0.0007, wave: 0.01496, lamps: [-48, 0, 48], far: ['rocks', 'flower', 'bark', 'dark'], wheels: [[-0.72, -1], [0.72, 1]], wz: [-1.35, 1.3] }, spots: { sofas: [], start: { x: -0.4, z: 2.72, yaw: PI } } },
+    road: { size: CAR_K, len: 144, from: -3, to: 1, k0: 0.0014, k1: 0.0007, wave: 0.01496, lamps: [-48, 0, 48], far: ['rocks', 'flower', 'bark', 'dark'], wheels: [[-0.72, -1], [0.72, 1]], wz: [-1.35, 1.3] }, spots: { sofas: [], start: { x: -0.4 * CAR_K, z: 2.73, yaw: PI } } },
   hub: { bin: 'hub.bin', pre: 'hub-', props: 'props_hub', level: -2.2, zone: () => 'T', vz: () => 'T', fire: false, fr: [[0, -60, 0], [0, -60, 0]] },
 };
 /* حدود كل مكان لمسبار الانعكاس */
@@ -224,7 +228,7 @@ export class Villa {
     const mats = [...new Set(J.meshes.filter((m) => m.z !== 'X').map((m) => tn(m.n)).filter((n) => !FLAT[n]))]; let n = 0;
     await Promise.all(mats.map(async (k) => { const an = SIZE[k] ? 8 : 4, f = k === 'props' ? this.site.props : k, [d, r] = await Promise.all([tex('m-' + f + '-d.webp', true, k !== 'props', an), tex('m-' + f + '-n.webp', false, k !== 'props', an)]); this.tx[k] = [d, r]; this.own.push(d, r); this.prog(0.25 + 0.4 * (++n / mats.length)); }));
     if (this.dead) return this;
-    for (const m of J.meshes) { const o = this.mesh(m, buf, base); if (this.site.road && (m.z === 'R' || m.z === 'W' || m.n === 'rlamp')) this.tile(o, m); else if (m.n === 'wheel') this.wheel(o, m); else this.group.add(o); await 0; }
+    for (const m of J.meshes) { const o = this.mesh(m, buf, base); if (this.site.road && (m.z === 'R' || m.z === 'W' || m.n === 'rlamp')) this.tile(o, m); else if (m.n === 'wheel') this.wheel(o, m); else if (this.site.road && (m.z === 'T' || m.z === 'X')) this.body().add(o); else this.group.add(o); await 0; }
     if (this.site.road) this.shadowPlane();
     if (this.site.fire) this.flames(); if (this.key === 'villa') this.sill();
     /* لو وقت ما انحمل (نت ضعيف)، نفتح أقرب وقت جاهز بدل ما يعلّق المكان */
@@ -233,6 +237,7 @@ export class Villa {
   prog(v) { if (this.o.onProgress) this.o.onProgress(v); }
   mesh(m, buf, base) {
     const vb = new Uint8Array(m.vc * m.st); MeshoptDecoder.decodeVertexBuffer(vb, m.vc, m.st, new Uint8Array(buf, base + m.v[0], m.v[1])); const ib = new Uint8Array(m.ic * m.is); MeshoptDecoder.decodeIndexBuffer(ib, m.ic, m.is, new Uint8Array(buf, base + m.i[0], m.i[1]));
+    if (this.site.road && m.z !== 'R' && m.z !== 'W' && m.z !== 'V') this.nearWheel(vb, m);
     const g = new THREE.BufferGeometry(), u16 = new THREE.InterleavedBuffer(new Uint16Array(vb.buffer), m.st / 2), i8 = new THREE.InterleavedBuffer(new Int8Array(vb.buffer), m.st), A = THREE.InterleavedBufferAttribute;
     g.setAttribute('position', new A(u16, 3, 0, true)); g.setAttribute('aux', new A(u16, 1, 3, true)); g.setAttribute('normal', new A(i8, 3, 8, true)); g.setAttribute('uv', new A(u16, 2, 6, true)); g.setAttribute('lmuv', new A(u16, 2, 8, true));
     if (m.st === 32) { const u8 = new THREE.InterleavedBuffer(vb, 32); for (let k = 0; k < 3; k++) g.setAttribute('vl' + k, new A(u8, 3, 20 + k * 4, true)); }
@@ -242,8 +247,16 @@ export class Villa {
     if (m.n === 'glass') o.renderOrder = 60; else if (m.n === 'water') o.renderOrder = 55; else if (m.n === 'sheer') o.renderOrder = 58; else if (m.z === 'R') o.renderOrder = 6; else if (m.z === 'G' || m.z === 'B') o.renderOrder = m.n === 'floor' || m.n === 'ceil' || m.n === 'wall' ? 2 : 1; else o.renderOrder = 5;
     return o;
   }
+  /* الدركسون ووسطه بس: نقاطه بأسطوانة حول محوره، نقدّمها صوب السايق */
+  nearWheel(vb, m) {
+    const Q = WHEEL, p = new Uint16Array(vb.buffer), st = m.st / 2, k = m.ext / 65535, al = Math.hypot(Q.a[1], Q.a[2]), ay = Q.a[1] / al, az = Q.a[2] / al;
+    for (let i = 0; i < m.vc; i++) {
+      const x = m.lo[0] + p[i * st] * k - Q.c[0], y = m.lo[1] + p[i * st + 1] * k - Q.c[1], z = m.lo[2] + p[i * st + 2] * k - Q.c[2], t = y * ay + z * az; if (t < -0.0515 || t > 0.03 || x * x + y * y + z * z - t * t > 0.0392) continue;
+      p[i * st + 1] = Math.min(65535, p[i * st + 1] + (ay * Q.d) / k); p[i * st + 2] = Math.min(65535, p[i * st + 2] + (az * Q.d) / k);
+    }
+  }
   mat(m) {
-    if (m.n === 'mirror') { const M = (this.mir = new THREE.ShaderMaterial({ uniforms: { uRr: { value: null }, uSeat: { value: new V3(-0.37, 1.12, 2.85) }, uRt: { value: new THREE.Vector2(0.5, 0.2) }, uRon: { value: 0 }, uUv: { value: new THREE.Vector4(0, 0, 1, 1) }, uS: this.C.uS, uTime: this.C.uTime }, vertexShader: VS, fragmentShader: MIR_F, fog: false })); return M; }
+    if (m.n === 'mirror') { const M = (this.mir = new THREE.ShaderMaterial({ uniforms: { uRr: { value: null }, uSeat: { value: new V3(-0.4, 1.2, 2.87) }, uRt: { value: new THREE.Vector2(0.5, 0.2) }, uRon: { value: 0 }, uUv: { value: new THREE.Vector4(0, 0, 1, 1) }, uS: this.C.uS, uTime: this.C.uTime }, vertexShader: VS, fragmentShader: MIR_F, fog: false })); return M; }
     const u = (v) => ({ value: v }), zl = m.z === 'V' ? this.site.vz(m) : m.z, tx = this.tx[tn(m.z === 'V' && this.site.road ? 'grass' : m.n)] /* جبال بعيدة: خامة وحدة، وإلا يبان مربع صخر لحاله */, F = FLAT[m.n] || [1, 1, 1, 0.7], d = {};
     if (tx) d.MAP = 1; if (m.z === 'V') d.VLIT = 1; if (m.n === 'frond' || m.n === 'reed') d.WIND = m.n === 'reed' ? '.12' : '.085'; if (m.n === 'frond' || m.n === 'leaf' || m.n === 'reed') d.SSS = 1; if (m.n === 'sheer') d.SHEER = 1; if (m.n === 'pool') d.CAUST = 1; if (m.n === 'grass') d.GRASS = 1; if ((m.n === 'sand' || m.n === 'dune') && this.site.shore) { d.SAND = 1; } if (this.site.shore && (m.n === 'cliff' || m.n === 'grass' || m.n === 'dune')) d.HAZE = 1;
     const rd = m.z === 'R' || m.z === 'W'; if (rd) { d.BEND = 1; d.HL = 1; } if (m.n === 'asphalt') d.ROAD = 1; if (this.site.road && m.z !== 'T' && m.z !== 'X') d.HAZE = 1; if (m.z === 'W') d.VLIT = 1; if (m.n === 'needle' || m.n === 'bush' || m.n === 'flower') { d.WIND = '.02'; d.SSS = 1; } d.CLEAR = m.n === 'paint' ? '.7' : m.n === 'chrome' ? '.35' : '0.'; if (m.n === 'wheel') d.WHEEL = d.AMB = 1;
@@ -263,16 +276,18 @@ export class Villa {
     const Q = this.site.road; this.tiles = this.tiles || []; o.geometry.boundingSphere.radius *= 1.02;
     for (let k = Q.from; k <= Q.to; k++) { if ((k < -1 || k > 0) && Q.far.includes(m.n)) continue; const q = k === 0 ? o : new THREE.Mesh(o.geometry, o.material); q.matrixAutoUpdate = false; q.matrix.copy(o.matrix); q.renderOrder = o.renderOrder; q.name = o.name; q.userData.villa = 1; q.boundingSphere = o.geometry.boundingSphere.clone(); this.tiles.push({ o: q, k, z: m.lo[2], c: m.c[2], e: m.ext, x: o.geometry.boundingSphere.center.x, hz: 0 }); this.group.add(q); }
   }
+  /* السيارة كلها بمجموعة وحدة، ومكبّرة شوي حول نصّها: مقصورة تكفي شخصين حقيقيين طوال (المقاعد وأرضيتها والدركسون كلها بنفس النسبة) */
+  body() { if (!this.carG) { const k = this.site.road.size, g = (this.carG = new THREE.Group()); g.scale.setScalar(k); g.position.z = 2.6 * (1 - k); g.name = 'car'; this.group.add(g); } return this.carG; }
   /* أربع كفرات من موديل واحد، تدور مع السرعة */
   wheel(o, m) {
     const Q = this.site.road; this.wheels = []; const g = o.geometry, px = -0.72, py = 0.33, pz = 2.6 - 1.35; o.matrix.identity();
-    for (const [x, sd] of Q.wheels) for (const z of Q.wz) { const a = new THREE.Group(), b = new THREE.Mesh(g, o.material); b.scale.setScalar(m.ext); b.position.set(m.lo[0] - px, m.lo[1] - py, m.lo[2] - pz); b.renderOrder = 5; const r = new THREE.Group(); r.add(b); a.position.set(x, py, 2.6 + z); if (sd > 0) a.rotation.y = PI; a.add(r); a.name = 'wheel'; r.userData.sd = sd; this.wheels.push(r); this.group.add(a); }
+    for (const [x, sd] of Q.wheels) for (const z of Q.wz) { const a = new THREE.Group(), b = new THREE.Mesh(g, o.material); b.scale.setScalar(m.ext); b.position.set(m.lo[0] - px, m.lo[1] - py, m.lo[2] - pz); b.renderOrder = 5; const r = new THREE.Group(); r.add(b); a.position.set(x, py, 2.6 + z); if (sd > 0) a.rotation.y = PI; a.add(r); a.name = 'wheel'; r.userData.sd = sd; this.wheels.push(r); this.body().add(a); }
   }
   /* ظل السيارة على الأسفلت: محسوب بنفس الضوء، ونضربه بلون الطريق */
   shadowPlane() {
     const g = new THREE.PlaneGeometry(7.5, 8.4); g.rotateX(-PI / 2); this.shU = { value: null };
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: this.shU }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform sampler2D uT; varying vec2 vU; void main(){ vec2 e = smoothstep(vec2(0.), vec2(.07), vU) * (1. - smoothstep(vec2(.93), vec2(1.), vU)); gl_FragColor = vec4(vec3(mix(1., texture2D(uT, vU).g, e.x * e.y)), 1.); }', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, fog: false }));
-    m.position.set(-1.75, 0.012, 3.6); m.renderOrder = 7; m.updateMatrix(); m.matrixAutoUpdate = false; m.name = 'carShadow'; this.group.add(m); this.own.push(g, m.material);
+    m.position.set(-1.75, 0.012, 3.6); m.renderOrder = 7; m.updateMatrix(); m.matrixAutoUpdate = false; m.name = 'carShadow'; this.body().add(m); this.own.push(g, m.material);
   }
   paint(i) { const p = PAINTS[i] || PAINTS[0]; if (this.paintU) this.paintU.value.set(p.c[0], p.c[1], p.c[2], i === 5 ? 0.12 : 0.07); }
   /* المشي: v م/ث. كم لفّة الطريق عند السيارة (لميلان الدركسون والرأس) */
@@ -280,7 +295,7 @@ export class Villa {
     const Q = this.site.road, s0 = this.s, n = this.k === 'night'; this.s += this.v * dt; const s = this.s, L = Q.len, f = s % L, w = Q.wave, B = this.C.uBd.value; B.set(Q.k0, Q.k1, w, (w * s) % (2 * PI)); this.C.uSz.value = s % 9; this.sea.U.uOrg.value.y = -(s % 46080); this.curve = Q.k0 + Q.k1 * Math.sin(B.w);
     const off = (d) => B.x * 0.5 * d * d + (B.y / w) * (d * Math.cos(B.w) - (Math.sin(B.w + w * d) - Math.sin(B.w)) / w); let best = 1e9;
     for (const t of this.tiles) { const z = f + t.k * L; t.o.matrix.elements[14] = t.z + z; t.o.matrixWorldNeedsUpdate = true; const d = 2.6 - (t.c + z), o = off(d), e = Math.max(Math.abs(off(d + 72) - o), Math.abs(off(d - 72) - o)); t.o.boundingSphere.center.x = t.x - o / t.e; t.o.boundingSphere.radius = t.o.geometry.boundingSphere.radius + e / t.e; }
-    for (const r of this.wheels) r.rotation.x = r.userData.sd > 0 ? (s / 0.33) % (2 * PI) : -(s / 0.33) % (2 * PI);
+    const R0 = 0.33 * Q.size; for (const r of this.wheels) r.rotation.x = r.userData.sd > 0 ? (s / R0) % (2 * PI) : -(s / R0) % (2 * PI);
     /* عمود النور اللي نمر تحته الحين */
     let lz = 0; for (let k = -1; k <= 1; k++) for (const a of Q.lamps) { const z = a + f + k * L, d = Math.abs(z - 2.6); if (d < best) { best = d; lz = z; } } const on = n ? 1 : 0; this.C.uFr.value[0].set(-4.5 - off(2.6 - lz), 6.5, lz); this.C.uFrC.value.setRGB(1, 0.72, 0.44); this.lampZ = lz; this.lampD = best; this.lampOn = on; this.pass = s !== s0 && best < 2.5;
   }
@@ -331,11 +346,11 @@ export class Villa {
   /* نصوّر اللي ورا السيارة (صورة صغيرة، ٢٠ مرة بالثانية) قبل رسم المشهد. ما تشتغل إذا المرايا مو قدامك */
   rear(R, scene, cam, dt) {
     const M = this.mir; if (!M || !this.st || !cam.isCamera) return; const p = cam.position, U = M.uniforms, near = Math.abs(p.x) < 1.1 && p.z > 1.9 && p.z < 4.2; this._mt = (this._mt || 0) - dt;
-    if (near) { const x = p.x < 0 ? -0.37 : 0.37, s = U.uSeat.value, e = 1 - Math.exp(-3 * dt); s.x += (x - s.x) * e; s.y += (p.y - s.y) * e; s.z += (p.z - s.z) * e; }
+    if (near) { const x = p.x < 0 ? -0.4 : 0.4, s = U.uSeat.value, e = 1 - Math.exp(-3 * dt); s.x += (x - s.x) * e; s.y += (p.y - s.y) * e; s.z += (p.z - s.z) * e; }
     if (this._mt > 0 || cam.getWorldDirection(this._md || (this._md = new V3())).z > 0.35) return; this._mt = near ? 0.05 : 0.5;
     if (!this.rrt) {
       const t = (this.rrt = new THREE.WebGLRenderTarget(640, 256, { type: THREE.UnsignedByteType, samples: 4, generateMipmaps: false })); t.isXRRenderTarget = true; t.texture.colorSpace = THREE.SRGBColorSpace; if (R.capabilities.isWebGL2) t.texture.internalFormat = 'RGBA8';
-      const c = (this.rc = new THREE.PerspectiveCamera(22.6, 2.5, 0.1, 9000)); U.uRt.value.set(Math.tan(c.fov * PI / 360) * c.aspect, Math.tan(c.fov * PI / 360)); U.uRr.value = t.texture; c.position.set(0, 1.42, 4.3); c.rotation.y = PI; c.updateMatrixWorld();
+      const c = (this.rc = new THREE.PerspectiveCamera(22.6, 2.5, 0.1, 9000)); U.uRt.value.set(Math.tan(c.fov * PI / 360) * c.aspect, Math.tan(c.fov * PI / 360)); U.uRr.value = t.texture; c.position.set(0, 1.5, 4.44); c.rotation.y = PI; c.updateMatrixWorld();
     }
     const sm = R.shadowMap, a = sm.autoUpdate, n = sm.needsUpdate, t0 = R.getRenderTarget(), ac = R.autoClear; sm.autoUpdate = false; sm.needsUpdate = false; M.visible = false; this.rc.layers.mask = cam.layers.mask;
     try { R.autoClear = true; R.setRenderTarget(this.rrt); R.render(scene, this.rc); U.uRon.value = 1; } finally { R.setRenderTarget(t0); R.autoClear = ac; sm.autoUpdate = a; sm.needsUpdate = n; M.visible = true; }

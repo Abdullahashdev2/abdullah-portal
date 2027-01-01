@@ -29,6 +29,7 @@ import { Wardrobe } from './lounge-wardrobe.js';
 import { PhoneVR, vrLoad } from './lounge-vr.js';
 import { autoGo, inShell } from '../shared/vr-shell.js';
 import { Talk, TALK_CSS, TALK_HTML } from './lounge-talk.js';
+import { nestTick } from './lounge-seat.js';
 import { ZONE_N, cleanTouch, startTouch, tickTouch, touchSide, pickZone } from './lounge-touch.js';
 import { FilmNight } from './lounge-film.js';
 import { Blanket } from './lounge-blanket.js';
@@ -1180,6 +1181,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     }
     m.hugW += (hugW - m.hugW) * ease(hugW ? 5 : 7, dt); m.kissW += (kissW - m.kissW) * ease(kissW ? 1.9 : 2.6, dt); m.holdW += (holdW - m.holdW) * ease(holdW ? 6 : 8, dt);
     if (o) { o.kissW += (kissW - o.kissW) * ease(kissW ? 1.9 : 2.6, dt); o.hugW += (hugW - o.hugW) * ease(hugW ? 5 : 7, dt); o.holdW += (holdW - o.holdW) * ease(holdW ? 6 : 8, dt); }
+    nestTick(this, dt, CAR_ID);
     return [ctxM, ctxO];
   }
   /* ================= الإدخال ================= */
