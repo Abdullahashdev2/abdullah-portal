@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from '../../saeq-albatal/lib/libs/meshopt_decoder.module.js';
 import { Sea, skyDome, skyUniforms, SKY_GLSL, WAVE_GLSL, SHORE_GLSL, shoreWob, swashAt } from '../sea.js';
 
-const V = 1, FV = { 'beach.bin': 3, 'villa.bin': 2, 'beach-b-lp-T.webp': 2, 'beach-lm-day-T.webp': 2, 'beach-lm-sunset-T.webp': 2, 'beach-lm-night-T.webp': 2 }, HERE = new URL('./', import.meta.url).href, url = (f) => HERE + f + '?v=' + (FV[f] || V);
+const V = 1, FV = { 'beach.bin': 3, 'villa.bin': 2, 'drive.bin': 2, 'beach-b-lp-T.webp': 2, 'beach-lm-day-T.webp': 2, 'beach-lm-sunset-T.webp': 2, 'beach-lm-night-T.webp': 2 }, HERE = new URL('./', import.meta.url).href, url = (f) => HERE + f + '?v=' + (FV[f] || V);
 const PI = Math.PI, V3 = THREE.Vector3;
 /* السيارة أكبر ٨٪ من الموديل المحسوب. WHEEL: نقرّب الدركسون للسايق (على محوره) عشان يمسكه وظهره على المقعد */
 export const CAR_K = 1.08, WHEEL = { c: [-0.4, 0.835, 2.205], a: [0, 0.4, 0.917], r: 0.178, d: 0.08 };
