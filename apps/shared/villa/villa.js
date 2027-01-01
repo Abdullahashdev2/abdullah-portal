@@ -242,7 +242,7 @@ export class Villa {
     if (this.site.fire) this.flames(); if (this.key === 'villa') this.sill();
     /* لو وقت ما انحمل (نت ضعيف)، نفتح أقرب وقت جاهز بدل ما يعلّق المكان */
     /* السماء الحية أول (live: {R, mode, lat, lon, cov})، وإذا الجهاز أو النت ما ساعد نرجع للأوقات الجاهزة */
-    if (live) { try { if (await this.goLive(live.R, live)) { this.ready = true; this.prog(1); return this; } } catch (e) { console.warn('live', e && e.message); } if (this.dead) return this; }
+    if (live) { try { if (await this.goLive(live.R, live)) { this.ready = true; this.prog(1); return this; } } catch (e) { this.noLive = true; } if (this.dead) return this; }
     const want = ST[time] ? time : timeNow(); let err = null, ok = false; for (const k of [want, ...['sunset', 'night', 'day'].filter((x) => x !== want)]) { try { await this.set(k); ok = true; break; } catch (e) { err = e; } } if (!ok) throw err; this.ready = true; this.prog(1); return this;
   }
   prog(v) { if (this.o.onProgress) this.o.onProgress(v); }
@@ -355,7 +355,7 @@ export class Villa {
       const H = new Heavens({ sky: this.sky, az: this.key === 'drive' ? 56 : 108, cov: o.cov }), G = new LiveLight(this, R, url); try { await Promise.all([H.load(R), G.load()]); } catch (e) { H.dispose(); G.dispose(); throw e; }
       if (tok !== this._tok || this.dead) { H.dispose(); G.dispose(); return false; } this.H = H; this.G = G;
     }
-    this.R = R; if (o.cov != null) this.H.cov = o.cov; this.H.place(o.lat, o.lon).start(o.mode || 'now', o.at); if (!this.live) { for (const t of Object.values(this.S)) if (t && t.isTexture) t.dispose(); this.S = {}; this.H.attach(); this.G.on(); this.domeM0 = this.dome.material; this.dome.material = this.H.domeM; this.group.add(this.H.group); this.live = true; this.LS = { lamp: 1, fire: 0, exp: 1, sat: 1, nf: 0, sf: 0 }; }
+    this.R = R; if (o.cov != null) this.H.cov = o.cov; this.H.place(o.lat, o.lon).start(o.mode || 'now', o.at); if (o.T) this.H.T = o.T; if (!this.live) { for (const t of Object.values(this.S)) if (t && t.isTexture) t.dispose(); this.S = {}; this.H.attach(); this.G.on(); this.domeM0 = this.dome.material; this.dome.material = this.H.domeM; this.group.add(this.H.group); this.live = true; this.LS = { lamp: 1, fire: 0, exp: 1, sat: 1, nf: 0, sf: 0 }; }
     this.st = this.LS; this.H._a = 1e9; this.H._lt = null; this.H.update(0, null, R); this.liveLook(); this.G.all(); this.update(0, null, 0); return true;
   }
   cov(v) { if (this.H) { this.H.cov = v; this.H._lt = null; this.H._a = 1e9; } }

@@ -422,7 +422,7 @@ export class PhoneVR {
       [{ k: 'go:set', t: '⚙️ الإعدادات' }, { k: 'center', t: '🎯 وسّط النظرة' }, { k: 'hub', t: '🪐 مدار' }, { k: 'exit', t: '🚪 اطلع' }],
     ] }, 1.3, 0.16);
   }
-  pPlaces() { const L = this.L, rows = []; let row = []; for (const p of PLACES) { row.push({ k: 'pl:' + p.k, t: p.ic + ' ' + p.nm, on: L.venueK === p.k }); if (row.length === 3) { rows.push(row); row = []; } } if (row.length) rows.push(row); if (L.venue.isReal(L.venueK)) { const T = [['auto', '🕰️ الحين'], ['day', '☀️ نهار'], ['sunset', '🌇 غروب'], ['night', '🌙 ليل']]; rows.push(T.map(([k, t]) => ({ k: 'vt:' + k, t, on: L.venue.tm === k }))); } rows.push([{ k: 'back', t: '↩︎ رجوع' }]); this.show('places', { title: 'وين نكون؟', rows, foot: this.foot() }, 1.3, 0.16); }
+  pPlaces() { const L = this.L, rows = []; let row = []; for (const p of PLACES) { row.push({ k: 'pl:' + p.k, t: p.ic + ' ' + p.nm, on: L.venueK === p.k }); if (row.length === 3) { rows.push(row); row = []; } } if (row.length) rows.push(row); if (L.venue.isReal(L.venueK)) { const T = [['auto', '🕰️ الحين'], ['set', '🌇 غروب'], ['stars', '✨ نجوم'], ['rise', '🌄 شروق'], ['day', '☀️ عصر']]; rows.push(T.map(([k, t]) => ({ k: 'vt:' + k, t, on: L.venue.tm === k }))); if (L.sky.H) rows.push([{ k: 'sk:g', t: L.sky.on ? '🔭 طفّ أسماء النجوم' : '🔭 أسماء النجوم', on: L.sky.on }, { k: 'sk:t', t: '🧭 جولة بالسماء' }]); } rows.push([{ k: 'back', t: '↩︎ رجوع' }]); this.show('places', { title: 'وين نكون؟', rows, foot: this.foot() }, 1.3, 0.16); }
   pCalib() {
     const P = this.P;
     this.show('calib', { title: '👓 ضبط العدسة', sub: 'الخطوط لازم تكون مستقيمة وصورة وحدة واضحة', grid: true, rows: [
@@ -515,7 +515,7 @@ export class PhoneVR {
     if (k === 'go:rst') return this.sure('↺ ترجّع الإعدادات للأصل؟', 'ضبط العدسة يبقى مثل ما هو', 'إيه، رجّعها', () => { Object.assign(P, prefs({}), { map: null }); vrSave(P); this.applyP(); this.up(); this.say('↺ رجعت الإعدادات للأصل', 2200); });
     if (k === 'go:map') this._inM = false; if (k.startsWith('go:')) return this.go(k.slice(3));
     if (k.startsWith('pl:')) return away(() => L.setPlace(k.slice(3)));
-    if (k.startsWith('vt:')) return away(() => L.setTime(k.slice(3)));
+    if (k.startsWith('vt:')) return away(() => L.setTime(k.slice(3))); if (k === 'sk:g') return away(() => L.sky.toggle()); if (k === 'sk:t') return away(() => L.sky.toggle(true));
     if (k === 'askY') { this.shut(); const y = L.$('#lgAskY'); if (y) y.click(); return; }
     if (k === 'askN') { this.shut(); L.askOff(); return; }
     if (k === 'sit') return away(() => L.toggleSit());

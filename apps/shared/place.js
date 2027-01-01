@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { PhoneVR, AR, ease, wrapA, clamp } from './phone-vr.js';
 import { Villa, TIMES, timeNow } from './villa/villa.js';
 import { Air } from './villa/air.js';
-import { CITIES } from './heavens/names.js';
+import { CITIES, cityOf, cityNow } from './heavens/names.js';
 import { autoGo, inShell, openShell, vrPhone } from './vr-shell.js';
 
 const V3 = THREE.Vector3, PI = Math.PI, _f = new V3(), _u = new V3(), _a = new V3();
@@ -16,7 +16,6 @@ const TIM = Object.fromEntries(TIMES.map((t) => [t.k, t]));
 /* السماء الحية (apps/shared/heavens): أوقات حقيقية تمشي بسرعتها */
 const LIVE = { auto: ['🕰️', 'السماء الحين'], set: ['🌇', 'الغروب الحقيقي'], stars: ['✨', 'نجوم الليلة'], rise: ['🌄', 'الشروق الحقيقي'], day: ['☀️', 'العصر'] }, LK = Object.keys(LIVE), OLD = { set: 'sunset', rise: 'sunset', stars: 'night' }, NEW = { sunset: 'set', night: 'stars' };
 const SPD = [1, 5, 20, 60], CLD = [[0, 'صافية'], [0.26, 'خفيفة'], [0.55, 'كثيرة']];
-const cityOf = (k) => CITIES.find((c) => c[0] === k), cityNow = () => { let z = ''; try { z = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* */ } return (CITIES.find((c) => c[4] === z) || CITIES[0])[0]; };
 const load = () => { let o = null; try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; } o = o || {}; const at = Array.isArray(o.at) && o.at.length === 2 && o.at.every(Number.isFinite) && Math.abs(o.at[0]) <= 66 && Math.abs(o.at[1]) <= 180 ? o.at : null; return { time: TIM[o.time] || LIVE[o.time] ? o.time : 'auto', vol: Number.isFinite(o.vol) ? clamp(o.vol, 0, 1) : 0.7, cl: CLD[o.cl] ? o.cl : 1, city: cityOf(o.city) ? o.city : '', at, rd: !!o.rd }; };
 
 const CSS = `.plc{position:fixed;inset:0;width:100%;height:100%;display:block;background:#05070d;touch-action:none;outline:none}

@@ -1,6 +1,7 @@
 /* أماكن «مساحتنا»: كل مكان مشهد خفيف (رسمات قليلة مدموجة)، يتبدّل بنعومة، والاثنين يشوفون نفس المكان.
    الليل (الأصلي)، والفيلا والشاطئ ومشوار السيارة: أماكن واقعية ضوءها محسوب (../shared/villa). */
 import * as THREE from 'three';
+import { skyKey, skyOld } from './lounge-sky.js';
 import { Villa, SITES, push, ground, timeNow, CAR_K, lieAt } from '../shared/villa/villa.js';
 import { Way, near, camFit, cast } from '../shared/villa/room.js';
 import { Air, Ride } from '../shared/villa/air.js';
@@ -94,13 +95,16 @@ export class Venue {
   isReal(k) { return !!SITE_OF[k]; }
   get villa() { return this.vs[this.k] || null; }
   /* الوقت: تلقائي حسب ساعة الجهاز، أو اللي تختارونه */
-  get tmk() { return this.tm === 'auto' ? timeNow() : this.tm; }
+  get tmk() { const k = skyOld(this.tm); return k === 'auto' ? timeNow() : k; }
+  /* السماء الحية: نفس المكان والوقت للاثنين (off = كم وقت السماء يبعد عن الحين) */
+  liveO() { const k = skyKey(this.tm), l = this.loc || [24.71, 46.68]; return { R: this.L.R, mode: k === 'auto' ? 'now' : k, lat: l[0], lon: l[1], T: k !== 'auto' && this.off != null ? Date.now() + this.off : 0 }; }
+  async tune(v) { if (v.live || (v.H == null && !v.noLive)) { try { await v.goLive(this.L.R, this.liveO()); return; } catch (e) { v.noLive = true; } } if (!v.live && v.k !== this.tmk) await v.set(this.tmk); }
   /* المكان كبير: ننزّله وأنت بمكانك، وبعدها ننتقل. p = التقدّم ٠..١ */
   prepare(k, p) {
     if (!SITE_OF[k]) return Promise.resolve(true); const was = this.vs[k]; this._pv = p || null; this._pk = k; clearTimeout(this._vt[k]);
-    if (was && was.ready) return was.k === this.tmk ? Promise.resolve(true) : was.set(this.tmk).then(() => true, () => true);
+    if (was && was.ready) return this.tune(was).then(() => true, () => true);
     if (this._vp[k]) return this._vp[k]; const v = (this.vs[k] = new Villa({ site: SITE_OF[k], onProgress: (x) => { if (this._pv && this._pk === k) this._pv(x); } })), end = () => { if (this._vp[k] === job) delete this._vp[k]; };
-    const job = (this._vp[k] = v.load(this.tmk).then(() => { end(); return !v.dead; }, () => { end(); if (this.vs[k] === v) delete this.vs[k]; v.dispose(); return false; })); return job;
+    const job = (this._vp[k] = v.load(this.tmk, this.liveO()).then(() => { end(); return !v.dead; }, () => { end(); if (this.vs[k] === v) delete this.vs[k]; v.dispose(); return false; })); return job;
   }
   /* طلعنا من المكان: نفضّي ذاكرته بعد شوي (لو رجعت بسرعة تلقاه جاهز) */
   villaOff(k) { const v = this.vs[k]; if (!v || this._vp[k] || this.k === k) return; delete this.vs[k]; if (this.G[k]) { this.G[k].removeFromParent(); delete this.G[k]; this.built[k] = false; } v.dispose(); }
@@ -157,7 +161,7 @@ export class Venue {
 
   /* الفيلا كل فريم: البحر والنار، ضوء الشاشة على الغرفة، وضوء المكان على الشخصيات */
   villaTick(dt, cam, ci) {
-    const L = this.L, v = this.villa, me = L.me; v.update(dt, cam, ci); if (v.mir) v.rear(L.R, L.scene, cam, dt); const tv = L.findK('tv'), F = L.scrFx, on = !!(L.vEl || L.ovOn || (L.cloud && L.cloud.live));
+    const L = this.L, v = this.villa, me = L.me; v.update(dt, cam, ci); if (v.live) this.off = v.H.T - Date.now(); if (v.mir) v.rear(L.R, L.scene, cam, dt); const tv = L.findK('tv'), F = L.scrFx, on = !!(L.vEl || L.ovOn || (L.cloud && L.cloud.live));
     if (tv) v.screen(_p.set(tv.o.x + 0.3 * Math.sin(tv.o.r), 1.75, tv.o.z + 0.3 * Math.cos(tv.o.r)), _s.set(Math.sin(tv.o.r), 0, Math.cos(tv.o.r)), F.col, (on ? 0.15 + 0.75 * F.lum : 0.05) * (0.6 + 0.4 * ci));
     if (!me) return; v.probe(me.pos, this.lpT); const A = this.lp.sh.coefficients, B = this.lpT.sh.coefficients, e = this._lp0 ? ease(5, dt) : 1; this._lp0 = true; for (let i = 0; i < 9; i++) A[i].lerp(B[i], e);
     /* الضوء الأساسي على الوجه: من جهة البحر بالنهار والغروب، ومن فوق بالليل داخل البيت. ناخذه من نفس المسبار فما يزيد الضوء */

@@ -21,7 +21,7 @@ import { Steady, STEADY_CSS } from './lounge-steady.js';
 import * as DM from './devmode.js';
 import { ExprCam, packExpr, cleanExpr } from './lounge-expr.js';
 import { Venue, PLACES, PLACE_K, CAR_ID, SUN_ID, placeOf } from './lounge-places.js';
-import { TIMES as VT } from '../shared/villa/villa.js';
+import { LoungeSky, SKY, SKY_K, skyKey } from './lounge-sky.js';
 import { LaughEar } from './lounge-laugh.js';
 import { RealBody, composeReal, cleanReal, PEOPLE, OUTFITS, outfitName, overSwap, RIM } from './lounge-real.js';
 import { myFace, faceObj, faceChunks, FaceRx } from './lounge-myface.js';
@@ -501,7 +501,6 @@ const WALKS = [
   { k: 'w2', ic: '☁️', nm: 'الجزر السماوية', d: 'جزر فوق الغيوم (فيها حراس)' },
   { k: 'hub', ic: '🌀', nm: 'ساحة البوابات', d: 'ومن البوابات تروحون لأي عالم' },
 ];
-const VT_K = ['auto', ...VT.map((t) => t.k)];
 const WALK_K = WALKS.map((w) => w.k), walkOf = (k) => WALKS.find((w) => w.k === k) || WALKS[0];
 const fmt = (t) => { t = Math.max(0, t | 0); const h = (t / 3600) | 0, m = ((t % 3600) / 60) | 0, s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 const ERR = { 'peer-unavailable': 'ما لقينا المساحة — يمكن صاحبها مو فاتحها الحين', network: 'فيه مشكلة بالنت — نحاول مرة ثانية', 'server-error': 'خادم الربط ما رد — جرّب بعد شوي', 'socket-error': 'خادم الربط ما رد — جرّب بعد شوي', 'socket-closed': 'انقطع خادم الربط', 'browser-incompatible': 'المتصفح هذا ما يدعم الاتصال المباشر', 'unavailable-id': 'المساحة مفتوحة من جهاز ثاني' };
@@ -536,7 +535,7 @@ class Lounge {
     this.snd = new SoundDesk(this); this.micK = '';
     this.dom(); this.three(); this.bind();
     this.loadLayout(this.S.objs || []);
-    this.venue.amb.on = this.S.amb !== false; this.venue.tm = VT_K.includes(this.S.vt) ? this.S.vt : 'auto';
+    this.venue.amb.on = this.S.amb !== false; this.venue.tm = skyKey(this.S.vt); this.sky = new LoungeSky(this);
     if (this.venue.isReal(this.venueK)) { const k = this.venueK; this.venueK = 'night'; this.venue.set('night'); this.placeUI(); this.setPlace(k, false, true); } else { this.venue.set(this.venueK); this.placeUI(); }
     /* أصوات المكان تحتاج أول لمسة (قانون المتصفحات) */
     this.root.addEventListener('pointerdown', () => this.venue.wake(), { once: true, capture: true });
@@ -1199,10 +1198,10 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
       if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) this.orbit.dist = clamp(this.orbit.dist * (pinch / d), 2.5, 16); pinch = d; return; }
       if (down && !down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9) down.moved = true;
-      if (down && down.moved && !this.cinT) { this.orbit.yaw -= dx * 0.006; this.orbit.pitch = clamp(this.orbit.pitch + dy * 0.004, 0.08, 1.25); }
+      if (down && down.moved && this.sky.on) this.sky.look(dx * 0.0032, dy * 0.0032); else if (down && down.moved && !this.cinT) { this.orbit.yaw -= dx * 0.006; this.orbit.pitch = clamp(this.orbit.pitch + dy * 0.004, 0.08, 1.25); }
       if (this.place && e.pointerType === 'mouse') { const h = this.floorAt(e.clientX, e.clientY); if (h) this.aimGhost(h); }
     });
-    const up = (e) => { const was = pts.has(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (!was || pts.size) return; if (down && !down.moved && performance.now() - down.t < 600) this.tap(e.clientX, e.clientY); down = null; };
+    const up = (e) => { const was = pts.has(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (!was || pts.size) return; if (down && !down.moved && performance.now() - down.t < 600 && !this.sky.tap(e.clientX, e.clientY)) this.tap(e.clientX, e.clientY); down = null; };
     cv.addEventListener('pointerup', (e) => { if (!this.cloud.pointer('up', e)) up(e); }); cv.addEventListener('pointercancel', (e) => { this.cloud.pointer('up', e); pts.delete(e.pointerId); down = null; });
     cv.addEventListener('wheel', (e) => { e.preventDefault(); if (this.cloud.wheel(e)) return; this.orbit.dist = clamp(this.orbit.dist * (1 + Math.sign(e.deltaY) * 0.1), 2.5, 16); }, { passive: false });
     this.onKey = (e) => {
@@ -1242,7 +1241,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     if (this.web.on && this.web.bar.contains(document.activeElement)) { document.activeElement.blur(); return; }
     if (this.sheetOn) { if (this._sheetEsc) this._sheetEsc(); }
     else if (this.place) this.cancelPlace(); else if (!this.$('#lgTray').hidden) this.tray(false); else if (!this.$('#lgEmoT').hidden) this.emoTray(false);
-    else if (this.panelOn) this.closePanel(); else if (!this.$('#lgAsk').hidden) this.askOff(); else if (this.sel) this.select(null); else if (this.cinT) this.setCinema(false);
+    else if (this.panelOn) this.closePanel(); else if (!this.$('#lgAsk').hidden) this.askOff(); else if (this.sel) this.select(null); else if (this.sky.on) this.sky.stop(); else if (this.cinT) this.setCinema(false);
   }
   floorAt(x, y) { const r = this.cv.getBoundingClientRect(); this.ray.setFromCamera({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }, this.cam); const p = new V3(); return this.ray.ray.intersectPlane(this.plane, p) ? this.venue.floorHit(this.ray.ray.origin, p) : null; }
   pickObj(x, y) {
@@ -1718,7 +1717,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   accept() {
     const p = this.pending; if (!p) return; this.pending = null; this.conn = p.cn; this.accepted = true; this.snd.sync(); this.closeSheet();
     this.spawnOther(p.name, p.col, p.lk);
-    p.cn.send({ t: 'ok', name: this.name, col: this.col, lk: this.lookObj(), objs: [...this.objsG.values()].map((r) => r.o), pt: this.venue.tmk, src: this.src, web: this.web.on ? this.web.url : 0, cb: this.cloud.hello(), vs: this.vState(), cin: this.cinT, pl: this.venueK, mu: this.me.muted ? 1 : 0, share: this.shareOut ? 1 : 0 });
+    p.cn.send({ t: 'ok', name: this.name, col: this.col, lk: this.lookObj(), objs: [...this.objsG.values()].map((r) => r.o), pt: this.venue.tm, ps: this.sky.state(), src: this.src, web: this.web.on ? this.web.url : 0, cb: this.cloud.hello(), vs: this.vState(), cin: this.cinT, pl: this.venueK, mu: this.me.muted ? 1 : 0, share: this.shareOut ? 1 : 0 });
     this.stat('ok', 'معك: ' + p.name); this.toast(p.name + ' دخل مساحتك'); this.idSend(); this.myFaceSend();
     if (this.shareOut && !this.shareOut.film) setTimeout(() => this.callShare(), 600); else if (this.film.f) setTimeout(() => this.film.joined(), 900);
   }
@@ -1816,7 +1815,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
         this.spawnOther(cleanName(d.name) || 'صاحب المساحة', cleanCol(d.col), cleanLook(d.lk)); this.other.muted = !!d.mu;
         /* الضيف يطلع جنب صاحب المساحة مو فوقه، ووجهه له */
         if (!this.me.sit && Math.hypot(this.me.pos.x + 0.8, this.me.pos.z - 3) < 0.05) { this.me.pos.set(0.8, 0, 3); this.me.yaw = -Math.PI + 0.5; }
-        this.loadLayout(d.objs); if (d.pt !== 'auto') this.setTime(d.pt, true, true); if (PLACE_K.includes(d.pl) && d.pl !== this.venueK) this.setPlace(d.pl, true, true); this.stat('ok', 'أنت في مساحة ' + this.other.name); this.toast('دخلت مساحة ' + this.other.name);
+        this.loadLayout(d.objs); this.sky.take(d.ps, true); this.setTime(skyKey(d.pt), true, true, true); if (PLACE_K.includes(d.pl) && d.pl !== this.venueK) this.setPlace(d.pl, true, true); this.stat('ok', 'أنت في مساحة ' + this.other.name); this.toast('دخلت مساحة ' + this.other.name);
         if (this.film.f && !d.src && typeof d.web !== 'string' && !d.cb && !d.share) setTimeout(() => this.film.joined(), 900); else this.stopAll(false);
         if (d.src) this.setSource(d.src, true); else if (typeof d.web === 'string') this.openWeb(d.web, true); else if (d.cb) this.cloud.net({ e: d.cb }); if (d.vs) this.onVS(d.vs);
         this.setCinema(!!d.cin, true); this.callVoice(); this.send({ t: 'mu', on: this.me.muted ? 1 : 0 }); this.idSend(); this.myFaceSend();
@@ -1888,7 +1887,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       case 'cin': this.setCinema(!!d.on, true); break;
       case 'vr': if (fromPeer && this.other) { const v = !!d.on; if (v !== !!this.other.vr) { this.other.vr = v; if (v) this.toast('🥽 ' + this.other.name + ' لبس النظارة — يشوفك بحجمك الحقيقي', 3200); } } break;
       case 'pl': this.setPlace(d.k, true); break;
-      case 'pt': if (d.k !== 'auto') this.setTime(d.k, true); break;
+      case 'pt': { const n = performance.now(); if (n - (this._ptN || 0) < 400) break; this._ptN = n; this.sky.take(d.ps); this.setTime(skyKey(d.k), true); break; }
       case 'wk': if (!fromPeer || this.walking || !WALK_K.includes(d.w)) break; this.walkInvite(d.w); break;
       case 'wkY': if (!fromPeer || this.walking || this._wkOut !== d.w) break; this._wkOut = null; this.walkStart('host', d.w); break;
       case 'wkN': if (!fromPeer || !this._wkOut) break; this._wkOut = null; this.toast((this.other ? this.other.name : 'شريكك') + ' قال: مو الحين'); break;
@@ -2047,16 +2046,17 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   /* ================= السينما ================= */
   /* ================= المكان: ليل، الفيلا، بحر، مشوار ================= */
   placePanel() {
-    this.panel('place', icon('map') + '<span>وين نكون؟</span>', `<div class="lgPlG" id="lgPlG">${PLACES.map((p) => `<button data-p="${p.k}" class="lgPl-${p.k}"><b aria-hidden="true">${p.ic}</b><span>${p.nm}</span><small>${p.d}</small></button>`).join('')}</div><div id="lgVtW" hidden><div class="lgLab">وقت المكان</div><div class="lgSt" id="lgVt"><button data-t="auto">🕰️ وقتكم الحين</button>${VT.map((t) => `<button data-t="${t.k}">${t.ic} ${t.nm}</button>`).join('')}</div></div><button class="lgBtn" id="lgPlS"></button><p class="lgNote">${this.on ? 'المكان يتغيّر عندكم الاثنين' : 'لما يدخل شريكك يكون معك بنفس المكان'}</p><div class="lgLab">🚶 نتمشى بعوالم اللعبة</div><div class="lgWkG" id="lgWkG">${WALKS.map((w) => `<button data-w="${w.k}"${this.on ? '' : ' disabled'}><b aria-hidden="true">${w.ic}</b><span>${w.nm}</span><small>${w.d}</small></button>`).join('')}</div><p class="lgNote">${this.on ? 'تختار العالم ويوصل شريكك طلب. المكالمة تبقى شغّالة طول المشوار، وصوته يجي من مكان شخصيته.' : 'يشتغل لما يدخل شريكك مساحتك'}</p>`);
+    this.panel('place', icon('map') + '<span>وين نكون؟</span>', `<div class="lgPlG" id="lgPlG">${PLACES.map((p) => `<button data-p="${p.k}" class="lgPl-${p.k}"><b aria-hidden="true">${p.ic}</b><span>${p.nm}</span><small>${p.d}</small></button>`).join('')}</div><div id="lgVtW" hidden><div class="lgLab">وقت المكان</div><div class="lgSt" id="lgVt">${SKY_K.map((k) => `<button data-t="${k}">${SKY[k][0]} ${SKY[k][1]}</button>`).join('')}</div><div class="lgSt" id="lgSk"><button data-a="c-" aria-label="المدينة السابقة">▶</button><button data-a="c">📍</button><button data-a="c+" aria-label="المدينة التالية">◀</button></div><button class="lgBtn" id="lgSkG">🔭 نتأمّل السماء ونعرف أسماء النجوم</button></div><button class="lgBtn" id="lgPlS"></button><p class="lgNote">${this.on ? 'المكان يتغيّر عندكم الاثنين' : 'لما يدخل شريكك يكون معك بنفس المكان'}</p><div class="lgLab">🚶 نتمشى بعوالم اللعبة</div><div class="lgWkG" id="lgWkG">${WALKS.map((w) => `<button data-w="${w.k}"${this.on ? '' : ' disabled'}><b aria-hidden="true">${w.ic}</b><span>${w.nm}</span><small>${w.d}</small></button>`).join('')}</div><p class="lgNote">${this.on ? 'تختار العالم ويوصل شريكك طلب. المكالمة تبقى شغّالة طول المشوار، وصوته يجي من مكان شخصيته.' : 'يشتغل لما يدخل شريكك مساحتك'}</p>`);
     const paint = this._plPaint = () => {
       if (this._panel !== 'place') return;
       this.$('#lgPlG').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.p === this.venueK));
-      this.$('#lgVtW').hidden = !this.venue.isReal(this.venueK); this.$('#lgVt').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === this.venue.tm));
+      this.$('#lgVtW').hidden = !this.venue.isReal(this.venueK); this.$('#lgVt').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === this.venue.tm)); this.$('#lgSk [data-a="c"]').textContent = '📍 سماء ' + this.sky.nm;
       this.$('#lgPlS').textContent = this.venue.amb.on ? '🔊 أصوات المكان: شغّالة' : '🔇 أصوات المكان: طافية';
     };
     paint();
     this.$('#lgPlG').onclick = (e) => { const b = e.target.closest('button[data-p]'); if (!b) return; this.venue.wake(); this.setPlace(b.dataset.p); paint(); };
     this.$('#lgVt').onclick = (e) => { const b = e.target.closest('button[data-t]'); if (b) this.setTime(b.dataset.t); };
+    this.$('#lgSk').onclick = (e) => { const b = e.target.closest('button'); if (b && b.dataset.a !== 'c') this.sky.next(b.dataset.a === 'c+' ? 1 : -1); }; this.$('#lgSkG').onclick = () => this.sky.toggle();
     this.$('#lgWkG').onclick = (e) => { const b = e.target.closest('button[data-w]'); if (b && !b.disabled) this.walkAsk(b.dataset.w); };
     this.$('#lgPlS').onclick = () => { const on = !this.venue.amb.on; this.S.amb = on; this.persist(); this.venue.setSound(on); paint(); };
   }
@@ -2083,10 +2083,10 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     go(); const who = fromNet && this.other ? this.other.name + ' أخذكم ' + PL_TO[k] : (this.on ? 'حيّاكم ' : 'حيّاك ') + PL_AT[k]; if (!quiet || !ready) this.toast(P.ic + ' ' + who, 2600);
   }
   /* وقت الفيلا: نهار، غروب، ليل، أو حسب ساعتكم. والاثنين نفس الوقت */
-  setTime(v, fromNet, quiet) {
-    if (!VT_K.includes(v)) return; const V = this.venue; V.tm = v; if (this.role !== 'guest' && !fromNet) { this.S.vt = v; this.persist(); } const k = V.tmk; if (!fromNet) this.send({ t: 'pt', k }); if (this._plPaint) this._plPaint();
-    if (this.venueK !== V.k || !V.real || V.villa.k === k) return; const f = this.$('#lgFade'), tok = (this._vtTok = (this._vtTok || 0) + 1); f.classList.add('on');
-    setTimeout(async () => { let ok = true; if (tok === this._vtTok && V.villa) { try { await V.villa.set(k); } catch (e) { ok = false; } } if (tok !== this._vtTok || !this.alive) return; V._lp0 = false; f.classList.remove('on'); const q = VT.find((x) => x.k === k); if (!ok) this.toast('النت ضعيف، ما قدرت أغيّر الوقت', 3000); else if (!quiet) this.toast(q.ic + ' ' + (fromNet && this.other ? this.other.name + ' خلّاه ' : 'صار ') + q.nm, 2200); }, 380);
+  setTime(v, fromNet, quiet, keep) {
+    if (!SKY[v]) return; const V = this.venue; V.tm = v; if (!fromNet) V.off = null; if (this.role !== 'guest' && !fromNet) { this.S.vt = v; this.persist(); } if (!fromNet) this.send({ t: 'pt', k: v, ps: { c: V.loc } }); if (this._plPaint) this._plPaint();
+    if (this.venueK !== V.k || !V.real) return; const f = this.$('#lgFade'), tok = (this._vtTok = (this._vtTok || 0) + 1); f.classList.add('on');
+    setTimeout(async () => { let ok = true; if (!keep && tok === this._vtTok) V.off = null; if (tok === this._vtTok && V.villa) { try { await V.tune(V.villa); } catch (e) { ok = false; } } if (tok !== this._vtTok || !this.alive) return; V._lp0 = false; f.classList.remove('on'); const q = SKY[v]; if (!ok) this.toast('النت ضعيف، ما قدرت أغيّر الوقت', 3000); else if (!quiet) this.toast(q[0] + ' ' + (fromNet && this.other ? this.other.name + ' اختار ' : '') + q[1] + (this.sky.H ? ' · ' + this.sky.line() : ''), 3200); }, 380);
   }
   applyPlace(k) {
     const m = this.me, was = this.venue.k, V = this.venue, villa = was !== k && (V.isReal(was) || V.isReal(k));
@@ -2134,14 +2134,15 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     else if (this.cloud.pad(pad, dt)) zero();
     else if (this.web.inPage) { if (pad.hit[1]) this.web.focusRoom(); zero(); }
     else {
-      if (!this.cinT) { this.orbit.yaw -= pad.lx * 2.4 * dt; this.orbit.pitch = clamp(this.orbit.pitch + pad.ly * 1.3 * dt, 0.08, 1.25); }
+      if (this.sky.on) { if (pad.lx || pad.ly) this.sky.look(-pad.lx * 1.6 * dt, -pad.ly * 1.2 * dt); }
+      else if (!this.cinT) { this.orbit.yaw -= pad.lx * 2.4 * dt; this.orbit.pitch = clamp(this.orbit.pitch + pad.ly * 1.3 * dt, 0.08, 1.25); }
       if (pad.zoom) this.orbit.dist = clamp(this.orbit.dist * (1 + pad.zoom * dt * 1.4), 2.5, 16);
       this.padR.room(pad, dt);
     }
     this.gyroIn(dt);
   }
   gyroIn(dt) {
-    if (this.gyro.on) { const d = this.gyro.take(dt); if (!this.cinT) { this.orbit.yaw += d.y; this.orbit.pitch = clamp(this.orbit.pitch - d.p * 0.8, 0.08, 1.25); } }
+    if (this.gyro.on) { const d = this.gyro.take(dt); if (this.sky.on) { if (this.sky.w > 0.9 && !(this.sky.lr && this.sky.lr.tr)) this.sky.look(d.y, d.p); } else if (!this.cinT) { this.orbit.yaw += d.y; this.orbit.pitch = clamp(this.orbit.pitch - d.p * 0.8, 0.08, 1.25); } }
   }
   tick(dt) {
     this.input(dt); this.myLook(dt); this.moveMe(dt); this.me.yaw = wrapA(this.me.yaw);
@@ -2206,7 +2207,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     }
     this.venue.camFit(tg, want);
     if (!this._camInit) { this._camInit = true; cam.position.copy(want); } else cam.position.lerp(want, ease(8, dt));
-    cam.lookAt(look); cam.updateMatrixWorld(); if (this.vr && this.vr.on) this.vr.pose(dt); this.holo.update(dt, this.oFace ? this.other : null, cam); this.venue.update(dt, cam, ci);
+    cam.lookAt(look); cam.updateMatrixWorld(); this.sky.pose(dt, cam); if (this.vr && this.vr.on) this.vr.pose(dt); this.holo.update(dt, this.oFace ? this.other : null, cam); this.venue.update(dt, cam, ci); this.sky.update(dt, cam);
     /* الشبكة: مواعيد الإرسال بالوقت الحقيقي (ساعة الجهاز)، مو بوقت اللعبة المحدود بـ٠٫١ث للفريم */
     const wall = performance.now() / 1000, wdt = Math.max(0, Math.min(1, wall - (this._wall || wall))); this._wall = wall;
     if (this.on) {
@@ -2366,7 +2367,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     this.send({ t: 'bye' }); this.snd.dispose(); this.alive = false; cancelAnimationFrame(this.raf); clearTimeout(this._rt); clearTimeout(this._svT);
     if (this.role === 'host') { this.S.objs = [...this.objsG.values()].map((r) => r.o); this.persist(); }
     const st = (s) => s && s.getTracks().forEach((t) => t.stop());
-    st(this.mic); try { this._rawT && this._rawT.stop(); } catch (e) {} this._rawT = null; if (this.shareOut) st(this.shareOut.st); this.face.stop(); this.expr.stop(); this.gyro.stop(); this.holo.hideNow(); clearTimeout(this._plT); this.venue.dispose();
+    st(this.mic); try { this._rawT && this._rawT.stop(); } catch (e) {} this._rawT = null; if (this.shareOut) st(this.shareOut.st); this.face.stop(); this.expr.stop(); this.gyro.stop(); this.holo.hideNow(); clearTimeout(this._plT); this.sky.dispose(); this.venue.dispose();
     for (const c of [this.faceCall, this.faceIn]) { try { c && c.close(); } catch (e) {} }
     for (const c of [this.vcall, this.shareCall, this.shareOut && this.shareOut.call]) { try { c && c.close(); } catch (e) {} }
     setTimeout(() => { try { this.conn && this.conn.close(); } catch (e) {} try { this.peer && this.peer.destroy(); } catch (e) {} }, 150);
