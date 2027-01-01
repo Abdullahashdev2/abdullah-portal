@@ -312,7 +312,7 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0, pf = 0, nl = 0.356, HU = n
     /* جلد حقيقي: الضو يدخل الجلد شوي ويطلع دافي (أحمر خفيف) عند حد الظل، بدل ما يقطع فجأة مثل البلاستيك. على الجلد بس (مو الشعر ولا العين) */
     sh.fragmentShader = 'uniform float uF;\nuniform float uSm;\nuniform float uNL;\nuniform float uNR;\nuniform vec3 uSkin;\nuniform float uSkR;\nuniform float uCut;\nvarying float vNwH;\nvarying float vNwY;\nvarying float vNwC;\nvarying float vNwR;\nvarying float vNwO;\nfloat nwSss = 0.0;\n' + NW_PORE_U + HAIR_FP + sh.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', NW_SSS().replace('* uScat; }', '* uScat; }' + HAIR_LIT))
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + hairSet('max(smoothstep(0.6, 0.95, vNwH), smoothstep(0.8, 1.0, nwHair) * (1.0 - smoothstep(0.012, 0.04, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))))) * (1.0 - nwEye) * (1.0 - nwLip)'))
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + hairSet('max(smoothstep(0.6, 0.95, vNwH), smoothstep(0.8, 1.0, nwHair) * max(1.0 - smoothstep(0.012, 0.04, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), smoothstep(0.1, 0.4, dot(vNwQ, uHA)))) * (1.0 - nwEye) * (1.0 - nwLip)'))
       .replace('void main() {', 'void main() {\n float nwHair = 0.0, nwLip = 0.0, nwEye = 0.0, nwPw = 0.0;\n vec4 nwPt = vec4(0.5, 0.5, 1.0, 0.5);\n float nwF = max(smoothstep(0.0, 1.0, vNwY), vNwR), nwLb = max(smoothstep(0.2, 0.9, vNwY), vNwR);\n if (vNwC > 0.5 && uCut < 50.0) { nwF = max(nwF, smoothstep(uCut - 0.3, uCut, vNwY)); nwLb = max(nwLb, smoothstep(uCut - 0.35, uCut - 0.05, vNwY)); }\n nwF = max(nwF, uSm * smoothstep(-0.85, -0.25, vNwY));\n float nwD = uSm > 0.5 ? mix(dot(uSkin, vec3(0.299, 0.587, 0.114)), uNR, nwLb) : 0.356;')
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
@@ -368,7 +368,7 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0, pf = 0, nl = 0.356, HU = n
  totalEmissiveRadiance += diffuseColor.rgb * mix(mix(0.05, 0.09, uSm) * uF * (1.0 - nwHair) * (1.0 - nwEye), 0.09, nwF);` + NW_RIM(' * (1.0 - nwEye) * smoothstep(1.0, 1.8, length((vec2(vMapUv.x, 1.0 - vMapUv.y) - vec2(0.498, 0.407)) / vec2(0.046, 0.019))) * smoothstep(-0.05, 0.35, vNwO)'));
   };
   m.extensions = { ...(m.extensions || {}), derivatives: true };
-  m.customProgramCacheKey = () => 'nwHead19';
+  m.customProgramCacheKey = () => 'nwHead20';
   return m;
 }
 /* الوجه الخاص بشكل راسه: نفس الراس، بس كل نقطة تتحرك شوي (الإزاحة من ملف الوجه). نسخة وحدة لكل وجه، والباقي مشترك.
