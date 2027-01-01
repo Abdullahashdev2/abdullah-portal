@@ -206,6 +206,12 @@ body.tvmode #touch{display:none!important}
 @media (pointer:coarse){#startBtn .tk{display:none}}
 #startBtn:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(255,255,255,.4) inset,0 18px 50px rgba(245,158,11,.6)}#startBtn:active{transform:scale(.97)}
 .tTiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%}
+/* 🌿 «العب» و«تأمّل» جنب بعض */
+.tGo{display:flex;gap:10px;width:100%;margin-top:4px}.tGo #startBtn{flex:1.45 1 0;min-width:0;margin-top:0;justify-content:center}
+#calmBtn{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:9px;padding:8px 12px;border-radius:20px;border:1px solid rgba(167,232,196,.42);background:linear-gradient(160deg,rgba(38,92,78,.78),rgba(14,42,44,.78));color:#e9fff3;font:inherit;text-align:start;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .16s ease}
+#calmBtn .cb{display:flex;flex-direction:column;min-width:0;line-height:1.3}#calmBtn b{font-size:18px;font-weight:900}#calmBtn small{font-size:12px;font-weight:700;color:#a9cdbd}#title #calmBtn .ti{width:25px;height:25px;color:#a7f3d0;flex:none}#calmBtn:active{transform:scale(.97)}
+@media (max-width:400px){#calmBtn{padding:8px}#calmBtn small{display:none}}@media (min-width:1700px){#calmBtn b{font-size:30px}#calmBtn small{font-size:19px}}
+body.lite #calmBtn{backdrop-filter:none;-webkit-backdrop-filter:none;background:#1d4a43}
 .tTiles:has(#installBtn:not([hidden])){grid-template-columns:repeat(5,1fr)}
 .tTiles:has(#titlePVR:not([hidden])){grid-template-columns:repeat(5,1fr)}.tTiles:has(#titlePVR:not([hidden])):has(#installBtn:not([hidden])),.tTiles:has(#titlePVR:not([hidden])):has(#titleTVhome:not([hidden])){grid-template-columns:repeat(3,1fr)}
 .tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:11px 11px 10px;border-radius:18px;border:1px solid rgba(255,255,255,.12);background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.03));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#f1f5f9;text-align:start;cursor:pointer;transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .25s,background .25s;font:inherit}
@@ -588,7 +594,7 @@ body.tvmode .sheet .card,body.tvmode #guide .gcard{zoom:1.45}
     <h1><span>عالم</span> <span>العوالم</span></h1>
     <p>الظلال أطفأت البوابات وبعثرت الرونات بين العوالم. اركض على الجدران، وتسلّق الحواف، وتسلّل، وحرّر عالم بعد عالم.</p>
     <div class="tStats" id="tStats"></div>
-    <button id="startBtn"><span class="ti" data-i="play"></span><span class="tl">ابدأ المغامرة</span><span class="tk">Enter</span></button>
+    <div class="tGo"><button id="startBtn"><span class="ti" data-i="play"></span><span class="tl">ابدأ المغامرة</span><span class="tk">Enter</span></button><button id="calmBtn" type="button"><span class="ti" data-i="leaf"></span><span class="cb"><b>تأمّل</b><small>تمشية وراحة بدون لعب</small></span></button></div>
     <div class="tTiles">
       <button id="dojoBtn" class="tile"><span class="ti" data-i="dojo"></span><b>تعلّم اللعب</b><small>ساحة التدريب</small></button>
       <button id="storyBtn" class="tile"><span class="ti" data-i="book"></span><b>احكي قصتك</b><small>قصة بشخصياتك</small></button>
@@ -667,6 +673,8 @@ body.tvmode .sheet .card,body.tvmode #guide .gcard{zoom:1.45}
   <div class="pzHead"><span class="pzI" data-i="pause"></span><div><small id="pzWorld"></small><h2>استراحة</h2></div></div>
   <div class="pzStats" id="pzStats"></div>
   <button class="main" id="pResume">كمّل اللعب</button>
+  <button id="pCalm">تأمّل: تمشّى هنا بدون لعب</button>
+  <button id="pPlaces">مكان ثاني</button>
   <button id="pCheck">ارجع لآخر نقطة حفظ</button>
   <button id="pHub">ساحة البوابات</button>
   <button id="pTVhome" hidden>📺 قائمة التلفزيون</button>
@@ -688,6 +696,7 @@ body.tvmode .sheet .card,body.tvmode #guide .gcard{zoom:1.45}
   <div class="pzGrid" data-pg="world" hidden>
    <button id="pStory">📖 القصة: صفحاتك</button>
    <button id="pWx">🌦️ الطقس ▾</button>
+   <button id="pSleep">🌙 مؤقّت النوم: طافي</button>
    <button id="pTod">🕒 الوقت ▾</button>
    <button id="pSecret">🕳️ وريني الطريق للعالم المخفي</button>
    <button id="pData">📄 جرّب عالم مكتوب كملف: جزيرة الفوانيس</button>

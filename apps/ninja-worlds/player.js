@@ -11,6 +11,7 @@ export const ROPE = { reel: 14, min: 8, pump: 7, maxT: 14 };
 export const C = { run: 7.2, accel: 46, airAccel: 18, grav: 28, jump: 10.4, beam: 3.0, carry: 5.0, wr: 7.6, wrTime: 1.4, wrGrav: 0.15, wu: 7.2, wuTime: 0.55 };
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ss01 = (x) => { const k = clamp(x, 0, 1); return k * k * (3 - 2 * k); };
 const easeOut = (k) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
 const ATK = [0, 0.3, 0.3, 0.46];
 
@@ -153,6 +154,10 @@ export class Player {
   update(dt, inp) {
     if (this.inLocker) { this.t += dt; this.vel.set(0, 0, 0); this.state = 'ground'; return; }
     if (this.timeHold) { this.t += dt; return; } /* ⏪ «ارجع الوقت» (rewind.js) يحرّك البطل على طريقه القديم */
+    this.restTick(dt);
+    if (this.rest) { /* 🧘 جالس أو منسدح (calm.js يحط المكان والجهة): ما فيه فيزياء، بس لو اللي تحته يتحرك يمشي معه */
+      this.t += dt; this.inp = inp; this.vel.set(0, 0, 0); this.state = 'ground'; this.onGround = true; this.jumpBuf = 0; this.inv = 0; if (this.ground && this.ground.active && this.ground.delta) { const d = this.ground.delta; this.pos.add(d); this.rest.from.add(d); this.rest.to.add(d); } return;
+    }
     this.t += dt; this.inv = Math.max(0, this.inv - dt); this.noGrab = Math.max(0, this.noGrab - dt); this.flip = Math.max(0, this.flip - dt); this.landT = Math.max(0, this.landT - dt);
     if (inp.jumpP) this.jumpBuf = 0.14; else this.jumpBuf = Math.max(0, this.jumpBuf - dt);
     this.inp = inp;
@@ -531,7 +536,13 @@ export class Player {
       this.state = 'attack'; this.combo = 3; this.st.aT = ATK[3] * 0.7; this.st.hit = true; this.st.queued = false;
     }
   }
+  /* restK = نازل للأرض، restL = ظهره رجع لورا (الانسداح: يجلس أول وبعدين ينسدح، والقومة بالعكس) */
+  restTick(dt) {
+    const r = this.rest, lie = !!r && r.kind === 'lie', k = this.restK || 0, l = this.restL || 0, go = (v, t, s) => (v < t ? Math.min(t, v + dt / s) : Math.max(t, v - dt / s));
+    this.restL = go(l, lie && k > 0.85 ? 1 : 0, 1.3); this.restK = go(k, r || l > 0.3 ? 1 : 0, r ? 0.95 : 0.7); if (this.restK <= 0) this.restSeat = 0; else if (r) this.restSeat = r.spot ? 0.12 : 0.02;
+  }
   damage(n, from) {
+    if (this.g.calm) return false; /* 🌿 بالتأمّل ما فيه ضرر أبداً */
     if (this.inv > 0 || this.state === 'climb' || this.hp <= 0) return false;
     this.hp -= n * (this.g.cheat && this.g.cheat.on ? 2 : 1); this.inv = 1.2; /* 😈 الغشّاش ينضرب ضعف */
     if (this.carry) this.g.dropItem(true);
@@ -647,6 +658,11 @@ export class Player {
     if (this.carry) { P.shLx = P.shRx = 2.75; P.elL = P.elR = 0.55; P.shLz = P.shRz = 0.25; P.spineY = 0; }
     if (this.landT > 0) { const k = this.landT / 0.16; P.hipY -= 0.22 * k; P.knL += 0.9 * k; P.knR += 0.9 * k; P.thLx += 0.5 * k; P.thRx += 0.5 * k; }
     if (this.riding) { const b = Math.sin(t * 9) * Math.min(1, hs / 8) * 0.06; P.thLx = P.thRx = 0.8; P.knL = P.knR = 1.1; P.thLz = P.thRz = Math.asin(Math.max(0.3, Math.min(0.95, (this.riding.halfW + 0.07 - 0.11) / 0.42))); P.spineX = 0.18 + b; P.chestX = 0; P.headX = -0.12 - b; P.shLx = P.shRx = 0.75; P.elL = P.elR = 1.0; P.shLz = P.shRz = 0.1; P.hipY = 0; P.rootPitch = 0; P.rootRoll = 0; rate = 14; } /* 🦌 قاعد على ظهر الحيوان */
+    const rk = ss01(this.restK || 0), rl = ss01(this.restL || 0);
+    if (rk > 0) { /* 🧘 الجسم المرسوم: متربّع، أو منسدح ويدينه تحت راسه */
+      const m = (k, sit, lie) => { P[k] += (sit + (lie - sit) * rl - P[k]) * rk; }, br = Math.sin(t * 1.5) * 0.02;
+      m('thLx', 1.38, 0.95); m('thRx', 1.38, 0.05); m('thLz', 0.8, 0.12); m('thRz', 0.8, 0.12); m('knL', 2.25, 1.75); m('knR', 2.25, 0.08); m('shLx', 0.62, 2.7); m('shRx', 0.62, 2.7); m('shLz', 0.3, 0.75); m('shRz', 0.3, 0.75); m('elL', 0.75, 2.2); m('elR', 0.75, 2.2); m('spineX', 0.1 + br, br); m('chestX', br, br); m('headX', -0.06, 0.3); m('headY', Math.sin(t * 0.35) * 0.22, 0); m('hipY', 0, 0); m('spineY', 0, 0); m('hipYaw', 0, 0); rate = 9;
+    }
     blendPose(h, P, dt, rate, fast);
     h.root.position.copy(this.pos); if (this.riding) { h.root.position.y += this.riding.seat; if (h.body.visible && h.hips) { h.root.updateMatrixWorld(true); this.riding.bot = h.hips.getWorldPosition(_rv).y - h.root.position.y - 0.15 * h.root.scale.y; } } h.root.rotation.order = 'YXZ'; h.root.rotation.y = this.yaw;
     const tiltT = this.state === 'swing' ? -this.st.th : this.state === 'swim' ? (hs > 1.2 ? 1.2 : 0.15) : this.state === 'fly' ? clamp(0.12 + 1.25 * clamp(hs / 9, 0, 1) - this.vel.y * 0.05, -0.2, 1.45) : this.state === 'glide' ? clamp(1.5 - Math.atan2(-this.vel.y, Math.max(1, hs)) * 0.7, 0.95, 1.55) : 0;
@@ -654,9 +670,14 @@ export class Player {
     if (this.state === 'swim') h.root.position.y += 0.9 * Math.sin(this.rootTilt);
     else if (this.rootTilt && this.state !== 'swing') { /* 🕊️ ندوّر حول الورك (مو القدم) عشان الجسم يبقى بمكانه وهو ينمدّ */ const a2 = this.rootTilt, k2 = 0.95 * Math.sin(a2); h.root.position.y += 0.95 * (1 - Math.cos(a2)); h.root.position.x -= Math.sin(this.yaw) * k2; h.root.position.z -= Math.cos(this.yaw) * k2; }
     /* 🙃 z يرجع صفر كل فريم: لفّة «اقلب» (تحت) تنكتب بالدوران، ولو ما رجّعناها تتراكم ويبقى البطل منسدح بعد القلبة */
+    if (rk > 0) { /* نلف حول الحوض: الحوض ينزل للأرض، وبالانسداح الظهر يرجع لورا والرجلين قدّام */
+      if (h.body.visible && h.hips) { h.root.updateMatrixWorld(true); this.restPw = Math.max(0.4, h.root.worldToLocal(h.hips.getWorldPosition(_rv)).y * h.root.scale.y); this.restTh = 0.16 * h.root.scale.y; }
+      const pw = this.restPw || 0.95, a3 = -1.5 * rl, th = (this.restTh || 0.11), y3 = pw + ((this.restSeat || 0) * (1 - rl * 0.72) + th - pw) * rk, off = pw * Math.sin(a3), sh3 = 0.06 * rl;
+      h.root.position.y = this.pos.y + y3 - pw * Math.cos(a3); h.root.position.x = this.pos.x - Math.sin(this.yaw) * (off - sh3); h.root.position.z = this.pos.z - Math.cos(this.yaw) * (off - sh3); this.rootTilt = a3;
+    }
     h.root.rotation.z = 0; h.root.rotation.x = this.rootTilt; h.root.rotation.y += this.state === 'spin' ? (this.st.spT / 0.55) * Math.PI * 4 : this.state === 'charge' && (this.st.cN === 2 || this.st.cN === 99) ? (this.st.cT / this.st.cD) * Math.PI * 4 : 0;
     if (this.visRoll) { /* 🙃 w20 «اقلب» (flip.js): البطل يلف حول وسطه مع الكاميرا — يبقى ثابت بالشاشة والعالم هو اللي يلف */ const r = this.visRoll; _vq.setFromAxisAngle(r.ax, r.a); h.root.quaternion.premultiply(_vq); h.root.position.sub(r.c).applyQuaternion(_vq).add(r.c); }
     h.root.visible = !(this.inv > 0 && this.hp > 0 && this.state !== 'roll' && Math.floor(this.t * 16) % 2 === 0 && this.inv < 1.15);
-    h.sword.visible = !this.carry && !h.spy && !h.noSword && this.state !== 'fly' && this.state !== 'glide' && this.state !== 'rope'; /* 🕊️ بالطيران السيف يرجع غمده (ما يطلع واقف من اليد) */
+    h.sword.visible = !this.carry && !this.g.calm && !h.spy && !h.noSword && this.state !== 'fly' && this.state !== 'glide' && this.state !== 'rope'; /* 🕊️ بالطيران السيف يرجع غمده (ما يطلع واقف من اليد) */
   }
 }

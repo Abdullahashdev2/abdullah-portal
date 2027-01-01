@@ -1,5 +1,16 @@
 // أيقونات أزرار اللعب — مرسومة خطوط (SVG) بدل الإيموجي، لون كل زر من currentColor
 const P = {
+  /* 🌿 وضع «تأمّل» */
+  sit: '<circle cx="32" cy="13" r="6.5"/><path d="M32 21c-7 1-9 7-9 15"/><path d="M32 21c7 1 9 7 9 15"/><path d="M12 50c5-10 13-13 20-9 7-4 15-1 20 9"/><path d="M14 51c9 4 27 4 36 0"/>',
+  lie: '<circle cx="12" cy="39" r="5.5"/><path d="M19 43h16l9-15 8 15"/><path d="M8 52h48"/><path d="M44 10l1.6 4.4L50 16l-4.4 1.6L44 22l-1.6-4.4L38 16l4.4-1.6z"/>',
+  sun: '<circle cx="32" cy="32" r="11"/><path d="M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4.2 4.2M44.8 44.8 49 49M49 15l-4.2 4.2M19.2 44.8 15 49"/>',
+  sunset: '<path d="M20 42a12 12 0 0 1 24 0"/><path d="M6 42h6M52 42h6M32 16v8M14 24l5 5M50 24l-5 5"/><path d="M10 50h44M20 57h24" opacity=".6"/>',
+  moon: '<path d="M44 40A20 20 0 1 1 26 11a16 16 0 0 0 18 29z"/><path d="M47 12l1.5 4L52 17.5 48.5 19 47 23l-1.5-4L42 17.5 45.500 16z"/>',
+  camera: '<path d="M8 22h11l4-7h18l4 7h11v28H8z"/><circle cx="32" cy="35" r="9"/>',
+  leaf: '<path d="M12 50C8 26 26 10 54 10c0 28-16 46-40 42"/><path d="M12 54C20 40 30 30 42 22" opacity=".7"/>',
+  snow: '<path d="M32 8v48M11.200 20l41.600 24M52.800 20 11.200 44"/><path d="M26 12l6 6 6-6M26 52l6-6 6 6" opacity=".7"/>',
+  fog: '<path d="M10 20h30M48 20h6M10 32h8M26 32h28M10 44h34M52 44h2"/>',
+  pin: '<path d="M32 56C20 42 14 34 14 26a18 18 0 0 1 36 0c0 8-6 16-18 30z"/><circle cx="32" cy="26" r="6.500"/>',
   /* 17.0: أيقونات الواجهة الأمامية */
   /* 18: التخصيص */
   palette: '<path d="M32 8C18 8 8 18 8 31c0 12 10 21 21 21 4 0 5-3 3-6-2-3 0-7 4-7h6c7 0 14-5 14-13C56 16 45 8 32 8z"/><circle cx="20" cy="30" r="3.2" fill="currentColor" stroke="none"/><circle cx="27" cy="19" r="3.2" fill="currentColor" stroke="none"/><circle cx="39" cy="18" r="3.2" fill="currentColor" stroke="none"/><circle cx="46" cy="28" r="3.2" fill="currentColor" stroke="none"/>',

@@ -6,7 +6,7 @@
 //    إلا اللي عليها userData.keep (صور الأسطح والتوهج المشتركة بكل العوالم — fx.js) وصور الـ render target (ما نلمسها أبداً).
 //  - عظام الشخصيات (skeleton.boneTexture) وذاكرة InstancedMesh تنمسح.
 export function freeTree(root, seen) {
-  if (!root) return;
+  if (!root) return seen;
   const sm = seen || { m: new Set(), t: new Set() };
   const tex = (t) => {
     if (!t || !t.isTexture || sm.t.has(t)) return; sm.t.add(t);

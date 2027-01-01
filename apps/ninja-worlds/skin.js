@@ -105,7 +105,7 @@ export class Skin {
     this.hero.root.add(wrap); this.wrap = wrap; this.hero.body.visible = false;
     // 🤲 عظام الذراعين للـIK (الكفوف توصل للحافة/الرقبة فعلاً)
     this.inner = inner; this.innerY = inner.position.y; this.lift = 0; this.ikW = 0; const bn = {}; model.traverse((o) => { if (o.isBone) bn[o.name] = o; });
-    this.touch = null; this.bn = {}; for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'middle_01_l', 'middle_01_r']) this.bn[n] = bn[n] || null; this.ly = { hy: null, py: 0, yr: 0, lean: { x: 0, v: 0 }, bank: { x: 0, v: 0 }, pv: new THREE.Vector3(), pw: { x: 0, v: 0 }, pz: { x: 0, v: 0 }, sv: 0, lp: null, wasHang: false, t: 0 }; this.hh = null;
+    this.touch = null; this.bn = {}; for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'middle_01_l', 'middle_01_r', 'foot_l', 'foot_r', 'ball_l', 'ball_r']) this.bn[n] = bn[n] || null; this.ly = { hy: null, py: 0, yr: 0, lean: { x: 0, v: 0 }, bank: { x: 0, v: 0 }, pv: new THREE.Vector3(), pw: { x: 0, v: 0 }, pz: { x: 0, v: 0 }, sv: 0, lp: null, wasHang: false, t: 0 }; this.hh = null;
     this.arm = {}; for (const [k, sfx] of [['L', 'l'], ['R', 'r']]) { const a = bn['upperarm_' + sfx], b = bn['lowerarm_' + sfx], c = bn['hand_' + sfx]; if (a && b && c) this.arm[k] = [a, b, c]; }
     // animations (root motion stripped so the controller stays in charge of movement)
     this.mixer = new THREE.AnimationMixer(model); this.clips = {}; this._cl = new Map();
@@ -346,7 +346,7 @@ export class Skin {
     if (this.bn.Head) { const h = this.headS || 1; if (this.bn.Head.scale.x !== h) this.bn.Head.scale.setScalar(h); } // 🙂 حجم الراس من الإعدادات
     this.wrap.updateMatrixWorld(true);
     this.layer(dt, P);
-    if (P.riding) this.ridePose(P);
+    if (P.riding) this.ridePose(P); else if (P.restK > 0) this.restPose(P);
     { /* 📖 يطالع السما: الصدر شوي، الرقبة أكثر، والراس أكثر (طبقات مثل الإنسان). العظام ترجع لوضع الكليب كل فريم فما يتراكم */
       const k = this.lookK = (this.lookK || 0) + ((P.lookUp ? 1 : 0) - (this.lookK || 0)) * Math.min(1, dt * 2.6), B = this.bn;
       if (k > 0.005 && B.neck_01 && B.Head) { const f = _lf.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), left = _ll.set(f.z, 0, -f.x); rotW(B.spine_03, left, -0.14 * k); rotW(B.neck_01, left, -0.32 * k); rotW(B.Head, left, -0.36 * k); } }
@@ -366,9 +366,41 @@ export class Skin {
     const hs = Math.hypot(P.vel.x, P.vel.z), lean = 0.12 + Math.min(0.22, hs * 0.018); rotW(B.spine_01, left, lean * 0.5); rotW(B.spine_02, left, lean * 0.5); if (B.neck_01) rotW(B.neck_01, left, -lean * 0.7);
     for (const k of ['L', 'R']) { const a = this.arm[k]; if (!a) continue; const s = k === 'L' ? 1 : -1; rotW(a[0], left, R && R.ua != null ? R.ua : -0.75); rotW(a[0], f, s * -0.12); rotW(a[1], left, R && R.la != null ? R.la : -0.85); }
   }
+  /* 🧘 (وضع «تأمّل») متربّع: الركب مفتوحة قريب الأرض، الساقين متقاطعة، والكفوف على الركب. منسدح: يدين تحت الراس وركبة وحدة مرفوعة.
+     كل نقطة نحسبها من طول العظام نفسها، فتضبط على كل شخصية */
+  restPose(P) {
+    const B = this.bn; if (!B.thigh_l || !B.calf_l || !B.pelvis) return; const s01 = (x) => x * x * (3 - 2 * x), k = s01(P.restK), l = s01(P.restL || 0), t = P.t, R = this.hero.root;
+    const yaw = P.yaw, F = _lf.set(Math.sin(yaw), 0, Math.cos(yaw)), left = _ll.set(F.z, 0, -F.x), w3 = this._r3 || (this._r3 = [...Array(12)].map(() => new THREE.Vector3())), [pel, H, Kn, An, d, c, T, pole, hd, up, lo, ft] = w3;
+    /* محاور الجسم: لفوق الجسم (up) ولقدّامه (lo): بالانسداح تلف معه */
+    up.set(0, 1, 0).applyQuaternion(R.quaternion); lo.set(0, 0, 1).applyQuaternion(R.quaternion);
+    B.pelvis.getWorldPosition(pel); T.copy(pel); R.worldToLocal(T); P.restPw = T.y * R.scale.y; B.calf_l.getWorldPosition(d); const tl = B.thigh_l.getWorldPosition(H).distanceTo(d); P.restTh = tl * 0.27;
+    const gy = P.pos.y + (P.restSeat || 0) * (1 - l); /* مستوى المخدّة */
+    for (const sd of ['l', 'r']) {
+      const s = sd === 'l' ? 1 : -1, th = B['thigh_' + sd], ca = B['calf_' + sd], fo = B['foot_' + sd], ba = B['ball_' + sd]; if (!fo) { rotW(th, left, -1.3 * k); rotW(ca, left, 1.9 * k); continue; }
+      th.getWorldPosition(H); ca.getWorldPosition(c); const l1 = H.distanceTo(c), l2 = c.distanceTo(fo.getWorldPosition(d));
+      /* الركبة: متربّع = قدّام ولبرا ونازلة شوي. منسدح = اليسار مثنية لفوق، واليمين ممدودة */
+      const sx = s * 0.74, sf = 0.66, sy = -Math.min(0.34, Math.max(0, (H.y - P.pos.y - 0.1) / l1)) * 0.75;
+      Kn.copy(F).multiplyScalar(sf * (1 - l)).addScaledVector(left, sx * (1 - l)); Kn.y += sy * (1 - l); if (sd === 'l') { Kn.addScaledVector(F, 0.62 * l).addScaledVector(left, 0.1 * l); Kn.y += 0.78 * l; } else { Kn.addScaledVector(F, l).addScaledVector(left, -0.13 * l); Kn.y += 0.02 * l; } Kn.normalize().multiplyScalar(l1).add(H);
+      aimBone(th, c, Kn, k); ca.getWorldPosition(c); fo.getWorldPosition(d);
+      /* الكاحل: متقاطع قدّام الحوض (اليمين فوق اليسار شوي)، أو القدم على الأرض */
+      An.copy(pel).addScaledVector(F, sd === 'l' ? 0.2 : 0.3).addScaledVector(left, -s * 0.13); An.y = P.pos.y + (sd === 'l' ? 0.085 : 0.1); if (l > 0) { T.copy(Kn).addScaledVector(F, sd === 'l' ? 0.3 * l2 : l2).addScaledVector(left, sd === 'l' ? 0 : -0.06); T.y = P.pos.y + 0.09; An.lerp(T, l); }
+      aimBone(ca, d, An, k);
+      if (ba) { /* القدم: مرتخية على جنبها بالتربيعة، ومنبسطة على الأرض بالانسداح */ fo.getWorldPosition(d); ba.getWorldPosition(c); ft.copy(An).sub(Kn).setY(0).normalize().multiplyScalar(0.8 * (1 - l)).addScaledVector(F, 0.55 * (1 - l) + (sd === 'l' ? l : 0.35 * l)); ft.y += (sd === 'l' ? -0.12 : 0.55) * l - 0.12 * (1 - l); ft.addScaledVector(left, s * 0.25 * l); T.copy(d).add(ft); aimBone(fo, c, T, k * 0.92); }
+    }
+    const br = Math.sin(t * 1.5) * 0.018 * k; rotW(B.spine_01, left, (0.07 * (1 - l)) * k); rotW(B.spine_02, left, (0.06 * (1 - l)) * k + br); if (B.neck_01) { rotW(B.neck_01, left, (-0.1 * (1 - l) + 0.34 * l) * k - br); rotW(B.Head, _lu, Math.sin(t * 0.35) * 0.2 * k * (1 - l)); rotW(B.Head, left, 0.14 * l * k); }
+    if (B.Head) B.Head.getWorldPosition(hd);
+    for (const k2 of ['L', 'R']) {
+      const a = this.arm[k2]; if (!a) continue; const s = k2 === 'L' ? 1 : -1, ca = B['calf_' + (s > 0 ? 'l' : 'r')]; ca.getWorldPosition(Kn); a[0].getWorldPosition(H);
+      /* الكف على الركبة (فوقها بسمك الساق) */
+      T.copy(Kn).addScaledVector(F, -0.045).addScaledVector(left, -s * 0.03); T.y += 0.075; pole.copy(H).addScaledVector(left, s * 0.5).addScaledVector(F, -0.25); pole.y -= 0.3;
+      if (l > 0) { /* تحت الراس */ d.copy(hd).addScaledVector(up, 0.03).addScaledVector(lo, -0.085).addScaledVector(left, s * 0.075); T.lerp(d, l); c.copy(hd).addScaledVector(left, s * 0.6).addScaledVector(up, 0.1); pole.lerp(c, l); T.addScaledVector(up, 0.25 * Math.sin(l * Math.PI)).addScaledVector(left, s * 0.18 * Math.sin(l * Math.PI)); }
+      this.ik(k2, T, k, pole); const md = B['middle_01_' + k2.toLowerCase()];
+      if (md) { a[2].getWorldPosition(d); md.getWorldPosition(c); T.copy(d).addScaledVector(F, 0.1 * (1 - l)).addScaledVector(left, -s * (0.025 * (1 - l) + 0.1 * l)); T.y -= 0.045 * (1 - l); aimBone(a[2], c, T, k); }
+    }
+  }
   layer(dt, P) {
     const B = this.bn, L = this.ly; if (!B || !B.pelvis || !L || dt <= 0) return;
-    const st = P.state, hs = Math.hypot(P.vel.x, P.vel.z), on = st === 'ground' && !P.riding && !P.prone && !P.aiming && !P.dragging && !P.holding && !P.carry && !P.inLocker;
+    const st = P.state, hs = Math.hypot(P.vel.x, P.vel.z), on = st === 'ground' && !P.riding && !(P.restK > 0) && !P.prone && !P.aiming && !P.dragging && !P.holding && !P.carry && !P.inLocker;
     const f = _lf.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)), left = _ll.set(f.z, 0, -f.x);
     const yr = dA(L.py, P.yaw) / dt; L.py = P.yaw; L.yr += (Math.max(-12, Math.min(12, yr)) - L.yr) * Math.min(1, dt * 10);
     const av = _lv.copy(P.vel).sub(L.pv).divideScalar(dt); L.pv.copy(P.vel); const aF = on ? av.x * f.x + av.z * f.z : 0;

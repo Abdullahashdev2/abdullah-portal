@@ -205,6 +205,7 @@ const SFX_FILES = ["bell0", "bell1", "bell2", "bell3", "bell4", "belt_handle_1",
   /* 🔊 Oculus Audio Pack 01 (CC BY 4.0 — sfx/pro/CREDITS.txt): موسيقى فوز/خسارة أوركسترا، وووش، ضربات */
   "pro/oc_win0", "pro/oc_win1", "pro/oc_win2", "pro/oc_lvl0", "pro/oc_lvl1", "pro/oc_loss0", "pro/oc_loss1", "pro/oc_snare", "pro/oc_whoosh0", "pro/oc_whoosh1", "pro/oc_whoosh2", "pro/oc_swoosh0", "pro/oc_swoosh1", "pro/oc_swoosh2", "pro/oc_impact0", "pro/oc_impact1", "pro/oc_bellup", "pro/oc_powerup0", "pro/oc_powerup1"];
 const TAU2 = Math.PI * 2;
+const MIX1 = { all: 1, mus: 1, amb: 1 };
 export class Sound {
   constructor() { this.ctx = null; this.on = true; this.vol = { master: 0.85, music: 0.42, sfx: 0.9, amb: 0.45, voice: 1.3 }; try { Object.assign(this.vol, JSON.parse(localStorage.getItem('nw_vol') || '{}')); } catch (e) {} }
   init(extCtx, toStream) {
@@ -324,7 +325,7 @@ export class Sound {
     this.stopMusic(); const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.buf[n]; s.loop = true; g.gain.value = vol; s.connect(g); g.connect(this.musBus); s.start(); this.musSrc = s;
   }
   setVol(k, v) { this.vol[k] = v; this.applyVol(); try { localStorage.setItem('nw_vol', JSON.stringify(this.vol)); } catch (e) {} }
-  applyVol() { if (!this.master) return; const V = this.vol; this.master.gain.value = this.on ? V.master : 0; this.sfxBus.gain.value = V.sfx; this.musBus.gain.value = V.music; this.ambBus.gain.value = V.amb; this.voBus.gain.value = V.voice; }
+  applyVol() { if (!this.master) return; const V = this.vol, X = this.mix || MIX1; /* 🌿 mix = توازن التأمّل (الموسيقى أخف وصوت المكان أوضح) بدون ما نلمس إعداد اللاعب */ this.master.gain.value = this.on ? V.master * X.all : 0; this.sfxBus.gain.value = V.sfx; this.musBus.gain.value = V.music * X.mus; this.ambBus.gain.value = V.amb * X.amb; this.voBus.gain.value = V.voice; }
   toggle() { this.on = !this.on; this.applyVol(); if (!this.on) try { speechSynthesis.cancel(); } catch (e) {} return this.on; }
   get t() { return this.ctx ? this.ctx.currentTime : 0; }
   tone(f0, f1, dur, type = 'sine', vol = 0.2, when = 0, bus) {

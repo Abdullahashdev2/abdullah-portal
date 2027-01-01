@@ -7,20 +7,14 @@ import { autoGo } from '../shared/vr-shell.js';
 import { PhoneVR, AR, clamp, ease, wrapA } from '../shared/phone-vr.js';
 import { createVrUi } from './vr-ui.js';
 import { padKeys } from './pad-play.js';
+import { worldList } from './world-list.js';
+export { worldList };
 
 const V3 = THREE.Vector3;
 const CAR = [8, 12, 17], SPD = [0.5, 0.75, 1], SPD_NM = ['هادي', 'عادي', 'سريع'];
 const TP = { dist: 3.8, rise: 0.62, dead: 0.55 }; /* من ورا البطل: البعد والارتفاع، وكم تلف راسك قبل ما يلف المنظر معك */
 const JUMP_UP = 2.2, CLIMB_UP = 5.6, GAP = 5.4, DROP = 4.2; /* أمتار: أعلى قفزة، أعلى جدار نطلعه، أوسع فراغ ننطه، أعمق نزلة عادية */
 const strip = (t) => String(t || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u20E3✋]/gu, '').replace(/\s+/g, ' ').trim();
-/* العوالم بصفحة «العوالم»، ووش تحتاج تخلّص قبلها (نفس أقفال بوابات الساحة) */
-const LIST = [['hub'], ['dojo'], ['w1'], ['w2', 'w1'], ['w3', 'w2'], ['w4', 'w3'], ['w5', 'w4'], ['w6', 'w5'], ['w7', 'w1'], ['w8', 'w1'], ['w9', 'w8'], ['w10', 'w8'], ['w11', 'w8'], ['w12'], ['vexplore'], ['vtrain'], ['w13'], ['w15'], ['w16'], ['w17'], ['w18'], ['w19'], ['w20'], ['w21'], ['w22', 'w22'], ['w14', 'w14']];
-export function worldList(save, allowed) {
-  const d = (save && save.done) || {}, b = (save && save.best) || {};
-  /* العالم المخفي والأخير: ما نكشفهم بالقائمة إلا بعد ما توصلهم بنفسك */
-  return LIST.filter(([id]) => (id !== 'w14' && id !== 'w22') || d[id] || b[id]).map(([id, need]) => ({ id, open: (!need || need === id || !!d[need] || !!d[id]) && allowed(id), need: need && !d[need] ? need : '' }));
-}
-
 export function initPhoneVR(VR, ctx) {
   const g = ctx.game, cam = ctx.cam, scene = ctx.scene;
   const S = { mode: 'fp', cfg: { turn: '30', vig: 'light' }, pads: 0, autoFwd: false }; /* للوحة vr-ui */
@@ -41,7 +35,7 @@ export function initPhoneVR(VR, ctx) {
   function eyeFP(dt) {
     const p = P(), st = p.state, hy = core.hy, still = st === 'ground' || st === 'air' || st === 'attack' || st === 'charge' || st === 'wallrun' || st === 'glide' || st === 'spin' || st === 'slam';
     /* وقفة ومشي وقفز: عين ثابتة ما تهتز مع الحركة. باقي الأوضاع (سباحة، تعلّق، انبطاح) نلحق راس الجسم بهدوء */
-    const want = p.prone ? 0.5 : st === 'roll' ? 1.05 : still ? 1.6 : headY(); M.eh = M.snap ? want : M.eh + (want - M.eh) * ease(st === 'roll' ? 9 : 5, dt);
+    const want = p.rest || p.restK > 0.5 ? (p.restL > 0.4 ? 0.42 : 0.98) : p.prone ? 0.5 : st === 'roll' ? 1.05 : still ? 1.6 : headY(); M.eh = M.snap ? want : M.eh + (want - M.eh) * ease(st === 'roll' ? 9 : 5, dt);
     /* العين قدّام الرقبة، وتطلع قدّام أكثر وأنت تطالع تحت (وإلا تشوف داخل الياقة) */
     const f = 0.1 + 0.14 * clamp(-core.hp / 1.1, 0, 1), y = p.pos.y + M.eh;
     /* الدرج والحواف الصغيرة: الارتفاع يتبع بنعومة على الأرض بس */
