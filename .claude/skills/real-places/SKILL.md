@@ -49,6 +49,11 @@ Run long bakes in the background, one time of day after the other, and pause the
 
 ## Rules learned the hard way
 
+- **Long thin parts need cuts before vertex light.** A mast made of 15 m triangles only has light where its ends sit inside other wood, so it turned black. `mastcut.py` cuts every half metre first.
+- **Lamp light is stored in two pictures:** brightness (`b-lp-*`, grey) and a small lossless colour (`b-lk-*`). One 8-bit colour picture made pink and green stains on dark walls at night, and higher webp quality did not help.
+- **Lanterns:** raise a weak lamp part with `derive.py gain lp <k>`, then compress it softly (`v / (1 + max / .9)`), or the wood beside the lantern burns white.
+- **If water looks missing, check the side the plane faces** before its shader: the pool was culled from above for two releases.
+- **`open(p, d)` answers "is the sky free here?"** for every place (roof, slats, glass, sails). The sky guide only names what the eye can really see. Draw it as green and red dots over a real picture to check it.
 - **Test every site after changing a shared signature.** `push(pos, x0, z0)` for the ship broke walking in the villa, and only `pad-check villa` saw it.
 - **One sun.** The sun in the sky picture, the sun of the bake and the glitter on the water use the same direction (`az` in `SITES`). Cut the sun's own energy out of the sky picture before using it as fill, or the place looks overcast.
 - **Night is moon light, not grey.** The moon is analytic (`uMoon`): a sharp disc, its halo in the sky, a silver path on the water. Keep a few warm lamps in the picture for the eye to rest on.
