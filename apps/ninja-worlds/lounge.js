@@ -31,6 +31,7 @@ import { autoGo } from '../shared/vr-shell.js';
 import { Talk, TALK_CSS, TALK_HTML } from './lounge-talk.js';
 import { ZONE_N, cleanTouch, startTouch, tickTouch, touchSide, pickZone } from './lounge-touch.js';
 import { FilmNight } from './lounge-film.js';
+import { Blanket } from './lounge-blanket.js';
 import { ownerOk, pwMake, pwCheck, pwShape, pwWait, PW_MIN, newKey, invMake, invCheck, invFrom, INV_DAYS, gatePass, normPw as gNorm } from './lounge-lock.js';
 /* الضمّة والبوسة بالثواني */
 const HUG_LEN = 16, KISS_LEN = 9;
@@ -799,7 +800,7 @@ class Lounge {
     if (seat) this.goSit(seat[0], seat[1]); else { this.walk = null; m.floor = true; m.spd = 0; this.floorRoom(); }
   }
   sitUI() {
-    const b = this.$('#lgSit'), up = !!(this.me.sit || this.me.floor || (this.walk && this.walk.sit));
+    const b = this.$('#lgSit'), up = !!(this.me.sit || this.me.floor || this.me.lie || (this.walk && this.walk.sit));
     if (up === this._sitUp) return; this._sitUp = up;
     b.innerHTML = pic(up ? 'stand' : 'sit') + '<span>' + (up ? 'قوم' : 'اجلس') + '</span>'; b.classList.toggle('on', up);
   }
@@ -916,7 +917,8 @@ class Lounge {
     $('Wd').onclick = () => { if (this.vr && this.vr.on) { this.toast('اطلع من النظارة أول، وبعدين افتح غرفة اللبس'); return; } this.onWardrobeClose = paint; this.wd.open(); };
   }
   lookPanel() {
-    this.panel('look', pic('face') + '<span>شكلي</span>', `<input id="lgPNm" maxlength="16" placeholder="اسمك" autocomplete="off"><div class="lgLab">لونك</div><div class="lgCols" id="lgPCol">${COLS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="لون"></button>`).join('')}</div>${this.lookHTML('lgP')}<div class="lgLab">يديني بالضمّة</div><div class="lgSt" id="lgPHg">${HUG_AT.map((x) => `<button data-h="${x}">${HAND_N[x]}</button>`).join('')}</div><div class="lgLab">يديني بالبوسة</div><div class="lgSt" id="lgPKs">${KISS_AT.map((x) => `<button data-h="${x}">${HAND_N[x]}</button>`).join('')}</div><button class="lgBtn" id="lgPLf"></button><p class="lgNote">شريكك يشوف التغيير على طول. الضحكة يعرفها جهازك من إيقاع صوتك، ويوصل لشريكك بس إنك تضحك (بدون صوت).</p>`);
+    this.panel('look', pic('face') + '<span>شكلي</span>', `<input id="lgPNm" maxlength="16" placeholder="اسمك" autocomplete="off"><div class="lgLab">لونك</div><div class="lgCols" id="lgPCol">${COLS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="لون"></button>`).join('')}</div>${this.lookHTML('lgP')}<div class="lgLab">يديني بالضمّة</div><div class="lgSt" id="lgPHg">${HUG_AT.map((x) => `<button data-h="${x}">${HAND_N[x]}</button>`).join('')}</div><div class="lgLab">يديني بالبوسة</div><div class="lgSt" id="lgPKs">${KISS_AT.map((x) => `<button data-h="${x}">${HAND_N[x]}</button>`).join('')}</div><button class="lgBtn" id="lgPLf"></button><button class="lgBtn" id="lgPBk"></button><p class="lgNote">شريكك يشوف التغيير على طول. الضحكة يعرفها جهازك من إيقاع صوتك، ويوصل لشريكك بس إنك تضحك (بدون صوت).</p>`);
+    const bk = this.$('#lgPBk'), bkP = () => { bk.innerHTML = pic('bed') + ' اللحاف بالسرير: ' + (this.S.blk !== 0 ? 'شغّال' : 'طافي'); bk.classList.toggle('pri', this.S.blk !== 0); }; bkP(); bk.onclick = () => { this.S.blk = this.S.blk !== 0 ? 0 : 1; this.persist(); bkP(); };
     const lf = this.$('#lgPLf'), lfP = () => { lf.innerHTML = pic('laugh') + ' وجهي يضحك لما أضحك: ' + (this.S.laughAuto !== 0 ? 'شغّال' : 'طافي'); lf.classList.toggle('pri', this.S.laughAuto !== 0); }; lfP();
     lf.onclick = () => { this.S.laughAuto = this.S.laughAuto !== 0 ? 0 : 1; this.persist(); lfP(); };
     const nm = this.$('#lgPNm'); nm.value = this.name === 'أنا' ? '' : this.name;
@@ -972,6 +974,12 @@ class Lounge {
   }
   /* حضن السرير: نفس الموافقة (الاثنين لازم يوافقون، وأي واحد يقدر يقوم). لو ما فيه سرير نحط واحد قدّامك */
   get bedOn() { const n = performance.now(), o = this.other, b = this.bedId && this.objs.get(this.bedId); return !!(o && b && b.o.k === 'bed' && this.venue.walk && this.myBed > n && this.oBed > n); }
+  /* اللحاف ينسحب عليهم لما يستلقون سوا (يتقفل من «شكلي») */
+  blanketTick(dt, o) {
+    const m = this.me, B = this.blk; if (!B && !(m.lie && m.lieK > 0.9 && o && o.lie)) return; const r = this.bedId && this.objs.get(this.bedId);
+    if (!B) this.blk = new Blanket(this.scene, new URL('../shared/villa/', import.meta.url).href);
+    const A = this._bav || (this._bav = []); A[0] = m; A[1] = o; this.blk.update(dt, r && r.o.k === 'bed' ? r.o : null, A, this.S.blk !== 0);
+  }
   setBed(on, id) {
     if (on && !this.venue.walk) { this.toast('السرير برّا السيارة 🙂', 3000); return; }
     if (on && !this.on && !this.botOn) { this.toast('حضن السرير يحتاج شريكك يكون معك 💗', 3200); return; }
@@ -2138,6 +2146,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     this.me.animate(dt, cm); if (o) o.animate(dt, co);
     this.me.contact(dt, cm); if (o) o.contact(dt, co);
     for (const av of [this.me, o]) if (av && av.gest && av.gest.k === 'heart' && !av.gest.fx && av.gest.t > 0.75) { av.gest.fx = true; av.h.chest.getWorldPosition(_hp); _hp.x += Math.sin(av.yaw) * 0.3; _hp.z += Math.cos(av.yaw) * 0.3; _hp.y += 0.2; this.hearts.burst(_hp); }
+    this.blanketTick(dt, o);
     this.hearts.update(dt); this.sitUI(); if (this.web.on && (this._wuT = (this._wuT || 0) - dt) <= 0) { this._wuT = 0.25; this.web.ui(); }
     { const tagOn = this.cin < 0.5; for (const av of [this.me, o]) if (av) { av.tag.visible = tagOn && !(av.lieK > 0.3); if (!tagOn) av.spk.material.opacity = Math.min(av.spk.material.opacity, 0.35); } }
     if (this.mark && this.mark.visible) { const t = (this.mark.userData.t += dt); this.mark.scale.setScalar(1 + t * 2.5); this.mark.material.opacity = Math.max(0, 1 - t * 1.6); if (t > 0.7 || !this.walk) this.mark.visible = false; }

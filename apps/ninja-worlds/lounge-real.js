@@ -3,6 +3,7 @@
 // وفوقها حركة الشخصية العادية المخفية للمس والنظرات (الضمة، مسك اليد، الجلسة على الكنب والأرض، اللفتة لشريكك، تعابير الكاميرا).
 // الموديلات واللقطات من مكتبة Microsoft Rocketbox (رخصة MIT، الشكر بصفحة الشروط)، محوّلة ومضغوطة بـ models/people/v3.
 import * as THREE from 'three';
+import { BED_TOP } from './lounge-presence.js';
 import { GLTFLoader } from 'gltf';
 import { MeshoptDecoder } from '../saeq-albatal/lib/libs/meshopt_decoder.module.js';
 import { clone as skClone } from '../saeq-albatal/lib/utils/SkeletonUtils.js';
@@ -1542,6 +1543,8 @@ const _kcl = [new THREE.Quaternion(), new THREE.Quaternion()], _kfw = new THREE.
 const KCH = ['Bip01_Spine1', 'Bip01_Spine2', 'Bip01_Neck', 'Bip01_Head'], KCW = [0.5, 0.55, 0.7, 0], _khq = new THREE.Quaternion(), _kq0 = KCH.map(() => new THREE.Quaternion()), _khL = new THREE.Vector3(), _khR = new THREE.Vector3(), _kmf = new THREE.Vector3(), _kml = new THREE.Vector3();
 /* نقطة باطن الكف (بين الرسغ والأصابع): دالة وحدة مشتركة بدل دالة جديدة كل فريم */
 let _pfH = null, _pfK = null;
+/* مفاصل الرجل بالترتيب، وكم يرتفع كل مفصل عن الفراش */
+const BLJ = ['_Thigh', '_Calf', '_Foot', '_Toe0'], BLR = [0.072, 0.056, 0.04];
 const palmPt = (o) => { _pfH.getWorldPosition(o); if (_pfK) o.lerp(_pfK.getWorldPosition(_x1), 0.6); return o; };
 const _bhL = new THREE.Vector3(), _bhR = new THREE.Vector3(), _bn = new THREE.Vector3(), _bf = new THREE.Vector3(), _bt = new THREE.Vector3(), _bq = new THREE.Quaternion(), _bkA = new THREE.Vector3();
 /* السرير: مفصل راسها فوق صدره بهالمسافة (نص سماكة الصدر + جنب الراس) */
@@ -1814,8 +1817,18 @@ export class RealBody {
       }
       if (C) C.MV.full = false;
     }
+    if (lw > 0.55) this.bedLegs(clamp01((lw - 0.55) / 0.35));
     this.steer(dt, av, ctx, kw, lw);
     this.face(dt, av);
+  }
+  /* السرير: الركبة والكعب وطرف القدم ما ينزلون تحت الفراش (وقت البوسة هي ترفع صدرها فكانت ساقها تغوص بالفراش) */
+  bedLegs(w) {
+    for (const sd of ['L', 'R']) for (let i = 0; i < 3; i++) {
+      const J = this.bones['Bip01_' + sd + BLJ[i]], E = this.bones['Bip01_' + sd + BLJ[i + 1]]; if (!J || !E || !J.parent) continue;
+      const lo = BED_TOP + BLR[i]; J.getWorldPosition(_st); E.getWorldPosition(_sa).sub(_st); if (_sa.y + _st.y >= lo) continue; const l = _sa.length(); if (l < 0.02) continue;
+      const sn = Math.max(-0.99, Math.min(0.96, (lo - _st.y) / l)), hz = Math.hypot(_sa.x, _sa.z) || 1e-4, hl = Math.sqrt(1 - sn * sn) / hz; _sb.set(_sa.x * hl, sn, _sa.z * hl); _sa.divideScalar(l);
+      _kq.setFromUnitVectors(_sa, _sb); _kq2.identity().slerp(_kq, w); J.getWorldQuaternion(_kw0).premultiply(_kq2); J.parent.getWorldQuaternion(_kpq); J.quaternion.copy(_kpq.invert().multiply(_kw0)); J.updateMatrixWorld(true);
+    }
   }
   /* السايق: الكفين ماسكين الدركسون عند ١٠ ودقيقتين، والأصابع ملفوفة عليه. لو مسك يد شريكه أو أشّر، يده هذي تترك الدركسون بنعومة */
   steer(dt, av, ctx, kw, lw) {
