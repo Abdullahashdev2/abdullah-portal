@@ -765,6 +765,7 @@ export class PhoneVR {
   /* الأزرار السريعة تبقى بزاوية نظرك: ثابتة وأنت تطالع حولك، وتلحقك بنعومة إذا لفّيت كثير */
   dockTick(dt) {
     const D = this.dock, A = this.da, p = this.cam.position, o = DK[this.H.dk ? this.H.dk(this) : this.P.dk] || DK[0]; D.set([{ k: 'menu', t: '☰ القائمة' }, ...(this.H.rows ? this.H.rows(this) : [])].slice(0, 4));
+    if (this.cd > 0) { A.y = this.hy; A.p = 0; } /* وقت اللبس تبقى بمكانها جنب نظرك */
     const dy = wrapA(this.hy - A.y), dp = this.hp - A.p, nr = Math.hypot(wrapA(this.hy - A.y - o[0]), this.hp - A.p - o[1]);
     if (Math.abs(dy) > 0.72) A.y = wrapA(A.y + (dy - Math.sign(dy) * 0.72) * ease(9, dt)); if (Math.abs(dp) > 0.75) A.p = clamp(A.p + (dp - Math.sign(dp) * 0.75) * ease(9, dt), -0.5, 1.3);
     const mv = Math.hypot(wrapA(this.hy - (this._dy || 0)), this.hp - (this._dp || 0)) / Math.max(dt, 1e-3); this._dy = this.hy; this._dp = this.hp; A.t = nr < 0.3 || mv > 0.25 ? 0 : A.t + dt;
