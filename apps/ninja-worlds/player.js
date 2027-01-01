@@ -678,6 +678,7 @@ export class Player {
     h.root.rotation.z = 0; h.root.rotation.x = this.rootTilt; h.root.rotation.y += this.state === 'spin' ? (this.st.spT / 0.55) * Math.PI * 4 : this.state === 'charge' && (this.st.cN === 2 || this.st.cN === 99) ? (this.st.cT / this.st.cD) * Math.PI * 4 : 0;
     if (this.visRoll) { /* 🙃 w20 «اقلب» (flip.js): البطل يلف حول وسطه مع الكاميرا — يبقى ثابت بالشاشة والعالم هو اللي يلف */ const r = this.visRoll; _vq.setFromAxisAngle(r.ax, r.a); h.root.quaternion.premultiply(_vq); h.root.position.sub(r.c).applyQuaternion(_vq).add(r.c); }
     h.root.visible = !(this.inv > 0 && this.hp > 0 && this.state !== 'roll' && Math.floor(this.t * 16) % 2 === 0 && this.inv < 1.15);
+    if (h.sheath && (this.g.calm || h.shOff)) { h.shOff = !!this.g.calm; h.sheath.visible = !h.shOff && !h.noBlade; } /* 🌿 بالتأمّل ما فيه سلاح */
     h.sword.visible = !this.carry && !this.g.calm && !h.spy && !h.noSword && this.state !== 'fly' && this.state !== 'glide' && this.state !== 'rope'; /* 🕊️ بالطيران السيف يرجع غمده (ما يطلع واقف من اليد) */
   }
 }

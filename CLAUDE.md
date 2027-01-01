@@ -13,7 +13,7 @@ A portal of games and calm places in Arabic: plain HTML + ES modules, three.js *
 
 | | |
 | --- | --- |
-| عالم العوالم (worlds game) | `apps/ninja-worlds/` (`main.js`, `worlds.js`, `player.js`, `fx.js`) · story `docs/ninja-worlds/STORY.md` · plan `ACTION_PLAN.md` |
+| عالم العوالم (worlds game) | `apps/ninja-worlds/` (`main.js`, `worlds.js`, `player.js`, `fx.js`; contemplation mode `calm.js`) · story `docs/ninja-worlds/STORY.md` · plan `ACTION_PLAN.md` |
 | روقان (calm places) | `rawqan/` · realistic places `rawqan/villa.html?at=villa / shore / drive` |
 | رحّال and the flight «سماء مدار» | `apps/saeq-albatal/` (`index.html`, `sky.html`) |
 | Shared engines | `apps/shared/`: `phone-vr.js` headset, `pad.js` controller, `place.js` + `villa/` realistic places, `sea.js`, `movie.js`, `vr-shell.js` the headset hall |

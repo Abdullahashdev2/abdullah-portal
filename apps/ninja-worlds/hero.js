@@ -260,7 +260,7 @@ export function setSpy(h, on, mode = 'spy') {
     S.red.color.setHex(0x1f2329); S.red.roughness = 0.8;
   } else for (const k in S) { const o = O[k]; S[k].color.setHex(o.c); S[k].emissive.setHex(o.e); S[k].emissiveIntensity = o.ei; S[k].roughness = o.r; S[k].metalness = o.m; }
   h.spyGear.forEach((m) => (m.visible = on && mode === 'spy'));
-  const noBlade = on && (mode === 'spy' || mode === 'street' || mode === 'diver'); h.sword.visible = !noBlade; if (h.sheath) h.sheath.visible = !noBlade; if (h.collar) h.collar.visible = !on || mode === 'parka';
+  const noBlade = on && (mode === 'spy' || mode === 'street' || mode === 'diver'); h.noBlade = noBlade; h.sword.visible = !noBlade; if (h.sheath) h.sheath.visible = !noBlade; if (h.collar) h.collar.visible = !on || mode === 'parka';
   h.spy = on;
 }
 /* ---------- زي الحارس (تنكّر): لون الزي الزيتي + قبعة + سترة ---------- */

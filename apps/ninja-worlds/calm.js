@@ -161,7 +161,7 @@ body.lite #calmBar{backdrop-filter:none;-webkit-backdrop-filter:none;background:
 #calmBar .padG{display:none}html.pad-on #calmBar .padG{display:inline-flex;transform:scale(.82);margin:-2px 0}html.pad-on #calmBar button{height:auto;min-height:50px;padding:5px 0}
 #calmFade{position:fixed;inset:0;z-index:14;background:#05080b;opacity:0;pointer-events:none}
 #calmName{position:fixed;z-index:9;right:0;left:0;bottom:calc(160px + env(safe-area-inset-bottom));text-align:center;color:#f3f7f5;font:700 clamp(17px,2.6vw,46px)/1.4 system-ui,"Segoe UI",Tahoma,sans-serif;text-shadow:0 2px 16px rgba(0,0,0,.75);opacity:0;pointer-events:none;transition:opacity 1.4s ease}#calmName.on{opacity:.92}
-#calmNight{position:fixed;inset:0;z-index:28;display:none;place-items:center;background:#03060a;color:#9fb4bd;text-align:center;font:700 clamp(18px,2.4vw,40px)/1.7 system-ui,"Segoe UI",Tahoma,sans-serif;cursor:pointer}#calmNight.on{display:grid}#calmNight .ic{width:2.6em;height:2.6em;color:#6c8791;display:block;margin:0 auto .4em}#calmNight small{display:block;font-size:.66em;color:#5c717a}
+#calmNight{position:fixed;inset:0;z-index:28;display:none;place-items:center;background:#03060a;color:#9fb4bd;text-align:center;font:700 clamp(18px,2.4vw,40px)/1.7 system-ui,"Segoe UI",Tahoma,sans-serif;cursor:pointer}#calmNight.on{display:grid}#calmNight>div{transition:opacity 4s ease}#calmNight.deep>div{opacity:.1}#calmNight .ic{width:2.6em;height:2.6em;color:#6c8791;display:block;margin:0 auto .4em}#calmNight small{display:block;font-size:.66em;color:#5c717a}
 #calmSheet{z-index:34;background:rgba(4,9,12,.78)}#calmSheet .card{width:min(1040px,100%);padding:18px;background:linear-gradient(170deg,rgba(17,35,38,.97),rgba(8,16,22,.98));border-color:rgba(255,255,255,.1)}
 #calmSheet .cHead{display:flex;align-items:center;gap:12px;margin-bottom:12px}#calmSheet .cHead .ic{width:34px;height:34px;color:#a7e8c4;flex:none}#calmSheet h2{margin:0;font-size:22px}#calmSheet p{margin:2px 0 0;font-size:14px;line-height:1.55;color:#a9bcc2}
 #calmSheet .cGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -192,7 +192,7 @@ export function makeCalm(A) {
   /* ---------- الواجهة ---------- */
   function ui() {
     if (bar) return; document.head.appendChild(el('style', '', CSS));
-    fadeEl = el('div'); fadeEl.id = 'calmFade'; nameEl = el('div'); nameEl.id = 'calmName'; nightEl = el('div', '', icon('moon') + 'تصبح على خير<small>أي زر يرجّعك</small>'); nightEl.id = 'calmNight';
+    fadeEl = el('div'); fadeEl.id = 'calmFade'; nameEl = el('div'); nameEl.id = 'calmName'; nightEl = el('div', '', '<div>' + icon('moon') + 'تصبح على خير<small>أي زر يرجّعك</small></div>'); nightEl.id = 'calmNight';
     bar = el('div'); bar.id = 'calmBar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'تأمّل');
     const add = (k, ic, t, pad, fn) => { const b = el('button', '', `<i class="bi">${icon(ic)}</i><small></small>`); b.type = 'button'; b.dataset.k = k; b.querySelector('small').textContent = t; if (window.Pad && window.Pad.glyph && pad) b.insertAdjacentHTML('beforeend', window.Pad.glyph(pad)); for (const ev of ['pointerdown', 'touchstart']) b.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }); b.onclick = (e) => { e.stopPropagation(); C.poke(); fn(); b.blur(); }; bar.appendChild(b); B[k] = b; };
     add('sit', 'sit', 'اجلس', 'Y', () => C.sitKey()); add('next', 'pin', 'مكان ثاني', '▼', () => C.next()); add('tod', 'sun', 'الوقت', 'LB', () => C.cycleTod()); add('wx', 'cloud', 'الطقس', 'RB', () => C.cycleWx()); add('shot', 'camera', 'صوّر', '▶', () => C.photo()); add('menu', 'pause', 'القائمة', '☰', () => A.togglePause(true));
@@ -236,7 +236,7 @@ export function makeCalm(A) {
     C.boot = false; A.weather.wx = pref.wx; A.weather.tod = pref.tod; document.body.classList.add('calm'); A.sfx.mix = { mus: 0.34, amb: 1.3, all: 1 }; A.sfx.applyVol(); C.idle = 0; C.poke(true); dropRest(true); C.drift = null; document.body.classList.remove('calmDrift');
   }
   function end() {
-    dropRest(true); stopDrift(true); C.on = false; C.sleep = null; C.asleep = false; document.body.classList.remove('calm', 'calmQuiet', 'calmDrift', 'calmSleep'); if (nightEl) nightEl.classList.remove('on'); if (fadeEl) fadeEl.style.opacity = 0; fx = null; look = null; blend = null; C.near = null;
+    dropRest(true); stopDrift(true); C.on = false; C.sleep = null; C.asleep = false; document.body.classList.remove('calm', 'calmQuiet', 'calmDrift', 'calmSleep'); if (nightEl) nightEl.classList.remove('on', 'deep'); if (fadeEl) fadeEl.style.opacity = 0; fx = null; look = null; blend = null; C.near = null;
     if (play) { A.weather.wx = play.wx; A.weather.tod = play.tod; play = null; } A.sfx.mix = null; A.sfx.applyVol(); C.spots = [];
   }
   /* ندخل عالم بوضع التأمّل. here = من الاستراحة وأنت تلعب: اللعب ينركن، وتكمل بنفس المكان */
@@ -284,7 +284,7 @@ export function makeCalm(A) {
     return cfg;
   };
   const ground = (l, p) => (l.boxes || []).some((b) => b.active !== false && p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && Math.abs(b.max.y - p.y) < 0.4) || !!(l.terrain && Math.abs(l.terrain.h(p.x, p.z) - p.y) < 0.6);
-  C.loaded = () => { C.fresh = false; if (L().calmSat && L().setSat) L().setSat(L().calmSat); clockTod(pref.tod); limits(); paint(); A.cam.pitch = 0.2; C.poke(true); nameFor(A.NAMES[A.worldId] || A.cfg.name); };
+  C.loaded = () => { C.fresh = false; C.drift = null; fx = null; look = null; blend = null; C.dark = 0; fadeEl.style.opacity = 0; document.body.classList.remove('calmDrift'); /* عالم جديد: ما يبقى شي من أماكن العالم القديم */ if (L().calmSat && L().setSat) L().setSat(L().calmSat); clockTod(pref.tod); limits(); paint(); A.cam.pitch = 0.2; C.poke(true); nameFor(A.NAMES[A.worldId] || A.cfg.name); };
 
   /* ---------- الوقت والطقس ---------- */
   function clockTod(t) { const c = clockOf(); if (!c) return; A.weather.tod = 'auto'; c.calmTod = t; if (t !== 'auto') c.t = c.at[t]; }
@@ -299,7 +299,7 @@ export function makeCalm(A) {
   /* ---------- سواد قصير ناعم بين مشهدين (بالنظارة: نغمض بالعدسة) ---------- */
   function dip(fn) { if (fx) { if (fx.fn) { const f = fx.fn; fx.fn = null; f(); } } fx = { t: 0, fn }; }
   function dipTick(dt) {
-    if (!fx) return; fx.t += dt / FADE; if (fx.t >= 1 && fx.fn) { const f = fx.fn; fx.fn = null; f(); fx.t = 1; }
+    if (!fx) return; fx.t += dt / FADE; if (fx.t >= 1 && fx.fn) { const f = fx.fn; fx.fn = null; f(); if (!fx) return; fx.t = 1; }
     const k = fx.t < 1 ? ss(fx.t) : 1 - ss(fx.t - 1.12); if (!C.asleep) fadeEl.style.opacity = k.toFixed(3); C.dark = k; if (fx.t >= 2.12) { fx = null; fadeEl.style.opacity = 0; C.dark = 0; }
   }
 
@@ -401,10 +401,10 @@ export function makeCalm(A) {
   };
   /* ---------- 🌙 مؤقّت النوم ---------- */
   C.cycleSleep = (v) => { const now = C.sleep ? C.sleep.n : 0, n = v != null ? v : SLEEP[(SLEEP.indexOf(now) + 1) % SLEEP.length]; C.sleep = n ? { n, left: n * 60, m: n } : null; if (A.sfx.mix) { A.sfx.mix.all = 1; A.sfx.applyVol(); } if (!fx && fadeEl) fadeEl.style.opacity = 0; click(); nameFor(n ? 'ينام المكان بعد ' + AR(n) + ' دقيقة' : 'مؤقّت النوم طافي'); paint(); };
-  function night() { C.sleep = null; C.asleep = true; padHeld = true; C.dark = 1; stopDrift(true); nightEl.classList.add('on'); document.body.classList.add('calmSleep'); A.holdAudio(true); try { window.KeepAwake && window.KeepAwake.off(); } catch (e) { /* ما كان شغّال */ } try { document.exitFullscreen && document.fullscreenElement && document.exitFullscreen().catch(() => {}); } catch (e) { /* ما كان ملء الشاشة */ } }
+  function night() { C.sleep = null; C.asleep = true; padHeld = true; C.dark = 1; stopDrift(true); nightEl.classList.add('on'); clearTimeout(night.t); night.t = setTimeout(() => nightEl.classList.add('deep'), 9000); /* الغرفة مظلمة: حتى الكلام يخفت */ document.body.classList.add('calmSleep'); A.holdAudio(true); try { window.KeepAwake && window.KeepAwake.off(); } catch (e) { /* ما كان شغّال */ } try { document.exitFullscreen && document.fullscreenElement && document.exitFullscreen().catch(() => {}); } catch (e) { /* ما كان ملء الشاشة */ } }
   /* أي زر باليد يصحّي المكان (اللعبة واقفة وقت النوم، فنقرا اليد هنا) */
   let padHeld = true; function padWake() { let d = false; const l = navigator.getGamepads ? navigator.getGamepads() : []; for (const q of l) if (q && q.connected !== false) for (const b of q.buttons) if (b.pressed || b.value > 0.5) { d = true; break; } if (d && !padHeld) C.wake(); padHeld = d; }
-  C.wake = () => { if (!C.asleep) return; C.asleep = false; C.dark = 0; swallow = 0.4; nightEl.classList.remove('on'); document.body.classList.remove('calmSleep'); fadeEl.style.opacity = 0; if (A.sfx.mix) { A.sfx.mix.all = 1; A.sfx.applyVol(); } A.holdAudio(false); C.poke(true); paint(); };
+  C.wake = () => { if (!C.asleep) return; clearTimeout(night.t); C.asleep = false; C.dark = 0; swallow = 0.4; nightEl.classList.remove('on', 'deep'); document.body.classList.remove('calmSleep'); fadeEl.style.opacity = 0; if (A.sfx.mix) { A.sfx.mix.all = 1; A.sfx.applyVol(); } A.holdAudio(false); C.poke(true); paint(); };
 
   /* ---------- 🎥 الكاميرا لحالها بين الأماكن ---------- */
   function startDrift() {

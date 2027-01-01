@@ -59,3 +59,8 @@ Ask these on the card too, and write "no, because…" when one does not fit:
 ## Lesson
 
 - The photo mode of the calm valley could not be opened with the pad: it was made for touch before the rule existed, and the pad check only covered the main path. Every calm feature gets its own line in the pad table.
+- Worked example: `apps/ninja-worlds/calm.js` (the mode), `calm-spots.js` (the rest spots), and the `calm` line in `tools/pad-check.js`. Lessons from building it:
+  - **Park, don't reset.** Going from play to contemplation keeps the whole played level aside and puts it back exactly. Stop the simulation from the button press until the screen opens again, or a guard hits the player during the fade.
+  - **A button must not change under the gaze.** When «sit» became «another place» in the same slot of the headset dock, the player was carried away while still looking at it. Keep each action in its slot.
+  - **Leave it alone for 15 minutes too**, not only two: late timers (a volcano, a storm) and a world change in the middle of the camera drift show up only then.
+  - Lying down in the headset: the eyes are at the pillow, not above the hips, or the body hides the sky. Companions and lights that hover over the head move to the side.

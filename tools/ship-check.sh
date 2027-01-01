@@ -24,7 +24,7 @@ server(){ node tools/security-test.mjs && node tools/access-test.mjs && node too
 size(){ node tools/deploy-size-check.mjs; }
 body(){ up; node tools/ninja-body-check.js; }
 time_(){ up; timeout 400 node tools/ninja-time-check.js; }
-pad(){ up; local e=0 g; for g in "portal mypad tv rawqan request gift" "villa shore drive vrhub" "rahhal sky flight ali memory" "worlds terms privacy refund tvcheck"; do node tools/pad-check.js $g || e=1; done; return $e; }
+pad(){ up; local e=0 g; for g in "portal mypad tv rawqan request gift" "villa shore drive vrhub" "rahhal sky flight ali memory" "worlds calm terms privacy refund tvcheck"; do node tools/pad-check.js $g || e=1; done; return $e; }
 
 case $W in
   quick) run syntax syntax; run html html; run swallow swallow; run secrets secrets; run names names; run size size ;;
