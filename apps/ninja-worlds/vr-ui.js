@@ -282,7 +282,7 @@ export function createVrUi(o) {
   const click = (sel) => () => { const b = $(sel); if (b && !b.disabled) b.click(); };
   function drawPause(g, th, m) {
     if (PN) return drawPhonePause(g, th, m);
-    header(g, th, 'pause', 'استراحة', m.world);
+    header(g, th, 'pause', m.calm ? 'تأمّل' : 'استراحة', m.world);
     /* الجواهر والنجوم والكوينز (يسار الرأس) */
     let x = 60; [['gem', m.stats[0]], ['star', m.stats[1]], ['coin', m.stats[2]]].forEach(([n, v]) => {
       if (!v) return; const w = 96 + tw(g, v, 38, 800); rr(g, x, 70, w, 72, 36); g.fillStyle = 'rgba(255,255,255,.06)'; g.fill();
@@ -322,7 +322,7 @@ export function createVrUi(o) {
     return it;
   }
   function drawPhonePause(g, th, m) {
-    header(g, th, 'pause', 'استراحة', m.world);
+    header(g, th, 'pause', m.calm ? 'تأمّل' : 'استراحة', m.world);
     let x = 60; [['gem', m.stats[0]], ['star', m.stats[1]], ['coin', m.stats[2]]].forEach(([n, v]) => {
       if (!v) return; const w = 96 + tw(g, v, 38, 800); rr(g, x, 70, w, 72, 36); g.fillStyle = 'rgba(255,255,255,.06)'; g.fill();
       ic(g, n, x + 42, 106, 40, n === 'gem' ? '#7dd3fc' : n === 'star' ? th.a1 : '#fcd34d'); ltr(g, () => txt(g, v, x + 74, 108, 38, C.txt, 800, 'left')); x += w + 16;

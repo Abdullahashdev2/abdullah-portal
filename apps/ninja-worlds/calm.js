@@ -154,13 +154,13 @@ body.calm #calmBar{display:flex}body.calm.calmQuiet #calmBar,body.calmDrift #cal
 #calmBar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:46px;height:50px;padding:0;border:0;border-radius:16px;background:transparent;color:#eef6f4;font:700 10.5px/1.15 system-ui,"Segoe UI",Tahoma,sans-serif;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #calmBar button small{font:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46px}
 #calmBar .ic{width:23px;height:23px}#calmBar button:hover{background:rgba(255,255,255,.1)}#calmBar button:active{transform:scale(.94)}#calmBar button.on{background:rgba(134,239,172,.2);color:#d9fbe5}#calmBar button[hidden]{display:none}
-@media (pointer:coarse){#calmBar{bottom:auto;top:calc(8px + env(safe-area-inset-top))}html.pad-on #calmBar{top:auto;bottom:calc(14px + env(safe-area-inset-bottom))}body.calm #toast{top:calc(74px + env(safe-area-inset-top))}}
+@media (min-width:1700px){body #calmName{bottom:292px}body.calm #prompt{bottom:118px}}@media (pointer:coarse){body #calmName{bottom:calc(11vh + env(safe-area-inset-bottom))}#calmBar{bottom:auto;top:calc(8px + env(safe-area-inset-top))}html.pad-on #calmBar{top:auto;bottom:calc(14px + env(safe-area-inset-bottom))}body.calm #toast{top:calc(74px + env(safe-area-inset-top))}}
 @media (min-width:760px){#calmBar button{width:64px;height:58px;font-size:12px}#calmBar button small{max-width:64px}#calmBar .ic{width:26px;height:26px}}
 @media (min-width:1700px){#calmBar{padding:9px;gap:8px;border-radius:34px}#calmBar button{width:124px;height:108px;font-size:24px;gap:6px;border-radius:26px}#calmBar button small{max-width:124px}#calmBar .ic{width:46px;height:46px}}
 body.lite #calmBar{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(9,16,22,.86)}
 #calmBar .padG{display:none}html.pad-on #calmBar .padG{display:inline-flex;transform:scale(.82);margin:-2px 0}html.pad-on #calmBar button{height:auto;min-height:50px;padding:5px 0}
 #calmFade{position:fixed;inset:0;z-index:14;background:#05080b;opacity:0;pointer-events:none}
-#calmName{position:fixed;z-index:9;right:0;left:0;bottom:calc(11vh + env(safe-area-inset-bottom));text-align:center;color:#f3f7f5;font:700 clamp(17px,2.6vw,46px)/1.4 system-ui,"Segoe UI",Tahoma,sans-serif;text-shadow:0 2px 16px rgba(0,0,0,.75);opacity:0;pointer-events:none;transition:opacity 1.4s ease}#calmName.on{opacity:.92}
+#calmName{position:fixed;z-index:9;right:0;left:0;bottom:calc(160px + env(safe-area-inset-bottom));text-align:center;color:#f3f7f5;font:700 clamp(17px,2.6vw,46px)/1.4 system-ui,"Segoe UI",Tahoma,sans-serif;text-shadow:0 2px 16px rgba(0,0,0,.75);opacity:0;pointer-events:none;transition:opacity 1.4s ease}#calmName.on{opacity:.92}
 #calmNight{position:fixed;inset:0;z-index:28;display:none;place-items:center;background:#03060a;color:#9fb4bd;text-align:center;font:700 clamp(18px,2.4vw,40px)/1.7 system-ui,"Segoe UI",Tahoma,sans-serif;cursor:pointer}#calmNight.on{display:grid}#calmNight .ic{width:2.6em;height:2.6em;color:#6c8791;display:block;margin:0 auto .4em}#calmNight small{display:block;font-size:.66em;color:#5c717a}
 #calmSheet{z-index:34;background:rgba(4,9,12,.78)}#calmSheet .card{width:min(1040px,100%);padding:18px;background:linear-gradient(170deg,rgba(17,35,38,.97),rgba(8,16,22,.98));border-color:rgba(255,255,255,.1)}
 #calmSheet .cHead{display:flex;align-items:center;gap:12px;margin-bottom:12px}#calmSheet .cHead .ic{width:34px;height:34px;color:#a7e8c4;flex:none}#calmSheet h2{margin:0;font-size:22px}#calmSheet p{margin:2px 0 0;font-size:14px;line-height:1.55;color:#a9bcc2}
@@ -168,7 +168,7 @@ body.lite #calmBar{backdrop-filter:none;-webkit-backdrop-filter:none;background:
 #calmSheet .cGrid button{position:relative;display:block;margin:0;padding:0;aspect-ratio:16/10;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:linear-gradient(160deg,var(--a,#29434a),var(--b,#101c24));text-align:start;transition:transform .16s ease}
 #calmSheet .cGrid img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #calmSheet .cGrid span{position:absolute;right:0;left:0;bottom:0;padding:22px 10px 8px;background:linear-gradient(0deg,rgba(3,8,11,.86),rgba(3,8,11,0));font-size:14px;font-weight:800;line-height:1.3;color:#fff}
-#calmSheet .cGrid button.here{border-color:#86efac;box-shadow:0 0 0 2px #86efac66}#calmSheet .cGrid button.lock{cursor:default}#calmSheet .cGrid button.lock img{filter:grayscale(1) brightness(.42)}#calmSheet .cGrid .lk{position:absolute;inset:0;display:grid;place-items:center;padding-bottom:26px}#calmSheet .cGrid .lk .ic{width:26px;height:26px;color:#cbd5e1}
+#calmSheet .cGrid button.here{border-color:#86efac;box-shadow:0 0 0 2px #86efac66}#calmSheet .cGrid button.lock{cursor:default}#calmSheet .cGrid button.lock img{filter:grayscale(1) brightness(.42)}body.lite #calmSheet .cGrid button.lock{background:#10171b}body.lite #calmSheet .cGrid button.lock img{opacity:.16}#calmSheet .cGrid .lk{position:absolute;inset:0;display:grid;place-items:center;padding-bottom:26px}#calmSheet .cGrid .lk .ic{width:26px;height:26px;color:#cbd5e1}
 #calmSheet .cGrid button:active:not(.lock){transform:scale(.97)}#calmSheet .cX{margin:12px 0 0}
 @media (max-width:420px){#calmSheet{padding:10px}#calmSheet .card{padding:14px}#calmSheet .cGrid{grid-template-columns:repeat(2,1fr);gap:8px}}
 @media (min-width:1700px){#calmSheet .card{width:min(1560px,100%);padding:30px}#calmSheet h2{font-size:38px}#calmSheet p{font-size:25px}#calmSheet .cGrid{grid-template-columns:repeat(5,1fr);gap:18px}#calmSheet .cGrid span{font-size:24px;padding:40px 16px 12px}#calmSheet .cX{font-size:26px;padding:18px}}
@@ -206,10 +206,10 @@ export function makeCalm(A) {
   const set = (k, ic, t) => { const b = B[k]; if (!b || b.dataset.s === ic + t) return; b.dataset.s = ic + t; b.querySelector('.bi').innerHTML = icon(ic); b.querySelector('small').textContent = t; b.setAttribute('aria-label', t); };
   const clockOf = () => { const l = L(), c = l && (l.calmClock || l.dayClock); return c && c.at ? c : null; };
   const todNow = () => { const c = clockOf(); if (!c) return A.weather.tod; return c.calmTod || 'auto'; };
-  const noSky = () => !!(A.cfg && A.cfg.cave); C.noSky = noSky; C.tell = (t) => A.say(t);
+  const noSky = () => !!(A.cfg && A.cfg.cave); C.noSky = noSky; C.tell = (t) => { const H = A.VR.phone; if (H && H.on && H.cd <= 0) H.say(t, 2600); else A.say(t); }; /* بالنظارة: سطر هادي يروح لحاله، مو رسالة اللعبة */
   function paint() {
     if (!bar) return; const t = TOD.find((x) => x[0] === todNow()) || TOD[0], w = WX.find((x) => x[0] === A.weather.wx) || WX[0], p = me(), r = p && p.rest;
-    set('tod', t[2], t[1]); set('wx', w[2], w[1]); B.tod.hidden = B.wx.hidden = noSky(); set('sit', r ? 'up' : 'sit', r ? 'قم' : 'اجلس'); B.sit.classList.toggle('on', !!r); B.next.hidden = C.spots.length < 2;
+    set('tod', t[2], t[0] === 'auto' ? 'الوقت' : t[1]); set('wx', w[2], w[0] === 'auto' ? 'الطقس' : w[1]); B.tod.hidden = B.wx.hidden = noSky(); set('sit', r ? 'up' : 'sit', r ? 'قم' : 'اجلس'); B.sit.classList.toggle('on', !!r); B.next.hidden = C.spots.length < 2;
     const s = $('#pSleep'); if (s) { const m = C.sleep ? Math.ceil(C.sleep.left / 60) : 0; s.textContent = '🌙 مؤقّت النوم: ' + (m ? 'باقي ' + AR(m) + ' د' : 'طافي'); }
   }
   C.paint = paint;
@@ -322,7 +322,7 @@ export function makeCalm(A) {
     dip(() => { dropRest(true); goTo(s); if (sitting) { C.sit(s, kind); me().rest.t = 9; blend = null; } nameFor(s.name); paint(); });
   };
   function goTo(s) { const f = new V(Math.sin(s.yaw), 0, Math.cos(s.yaw)), q = s.pos.clone().addScaledVector(f, -1.5); q.y += 0.06; A.place(ground(L(), q) ? q : s.pos.clone().add(new V(0, 0.06, 0)), s.yaw); A.cam.yaw = s.yaw; A.cam.pitch = 0.16; A.camSnap(); }
-  function nameFor(t) { if (!nameEl) return; if (vr()) { A.say(String(t || '')); return; } nameEl.textContent = String(t || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').trim(); nameEl.classList.add('on'); clearTimeout(nameFor.t); nameFor.t = setTimeout(() => nameEl.classList.remove('on'), 3600); }
+  function nameFor(t) { if (!nameEl) return; if (vr()) { C.tell(String(t || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').trim()); return; } nameEl.textContent = String(t || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').trim(); nameEl.classList.add('on'); clearTimeout(nameFor.t); nameFor.t = setTimeout(() => nameEl.classList.remove('on'), 3600); }
 
   /* ---------- ✋ وش جنبك ---------- */
   function scan() {

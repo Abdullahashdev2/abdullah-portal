@@ -222,6 +222,7 @@ export function makeLumi(L, { casters = [], R = LUMI.R } = {}) {
     /* الطيران */
     const bob = Math.sin(L.t * 3.1) * 0.08;
     hv.set(p.pos.x + Math.cos(p.yaw) * 0.55, p.pos.y + 2.05 + bob, p.pos.z - Math.sin(p.yaw) * 0.55);
+    if (p.restK > 0) { const k = sm(p.restK), sd = 0.55 + 0.75 * k; hv.set(p.pos.x + Math.cos(p.yaw) * sd + Math.sin(p.yaw) * 0.7 * k, p.pos.y + 2.05 - 1.35 * k + bob, p.pos.z - Math.sin(p.yaw) * sd + Math.cos(p.yaw) * 0.7 * k); } /* 🌿 جالس أو منسدح: تنزل جنبك وما تغطّي السما */
     if (M.placed) {
       if (M.flyK < 1) { M.flyK = Math.min(1, M.flyK + dt / LUMI.fly); const e = sm(M.flyK); orb.position.lerpVectors(M.from, M.to, e); orb.position.y += Math.sin(M.flyK * Math.PI) * 0.8; if (M.flyK >= 1) { refresh(true); if (M.onPlace) M.onPlace(M.to); const s = snd(); if (s && s.ctx) s.noise(0.6, 3200, 0.6, 0.02, 'bandpass', 0, 6000); } }
       else orb.position.set(M.to.x, M.to.y + bob, M.to.z);

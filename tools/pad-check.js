@@ -32,6 +32,19 @@ async function skyPlay(p, T) {
   await tap(p, 'B'); T('B hides the bar', await is(() => window.__place.bar === false)); const h = await p.evaluate(() => window.__F.h); await stick(p, 'L', 1, 0); T('left stick turns the wing', await is((a) => Math.abs(window.__F.h - a) > 0.05, h), h); await stick(p, 'L', 0, 0); await frames(p, 3);
   await tap(p, 'A'); T('A starts the tour', await is(() => window.__F.tour || window.__F.near)); await hold(p, 'RT'); T('RT flies faster', await is(() => window.__F.boost > 0.2)); await hold(p, 'RT', 0); await frames(p, 3); await hold(p, 'MENU'); const up = await is(() => window.__place.bar === true); await hold(p, 'MENU', 0); T('☰ shows the bar', up);
 }
+/* 🌿 تأمّل بعالم العوالم: من شاشة البداية لين ترجع للعب، باليد بس. وولا شي يتغيّر بالحفظ */
+async function calmPlay(p, T) {
+  const is = (f, v, ms = 15000) => p.waitForFunction(f, v, { timeout: ms, polling: 60 }).then(() => true).catch(() => false), ld = () => !document.querySelector('#loader').classList.contains('on');
+  await go(p, '#calmBtn'); T('«تأمّل» opens the places', await is(() => document.querySelector('#calmSheet').classList.contains('on'))); const s0 = await p.evaluate(() => JSON.stringify(window.__G.SAVE()));
+  await go(p, '#calmSheet .cGrid button:not(.lock)'); T('A enters a place', (await is(() => window.__G.calm.on && !window.__G.calm.pre, null, 40000)) && (await is(ld, null, 40000))); await p.waitForTimeout(400);
+  const at = () => p.evaluate(() => [window.__G.player.pos.x, window.__G.player.pos.z]), a = await at(); await stick(p, 'L', 0, -1); const mv = await is((a) => Math.hypot(window.__G.player.pos.x - a[0], window.__G.player.pos.z - a[1]) > 0.6, a); await stick(p, 'L', 0, 0); T('left stick walks', mv); await frames(p, 3);
+  await tap(p, 'DOWN'); await p.waitForTimeout(1300); const rest = (k) => is((k) => { const r = window.__G.player.rest; return k ? r && r.kind === k : !r; }, k); if (await p.evaluate(() => !!window.__G.player.rest)) await tap(p, 'Y');
+  T('the pad table is on the screen', await is(() => { const e = document.querySelector('#padHints'); return !!e && /مكان ثاني/.test(e.textContent); })); await tap(p, 'X'); T('X lies down', await rest('lie')); await p.waitForTimeout(1000); await tap(p, 'X'); T('X again sits', await rest('sit')); await tap(p, 'Y'); T('Y stands up', await rest('')); await tap(p, 'Y'); T('Y sits down', await rest('sit'));
+  const st = (k) => p.evaluate((k) => window.__G.calm.label(k), k); for (const [b, k, n] of [['LB', 'tod', 'LB changes the time of day'], ['RB', 'wx', 'RB changes the weather'], ['LEFT', 'sleep', '◀ sets the sleep timer']]) { const v = await st(k); await tap(p, b); await frames(p, 3); T(n, (await st(k)) !== v, v); await p.waitForTimeout(900); } await p.evaluate(() => window.__G.calm.cycleSleep(0));
+  await tap(p, 'RIGHT'); T('▶ opens the camera', await is(() => document.body.classList.contains('photoMode'))); await p.waitForTimeout(400); await tap(p, 'B'); T('B closes it', await is(() => !document.body.classList.contains('photoMode'))); await p.waitForTimeout(300);
+  await tap(p, 'UP'); T('▲ flies', await is(() => window.__G.player.state === 'fly')); await p.waitForTimeout(500); await tap(p, 'UP'); await is(() => window.__G.player.state !== 'fly'); T('nothing was saved or won', s0 === await p.evaluate(() => JSON.stringify(window.__G.SAVE())));
+  await tap(p, 'MENU'); T('☰ pauses', await is(() => document.querySelector('#pause').classList.contains('on'))); await p.waitForTimeout(300); await go(p, '#pCalm'); T('back to play from the pause menu', (await is(() => !window.__G.calm.on, null, 40000)) && (await is(ld, null, 40000))); await p.waitForTimeout(500);
+}
 /* lite = صفحة فحص تغطّي نفسها باختبارات ثقيلة: نتأكد من المحرّك والأخطاء بس.
    min = أقل عدد أزرار لازم اليد توصلها بالأسهم. cls = صنف التركيز لو الصفحة لها شكلها الخاص */
 const PAGES = [
@@ -54,6 +67,7 @@ const PAGES = [
     await tap(p, 'MENU'); T('☰ starts the game', await till(p, () => document.querySelector('#hudWrap').classList.contains('on'), 20000)); await p.waitForTimeout(3000); const guide = () => p.evaluate(() => document.querySelector('#guide').classList.contains('on')); for (let i = 0; i < 6 && (await guide()); i++) { await p.waitForTimeout(700); await tap(p, 'A'); await p.waitForTimeout(300); } T('A closes the teaching card', !(await guide()));
     const at = () => p.evaluate(() => [window.__G.player.pos.x, window.__G.player.pos.z]), a = await at(); await stick(p, 'L', 0, -1); await p.waitForTimeout(1400); await stick(p, 'L', 0, 0); const b = await at(); T('left stick walks', Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.8, [a, b]);
     const y = () => p.evaluate(() => window.__G.cam.yaw), y0 = await y(); await stick(p, 'R', 1, 0); await p.waitForTimeout(600); await stick(p, 'R', 0, 0); T('right stick looks', Math.abs((await y()) - y0) > 0.15); T('buttons are shown on the screen', await p.evaluate(() => { const e = document.querySelector('#padHints'); return !!e && e.textContent.trim().length > 4; })); } },
+  { n: 'calm', u: '/apps/ninja-worlds/', min: 4, cls: 'navfocus', gl: true, ls: { nw_hidefps: '1', nw_guides_off: '1' }, ready: (p) => p.waitForFunction(() => window.__G && window.__G.calm && window.__G.skin && window.__G.skin.active, null, { timeout: 60000 }).then(() => p.waitForTimeout(1200)), play: calmPlay },
   { n: 'request', u: '/request.html', min: 3 }, { n: 'gift', u: '/gift.html', min: 1 }, { n: 'terms', u: '/terms.html', min: 1 }, { n: 'privacy', u: '/privacy.html', min: 1 }, { n: 'refund', u: '/refund.html', min: 1 }, { n: 'tvcheck', u: '/tvcheck.html', min: 1, lite: true },
 ];
 /* صفحات ما تحتاج يد: تحويل لصفحة ثانية، أو جوال يصير هو اليد */
@@ -63,7 +77,7 @@ const SKIP = ['worlds/index.html', 'apps/sleep/index.html', 'pad.html', 'apps/ni
    «باقي: …» مسموح بس للقديم (OLD). أي لعبة جديدة لازم الثلاثة جاهزة قبل النشر. */
 const VIEWS = {
   'sleep': { calm: 'روقان كله تأمل', vr: 'عشر مشاهد وسينما وثلاث أماكن حقيقية', pad: 'كله' },
-  'ninja-worlds': { calm: 'باقي: وادي الأزهار بس، والعوالم الثانية لا', vr: 'كل العوالم', pad: 'كله' },
+  'ninja-worlds': { calm: 'كل العوالم: «تأمّل» من شاشة البداية والاستراحة', vr: 'كل العوالم', pad: 'كله' },
   'saeq-albatal': { calm: 'قيادة الروقان، وجولة سماء مدار', vr: 'سماء مدار كاملة. باقي القيادة الكرتونية', pad: 'كله' },
   'ali-draws': { calm: 'باقي: تتمشّى بدون خسارة، بس ما فيه وضع تأمل', vr: 'باقي', pad: 'كله' },
   'memory-game': { calm: 'باقي', vr: 'باقي', pad: 'كله' },
@@ -108,6 +122,6 @@ async function check(b, g, out) {
   }
   /* متصفحين مع بعض: الثقيلة (ثلاثية الأبعاد) لحالها بواحد */
   const A = ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'], out = [], run = async (gs) => { if (!gs.length) return; const b = await chromium.launch({ args: A }); for (const g of gs) if (!(await check(b, g, out))) bad++; await b.close(); };
-  const heavy = ['worlds', 'rahhal', 'sky', 'flight', 'ali']; await Promise.all([run(list.filter((g) => heavy.includes(g.n))), run(list.filter((g) => !heavy.includes(g.n)))]);
+  const heavy = ['worlds', 'calm', 'rahhal', 'sky', 'flight', 'ali']; await Promise.all([run(list.filter((g) => heavy.includes(g.n))), run(list.filter((g) => !heavy.includes(g.n)))]);
   console.log(bad ? '❌ فيه ' + bad + ' مشكلة' : '✅ اليد تشتغل بكل الصفحات (' + out.length + ')'); process.exit(bad ? 1 : 0);
 })();

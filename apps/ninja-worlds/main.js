@@ -1182,7 +1182,7 @@ try {
 } catch (e) {}
 function pauseInfo() {
   try {
-    const on = G.calm, dojo = worldId === 'dojo' || worldId === 'vtrain' || !!(level && level.data); $('#pCalm').hidden = !on && (dojo || net.on || !!G.storyOn || !!level.cine); $('#pCalm').textContent = on ? calm.playLabel() + ': ' + (calm.parked() ? 'مثل ما تركته' : 'من بدايته') : 'تأمّل: تمشّى هنا بدون لعب'; $('#pResume').textContent = on ? 'كمّل التأمّل' : 'كمّل اللعب'; $('#pause h2').textContent = on ? 'تأمّل' : 'استراحة'; calm.paint(); pzDeco($('#pCalm')); pzDeco($('#pResume')); if (on) wxLabel();
+    const on = G.calm, dojo = worldId === 'dojo' || worldId === 'vtrain' || !!(level && level.data); $('#pCalm').hidden = !on && (dojo || net.on || !!G.storyOn || !!level.cine); $('#pCalm').textContent = on ? calm.playLabel() + ': ' + (calm.parked() ? 'مثل ما تركته' : 'من بدايته') : 'تأمّل: تمشّى هنا بدون لعب'; $('#pResume').textContent = on ? 'كمّل التأمّل' : 'كمّل اللعب'; $('#pause h2').textContent = on ? 'تأمّل' : 'استراحة'; calm.paint(); PZ_IC.pCalm = on ? 'play' : 'leaf'; pzDeco($('#pCalm')); pzDeco($('#pResume')); if (on) wxLabel();
     $('#pzWorld').textContent = cfg.name || ''; const n = cfg.shardTotal ? SAVE.shards.filter((s) => s.startsWith(cfg.id + '-')).length : SAVE.shards.filter((s) => /^w[1-6]-/.test(s)).length;
     const el = $('#pzStats'); el.innerHTML = '<span class="g"><span class="pi">' + icon('gem') + '</span>' + n + '/' + (cfg.shardTotal || 60) + '</span><span class="s"><span class="pi">' + icon('star') + '</span>' + starTotal(SAVE) + '</span><span class="c"><span class="pi">' + icon('coin') + '</span>' + (SAVE.coins || 0) + '</span>';
   } catch (e) {}
