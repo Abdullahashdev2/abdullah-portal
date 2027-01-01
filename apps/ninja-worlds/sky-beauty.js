@@ -21,7 +21,7 @@ export function addSkyBeauty(K, L, S, lite) {
   const cur = { sun: new THREE.Color(), hc: new THREE.Color(), hg: new THREE.Color(), fc: new THREE.Color() };
   const mix = (a, b, k) => { const o = {}; for (const key of ['elev', 'ray', 'mie', 'exp', 'sunI', 'hi']) o[key] = a[key] + (b[key] - a[key]) * k; cur.sun.copy(a.sun).lerp(b.sun, k); cur.hc.copy(a.hc).lerp(b.hc, k); cur.hg.copy(a.hg).lerp(b.hg, k); cur.fc.copy(a.fc).lerp(b.fc, k); return o; };
 
-  const clock = { t: 0, phase: 'day', night: 0 };
+  const clock = { t: 0, phase: 'day', night: 0, at: { day: 80, sunset: SKYDAY.day + 17, night: SKYDAY.day + SKYDAY.dusk + 32 } }; L.calmClock = clock;
   L.skyClock = clock;
   L.fogBase = new THREE.Color(); /* الكوكب الأحمر يلوّن الضباب فوق هذا اللون */
 

@@ -51,7 +51,7 @@ float hy=max(0.,position.y);float wv=sin(uT*1.8+ip.x*.35+ip.z*.25)+.5*sin(uT*3.3
     api.ready = true; cx0 = 1e9; }
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), pp = new THREE.Vector3(), col = new THREE.Color();
-  let cx0 = 1e9, cz0 = 1e9;
+  let cx0 = 1e9, cz0 = 1e9; const ok = (x, z) => (L.calmRug && L.calmRug(x, z) ? null : o.ok(x, z)); /* ما ينبت شي وسط البساط */
   const put = (kind, vi, n, x, y, z, s, sy, r, c) => { const im = sets[kind][vi]; if (n[kind][vi] >= im.count0) return; q.setFromAxisAngle(up, r); m4.compose(pp.set(x, y, z), q, sc.set(s, sy, s)); im.setMatrixAt(n[kind][vi], m4); im.setColorAt(n[kind][vi], c); n[kind][vi]++; };
   function refill(px, pz) {
     cx0 = px; cz0 = pz; const f = uF.value, R = R0 * f, FERN_R = FERN_R0 * f, FLOWER_R = FLOWER_R0 * f; const n = { grass: sets.grass.map(() => 0), fern: sets.fern.map(() => 0), flower: sets.flower.map(() => 0) };
@@ -64,7 +64,7 @@ float hy=max(0.,position.y);float wv=sin(uT*1.8+ip.x*.35+ip.z*.25)+.5*sin(uT*3.3
       for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
         const hr = hash(ix * 1.3 + 0.5, iz * 0.7 - 2); if (hr > 0.58) continue;
         const x = (ix + hash(iz, ix)) * CELL, z = (iz + hash(ix + 3, iz - 5)) * CELL, dx = x - px, dz = z - pz; if (dx * dx + dz * dz > R * R) continue;
-        const y = o.ok(x, z); if (y == null) continue; const vi = GPICK[Math.floor(hash(ix * 0.37, iz * 0.91) * GPICK.length) % GPICK.length];
+        const y = ok(x, z); if (y == null) continue; const vi = GPICK[Math.floor(hash(ix * 0.37, iz * 0.91) * GPICK.length) % GPICK.length];
         /* الخصل الحقيقية صغيرة (٢٠–٤٠ سم) → نكبّرها لحجم عشب الوادي، ونخضّرها (الصورة فيها عشب ناشف كثير) */
         const s = 2.4 + hr * 2.0, pn = hash(Math.floor(x / 6), Math.floor(z / 6)), tall = vi < 3 ? 0.8 : 1;
         put('grass', vi, n, x, y - 0.02, z, s, s * tall * (0.85 + hash(iz, ix * 2) * 0.4), hr * 40, col.setRGB(0.44 + pn * 0.16, 0.74 + pn * 0.12, 0.3 + pn * 0.08)); } }
@@ -72,14 +72,14 @@ float hy=max(0.,position.y);float wv=sin(uT*1.8+ip.x*.35+ip.z*.25)+.5*sin(uT*3.3
     const F = sets.fern.length; if (F && o.trees) for (const t of o.trees) { if (t.burnt) continue; const d0 = Math.hypot(t.x - px, t.z - pz); if (d0 > FERN_R + 4) continue;
       const cnt = 3 + Math.floor(hash(t.x, t.z) * 3);
       for (let i = 0; i < cnt; i++) { const a = hash(t.x + i, t.z * 2) * 6.283, rr = 1.1 + hash(t.z + i, t.x) * 2.6 * Math.max(0.7, t.s), x = t.x + Math.cos(a) * rr, z = t.z + Math.sin(a) * rr;
-        if (Math.hypot(x - px, z - pz) > FERN_R) continue; const y = o.ok(x, z); if (y == null) continue; const vi = Math.floor(hash(x, z) * F) % F, s = 1.6 + hash(z, x) * 0.9;
+        if (Math.hypot(x - px, z - pz) > FERN_R) continue; const y = ok(x, z); if (y == null) continue; const vi = Math.floor(hash(x, z) * F) % F, s = 1.6 + hash(z, x) * 0.9;
         put('fern', vi, n, x, y - 0.03, z, s, s, a * 3, col.setRGB(0.72, 0.9, 0.62)); } }
     /* 🌼 ورد أصفر: كثير بالمرج، وقليل متفرّق بالباقي */
     const W = sets.flower.length; if (W) { const st = 1.1, x0 = Math.floor((px - FLOWER_R) / st), x1 = Math.ceil((px + FLOWER_R) / st), z0 = Math.floor((pz - FLOWER_R) / st), z1 = Math.ceil((pz + FLOWER_R) / st), Mw = o.meadow;
       for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
         const x = (ix + hash(ix + 9, iz)) * st, z = (iz + hash(ix, iz + 11)) * st; if (Math.hypot(x - px, z - pz) > FLOWER_R) continue;
         const inM = Mw && Math.hypot(x - Mw.x, z - Mw.z) < Mw.r; if (hash(ix * 2.3, iz * 1.9) > (inM ? 0.42 : 0.05)) continue;
-        const y = o.ok(x, z); if (y == null) continue; const vi = Math.floor(hash(iz, ix * 3) * W) % W, s = 1.7 + hash(ix, iz * 5) * 0.8;
+        const y = ok(x, z); if (y == null) continue; const vi = Math.floor(hash(iz, ix * 3) * W) % W, s = 1.7 + hash(ix, iz * 5) * 0.8;
         put('flower', vi, n, x, y - 0.02, z, s, s, hash(ix, iz) * 6.28, col.setRGB(1, 1, 0.92)); } }
     let tot = 0; for (const k in sets) { api.counts[k] = 0; sets[k].forEach((im, i) => { im.count = n[k][i]; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; api.counts[k] += im.count; tot += im.count; }); }
     api.n = tot;

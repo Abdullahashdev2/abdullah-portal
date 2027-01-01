@@ -9,6 +9,7 @@ export function vexplore(K, L, S) {
   const cfg = w13(K, L, S);
   cfg.name = 'استكشاف الوادي'; cfg.sub = 'بدون سباق: امشِ واكتشف وارتاح';
   L.restartOnDeath = false;
+  if (L.calm) return cfg; /* 🌿 تأمّل: بدون عدّاد أماكن ولا رسايل */
   if (L.surv && L.surv.tips) Object.assign(L.surv.tips, { thirsty: 1, hungry: 1, tired: 1 });
   const h = (x, z) => L.terrain.h(x, z);
 

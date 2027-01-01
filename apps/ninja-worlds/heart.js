@@ -219,7 +219,7 @@ export function w22(K, L, S) {
   const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), pv = new V(), sv = new V(), YA = new V(0, 1, 0);
   const shM = own(new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffb020, emissiveIntensity: 1.2, metalness: 0.6, roughness: 0.2, flatShading: true }));
   const SHL = [];
-  SH.forEach(([x, y, z], i) => { const id = 'w22-' + (i + 1); if (S.shards.includes(id)) return; const g = new THREE.Object3D(); g.position.set(x, y, z); const s = { id, g, pos: new V(x, y, z), taken: false, by: y, ph: rnd() * TAU, gl: { p: new V(x, y, z), s: 1.5, c: new THREE.Color(0xffc94d) } }; GLOWS.push(s.gl); L.shards.push(s); SHL.push(s); });
+  SH.forEach(([x, y, z], i) => { const id = 'w22-' + (i + 1); if (L.calm || S.shards.includes(id)) return; const g = new THREE.Object3D(); g.position.set(x, y, z); const s = { id, g, pos: new V(x, y, z), taken: false, by: y, ph: rnd() * TAU, gl: { p: new V(x, y, z), s: 1.5, c: new THREE.Color(0xffc94d) } }; GLOWS.push(s.gl); L.shards.push(s); SHL.push(s); });
   const shI = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.24, 0), shM, Math.max(1, SHL.length)); shI.count = SHL.length;
   const glowI = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMat(), Math.max(1, GLOWS.length)); glowI.count = GLOWS.length;
   GLOWS.forEach((g, i) => { glowI.setMatrixAt(i, m4.compose(g.p, qq.identity(), sv.setScalar(g.s))); glowI.setColorAt(i, g.c); });
@@ -386,7 +386,7 @@ export function w22(K, L, S) {
     glowI.instanceMatrix.needsUpdate = true;
     gear.rotation.x += dt * 0.8;
     /* القلب: الكسر يتسكّر مع كل شظية */
-    const want = G.fin ? 0 : 1 - G.sockets * 0.22, cur = shellK < 0 ? 1 : shellK;
+    const want = G.fin > 0 ? 0 : 1 - G.sockets * 0.22, cur = shellK < 0 ? 1 : shellK;
     setShell(cur + (want - cur) * (1 - Math.exp(-dt * 2)));
     shell.rotation.y += dt * 0.05; core.scale.setScalar(1 + Math.sin(L.t * 1.6) * 0.03);
     heartGlow.s = 36 + Math.sin(L.t * 1.6) * 2 + (G.pulseFx || 0) * 12;
@@ -411,5 +411,10 @@ export function w22(K, L, S) {
   };
 
   visual(0);
+  /* 🌿 تأمّل: لا نبض ولا «الغائب». ولو خلّصت العالم تشوف القلب راجع سليم وذهبي */
+  if (L.calm) {
+    const won = !!(S.done && S.done.w22); ghost.visible = false; G.sockets = won ? 4 : 0; G.fin = won ? 3 : -1;
+    if (won) { coreM.color.copy(cB); shellM.emissive.copy(eB); shellM.emissiveIntensity = 1.05; heartGlow.c.set(0xfde68a); glowI.setColorAt(GLOWS.indexOf(heartGlow), heartGlow.c); glowI.instanceColor.needsUpdate = true; L.calmSat = 1.15; }
+  }
   return cfg;
 }

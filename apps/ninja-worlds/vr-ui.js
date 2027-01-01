@@ -192,7 +192,8 @@ export function createVrUi(o) {
   function volume() { const s = sfx(); return s && s.vol ? (s.vol.master ?? 0.85) : 0.85; }
   /* «خيارات أكثر» بنظارة الجوال: أزرار الاستراحة اللي تنفع وأنت لابسها. ولو زر فتح قائمة منسدلة نعرض خياراتها */
   const MORE = ['pWx', 'pTod', 'pChar', 'pOutfit', 'pProg', 'pUpg', 'pGuides', 'pSecret', 'pHero'];
-  function moreEls() { const d = $('.dd'); if (d) return [...d.querySelectorAll('button')]; if ($('#upgList') && $('#upgList').classList.contains('on')) return [...document.querySelectorAll('#upgList .buy')]; return MORE.map((k) => document.getElementById(k)).filter((b) => b && !b.hidden && b.style.display !== 'none'); }
+  const MOREC = ['pWx', 'pTod', 'pSleep', 'pChar', 'pOutfit'];
+  function moreEls() { const d = $('.dd'); if (d) return [...d.querySelectorAll('button')]; if ($('#upgList') && $('#upgList').classList.contains('on')) return [...document.querySelectorAll('#upgList .buy')]; return (ctx.game && ctx.game.calm ? MOREC : MORE).map((k) => document.getElementById(k)).filter((b) => b && !b.hidden && b.style.display !== 'none'); }
   function moreModel() {
     const d = $('.dd'), shop = !d && $('#upgList') && $('#upgList').classList.contains('on'), bs = moreEls(), row = d && d.previousElementSibling;
     return { kind: 'more', id: d ? 'dd' : shop ? 'shop' : 'more', title: d ? lab(row).split(' — ')[0].split(':')[0] || 'اختر' : shop ? 'المتجر' : 'خيارات أكثر', sub: shop ? clean(($('.shopHead') || {}).textContent) : '',
@@ -217,7 +218,7 @@ export function createVrUi(o) {
       if (PN && U.page === 'more') return moreModel();
       const st = $('#pzStats'), sp = (c) => clean(((st && st.querySelector('.' + c)) || {}).textContent);
       const s = sfx();
-      return { kind: 'pause', world: clean(($('#pzWorld') || {}).textContent), stats: [sp('g'), sp('s'), sp('c')], resume: lab($('#pResume')) || 'كمّل اللعب',
+      return { kind: 'pause', world: clean(($('#pzWorld') || {}).textContent), calm: !!(ctx.game && ctx.game.calm), swap: $('#pCalm') && !$('#pCalm').hidden, stats: ctx.game && ctx.game.calm ? [] : [sp('g'), sp('s'), sp('c')], resume: lab($('#pResume')) || 'كمّل اللعب',
         check: vis($('#pCheck')) ? lab($('#pCheck')) : '', hub: vis($('#pHub')) ? lab($('#pHub')) : '', mode: S.mode, vw: PN ? clean(PN.view()) : '', turn: S.cfg.turn, vig: S.cfg.vig, vol: Math.round(volume() * 100), mute: !!(s && s.on === false) };
     }
     if (m && m.id === 'done') {
@@ -330,10 +331,13 @@ export function createVrUi(o) {
     const it = [], R0 = 816, W1 = 724, L0 = 60, H1 = 118, G1 = 18; let y = 214, ly = 214;
     const R1 = (o2) => { it.push({ x: R0, y, w: W1, h: H1, ...o2 }); y += H1 + G1; }, L1 = (o2) => { it.push({ x: L0, y: ly, w: W1, h: H1, ...o2 }); ly += H1 + G1; };
     R1({ id: 'resume', t: m.resume, ic: 'play', main: true, act: click('#pResume') });
-    R1({ id: 'worlds', t: 'العوالم', s: 'روح لأي عالم من هنا', ic: 'globe', act: () => PN.worlds() });
+    /* 🌿 نبدّل بين اللعب والتأمّل من نفس المكان */
+    if (m.swap && PN.swap) { const w2 = (W1 - 16) / 2; it.push({ id: 'worlds', x: R0 + w2 + 16, y, w: w2, h: H1, t: m.calm ? 'الأماكن' : 'العوالم', ic: 'globe', act: () => PN.worlds() }, { id: 'swap', x: R0, y, w: w2, h: H1, t: m.calm ? 'ارجع للعب' : 'تأمّل', ic: m.calm ? 'play' : 'leaf', act: () => PN.swap() }); y += H1 + G1; }
+    else R1({ id: 'worlds', t: 'العوالم', s: 'روح لأي عالم من هنا', ic: 'globe', act: () => PN.worlds() });
     if (m.hub) R1({ id: 'hub', t: m.hub, ic: 'home', act: click('#pHub') });
     if (m.check) R1({ id: 'check', t: m.check, ic: 'flag', act: click('#pCheck') });
-    if (y < 700) R1({ id: 'moves', t: 'الحركات', s: 'تدحرج، جري، ضربة دوّارة', ic: 'dojo', act: () => PN.moves() });
+    if (y < 700 && m.calm) R1({ id: 'moves', t: 'المكان والجلسة', s: 'اجلس، الوقت، الطقس، مؤقّت النوم', ic: 'leaf', act: () => PN.moves() });
+    else if (y < 700) R1({ id: 'moves', t: 'الحركات', s: 'تدحرج، جري، ضربة دوّارة', ic: 'dojo', act: () => PN.moves() });
     L1({ id: 'view', t: 'الكاميرا', s: m.vw, ic: 'eye', act: () => { api.setMode(S.mode === 'tp' ? 'fp' : 'tp', true); snd.toggle(S.mode === 'fp'); } });
     L1({ id: 'gset', t: 'إعدادات النظارة', s: 'الصوت، السطوع، التحكم، العدسة', ic: 'vr', act: () => PN.settings() });
     /* الصوت: − النسبة + (تبقى تطالع الزر ويكمّل) */
@@ -345,7 +349,7 @@ export function createVrUi(o) {
       g.fillStyle = th.a1; g.fillRect(bx + 27, vy + 56, 42, 7); if (sign > 0) g.fillRect(bx + 44, vy + 38, 7, 42);
     };
     vb('volUp', L0 + 366, 1); vb('volDn', L0 + 16, -1); ltr(g, () => txt(g, m.mute ? 'مطفي' : m.vol + '%', L0 + 240, vy + H1 / 2 + 3, 42, th.a1, 800, 'center')); ly += H1 + G1;
-    L1({ id: 'more', t: 'خيارات أكثر', s: 'الطقس، الوقت، الشخصية، المتجر', ic: 'sliders', act: () => { document.querySelectorAll('.dd').forEach((d) => d.remove()); if ($('#upgList')) $('#upgList').classList.remove('on'); U.page = 'more'; snd.select(); } });
+    L1({ id: 'more', t: 'خيارات أكثر', s: m.calm ? 'الطقس، الوقت، الشخصية' : 'الطقس، الوقت، الشخصية، المتجر', ic: 'sliders', act: () => { document.querySelectorAll('.dd').forEach((d) => d.remove()); if ($('#upgList')) $('#upgList').classList.remove('on'); U.page = 'more'; snd.select(); } });
     L1({ id: 'help', t: 'وش يسوي كل زر؟', ic: 'help', act: () => { U.page = 'help'; snd.select(); } });
     /* آخر صف: مدار (كل الأنظمة) جنب الخروج */
     if (y < 780) { const w2 = (W1 - 16) / 2; it.push({ id: 'midar', x: R0 + w2 + 16, y, w: w2, h: H1, t: 'مدار', ic: 'globe', act: () => PN.hub() }, { id: 'exit', x: R0, y, w: w2, h: H1, t: 'اطلع', ic: 'close', warn: true, act: () => { snd.back(); api.exit(); } }); y += H1 + G1; }

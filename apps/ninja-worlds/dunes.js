@@ -244,7 +244,7 @@ export function w17(K, L, S) {
       onSpawn: (c) => { mine = c; c.si = SLOTS[0].i; c.rc = { nm: 'أنت', me: true, gates: 0, done: 0 }; racers.push(c); } },
     ...RIV.map((r, k) => ({ x: SLOTS[k + 1].x, y: heightAt(SLOTS[k + 1].x, SLOTS[k + 1].z), z: SLOTS[k + 1].z, yaw: SLOTS[k + 1].yaw, kind: r.kind, color: r.color, free: true, dune: true,
       onSpawn: (c) => { c.si = SLOTS[k + 1].i; c.rc = { ...r, gates: 0, done: 0 }; c.ai = ai; c.noEnter = true; racers.push(c);
-        const tag = textSprite(r.nm, { scale: 0.75, glow: '#f59e0b' }); tag.position.set(0, 3.1, 0); c.g.add(tag); c.tag = tag; } })),
+        const tag = textSprite(r.nm, { scale: 0.75, glow: '#f59e0b' }); tag.position.set(0, 3.1, 0); c.tag = tag; if (!L.calm) c.g.add(tag); } })),
   ];
 
   /* ---------- 🧠 السوّاق الكمبيوتر: يلحق المسار، يهدّي بالمنعطفات، ويلحقك لو تأخّر (وما يهرب لو سبقك بواجد) ---------- */
@@ -321,6 +321,7 @@ export function w17(K, L, S) {
   L.onDispose.push(() => { document.body.classList.remove('m-race'); if (tm) tm.classList.remove('on'); });
   L.anim.push((dt, t) => {
     const pl = L.player, P = pl && pl.pos; if (!P || !mine) return;
+    if (L.calm) return; /* 🌿 تأمّل: السيارات واقفة، وسيارتك لك تتمشّى فيها بدون سباق */
     if (!guided) { guided = true; L.guide && L.guide({ id: 'dunes', ico: '🏜️', title: 'سباق الطعوس!', short: '🚙 اركب السيارة الذهبية (✋) ووقّف عند خط البداية — السباق يبدأ لحاله',
       lines: ['🚙 سيارتك الذهبية جنب المخيّم: قرّب منها واضغط ✋ تركب.', '🏁 وقّف عند خط البداية (مربعات أبيض وأسود) والعد يبدأ لحاله: ٣ ٢ ١.', '🟢 مر من البوابات بالترتيب — الخضرا هي الجاية. لو ضيّعت، يطلع سهم أصفر يدلّك.', '⛰️ رؤوس الطعوس تطيّرك! والرمل برّا المسار يبطّيك.', '💎 فيه جواهر على المسار، وثلاث فوق القفزات.'] }); }
     const R = race, driving = pl.driving === mine && !pl.seat;

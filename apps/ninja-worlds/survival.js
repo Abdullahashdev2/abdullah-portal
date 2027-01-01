@@ -68,7 +68,7 @@ export function addSurvival(K, L, ctx) {
   const drawBag = () => { bag.innerHTML = ''; for (const k of Object.keys(ITEMS)) if (S.inv[k] > 0) { const b = document.createElement('button'); b.innerHTML = ITEMS[k].em + `<span>${S.inv[k]}</span>`; b.title = ITEMS[k].name; b.onclick = (e) => { e.stopPropagation(); useItem(k); }; bag.appendChild(b); } };
   const bars = { T: hud.querySelector('#sbT'), H: hud.querySelector('#sbH'), E: hud.querySelector('#sbE'), P: hud.querySelector('#sbP') };
   const setBar = (el, v, low) => { el.querySelector('s').style.width = Math.max(0, Math.min(100, v)) + '%'; el.classList.toggle('low', !!low); };
-  const keys = (e) => { const i = +e.key; if (!(i >= 1 && i <= 7) || document.querySelector('.menu.on, #pause.on')) return; const have = Object.keys(ITEMS).filter((k) => S.inv[k] > 0); if (have[i - 1]) useItem(have[i - 1]); };
+  const keys = (e) => { const i = +e.key; if (L.parked || !(i >= 1 && i <= 7) || document.querySelector('.menu.on, #pause.on')) return; const have = Object.keys(ITEMS).filter((k) => S.inv[k] > 0); if (have[i - 1]) useItem(have[i - 1]); };
   addEventListener('keydown', keys);
   const canvas = document.getElementById('gl');
   (L.onDispose = L.onDispose || []).push(() => { hud.remove(); fx.remove(); th.remove(); removeEventListener('keydown', keys); if (canvas) { canvas.style.transform = ''; canvas.style.filter = ''; } });

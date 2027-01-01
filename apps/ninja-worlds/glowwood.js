@@ -254,7 +254,7 @@ export function w21(K, L, S) {
   /* الشظايا + التوهّج + فراشات النور */
   const shM = own(new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffb020, emissiveIntensity: 1.2, metalness: 0.6, roughness: 0.2, flatShading: true }));
   const SHL = [];
-  SH.forEach(([x, y, z], i) => { const id = 'w21-' + (i + 1); if (S.shards.includes(id)) return; const g = new THREE.Object3D(); g.position.set(x, y, z); const s = { id, g, pos: new V(x, y, z), taken: false, by: y, ph: rnd() * TAU, gl: { p: new V(x, y, z), s: 1.5, c: new THREE.Color(0xffc94d) } }; GLOWS.push(s.gl); L.shards.push(s); SHL.push(s); });
+  SH.forEach(([x, y, z], i) => { const id = 'w21-' + (i + 1); if (L.calm || S.shards.includes(id)) return; const g = new THREE.Object3D(); g.position.set(x, y, z); const s = { id, g, pos: new V(x, y, z), taken: false, by: y, ph: rnd() * TAU, gl: { p: new V(x, y, z), s: 1.5, c: new THREE.Color(0xffc94d) } }; GLOWS.push(s.gl); L.shards.push(s); SHL.push(s); });
   const shI = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.24, 0), shM, Math.max(1, SHL.length)); shI.count = SHL.length;
   FLIES.forEach((f) => { f.g = { p: f.c.clone(), s: 0.32, c: new THREE.Color(rnd() < 0.7 ? 0xbef264 : 0xa5f3fc) }; GLOWS.push(f.g); });
   const glowI = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMat(), Math.max(1, GLOWS.length)); glowI.count = GLOWS.length;
@@ -405,5 +405,7 @@ export function w21(K, L, S) {
   }
 
   visual(0);
+  /* 🌿 تأمّل: لو خلّصت هالعالم تشوف الغابة كلها تضوي */
+  if (L.calm && S.done && S.done.w21) { W.fin = 2; W.restored = true; heartM.emissive.setHex(0x7dd3fc); heartM.emissiveIntensity = 2.6; heartGlow.s = 7; heartGlow.c.set(0xe0f2fe); glowI.setColorAt(GLOWS.indexOf(heartGlow), heartGlow.c); glowI.instanceColor.needsUpdate = true; crownI.material.emissiveIntensity = 1.1; canM.emissiveIntensity = 0.62; canM.emissive.set(0x7c3aed); stemM.emissiveIntensity = 0.9; capM.forEach((m) => { m.emissiveIntensity = 1.1; }); L.calmSat = 1.15; }
   return cfg;
 }

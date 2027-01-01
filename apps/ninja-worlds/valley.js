@@ -299,7 +299,7 @@ export function w13(K, L, S) {
     const GS = lite ? 1 : 0.8, x0 = Math.floor((px - RG) / GS), x1 = Math.ceil((px + RG) / GS), z0 = Math.floor((pz - RG) / GS), z1 = Math.ceil((pz + RG) / GS);
     for (let ix = x0; ix <= x1 && gi < grassN; ix++) for (let iz = z0; iz <= z1 && gi < grassN; iz++) {
       const x = ix * GS, z = iz * GS, dx = x - px, dz = z - pz; if (dx * dx + dz * dz > RG * RG) continue; const hr = hash(x, z); if (hr > 0.62) continue;
-      const gx = x + hash(z, x) * GS, gz = z + hash(x + 7, z - 3) * GS, h = heightAt(gx, gz); if (h < M.waterY + 0.25 || h > 36 || Math.hypot(gx - M.spring.x, gz - M.spring.z) < M.spring.r) continue;
+      const gx = x + hash(z, x) * GS, gz = z + hash(x + 7, z - 3) * GS, h = heightAt(gx, gz); if (h < M.waterY + 0.25 || h > 36 || Math.hypot(gx - M.spring.x, gz - M.spring.z) < M.spring.r || (L.calmRug && L.calmRug(gx, gz))) continue;
       if (Math.hypot(gx - M.volcano.x, gz - M.volcano.z) < M.volcano.r * 0.6 || Math.hypot(gx - M.rockCave.x, gz - M.rockCave.z) < 7 || Math.hypot(gx - M.vault.x, gz - M.vault.z) < 5) continue;
       const s = 0.7 + hr * 0.9; q.setFromAxisAngle(up, hr * 40); m4.compose(pos.set(gx, h - 0.03, gz), q, sc.set(s, s * (0.8 + hash(gz, gx) * 0.6), s)); grassI.setMatrixAt(gi, m4);
       /* 🎨 كل خصلة لونها: بقع أصفر خفيف وأخضر غامق مثل المرج الحقيقي */ const pn = fbm(gx / 18, gz / 18), dm = Math.hypot(gx - M.meadow.x, gz - M.meadow.z); gcol.setRGB(0.88 + pn * 0.3 + (dm < M.meadow.r ? 0.15 : 0), 0.9 + pn * 0.16, 0.8 + hash(gx, gz) * 0.2); grassI.setColorAt(gi++, gcol);
@@ -308,7 +308,7 @@ export function w13(K, L, S) {
     const step = 1.5, fx0 = Math.floor((px - RF) / step), fx1 = Math.ceil((px + RF) / step), fz0 = Math.floor((pz - RF) / step), fz1 = Math.ceil((pz + RF) / step);
     for (let ix = fx0; ix <= fx1 && fi < flowerN; ix++) for (let iz = fz0; iz <= fz1 && fi < flowerN; iz++) {
       const x = ix * step + hash(ix + 31, iz) * step, z = iz * step + hash(ix, iz + 17) * step, dx = x - px, dz = z - pz; if (dx * dx + dz * dz > RF * RF) continue;
-      const d = flowerDens(x, z); if (hash(ix * 3.1, iz * 1.7) > d) continue; const h = heightAt(x, z); if (h < M.waterY + 0.4 || h > 30 || slopeAt(x, z) > 0.8 || Math.hypot(x - M.spring.x, z - M.spring.z) < M.spring.r) continue;
+      const d = flowerDens(x, z); if (hash(ix * 3.1, iz * 1.7) > d || (L.calmRug && L.calmRug(x, z))) continue; const h = heightAt(x, z); if (h < M.waterY + 0.4 || h > 30 || slopeAt(x, z) > 0.8 || Math.hypot(x - M.spring.x, z - M.spring.z) < M.spring.r) continue;
       if (Math.hypot(x - M.volcano.x, z - M.volcano.z) < M.volcano.r * 0.6 || Math.hypot(x - M.rockCave.x, z - M.rockCave.z) < 7 || Math.hypot(x - M.vault.x, z - M.vault.z) < 5) continue;
       const s = 0.8 + hash(iz, ix) * 0.7; q.setFromAxisAngle(up, hash(ix, iz * 2) * 6.28); m4.compose(pos.set(x, h - 0.02, z), q, sc.set(s, s, s)); stemI.setMatrixAt(fi, m4); headI.setMatrixAt(fi, m4);
       // ألوان بقع: نفس المنطقة نفس الألوان تقريباً (مثل الطبيعة)

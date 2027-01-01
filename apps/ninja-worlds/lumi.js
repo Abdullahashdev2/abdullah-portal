@@ -57,11 +57,12 @@ export function makeLumi(L, { casters = [], R = LUMI.R } = {}) {
   let queued = false, padWas = false, remWas = false;
   const isKey = (e) => e.code === 'KeyR' || e.code === 'KeyT' || e.code === 'MediaRewind' || e.key === 'MediaRewind' || e.keyCode === 412 || e.keyCode === 403;
   const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
-  const kd = (e) => { if (isKey(e) && !typing(e)) { if (!e.repeat) queued = true; if (e.keyCode === 412 || e.keyCode === 403) e.preventDefault(); } };
-  const pd = (e) => { queued = true; e.preventDefault(); };
+  const kd = (e) => { if (!L.parked && isKey(e) && !typing(e)) { if (!e.repeat) queued = true; if (e.keyCode === 412 || e.keyCode === 403) e.preventDefault(); } };
+  const pd = (e) => { if (L.parked || L.calm) return; queued = true; e.preventDefault(); };
   addEventListener('keydown', kd);
   if (btn) btn.addEventListener('pointerdown', pd);
   const poll = () => {
+    if (L.calm) return;
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
     const B = (i) => !!(gp && gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4));
     const pad = B(6); if (pad && !padWas) queued = true; padWas = pad;

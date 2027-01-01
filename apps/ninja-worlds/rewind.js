@@ -49,15 +49,16 @@ export function makeRewind(L, { killY = -40, baseSat = 1.1 } = {}) {
   /* ---------- الإدخال ---------- */
   const isRewKey = (e) => e.code === 'KeyR' || e.code === 'KeyT' || e.code === 'MediaRewind' || e.key === 'MediaRewind' || e.keyCode === 412 || e.keyCode === 403;
   const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
-  const kd = (e) => { if (isRewKey(e) && !typing(e)) { held.key = true; if (e.keyCode === 412 || e.keyCode === 403) e.preventDefault(); } };
+  const kd = (e) => { if (!L.parked && isRewKey(e) && !typing(e)) { held.key = true; if (e.keyCode === 412 || e.keyCode === 403) e.preventDefault(); } };
   const ku = (e) => { if (isRewKey(e)) { held.key = false; latch = false; } };
   const blur = () => { held.key = held.touch = held.pad = false; latch = false; };
-  const pd = (e) => { held.touch = true; e.preventDefault(); };
+  const pd = (e) => { if (L.parked || L.calm) return; held.touch = true; e.preventDefault(); };
   const pu = () => { held.touch = false; latch = false; };
   addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', blur);
   if (btn) { btn.addEventListener('pointerdown', pd); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => btn.addEventListener(n, pu)); }
   let padT = 0;
   const pollPad = () => {
+    if (L.calm) return;
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
     const B = (i) => !!(gp && gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4));
     const was = held.pad; held.pad = B(6); if (was && !held.pad) latch = false;

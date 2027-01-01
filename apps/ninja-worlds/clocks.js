@@ -499,7 +499,7 @@ export function w19(K, L, S) {
   /* الشظايا: نسخ جماعية + توهّج (رسمتين بس لكل الـ٦٠) */
   const shM = own(new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffb020, emissiveIntensity: 1.2, metalness: 0.6, roughness: 0.2, flatShading: true }));
   const SHL = [];
-  SH.forEach(([x, y, z], i) => { const id = 'w19-' + (i + 1); if (S.shards.includes(id)) return; const g = new THREE.Object3D(); g.position.set(x, y, z); const s = { id, g, pos: new V(x, y, z), taken: false, by: y, ph: rnd() * TAU, gl: glow(x, y, z, 1.5, 0xffc94d) }; L.shards.push(s); SHL.push(s); });
+  SH.forEach(([x, y, z], i) => { const id = 'w19-' + (i + 1); if (L.calm || S.shards.includes(id)) return; const g = new THREE.Object3D(); g.position.set(x, y, z); const s = { id, g, pos: new V(x, y, z), taken: false, by: y, ph: rnd() * TAU, gl: glow(x, y, z, 1.5, 0xffc94d) }; L.shards.push(s); SHL.push(s); });
   const shI = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.24, 0), shM, Math.max(1, SHL.length)); shI.count = SHL.length; shI.userData.dyn = true; shI.userData.nobatch = true; shI.frustumCulled = false; L.add(shI);
   const glowI = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMat(), Math.max(1, GLOWS.length)); glowI.count = GLOWS.length;
   GLOWS.forEach((g, i) => { glowI.setMatrixAt(i, m4.compose(g.p, qq.identity(), sv.setScalar(g.s))); glowI.setColorAt(i, g.c); });
@@ -519,7 +519,7 @@ export function w19(K, L, S) {
   let wasEcho = false, warnT = 0, visAcc = 0, pitT = 0, chimeT = 6;
   const bridgeUpdate = (wt, dt) => {
     const p = P();
-    if (BR.t == null && !BR.fixed && !R.on && p && p.onGround && p.ground === BR.planks[BR.loose].b) { BR.t = wt + 0.22; snd() && snd().ctx && snd().noise(0.35, 300, 0.8, 0.12, 'lowpass'); L.shake && L.shake(0.12); }
+    if (BR.t == null && !BR.fixed && !L.calm && !R.on && p && p.onGround && p.ground === BR.planks[BR.loose].b) { BR.t = wt + 0.22; snd() && snd().ctx && snd().noise(0.35, 300, 0.8, 0.12, 'lowpass'); L.shake && L.shake(0.12); }
     if (BR.t != null && R.on && wt < BR.t - 0.24) { BR.t = null; BR.revealed = true; }
     if (BR.t != null && !R.on && wt > BR.t + 9 && !(p && p.pos.z > BR.z0 - 0.5 && p.pos.z < BR.z0 + BR.n * BR.len + 0.5 && p.pos.y < -0.5)) { BR.t = null; BR.revealed = true; if (snd() && snd().ctx) snd().tone(660, 990, 0.3, 'sine', 0.04); }
     const on = BR.t != null && wt >= BR.t;
@@ -537,7 +537,7 @@ export function w19(K, L, S) {
       if (pd.ax === 'z') { const ty = pd.py - pd.L * Math.cos(th), tz = pd.zc + pd.L * Math.sin(th); pd.g.rotation.x = -th; moveBox(pd.b, 0, ty, tz); pd.seat.position.set(0, ty, tz); }
       else {
         pd.g.rotation.z = th; pd.cd = Math.max(0, pd.cd - dt);
-        if (!rev && pd.cd <= 0) { const bx = pd.L * Math.sin(th), by = pd.py - pd.L * Math.cos(th), dx = p.pos.x - bx, dy = p.pos.y + 0.9 - by, dz = p.pos.z - pd.zc;
+        if (!rev && !L.calm && pd.cd <= 0) { const bx = pd.L * Math.sin(th), by = pd.py - pd.L * Math.cos(th), dx = p.pos.x - bx, dy = p.pos.y + 0.9 - by, dz = p.pos.z - pd.zc;
           if (dx * dx + dy * dy * 0.7 + dz * dz < 1.45 * 1.45) { pd.cd = 0.9; const vx = pd.A * pd.w * Math.cos(pd.w * wt + pd.ph), back = p.vel.z >= 0 ? -1 : 1; p.vel.set(Math.sign(vx) * 1.3, 6.2, back * 5.2); p.state = 'air'; p.onGround = false; p.ground = null; L.shake && L.shake(0.15); const s = snd(); if (s && s.ctx) { s.tone(196, 0, 0.5, 'triangle', 0.09); s.tone(392, 0, 0.35, 'sine', 0.05, 0.02); } } }
       }
     }
@@ -625,5 +625,7 @@ export function w19(K, L, S) {
   }
 
   visual(0, 0);
+  /* 🌿 تأمّل: لو خلّصت هالعالم تشوفه مثل ما تركته (الشظية بقلب الساعة والوقت يمشي) */
+  if (L.calm && S.done && S.done.w19) { W.fin = 2; W.restored = true; core.position.set(TC.x, 27.0, TC.z); coreM.emissive.setHex(0xffb020); coreM.color.setHex(0xffd166); coreGlow.p.copy(core.position); coreGlow.c.set(0xffc94d); coreGlow.s = 5; glowI.setColorAt(GLOWS.indexOf(coreGlow), coreGlow.c); glowI.instanceColor.needsUpdate = true; R.baseSat = 1.2; L.calmSat = 1.2; W.sea.uniforms.warm.value = 1; }
   return cfg;
 }

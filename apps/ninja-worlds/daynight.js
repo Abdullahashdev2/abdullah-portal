@@ -20,7 +20,7 @@ export function addDayNight(K, L, ctx) {
   const cur = { sun: new THREE.Color(), hc: new THREE.Color(), hg: new THREE.Color(), fc: new THREE.Color() };
   const lerp = (a, b, k) => { const o = {}; for (const key of ['elev', 'ray', 'mie', 'exp', 'sunI', 'hi', 'fd']) o[key] = a[key] + (b[key] - a[key]) * k; cur.sun.copy(a.sun).lerp(b.sun, k); cur.hc.copy(a.hc).lerp(b.hc, k); cur.hg.copy(a.hg).lerp(b.hg, k); cur.fc.copy(a.fc).lerp(b.fc, k); return o; };
 
-  const clock = { t: 40, day: 1, phase: 'day', night: 0, lanternsDone: false }; L.dayClock = clock;
+  const clock = { t: 40, day: 1, phase: 'day', night: 0, lanternsDone: false, at: { day: 120, sunset: DAY.day + 14, night: DAY.day + DAY.dusk + DAY.dark + 60 } }; L.dayClock = clock;
   L.fallenToday = [];
   // ✨ نجوم الليل (رسمة وحدة)
   const starG = new THREE.BufferGeometry(), sp = []; for (let i = 0; i < 700; i++) { const u = Math.random(), v = Math.random() * 0.9 + 0.08, th = u * Math.PI * 2, ph = Math.acos(1 - v); sp.push(Math.sin(ph) * Math.cos(th) * 900, Math.cos(ph) * 900, Math.sin(ph) * Math.sin(th) * 900); }

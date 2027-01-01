@@ -46,6 +46,12 @@ const labelOf = (id) => { const s = document.querySelector('#' + id + 'Btn small
 /* كل زر لمس ظاهر الحين (حسب الموقف) = زر شغّال باليد */
 function live() {
   const out = [], b = document.body.classList; if (!A) return out;
+  /* 🌿 بالتأمّل لليد جدول صغير لحاله */
+  const CM = A.calm && A.calm(); if (CM) {
+    const p = A.player, st = p && p.state, vr = b.contains('pvrOn'), sky = CM.noSky() ? [] : [['LB', 'الوقت'], ['RB', 'الطقس']];
+    if (b.contains('m-drive')) return [['RT', 'بنزين'], ['LT', 'فرامل ورجوع'], ['A', 'فرملة يد'], ['Y', 'انزل']]; if (st === 'fly' || st === 'swim') return [['A', 'فوق'], ['B', 'تحت'], ...(st === 'fly' ? [['▲', 'انزل من الطيران']] : []), ...sky];
+    return [['Y', p && p.rest ? 'قم' : CM.actLabel()], ['X', p && p.rest && p.rest.kind === 'lie' ? 'اجلس' : 'انسدح'], ['▼', 'مكان ثاني'], ...sky, ['◀', 'مؤقّت النوم'], ...(vr ? [] : [['▶', 'صوّر']]), ...(p && p.rest ? [] : [['▲', 'طيران']])];
+  }
   if (b.contains('m-drive')) return [['RT', 'بنزين'], ['LT', 'فرامل ورجوع'], ['A', 'فرملة يد'], ['B', 'نيترو'], ['X', 'بوري'], ['Y', 'انزل']];
   if (A.stealth.aiming) return [['RT', 'أطلق'], ['A', 'احبس نفسك'], ['Y', 'بدّل السلاح'], ['▲ ▼', 'تكبير وتصغير'], ['B', 'إلغاء']];
   const st = A.player && A.player.state; if (st === 'fly' || st === 'swim') return [['A', 'فوق'], ['B', 'تحت'], ...(st === 'fly' ? [['▲', 'انزل من الطيران']] : [])];
@@ -54,7 +60,7 @@ function live() {
   return out;
 }
 export function padKeys(vr) {
-  const l = live(), has = (k) => l.some((x) => String(x[0]).split(' ').includes(k)); const o = [['L', A.player && A.player.driving ? 'لف السيارة' : 'امشِ'], ['R', vr ? 'لف يمين ويسار' : 'لف الكاميرا'], ...l]; if (!has('RT') && !has('LT')) o.push(['RB', 'ضرب']); o.push(['☰', 'إيقاف وإعدادات'], ['⧉', 'مطوّل: مدار']); return o;
+  const l = live(), has = (k) => l.some((x) => String(x[0]).split(' ').includes(k)); const o = [['L', A.player && A.player.driving ? 'لف السيارة' : 'امشِ'], ['R', vr ? 'لف يمين ويسار' : 'لف الكاميرا'], ...l]; if (!has('RT') && !has('LT') && !(A.calm && A.calm())) o.push(['RB', 'ضرب']); o.push(['☰', 'إيقاف وإعدادات'], ['⧉', 'مطوّل: مدار']); return o;
 }
 export function padTick(dt, playing) {
   if (!P || !hintEl) return; const on = P.using && playing && !P.helpOn;

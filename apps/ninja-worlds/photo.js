@@ -103,7 +103,7 @@ body.photoMode>*:not(#gl):not(#phUI):not(#phPrev):not(#guide):not(#pause):not(#f
   const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; };
   ui.addEventListener('pointerup', up); ui.addEventListener('pointercancel', up);
   ui.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(S.zoom * (e.deltaY > 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
-  const onKey = (e) => { if (!S.on) return;
+  const onKey = (e) => { if (!S.on || L.parked) return;
     if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); e.stopImmediatePropagation(); if (prev.classList.contains('on')) prev.classList.remove('on'); else exit(); }
     else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); if (!prev.classList.contains('on')) shoot(); } };
   addEventListener('keydown', onKey, true);

@@ -262,7 +262,7 @@ export function w20(K, L, S) {
   /* الشظايا: نسخ جماعية + توهّج (رسمتين بس لكل الـ٦٠) — ولها نسخة مرآة */
   const shM = own(new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffb020, emissiveIntensity: 1.2, metalness: 0.6, roughness: 0.2, flatShading: true }));
   const SHL = [];
-  SH.forEach(([x, y, z], i) => { const id = 'w20-' + (i + 1); if (S.shards.includes(id)) return; const g = new THREE.Object3D(); g.position.set(x, y, z); const s = { id, g, pos: new V(x, y, z), taken: false, by: y, ph: rnd() * TAU, gl: { p: new V(x, y, z), s: 1.5, c: new THREE.Color(0xffc94d) } }; GLOWS.push(s.gl); L.shards.push(s); SHL.push(s); });
+  SH.forEach(([x, y, z], i) => { const id = 'w20-' + (i + 1); if (L.calm || S.shards.includes(id)) return; const g = new THREE.Object3D(); g.position.set(x, y, z); const s = { id, g, pos: new V(x, y, z), taken: false, by: y, ph: rnd() * TAU, gl: { p: new V(x, y, z), s: 1.5, c: new THREE.Color(0xffc94d) } }; GLOWS.push(s.gl); L.shards.push(s); SHL.push(s); });
   const shI = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.24, 0), shM, Math.max(1, SHL.length)); shI.count = SHL.length;
   const coreGlow = { p: new V(0, CY, TC.z), s: 4.4, c: new THREE.Color(0xd8b4fe) }; GLOWS.push(coreGlow);
   const glowI = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMat(), Math.max(1, GLOWS.length)); glowI.count = GLOWS.length;
@@ -360,5 +360,7 @@ export function w20(K, L, S) {
   }
 
   visual(0);
+  /* 🌿 تأمّل: لو خلّصت هالعالم تشوف السوق صاحي وملوّن */
+  if (L.calm && S.done && S.done.w20) { W.fin = 2; W.restored = true; core.position.set(0, CY + 1.2, TC.z); coreM.emissive.setHex(0xffb020); coreM.color.setHex(0xffd166); coreGlow.p.copy(core.position); coreGlow.c.set(0xffd98a); coreGlow.s = 6; glowI.setColorAt(GLOWS.indexOf(coreGlow), coreGlow.c); glowI.instanceColor.needsUpdate = true; lampM.emissiveIntensity = 3.2; jarM.forEach((m) => { m.emissiveIntensity = 1.6; }); cage.visible = false; L.calmSat = 1.2; }
   return cfg;
 }

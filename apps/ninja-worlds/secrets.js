@@ -164,7 +164,7 @@ export function addSecrets(K, L, ctx) {
   sheet.querySelector('.nb').onclick = () => { noteMode = true; ni.style.display = 'block'; ni.focus(); };
   cv.addEventListener('pointerdown', (e) => { if (!noteMode || !ni.value.trim()) return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * HALF * 2 - HALF, z = (e.clientY - r.top) / r.height * HALF * 2 - HALF;
     notes.push({ x, z, text: ni.value.trim() }); ni.value = ''; ni.style.display = 'none'; noteMode = false; draw(); });
-  const keys = (e) => { if (e.target && e.target.tagName === 'INPUT') return; if (e.code === 'KeyM') openMap(!sheet.classList.contains('on')); else if (e.code === 'Escape' && sheet.classList.contains('on')) openMap(false); };
+  const keys = (e) => { if (L.parked || (e.target && e.target.tagName === 'INPUT')) return; if (e.code === 'KeyM') openMap(!sheet.classList.contains('on')); else if (e.code === 'Escape' && sheet.classList.contains('on')) openMap(false); };
   addEventListener('keydown', keys);
   L.onCompass = () => { compassOn = true; hints.push({ x: M.secret.x, z: M.secret.z, name: 'النبع السري', found: !!(L.surv.tips && L.surv.tips.found) }); hints.push({ x: M.fall.x - 7.5, z: M.fall.z + 2.5, name: 'ورا الشلال', found: false });
     say('🧭 البوصلة تلف… وعلّمت لك أسرار على الخريطة (❓)'); openMap(true); L.onCompass = () => { openMap(true); }; };

@@ -663,7 +663,7 @@ function guardian(K, L, S, AR, NEST, exit, X) {
     B.tRear = 0; B.tThroat = 0; let fireOn = false;
     const pp = p.pos, inArena = Math.hypot(pp.x - AR.c.x, pp.z - AR.c.z) < AR.r + 1.5 && pp.y > floor - 1.5 && pp.y < floor + 8;
     /* بداية المعركة */
-    if (!B.fight && !B.tame && inArena) {
+    if (!B.fight && !B.tame && inArena && !L.calm) {
       B.fight = true; B.queue = []; roar(1.2); L.shake(0.3);
       if (B.st === 'roam') { B.st = 'circle'; B.t = 0; B.a = angOf(B.pos); }
       L.guide && L.guide({ id: 'w18_boss', ico: '🐉', title: '«الحارس الأخير»', short: '🔴 خط أحمر = نار بعد ثانية • دوائر = حمم • لما ينزل اضربه ⚔️',
@@ -679,7 +679,7 @@ function guardian(K, L, S, AR, NEST, exit, X) {
     B.prev.copy(B.pos);
     if (B.st === 'roam') {
       B.a += dt * B.speed / 68; tmp.set(Math.sin(B.a) * 52, 30 + Math.sin(B.a * 3) * 5, 70 + Math.cos(B.a) * 78);
-      B.pos.lerp(tmp, kf(0.04, dt)); if ((B.roarT -= dt) < 0) { B.roarT = 14 + rnd() * 10; if (B.pos.distanceTo(pp) < 90) roar(0.45); }
+      B.pos.lerp(tmp, kf(0.04, dt)); if ((B.roarT -= dt) < 0) { B.roarT = L.calm ? 70 + rnd() * 60 : 14 + rnd() * 10; if (B.pos.distanceTo(pp) < 90) roar(L.calm ? 0.1 : 0.45); }
     } else if (B.st === 'circle') {
       B.a += dt * B.speed / RAD; circlePos(B.a, tmp); B.pos.lerp(tmp, kf(0.05, dt)); B.speed += (DRAGON.circleSpeed - B.speed) * kf(0.03, dt);
       if (B.fight && !B.raining && B.t > (B.assist ? 3.5 : B.phase >= 3 ? 1.6 : 2.3)) nextAct();

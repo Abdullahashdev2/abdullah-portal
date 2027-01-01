@@ -141,7 +141,7 @@ export function w15(K, L, S) {
       ic.visible = icB.visible = icC.visible = k < 0.99;
       /* لمسة النار تحرق */
       hurtT -= dt;
-      if (on > 0.35 && hurtT <= 0 && playerIn(b, 0.25) && P().hp > 0) { hurtT = 0.8; const p = P().pos; P().damage(1, new V(p.x, p.y, z + (p.z < z ? 1 : -1))); }
+      if (on > 0.35 && !L.calm && hurtT <= 0 && playerIn(b, 0.25) && P().hp > 0) { hurtT = 0.8; const p = P().pos; P().damage(1, new V(p.x, p.y, z + (p.z < z ? 1 : -1))); }
       if (k >= 1 && !r.done) { r.done = true; b.active = false; const s = snd(); if (s) s.tone(330, 660, 0.5, 'triangle', 0.06); }
       if (r.done && ash < 1) { ash = Math.min(1, ash + dt / 1.4); place(1 - ash * 0.86); thM.color.setHex(0x2b2b2b); }
     } });
@@ -387,13 +387,14 @@ body.touch #wxBar button small{display:none}
     hud();
   };
   const onKey = (e) => {
-    if (e.repeat || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return;
+    if (L.parked || e.repeat || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return;
     const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4'].indexOf(e.code); if (i < 0) return;
     setMode(ORDER[i % 4]);
   };
   addEventListener('keydown', onKey);
-  let gpPrev = {}; L.padUp = true; /* ▲ باليد = زر الفانوس بهالعالم (مو الطيران) */
+  let gpPrev = {}; L.padUp = !L.calm; /* ▲ باليد = زر الفانوس بهالعالم (مو الطيران) */
   const pollPad = () => {
+    if (L.calm) return;
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null; if (!gp) return;
     const ed = (i) => { const v = !!(gp.buttons[i] && gp.buttons[i].pressed), was = gpPrev[i]; gpPrev[i] = v; return v && !was; };
     const have = ORDER.filter((k) => W.got[k]); if (!have.length) return;
@@ -559,7 +560,7 @@ body.touch #wxBar button small{display:none}
 
   /* ================= ✨ التحديث كل خطوة ================= */
   let visAcc = 0, satT = 0, satCur = -1, intro = false, lanT = 0;
-  const satTarget = () => tree.done ? 1.22 : 0.3 + 0.18 * ORDER.filter((k) => W.got[k]).length;
+  const satTarget = () => tree.done ? 1.22 : L.calm ? 0.72 : 0.3 + 0.18 * ORDER.filter((k) => W.got[k]).length;
   const takeLantern = () => {
     if (W.has) return; W.has = true; lanU.off = true; pedLan.visible = false; pedBeam.visible = false; lan.visible = true; lanPos.copy(pedLan.position);
     const s = snd(); if (s) { s.tone(659, 988, 0.5, 'triangle', 0.07); s.tone(988, 1319, 0.6, 'sine', 0.05, 0.15); }
@@ -619,7 +620,7 @@ body.touch #wxBar button small{display:none}
     /* المرئيات: مرّة لكل فريم تقريباً (مو كل خطوة فيزياء) */
     visAcc += dt; if (visAcc < 1 / 60) return; const vd = visAcc; visAcc = 0;
     drawFx(vd, t); pollPad();
-    for (const ic of icons) if (ic.visible !== false) { const d = Math.hypot(ic.position.x - p.pos.x, ic.position.z - p.pos.z); ic.material.opacity = clamp((26 - d) / 6, 0, 1); }
+    for (const ic of icons) if (L.calm) ic.material.opacity = 0; else if (ic.visible !== false) { const d = Math.hypot(ic.position.x - p.pos.x, ic.position.z - p.pos.z); ic.material.opacity = clamp((26 - d) / 6, 0, 1); }
     pedLan.rotation.y = t * 0.6; pedLan.position.y = 1.55 + Math.sin(t * 1.8) * 0.08;
     /* 🎨 الألوان ترجع شوي شوي */
     const st = satTarget(); if (satCur < 0) satCur = st; satT -= vd; if (Math.abs(st - satCur) > 0.002) { satCur += (st - satCur) * Math.min(1, vd * 0.8); L.setSat && L.setSat(satCur); } else if (L.setSat && satT <= 0) { satT = 1; L.setSat(satCur); }

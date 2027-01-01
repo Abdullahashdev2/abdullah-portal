@@ -20,7 +20,7 @@ export function w14(K, L, S) {
     spawn: { pos: new V(0, 0, -1), yaw: 0 },
   };
   // 🎬 جيت من سرّ الساحة؟ تطيح من فتحة السقف بمشهد كرتوني (لفّ + صفير + ارتطام + نجوم دوخة)
-  const CINE = S._from === 'hub';
+  const CINE = S._from === 'hub' && !L.calm;
   if (CINE) cfg.spawn = { pos: new V(0, 30, -1.5), yaw: 0 };
   const sh = (n, x, y, z) => K.shard('w14-' + n, x, y, z, S.shards.includes('w14-' + n));
   const P = () => L.player;

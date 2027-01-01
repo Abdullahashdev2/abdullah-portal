@@ -120,6 +120,17 @@ function addSeats(L, spots) {
   L.anim.push((dt, t) => { const k = 0.34 + 0.05 * Math.sin(t * 2.3) + 0.03 * Math.sin(t * 5.1); for (const s of glows) s.material.opacity = k; });
   return { cushion };
 }
+/* ما يطلع عشب ولا ورد من وسط البساط: المزروع الثابت ينشال، والمتحرّك يسأل L.calmRug */
+function clearRugs(L, spots) {
+  const inR = (s, x, z, a, b) => { const dx = x - s.pos.x, dz = z - s.pos.z, c = Math.cos(s.yaw), n = Math.sin(s.yaw); return Math.abs(dx * c - dz * n) < a && Math.abs(dx * n + dz * c) < b; };
+  L.calmRug = (x, z) => spots.some((s) => inR(s, x, z, 1.2, 1.42)); let n = 0; L.group.updateMatrixWorld(true); const w = new THREE.Matrix4();
+  L.group.traverse((o) => {
+    if (!o.isInstancedMesh || !o.geometry) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const R = o.geometry.boundingSphere.radius; let hit = false;
+    for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, sm4); w.multiplyMatrices(o.matrixWorld, sm4); sp3.setFromMatrixPosition(w); const r = R * w.getMaxScaleOnAxis(); if (r > 1.1 || r < 1e-4) continue; for (const s of spots) if (Math.abs(sp3.y - s.pos.y) < 1.2 && inR(s, sp3.x, sp3.z, 1.05, 1.25)) { sm4.scale(ss3.set(0, 0, 0)); o.setMatrixAt(i, sm4); hit = true; n++; break; } }
+    if (hit) o.instanceMatrix.needsUpdate = true;
+  });
+  ss3.set(1, 1, 1); return n;
+}
 /* عالم بدون أماكن مختارة (مثل عوالم الملفات): نختار أوسع وأعلى أسطحه */
 function autoSpots(L, spawn) {
   const out = [], bs = (L.boxes || []).filter((b) => b.active !== false && !b.move && !b.beam && b.max.x - b.min.x > 2.6 && b.max.z - b.min.z > 2.6).sort((p, q) => q.max.y - p.max.y || 0);
@@ -193,9 +204,9 @@ export function makeCalm(A) {
     paint();
   }
   const set = (k, ic, t) => { const b = B[k]; if (!b || b.dataset.s === ic + t) return; b.dataset.s = ic + t; b.querySelector('.bi').innerHTML = icon(ic); b.querySelector('small').textContent = t; b.setAttribute('aria-label', t); };
-  const clockOf = () => { const l = L(); return l && l.dayClock && l.dayClock.at ? l.dayClock : null; };
+  const clockOf = () => { const l = L(), c = l && (l.calmClock || l.dayClock); return c && c.at ? c : null; };
   const todNow = () => { const c = clockOf(); if (!c) return A.weather.tod; return c.calmTod || 'auto'; };
-  const noSky = () => !!(A.cfg && A.cfg.cave);
+  const noSky = () => !!(A.cfg && A.cfg.cave); C.noSky = noSky; C.tell = (t) => A.say(t);
   function paint() {
     if (!bar) return; const t = TOD.find((x) => x[0] === todNow()) || TOD[0], w = WX.find((x) => x[0] === A.weather.wx) || WX[0], p = me(), r = p && p.rest;
     set('tod', t[2], t[1]); set('wx', w[2], w[1]); B.tod.hidden = B.wx.hidden = noSky(); set('sit', r ? 'up' : 'sit', r ? 'قم' : 'اجلس'); B.sit.classList.toggle('on', !!r); B.next.hidden = C.spots.length < 2;
@@ -230,7 +241,7 @@ export function makeCalm(A) {
   }
   /* ندخل عالم بوضع التأمّل. here = من الاستراحة وأنت تلعب: اللعب ينركن، وتكمل بنفس المكان */
   C.go = (id, here) => {
-    ui(); if (A.loading) return; if (!A.started) { C.boot = true; A.start(); setTimeout(() => C.go(id), 340); return; }
+    ui(); if (A.loading) return; if (!A.started) { C.boot = true; C.fresh = true; A.start(); setTimeout(() => C.go(id), 340); return; }
     if (A.net.on) { A.say('التأمّل لك لحالك الحين: اطلع من اللعب المشترك أول'); return; }
     const from = A.worldId, was = C.on, p = me(); let at = null;
     if (here && p) at = { pos: (p.onGround ? p.pos : A.checkpoint ? A.checkpoint.pos : p.pos).clone(), yaw: p.yaw, cy: A.cam.yaw };
@@ -265,13 +276,13 @@ export function makeCalm(A) {
     l.dom = [...body.children].filter((n) => !before.has(n)); empty(l); cfg.fly = true;
     if (!l.photo) addPhotoMode(l, { title: (A.NAMES[id] || cfg.name || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').trim(), calm: true }); for (const n of ['phUI', 'phPrev']) { const e = document.getElementById(n); if (e) e.classList.remove('calmOff'); }
     C.spots = (SPOTS[id] || []).map(([x, y, z, yaw, name, kind]) => ({ pos: new V(x, y, z), yaw, name, kind: kind || 'sit' })); if (!C.spots.length) C.spots = autoSpots(l, cfg.spawn);
-    l.calmSeats = addSeats(l, C.spots); C.last = -1; safe = []; falls = 0; bb = null; cz = 0; ci = -1;
+    clearRugs(l, C.spots); l.calmSeats = addSeats(l, C.spots); C.last = -1; safe = []; falls = 0; bb = null; cz = 0; ci = -1;
     /* البداية: جنب أول مكان راحة، ووجهك على المنظر (الساحة من نصها) */
     if (id !== 'hub' && SPOTS[id]) { const s = C.spots[0], f = new V(Math.sin(s.yaw), 0, Math.cos(s.yaw)); cfg.spawn = { pos: s.pos.clone().addScaledVector(f, -1.5).add(new V(0, 0.06, 0)), yaw: s.yaw }; if (!ground(l, cfg.spawn.pos)) cfg.spawn.pos.copy(s.pos).y += 0.06; }
     return cfg;
   };
   const ground = (l, p) => (l.boxes || []).some((b) => b.active !== false && p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && Math.abs(b.max.y - p.y) < 0.4) || !!(l.terrain && Math.abs(l.terrain.h(p.x, p.z) - p.y) < 0.6);
-  C.loaded = () => { clockTod(pref.tod); limits(); paint(); A.cam.pitch = 0.2; C.poke(true); nameFor(A.NAMES[A.worldId] || A.cfg.name); };
+  C.loaded = () => { C.fresh = false; if (L().calmSat && L().setSat) L().setSat(L().calmSat); clockTod(pref.tod); limits(); paint(); A.cam.pitch = 0.2; C.poke(true); nameFor(A.NAMES[A.worldId] || A.cfg.name); };
 
   /* ---------- الوقت والطقس ---------- */
   function clockTod(t) { const c = clockOf(); if (!c) return; A.weather.tod = 'auto'; c.calmTod = t; if (t !== 'auto') c.t = c.at[t]; }
@@ -294,7 +305,7 @@ export function makeCalm(A) {
   const inAir = (p) => p.state !== 'ground' || !p.onGround;
   C.sit = (spot, kind) => {
     const p = me(); if (!p || p.driving || p.riding || (!spot && inAir(p))) return false; const k = kind || 'sit', yaw = spot ? spot.yaw : p.rest ? p.yaw : A.cam.yaw;
-    p.rest = { kind: k, spot: spot || null, t: 0, from: p.pos.clone(), to: (spot ? spot.pos : p.pos).clone(), y0: p.yaw, yaw, cy: A.cam.yaw, still: true }; if (spot) p.rest.to.y += 0.04; p.vel.set(0, 0, 0); p.prone = false; look = k === 'lie' ? { yaw, pitch: 0.95, t: 0 } : null; if (k === 'lie') blendIn(1.5); if (spot) C.last = C.spots.indexOf(spot);
+    p.rest = { kind: k, spot: spot || null, t: 0, from: p.pos.clone(), to: (spot ? spot.pos : p.pos).clone(), y0: p.yaw, yaw, cy: A.cam.yaw, still: true }; if (spot) p.rest.to.y += 0.04; p.vel.set(0, 0, 0); p.prone = false; look = k === 'lie' ? { yaw, pitch: 0.95, t: 0 } : null; if (k === 'lie') blendIn(1.5); if (spot) { C.last = C.spots.indexOf(spot); if (A.VR.phone) A.cam.yaw = yaw; } /* بالنظارة: غمضة وتصير قدّام المنظر (ما ندوّر الدنيا) */
     try { A.sfx.S('cloth', 0.28, { rate: 0.8 }); } catch (e) { /* بدون صوت */ } C.rest = p.rest; paint(); return true;
   };
   function dropRest(q) { const p = me(); if (p && p.rest) { if (look && !q) blendIn(0.9); p.rest = null; } look = null; C.rest = null; if (!q) paint(); }
@@ -309,7 +320,7 @@ export function makeCalm(A) {
     dip(() => { dropRest(true); goTo(s); if (sitting) { C.sit(s, kind); me().rest.t = 9; blend = null; } nameFor(s.name); paint(); });
   };
   function goTo(s) { const f = new V(Math.sin(s.yaw), 0, Math.cos(s.yaw)), q = s.pos.clone().addScaledVector(f, -1.5); q.y += 0.06; A.place(ground(L(), q) ? q : s.pos.clone().add(new V(0, 0.06, 0)), s.yaw); A.cam.yaw = s.yaw; A.cam.pitch = 0.16; A.camSnap(); }
-  function nameFor(t) { if (!nameEl || vr()) return; nameEl.textContent = String(t || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').trim(); nameEl.classList.add('on'); clearTimeout(nameFor.t); nameFor.t = setTimeout(() => nameEl.classList.remove('on'), 3600); }
+  function nameFor(t) { if (!nameEl) return; if (vr()) { A.say(String(t || '')); return; } nameEl.textContent = String(t || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').trim(); nameEl.classList.add('on'); clearTimeout(nameFor.t); nameFor.t = setTimeout(() => nameEl.classList.remove('on'), 3600); }
 
   /* ---------- ✋ وش جنبك ---------- */
   function scan() {
@@ -360,8 +371,9 @@ export function makeCalm(A) {
   let chk = 0;
   C.logic = (dt) => {
     const l = L(), p = me(), q = p.pos; if (!l) return; p.hp = p.maxHp; p.inv = 0;
+    { const c = clockOf(); if (c && c.calmTod && c.calmTod !== 'auto') c.t = c.at[c.calmTod]; } /* اخترت وقت؟ يثبت عليه. «وقت المكان» يمشي لحاله */
     { const r = p.rest, i = r && r.spot ? C.spots.indexOf(r.spot) : -1, k = ss(p.restL || 0); if (i >= 0 && (k > 0 || cz)) { cz = k; ci = i; l.calmSeats.cushion(i, -0.72 * k, 1 - 0.35 * k); } else if (cz && ci >= 0 && !r) { cz = k; l.calmSeats.cushion(ci, -0.72 * k, 1 - 0.35 * k); } }
-    if (p.rest) { const r = p.rest; r.t += dt; const k = ss(r.t / 0.9); q.lerpVectors(r.from, r.to, k); p.yaw = r.y0 + dA(r.y0, r.yaw) * k; p.vel.set(0, 0, 0); if (r.spot && r.t < 1.7 && !look && !C.drift) A.cam.yaw = r.cy + dA(r.cy, r.yaw) * ss(r.t / 1.6); }
+    if (p.rest) { const r = p.rest; r.t += dt; const k = ss(r.t / 0.9); q.lerpVectors(r.from, r.to, k); p.yaw = r.y0 + dA(r.y0, r.yaw) * k; p.vel.set(0, 0, 0); if (r.spot && r.t < 1.7 && !look && !C.drift && !vr()) A.cam.yaw = r.cy + dA(r.cy, r.yaw) * ss(r.t / 1.6); }
     /* حد العالم: نسمة تردّك بهدوء (بدون رسالة) */
     if (bb) { const m = 42, f = (a, lo, hi) => (a < lo - m ? lo - m - a : a > hi + m ? hi + m - a : 0), k = Math.min(1, dt * 1.6); q.x += f(q.x, bb.min.x, bb.max.x) * k; q.z += f(q.z, bb.min.z, bb.max.z) * k; const top = bb.max.y + 70; if (q.y > top) { q.y += (top - q.y) * k; if (p.vel.y > 0) p.vel.y *= 1 - k; } }
     /* آخر مكان آمن، والطيحة = سواد ناعم ورجوع */
@@ -377,7 +389,7 @@ export function makeCalm(A) {
 
   /* ---------- كل إطار (حتى بالاستراحة) ---------- */
   C.tick = (dt, playing) => {
-    if (!C.on) return; dipTick(dt); swallow = Math.max(0, swallow - dt); const hide = playing && !vr() && showT <= 0 && !document.body.classList.contains('photoMode');
+    if (!C.on) return; if (C.asleep) { padWake(); return; } dipTick(dt); swallow = Math.max(0, swallow - dt); const hide = playing && !vr() && showT <= 0 && !document.body.classList.contains('photoMode');
     if (playing) showT -= dt; if (hide !== C.quiet) { C.quiet = hide; document.body.classList.toggle('calmQuiet', hide); } document.body.classList.toggle('m-swim', !!me() && me().state === 'swim');
     if (playing && !A.loading) { C.idle += dt; const ph = document.body.classList.contains('photoMode'); if (ph || vr()) C.idle = 0; if (!C.drift && C.idle > IDLE && C.spots.length && !C.asleep && !me().driving && me().state !== 'fly') startDrift(); if (C.drift) driftTick(dt); }
     if (vr() && C.drift) stopDrift(); /* بالنظارة الكاميرا ما تتحرك لحالها أبداً */
@@ -385,7 +397,9 @@ export function makeCalm(A) {
   };
   /* ---------- 🌙 مؤقّت النوم ---------- */
   C.cycleSleep = (v) => { const now = C.sleep ? C.sleep.n : 0, n = v != null ? v : SLEEP[(SLEEP.indexOf(now) + 1) % SLEEP.length]; C.sleep = n ? { n, left: n * 60, m: n } : null; if (A.sfx.mix) { A.sfx.mix.all = 1; A.sfx.applyVol(); } if (!fx && fadeEl) fadeEl.style.opacity = 0; click(); nameFor(n ? 'ينام المكان بعد ' + AR(n) + ' دقيقة' : 'مؤقّت النوم طافي'); paint(); };
-  function night() { C.sleep = null; C.asleep = true; C.dark = 1; stopDrift(true); nightEl.classList.add('on'); document.body.classList.add('calmSleep'); A.holdAudio(true); try { window.KeepAwake && window.KeepAwake.off(); } catch (e) { /* ما كان شغّال */ } try { document.exitFullscreen && document.fullscreenElement && document.exitFullscreen().catch(() => {}); } catch (e) { /* ما كان ملء الشاشة */ } }
+  function night() { C.sleep = null; C.asleep = true; padHeld = true; C.dark = 1; stopDrift(true); nightEl.classList.add('on'); document.body.classList.add('calmSleep'); A.holdAudio(true); try { window.KeepAwake && window.KeepAwake.off(); } catch (e) { /* ما كان شغّال */ } try { document.exitFullscreen && document.fullscreenElement && document.exitFullscreen().catch(() => {}); } catch (e) { /* ما كان ملء الشاشة */ } }
+  /* أي زر باليد يصحّي المكان (اللعبة واقفة وقت النوم، فنقرا اليد هنا) */
+  let padHeld = true; function padWake() { let d = false; const l = navigator.getGamepads ? navigator.getGamepads() : []; for (const q of l) if (q && q.connected !== false) for (const b of q.buttons) if (b.pressed || b.value > 0.5) { d = true; break; } if (d && !padHeld) C.wake(); padHeld = d; }
   C.wake = () => { if (!C.asleep) return; C.asleep = false; C.dark = 0; swallow = 0.4; nightEl.classList.remove('on'); document.body.classList.remove('calmSleep'); fadeEl.style.opacity = 0; if (A.sfx.mix) { A.sfx.mix.all = 1; A.sfx.applyVol(); } A.holdAudio(false); C.poke(true); paint(); };
 
   /* ---------- 🎥 الكاميرا لحالها بين الأماكن ---------- */
@@ -415,6 +429,6 @@ export function makeCalm(A) {
   };
   function mixBlend(dt) { if (!blend) return; blend.t += dt / blend.d; if (blend.t >= 1) { blend = null; return; } const k = ss(blend.t), c = A.camera; c.position.lerpVectors(blend.p, c.position, k); c.quaternion.copy(qt.copy(blend.q).slerp(c.quaternion, k)); }
   C.after = (dt) => { if (blend && !vr()) mixBlend(dt); };
-  C.dev = { addSeats, shotPos, fit }; C.WX = WX.map((w) => [w[0], w[1]]); C.TOD = TOD.map((t) => [t[0], t[1]]); C.todNow = todNow; C.ui = ui; C.end = end; C.begin = begin; C.nearSpot = nearSpot; C.IDLE = IDLE; C.goTo = goTo; C.dip = dip;
+  C.dev = { addSeats, shotPos, fit }; C.WX = WX.map((w) => [w[0], w[1]]); C.TOD = TOD.map((t) => [t[0], t[1]]); C.todNow = todNow; C.wx = () => A.weather.wx; C.ui = ui; C.end = end; C.begin = begin; C.nearSpot = nearSpot; C.IDLE = IDLE; C.goTo = goTo; C.dip = dip;
   return C;
 }

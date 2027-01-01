@@ -1522,7 +1522,7 @@ function readInput() {
   return inp;
 }
 let __virt = null, gpAwake = false, aimHold = 0;
-initPad({ get stealth() { return stealth; }, get player() { return player; }, menu: activeMenu, back: () => menuBack(), worldId: () => worldId, save: () => { try { persist(); } catch (e) {} }, changed: () => { promptKind = ''; },
+initPad({ calm: () => (calm && calm.on ? calm : null), get stealth() { return stealth; }, get player() { return player; }, menu: activeMenu, back: () => menuBack(), worldId: () => worldId, save: () => { try { persist(); } catch (e) {} }, changed: () => { promptKind = ''; },
   vr: () => VR.on || !!VR.phone, busy: () => !!window.__loungeOn || !!window.__cover || editing(), moved: (e) => { const m = activeMenu(), i = m ? menuButtons(m).indexOf(e) : -1; if (i >= 0) navIdx = i; ui.move(Math.max(0, i)); } });
 
 /* ---------------- camera ---------------- */
@@ -2103,7 +2103,7 @@ import('./vr.js').then((m) => { VR.ctx = { THREE, renderer, scene, camera, cam, 
 function phoneVR() {
   if (!(Math.min(screen.width, screen.height) < 620 && 'DeviceOrientationEvent' in window && (navigator.maxTouchPoints > 0 || /[?&]vrtest/.test(location.search)))) return;
   VR.ctx.pointScale = pointScale; VR.ctx.npcPos = () => (npc && npc.root ? npc.root.position : null);
-  VR.ctx.game = { stealth, sfx, enemies, get cars() { return cars; }, get worldId() { return worldId; }, get loading() { return loading; }, get fading() { return fading; }, get prompt() { return promptKind; }, get flyOK() { return !!G.flyOK(); }, get city() { return cars.list.length > 0; }, get valley() { return !!(cfg && cfg.valley); },
+  VR.ctx.game = { get calm() { return G.calm ? calm : null; }, get calmApp() { return calm; }, stealth, sfx, enemies, get cars() { return cars; }, get worldId() { return worldId; }, get loading() { return loading; }, get fading() { return fading; }, get prompt() { return promptKind; }, get flyOK() { return !!G.flyOK(); }, get city() { return cars.list.length > 0; }, get valley() { return !!(cfg && cfg.valley); },
     get demo() { return !!G.demo; }, get cine() { return !!(level && level.cine); }, get sprint() { return sprint.on; }, get save() { return SAVE; }, names: WORLD_NAMES, allowed: (id) => allowed(id), waterAt: (p) => G.waterAt(p), go: (id) => goWorld(id, worldId), start: () => $('#startBtn').click(), headset, headCull };
   import('./phone-vr-game.js').then((m) => { VR.phoneApp = m.initPhoneVR(VR, VR.ctx); }).catch((e) => console.warn('phone-vr', e));
 }

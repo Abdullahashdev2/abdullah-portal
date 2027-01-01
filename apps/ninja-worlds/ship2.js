@@ -202,7 +202,7 @@ export function ship2(K, L, S) {
   const save = () => { const n = doneN(); if (n > (S.shipTasks || 0)) { S.shipTasks = n; const g = g0(); g && g.persist && g.persist(); } };
 
   L.anim.push((dt) => {
-    st.t += dt; const pa = phaseAt(st.t); st.ph = pa.i; const I = st.I = intensity(pa);
+    if (L.calm) st.t = 0; else st.t += dt; /* 🌿 تأمّل: مطر هادي وموج خفيف طول الوقت */ const pa = phaseAt(st.t); st.ph = pa.i; const I = st.I = intensity(pa);
     st.flashT = Math.max(0, st.flashT - dt); st.thunT = Math.max(0, st.thunT - dt);
     L.stormK = I; L.fogK = 0.8 + 0.9 * I;
     L.sightK = st.flashT > 0 ? 1.6 : 1 - 0.15 * I;
