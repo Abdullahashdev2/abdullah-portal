@@ -2029,7 +2029,7 @@ function frame(now, xrf) {
   last = now; clockReal += dt; ikDt = dt; if (!VR.on) qTick(dt);
   if (!VR.phone) guidePoll();
   if (VR.on) VR.pre(dt, xrf);
-  if (!paused && !guideOn && started && !manual && !(window.Pad && window.Pad.helpOn) && !(VR.phone && VR.phone.mapOn)) simulate(dt); // 📖 بطاقة الشرح توقّف كل شي
+  if (!paused && !guideOn && started && !manual && !(calm && calm.hold(loading)) && !(window.Pad && window.Pad.helpOn) && !(VR.phone && VR.phone.mapOn)) simulate(dt); // 📖 بطاقة الشرح توقّف كل شي
   if (G.storyTick && !paused && started) G.storyTick(dt); /* 📖 مخرج القصة */
   else if (!started) {
     // title: slow orbit around the plaza

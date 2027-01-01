@@ -244,7 +244,7 @@ export function makeCalm(A) {
     ui(); if (A.loading) return; if (!A.started) { C.boot = true; C.fresh = true; A.start(); setTimeout(() => C.go(id), 340); return; }
     if (A.net.on) { A.say('التأمّل لك لحالك الحين: اطلع من اللعب المشترك أول'); return; }
     const from = A.worldId, was = C.on, p = me(); let at = null;
-    if (here && p) at = { pos: (p.onGround ? p.pos : A.checkpoint ? A.checkpoint.pos : p.pos).clone(), yaw: p.yaw, cy: A.cam.yaw };
+    if (here && p) at = { pos: (p.onGround || p.state === 'swim' ? p.pos : A.checkpoint ? A.checkpoint.pos : p.pos).clone(), yaw: p.yaw, cy: A.cam.yaw };
     A.pauseOff();
     C.pre = () => {
       if (!was && C.played()) A.park(); begin(); A.loadWorld(id, was ? from : null);
@@ -256,9 +256,11 @@ export function makeCalm(A) {
   /* نرجع للعب: لو فيه لعب مركون نكمله بنفس الثانية، وإلا نبدأ العالم اللي أنت فيه */
   C.toPlay = () => {
     if (!C.on || A.loading) return; const id = A.worldId, parked = A.parked(); A.pauseOff();
-    C.pre = () => { end(); if (parked) A.unpark(); else A.loadWorld(id, null); };
+    C.pre = () => { end(); C.held = true; if (parked) A.unpark(); else A.loadWorld(id, null); };
     A.goWorld(parked || id, id);
   };
+  /* اللعب واقف من ضغطة الزر لين تنفتح الشاشة: ما يضربك أحد وأنت ما تشوف */
+  C.hold = (ld) => { if (C.pre) return true; if (C.held && !ld) C.held = false; return !!C.held; };
   C.take = () => { const f = C.pre; C.pre = null; return f; };
   C.tip = () => TIPS[Math.floor(Math.random() * TIPS.length)];
   C.parked = () => A.parked();
@@ -363,12 +365,13 @@ export function makeCalm(A) {
     const l = L(), b = new THREE.Box3(); for (const o of l.boxes || []) if (o.active !== false && o.max.x - o.min.x < 2000) { b.expandByPoint(o.min); b.expandByPoint(o.max); } if (l.terrain) { const t = l.terrain, h = t.half || t.size / 2 || 190; b.expandByPoint(new V(-h, -20, -h)); b.expandByPoint(new V(h, 60, h)); }
     if (b.isEmpty()) b.setFromCenterAndSize(me().pos, new V(200, 60, 200)); bb = b;
   }
-  const under = (p) => { const l = L(); if (l.terrain) return true; if (A.G.waterAt(new V(p.x, p.y, p.z))) return true; for (const b of l.boxes) if (b.active !== false && p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && b.max.y < p.y + 0.5) return true; for (const w of l.waters || []) if (p.x > w.x0 && p.x < w.x1 && p.z > w.z0 && p.z < w.z1 && w.y0 < p.y) return true; return false; };
+  /* فيه أرض قريبة تحتك؟ (٢٦ م. ولو كنت طاير ونزلت: أي أرض) */
+  const under = (p) => { const l = L(), lo = p.y - (flew ? 1e9 : 26); if (l.terrain && l.terrain.h(p.x, p.z) > lo) return true; if (A.G.waterAt(new V(p.x, p.y, p.z))) return true; for (const b of l.boxes) if (b.active !== false && p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && b.max.y < p.y + 0.5 && b.max.y > lo) return true; for (const w of l.waters || []) if (p.x > w.x0 && p.x < w.x1 && p.z > w.z0 && p.z < w.z1 && w.y0 < p.y && w.y1 > lo) return true; return false; };
   C.fall = () => {
     if (fx && fx.fn) return; falls++; const s = safe.length && falls < 4 ? safe[0] : null; if (falls >= 4) falls = 0;
     dip(() => { dropRest(true); if (s) { A.place(s.p.clone().add(new V(0, 0.05, 0)), s.yaw); A.camSnap(); } else { const p = me().pos; let b = null, d0 = 1e9; for (const q of C.spots) { const d = q.pos.distanceToSquared(p); if (d < d0) { d0 = d; b = q; } } if (b) goTo(b); else A.place(A.cfg.spawn.pos.clone(), A.cfg.spawn.yaw); } safe = []; fallT = 0; });
   };
-  let chk = 0;
+  let chk = 0, flew = false;
   C.logic = (dt) => {
     const l = L(), p = me(), q = p.pos; if (!l) return; p.hp = p.maxHp; p.inv = 0;
     { const c = clockOf(); if (c && c.calmTod && c.calmTod !== 'auto') c.t = c.at[c.calmTod]; } /* اخترت وقت؟ يثبت عليه. «وقت المكان» يمشي لحاله */
@@ -378,6 +381,7 @@ export function makeCalm(A) {
     if (bb) { const m = 42, f = (a, lo, hi) => (a < lo - m ? lo - m - a : a > hi + m ? hi + m - a : 0), k = Math.min(1, dt * 1.6); q.x += f(q.x, bb.min.x, bb.max.x) * k; q.z += f(q.z, bb.min.z, bb.max.z) * k; const top = bb.max.y + 70; if (q.y > top) { q.y += (top - q.y) * k; if (p.vel.y > 0) p.vel.y *= 1 - k; } }
     /* آخر مكان آمن، والطيحة = سواد ناعم ورجوع */
     if ((safeT -= dt) <= 0) { safeT = 0.6; const g = p.ground; if (p.onGround && p.state === 'ground' && !p.driving && !p.rest && !(g && (g.move || g.kind === 'move' || g.sink || g.crumble))) { safe.push({ p: q.clone(), yaw: p.yaw }); if (safe.length > 5) safe.shift(); } }
+    if (p.state === 'fly' || p.state === 'glide') flew = true; else if (p.onGround || p.state === 'swim') flew = false;
     if (p.state === 'air' && p.vel.y < -6) { if ((fallT += dt) > 0.5) { fallT = 0.2; if (!under(q)) C.fall(); } } else fallT = 0; if (p.onGround && p.state === 'ground' && (chk += dt) > 30) { chk = 0; falls = 0; }
     /* الأبواب تنفتح لك */
     for (const D of l.doors || []) { const near = Math.hypot(D.pos.x - q.x, D.pos.z - q.z) < 2.4 && Math.abs(D.pos.y - q.y) < 2, was = D.open; D.open += ((near ? 1 : 0) - D.open) * Math.min(1, dt * 5); if (was < 0.05 && D.open >= 0.05) A.sfx.door(true, D.pos); D.b.mesh.position.y = D.base + D.open * (D.h - 0.15); D.b.active = D.open < 0.55; }
@@ -410,7 +414,9 @@ export function makeCalm(A) {
   }
   const shotPos = (D, k, out) => { const s = D.s, fx0 = Math.sin(s.yaw), fz = Math.cos(s.yaw), b = (3.1 + 1.3 * k) * D.k, r = D.side * (1.55 - 1.5 * k) * D.k; return out.set(s.pos.x - fx0 * b - fz * r, s.pos.y + 1.15 + 0.55 * k, s.pos.z - fz * b + fx0 * r); };
   const ray = new THREE.Raycaster(), t0 = new V(), t1 = new V(), qt = new THREE.Quaternion(), m4 = new THREE.Matrix4();
-  function fit(D) { D.k = 1; let k = 1; const from = t0.copy(D.s.pos); from.y += 1.1; for (const e of [0, 0.5, 1]) { shotPos(D, e, t1).sub(from); const len = t1.length(); ray.set(from, t1.normalize()); ray.far = len + 0.3; const h = ray.intersectObjects(L().camMeshes, false)[0]; if (h) k = Math.min(k, Math.max(0.35, (h.distance - 0.35) / len)); } D.k = k; }
+  const fitK = (D) => { D.k = 1; let k = 1; const from = t0.copy(D.s.pos); from.y += 1.1; for (const e of [0, 0.5, 1]) { shotPos(D, e, t1).sub(from); const len = t1.length(); ray.set(from, t1.normalize()); ray.far = len + 0.3; const h = ray.intersectObjects(L().camMeshes, false)[0]; if (h) k = Math.min(k, Math.max(0.35, (h.distance - 0.35) / len)); } return k; };
+  /* جدار وراك؟ نجرّب الجهة الثانية ونأخذ الأوسع */
+  function fit(D) { let k = fitK(D); if (k < 0.9) { D.side = -D.side; const q = fitK(D); if (q > k + 0.05) k = q; else D.side = -D.side; } D.k = k; }
   function driftTick(dt) {
     const D = C.drift; if (fx && fx.fn) return; D.t += dt; if (D.t < (D.n ? SHOT : SHOT * 1.3)) return;
     const i = D.order[D.n % D.order.length]; D.n++; dip(() => { if (!C.drift) return; const s = C.spots[i], p = me(); D.t = 0; D.s = s; D.side = -D.side; dropRest(true); A.place(s.pos.clone(), s.yaw); C.sit(s, 'sit'); p.rest.t = 9; p.restK = 1; blend = null; fit(D); });
