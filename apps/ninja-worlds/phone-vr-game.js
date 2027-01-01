@@ -3,6 +3,7 @@
    هنا الربط باللعبة: وين العين، وش تحت النظر، المشي والقفز التلقائي، الأزرار السريعة، وصفحة العوالم.
    ما يتغيّر شي من فيزياء اللعبة: نعطيها نفس إدخال العصا والأزرار (setVirt و vin)، والوقت dt بالثواني مثل كل شي. */
 import * as THREE from 'three';
+import { autoGo } from '../shared/vr-shell.js';
 import { PhoneVR, AR, clamp, ease, wrapA } from '../shared/phone-vr.js';
 import { createVrUi } from './vr-ui.js';
 import { padKeys } from './pad-play.js';
@@ -299,7 +300,7 @@ export function initPhoneVR(VR, ctx) {
     core = core || new PhoneVR(H); M.yaw = null; const c = ctx.renderer.domElement; c.classList.add('pvrCv');
     const first = core.start(); if (!ctx.started) g.start(); const ok = await first; if (!ok) { c.classList.remove('pvrCv'); return; }
     saved = { pre: VR.pre, post: VR.post, ui: VR.ui, exit: VR.exit }; S.mode = core.P.view || 'fp'; M.snap = true; M.set = null; M.walk = false; M.goal = null; M.ptH = 0; M.pk = ''; M.wid = g.worldId; M.ry = cam.yaw;
-    ui = ui || createVrUi({ THREE, ctx, S, phone: { worlds: () => core.go('worlds'), settings: () => core.go('set'), moves: () => core.go('moves'), view: viewT, get foot() { return core.padOn() ? '✚ تنقّل · A اختيار · B رجوع · ⧉ وش يسوي كل زر' : 'طالع الزر وثبّت نظرك · أو ⏯ اختيار · ⏭ التالي · ⏮ رجوع'; }, side: () => (core.P.dk === 0 ? -1 : 1) }, api: { setMode, exit: () => core.act('exit'), saveCfg() {}, haptic() {} } });
+    ui = ui || createVrUi({ THREE, ctx, S, phone: { worlds: () => core.go('worlds'), settings: () => core.go('set'), moves: () => core.go('moves'), hub: () => core.travel('hub'), view: viewT, get foot() { return core.padOn() ? '✚ تنقّل · A اختيار · B رجوع · ⧉ وش يسوي كل زر' : 'طالع الزر وثبّت نظرك · أو ⏯ اختيار · ⏭ التالي · ⏮ رجوع'; }, side: () => (core.P.dk === 0 ? -1 : 1) }, api: { setMode, exit: () => core.act('exit'), saveCfg() {}, haptic() {} } });
     ui.attach(scene); VR.pre = pre; VR.post = post; VR.draw = draw; VR.exit = () => core.stop(); VR.phone = core; VR.on = true; g.headset(true); label();
   }
   function off() {
@@ -312,5 +313,7 @@ export function initPhoneVR(VR, ctx) {
   function label() { const b = document.getElementById('pPhoneVR'), t = '🥽 نظارة الجوال: ' + (VR.phone ? 'شغّالة' : 'حط الجوال بالنظارة'); if (b && b.dataset.t !== t) { b.dataset.t = t; b.textContent = t; } }
   for (const b of btns) { b.hidden = !show; b.addEventListener('click', (e) => { e.stopPropagation(); if (VR.phone) core.stop(); else if (!VR.on) on(); }); }
   label();
+  /* 🪐 جاي من «مدار» والنظارة على راسك: ندخل اللعبة لحالها أول ما تجهز */
+  if (autoGo() && !window.__cover) { const t0 = performance.now(), go = () => { if (VR.on) return; if ((g.loading || !document.getElementById('startBtn')) && performance.now() - t0 < 60000) { setTimeout(go, 200); return; } on(); }; setTimeout(go, 400); }
   return { on, get core() { return core; }, get ui() { return ui; }, M, S, H, top, goTo, setMode, worldList };
 }

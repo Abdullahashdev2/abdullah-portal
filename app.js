@@ -255,7 +255,7 @@
     size(); addEventListener("resize", size);
     function f() {
       requestAnimationFrame(f);
-      if (document.hidden || prefs.motion === "low" || !$("#viewer").hidden) return;
+      if (document.hidden || window.__cover || prefs.motion === "low" || !$("#viewer").hidden) return;
       g.clearRect(0, 0, W, H);
       for (const p of P) { p.y -= p.v; p.a += 0.01; if (p.y < -5) { p.y = H + 5; p.x = Math.random() * W; } g.globalAlpha = 0.25 + Math.abs(Math.sin(p.a)) * 0.5; g.fillStyle = "#cfe3ff"; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); }
     }
@@ -600,6 +600,11 @@
   document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeSheets));
   $("#searchBtn").onclick = () => { const s = $("#search"); s.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => s.focus(), 350); };
   $("#padBtn").onclick = () => { location.href = "/mypad.html"; };
+  /* 🥽 مدار بالنظارة: من الجوال ندخل على طول (الشاشة الكاملة تحتاج نفس اللمسة)، ومن الكمبيوتر نفتح المكان بالشاشة العادية.
+     الوحدة تنحمّل بدري وبهدوء، عشان أول لمسة ما تضيع بالانتظار */
+  let VS = null; const vrLoad = () => import("/apps/shared/vr-shell.js").then((m) => (VS = m)).catch(() => null);
+  const vrGo = () => { Sfx.select(); closeSheets(); if (VS && VS.vrPhone()) VS.openShell("hub"); else location.href = "/vr/"; };
+  $("#vrBtn").onclick = $("#vrWide").onclick = vrGo; setTimeout(() => vrLoad().then((m) => { $("#vrBtn").hidden = !(m && m.vrPhone()); }), 1800);
   $("#tvHomeBtn").onclick = () => { closeSheets(); window.PortalTVHome && window.PortalTVHome.on(); };
 
   Object.entries(THEMES).forEach(([id, [a, b]]) => {
@@ -641,7 +646,7 @@
   }
 
   // ---------- 🎮 يد التحكم والكيبورد ----------
-  const busy = () => !$("#viewer").hidden || document.body.classList.contains("tvmode") || document.body.classList.contains("booting");
+  const busy = () => !!window.__cover || !$("#viewer").hidden || document.body.classList.contains("tvmode") || document.body.classList.contains("booting");
   const typing = () => { const t = document.activeElement; return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA"); };
   function back() {
     if (!$("#trModal").hidden) { Sfx.back(); history.back(); return; }
@@ -663,7 +668,7 @@
      الأغلفة: يمين/يسار يغيّر اللعبة، A يشغّل، Y صفحة اللعبة، X المفضلة، ☰ صفحة «يدي» */
   const scene = () => (!$("#trModal").hidden ? $("#trModal") : document.querySelector(".sheet.open") || (!$("#detail").hidden ? $("#detail") : document.body.classList.contains("booting") ? $("#boot") : document.body));
   window.PadUI = {
-    off: () => !$("#viewer").hidden || !$("#launch").hidden || document.body.classList.contains("tvmode") || document.body.classList.contains("launching"),
+    off: () => !!window.__cover || !$("#viewer").hidden || !$("#launch").hidden || document.body.classList.contains("tvmode") || document.body.classList.contains("launching"),
     get help() { return $("#viewer").hidden; }, title: "أزرار يدك بمدار", hint: false, scope: scene,
     first: (r) => (r === document.body ? $("#rail .tile.sel") : r.id === "detail" ? $("#dPlay") : r.id === "boot" ? $("#bootPress") : r.id === "trModal" ? $("#trX") : null),
     move: (dx, dy, el) => { if (!dx || !el.closest("#rail")) return false; const i = Math.max(0, Math.min(RAIL.length - 1, sel - dx)); if (i !== sel) focusTile(i, true); const t = $("#rail").children[i]; if (t) window.Pad.focus(t); return true; },

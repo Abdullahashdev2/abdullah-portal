@@ -1,18 +1,22 @@
 /* أماكن «مساحتنا»: كل مكان مشهد خفيف (رسمات قليلة مدموجة)، يتبدّل بنعومة، والاثنين يشوفون نفس المكان.
-   الليل (الأصلي)، غرفة معيشة منوّرة بالنهار، البحر وقت الغروب، ومشوار بسيارة مكشوفة على طريق البحر بالليل.
-   كل الأشكال والألوان والرسومات من عندنا (ما فيها صور أو موديلات من برّا). */
+   الليل (الأصلي)، الفيلا على البحر (مكان واقعي: ../shared/villa)، البحر وقت الغروب، ومشوار بسيارة مكشوفة على طريق البحر. */
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from '../saeq-albatal/lib/utils/BufferGeometryUtils.js';
+import { Villa, SITES, push, ground, timeNow } from '../shared/villa/villa.js';
+import { Way, near, camFit, cast } from '../shared/villa/room.js';
+import { Air } from '../shared/villa/air.js';
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
 
 export const CAR_ID = '_car';
+/* أي مكان هنا يشتغل بمحرّك الأماكن الواقعية (shared/villa) */
+const SITE_OF = { home: 'villa', beach: 'beach' };
 export const PLACES = [
   { k: 'night', ic: '🌌', nm: 'الليل', d: 'سماء ونجوم وهدوء' },
-  { k: 'home', ic: '🛋️', nm: 'غرفة المعيشة', d: 'بيت منوّر ودافي' },
-  { k: 'beach', ic: '🏖️', nm: 'البحر', d: 'رمل وموج وقت الغروب' },
+  { k: 'home', ic: '🏡', nm: 'الفيلا', d: 'بيتكم على البحر' },
+  { k: 'beach', ic: '🏖️', nm: 'البحر', d: 'رمل وموج ونار وعريش' },
   { k: 'car', ic: '🚗', nm: 'مشوار', d: 'سيارة مكشوفة على طريق البحر' },
 ];
 export const PLACE_K = PLACES.map((p) => p.k);
@@ -57,35 +61,11 @@ function ctex(w, h, draw, rep) {
 const speckle = (g, w, h, R, n, cols, sz = 1.2) => { for (let i = 0; i < n; i++) { g.fillStyle = cols[(R() * cols.length) | 0]; g.globalAlpha = 0.25 + R() * 0.5; const s = sz * (0.5 + R()); g.fillRect(R() * w, R() * h, s, s); } g.globalAlpha = 1; };
 
 /* ---------- الرسومات (كلها مرسومة بالكود) ---------- */
-const woodTex = () => ctex(512, 512, (g, w) => {
-  const R = rng(7);
-  const plank = (x, y, len, base) => {
-    g.fillStyle = base; g.fillRect(x, y, len, 64);
-    g.globalAlpha = 0.16;
-    for (let k = 0; k < 9; k++) {
-      g.strokeStyle = R() < 0.55 ? '#6b4426' : '#f6e2c6'; g.lineWidth = 0.6 + R() * 1.3; g.beginPath();
-      const y0 = y + 4 + R() * 56, ph = R() * 9, f = 0.008 + R() * 0.02, amp = 1.5 + R() * 2;
-      for (let xx = 0; xx <= len; xx += 8) { const yy = y0 + Math.sin(xx * f + ph) * amp; if (xx === 0) g.moveTo(x + xx, yy); else g.lineTo(x + xx, yy); }
-      g.stroke();
-    }
-    g.globalAlpha = 1; g.fillStyle = 'rgba(70,42,20,.5)'; g.fillRect(x, y, 2, 64);
-  };
-  for (let row = 0; row < 8; row++) {
-    let x = -R() * 300;
-    while (x < w) {
-      const len = 200 + R() * 260, base = `hsl(${29 + R() * 7},${40 + R() * 12}%,${50 + R() * 11}%)`;
-      plank(x, row * 64, len, base); if (x + len > w) plank(x - w, row * 64, len, base); if (x < 0) plank(x + w, row * 64, len, base);
-      x += len;
-    }
-    g.fillStyle = 'rgba(70,42,20,.45)'; g.fillRect(0, row * 64, w, 2);
-  }
-});
 const sandTex = (rep) => ctex(256, 256, (g, w, h) => {
   const R = rng(11); g.fillStyle = '#e4cba0'; g.fillRect(0, 0, w, h);
   g.globalAlpha = 0.07; for (let y = 0; y < h; y += 9) { g.fillStyle = y % 18 ? '#c9a676' : '#f4e3c6'; g.fillRect(0, y + Math.sin(y) * 2, w, 4); } g.globalAlpha = 1;
   speckle(g, w, h, R, 4200, ['#cfae80', '#f3e3c5', '#b89466', '#e9d4ae', '#a98a62']);
 }, rep);
-const grassTex = (rep) => ctex(256, 256, (g, w, h) => { const R = rng(5); g.fillStyle = '#7d9e5e'; g.fillRect(0, 0, w, h); speckle(g, w, h, R, 5200, ['#6b8f4e', '#93b26e', '#5d7f44', '#a7bf7f'], 1.6); }, rep);
 const roadTex = (rep) => ctex(128, 512, (g, w, h) => {
   const R = rng(3); g.fillStyle = '#2b2d32'; g.fillRect(0, 0, w, h); speckle(g, w, h, R, 2600, ['#3a3c42', '#202227', '#4a4c52'], 1.4);
   g.fillStyle = 'rgba(236,236,226,.88)'; g.fillRect(5, 0, 4, h); g.fillRect(w - 9, 0, 4, h);
@@ -93,25 +73,6 @@ const roadTex = (rep) => ctex(128, 512, (g, w, h) => {
 }, rep);
 const glowTex = () => ctex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
 const shadowTex = () => ctex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.62)'); r.addColorStop(0.55, 'rgba(0,0,0,.3)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
-const flameTex = () => ctex(64, 128, (g) => {
-  g.translate(32, 100); g.scale(1, 2.6); const r = g.createRadialGradient(0, 0, 1, 0, -6, 24);
-  r.addColorStop(0, 'rgba(255,248,214,1)'); r.addColorStop(0.3, 'rgba(255,196,92,.9)'); r.addColorStop(0.65, 'rgba(255,96,30,.45)'); r.addColorStop(1, 'rgba(255,60,10,0)');
-  g.fillStyle = r; g.beginPath(); g.arc(0, -8, 26, 0, 7); g.fill();
-});
-/* بقعة شمس الشباك على الأرض: مستطيل حوافه ناعمة وفيه ظل الخشبة اللي بالنص */
-const patchTex = () => ctex(256, 256, (g, w, h) => {
-  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(255,255,255,.075)'; g.fillRect(6 + i, 6 + i, w - 12 - 2 * i, h - 12 - 2 * i); }
-  for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(w / 2 - 3 - i, 0, 6 + 2 * i, h); g.fillRect(0, h * 0.36 - 3 - i, w, 6 + 2 * i); }
-});
-/* لوحة على الجدار: رسمة تجريدية من عندنا (شمس وتلال) */
-const artTex = () => ctex(256, 192, (g, w, h) => {
-  g.fillStyle = '#f2e6d2'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#e8a35f'; g.beginPath(); g.arc(w * 0.66, h * 0.42, 34, 0, 7); g.fill();
-  const hill = (y, a, f, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 4) g.lineTo(x, y + Math.sin(x * f + a) * 12); g.lineTo(w, h); g.fill(); };
-  hill(h * 0.62, 0.4, 0.025, '#9cb39b'); hill(h * 0.72, 2.1, 0.018, '#5f8277'); hill(h * 0.84, 4.0, 0.03, '#36564f');
-  g.strokeStyle = '#3b3530'; g.lineWidth = 2; for (const [x, y] of [[60, 50], [82, 40], [104, 56]]) { g.beginPath(); g.moveTo(x - 7, y); g.quadraticCurveTo(x - 3, y - 5, x, y); g.quadraticCurveTo(x + 3, y - 5, x + 7, y); g.stroke(); }
-});
 
 /* ---------- السماء: قبة بلون متدرج وشمس/قمر ونجوم وغيم (شادر واحد لكل الأماكن) ---------- */
 const NOISE = `
@@ -202,12 +163,6 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-/* أشعة الشمس من الشبابيك: منشور شفاف يختفي من الجنب عشان ما تبان حوافه */
-const BEAM_V = `attribute float f; varying float vF; varying vec3 vN, vV; void main(){ vF = f; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`;
-const BEAM_F = `uniform vec3 uC; uniform float uOp; varying float vF; varying vec3 vN, vV; void main(){ float k = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uC * vF * uOp * k * k, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
 const col3 = (h) => new THREE.Color(h);
 function skyMat() {
   return new THREE.ShaderMaterial({ vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -245,11 +200,6 @@ function palmParts(R, h, lean, dirA, ox = 0, oz = 0) {
     }
   }
   for (let k = 0; k < 3; k++) p.push(P(new THREE.IcosahedronGeometry(0.11, 0), '#4b3a24', top.x + Math.cos(k * 2.1) * 0.16, top.y - 0.14, top.z + Math.sin(k * 2.1) * 0.16));
-  return p;
-}
-function treeParts(R, x, z, s) {
-  const p = [P(Cyl(0.12 * s, 0.17 * s, 1.6 * s, 7), '#6b4f38', x, 0.8 * s, z)], g = ['#5f8c4a', '#6f9c55', '#55803f', '#7aa65e'];
-  for (let k = 0; k < 4; k++) p.push(P(new THREE.IcosahedronGeometry((0.9 + R() * 0.5) * s, 1), g[(R() * 4) | 0], x + (R() - 0.5) * 1.1 * s, (2.1 + R() * 0.9) * s, z + (R() - 0.5) * 1.1 * s));
   return p;
 }
 
@@ -323,11 +273,10 @@ class Amb {
     const ac = this.ac, o = ac.createOscillator(); o.type = type; o.frequency.value = f; const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; const g = ac.createGain(); g.gain.value = gain;
     o.connect(fl); fl.connect(g); g.connect(this.out); o.start(); this.g.push(o, fl, g); return { o, g };
   }
-  stopAll() { for (const n of this.g) { try { if (n.stop) n.stop(); n.disconnect(); } catch (e) {} } this.g = []; this.h = {}; }
+  stopAll() { if (this.h && this.h.air) this.h.air.stop(); for (const n of this.g) { try { if (n.stop) n.stop(); n.disconnect(); } catch (e) {} } this.g = []; this.h = {}; }
   set(k) {
     this.k = k; if (!this.ac) return; this.stopAll(); const H = this.h = {};
-    if (k === 'beach') { H.surf = this.src('lowpass', 650, 0.5, 0); H.hiss = this.src('bandpass', 2600, 0.6, 0); this.src('lowpass', 240, 0.4, 0.16); }
-    else if (k === 'home') { this.src('lowpass', 170, 0.4, 0.05); H.leaf = this.src('bandpass', 1300, 0.5, 0.0); }
+    if (SITE_OF[k]) { H.air = new Air(1); H.air.start(this.ac, this.out); H.t = 0; }
     else if (k === 'car') { H.road = this.src('lowpass', 420, 0.5, 0.2); H.wind = this.src('bandpass', 760, 0.45, 0.08); H.e1 = this.osc('sawtooth', 41, 0.05, 210); H.e2 = this.osc('sawtooth', 82.6, 0.025, 260); }
     this.level();
   }
@@ -338,19 +287,9 @@ class Amb {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); if (p) { p.pan.value = pan; g.connect(p); p.connect(this.out); } else g.connect(this.out); o.start(t); o.stop(t + dur + 0.05);
   }
-  crack() {
-    const ac = this.ac, t = ac.currentTime + 0.01, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    s.buffer = this.noise; f.type = 'highpass'; f.frequency.value = 1400 + Math.random() * 2000; g.gain.setValueAtTime(0.05 + Math.random() * 0.07, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03 + Math.random() * 0.05);
-    s.connect(f); f.connect(g); g.connect(this.out); s.start(t, Math.random() * 2, 0.12);
-  }
   tick(dt, st) {
     if (!this.ac || this.ac.state !== 'running' || !this.on || !this.h) return; const H = this.h, t = this.ac.currentTime;
-    if (this.k === 'beach' && H.surf) { H.surf.gain.setTargetAtTime(0.1 + 0.42 * st.wave, t, 0.25); H.hiss.gain.setTargetAtTime(0.02 + 0.12 * st.foam, t, 0.3); if (Math.random() < dt * 7) this.crack(); }
-    if (this.k === 'home' && (this.next -= dt) <= 0) {
-      this.next = 5 + Math.random() * 9; const pan = Math.random() * 1.6 - 0.8, base = 2600 + Math.random() * 1800, n = 2 + ((Math.random() * 4) | 0);
-      for (let i = 0; i < n; i++) setTimeout(() => { if (this.ac && this.k === 'home') this.blip(base * (1 + Math.random() * 0.2), base * (1.25 + Math.random() * 0.3), 0.08 + Math.random() * 0.07, 0.035, pan); }, i * (110 + Math.random() * 90));
-      H.leaf.gain.setTargetAtTime(Math.random() * 0.03, t, 1.5);
-    }
+    if (H.air && (H.t -= dt) <= 0) { H.t = 0.2; const c = st.cam; if (c) { c.getWorldDirection(_p); const n = near(c.position, Math.atan2(_p.x, _p.z), SITE_OF[this.k]); H.air.set(n.sea, n.in, n.fire * (st.fire || 0), n.pan); } }
     if (this.k === 'car' && H.wind) { H.wind.gain.setTargetAtTime(0.06 + 0.05 * (0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.11)), t, 0.6); H.e1.o.frequency.setTargetAtTime(41 + Math.sin(t * 0.21) * 1.2, t, 0.5); if (st.lamp) this.whoosh(); }
   }
   /* مرور عمود النور: نفخة هوا قصيرة */
@@ -377,6 +316,8 @@ export class Venue {
     /* ظلال ناعمة تحت القطع (رسمة وحدة لكلها) */
     this.shd = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.tex.shadow, transparent: true, depthWrite: false, opacity: 0.5 }), 64);
     this.shd.count = 0; this.shd.frustumCulled = false; this.shd.renderOrder = -1; S.add(this.shd); this.shdDirty = true;
+    /* الفيلا: الشخصيات تاخذ ضوءها من نفس المكان (مسابير محسوبة مسبقاً). موجود دايم بقوة صفر عشان ما تنعاد الشادرات */
+    this.lp = new THREE.LightProbe(); this.lp.intensity = 0; S.add(this.lp); this.lpT = new THREE.LightProbe(); this.tm = 'auto'; this.vs = {}; this._vp = {}; this._vt = {}; this._ways = new WeakMap();
     this.amb = new Amb(); this.cfg = this.conf();
   }
   get walk() { return this.k !== 'car'; }
@@ -385,12 +326,41 @@ export class Venue {
   conf() {
     return {
       night: { hemi: [0x8a98c0, 0x060608, 0.85], sun: [0xffffff, 0], rim: [0x9fb4ff, 0.7], fog: 0.05, exp: 1.1, shadow: 0.45, lk: 1, b: [-30, 30, -30, 30] },
-      home: { hemi: [0xeef3ff, 0xb39878, 1.3], sun: [0xfff0d8, 1.5, new V3(-0.35, 0.75, -0.56)], rim: [0xfff0d8, 0.35], fog: 0.01, bg: 0xe3ebf2, exp: 1.0, shadow: 0.36, lk: 0.22, b: [-7.45, 7.45, -5.45, 7.45] },
-      beach: { hemi: [0xffc3a0, 0x6a5070, 1.0], sun: [0xffa66b, 1.6, new V3(0, 0.22, -1)], rim: [0xffb07a, 0.55], fog: 0.009, bg: 0xf0a888, exp: 1.05, shadow: 0.3, lk: 0.5, b: [-28, 28, -3.8, 28] },
+      home: { hemi: [0xffffff, 0x000000, 0], sun: [0xffffff, 0], rim: [0xfff0d8, 0.12], fog: 0, bg: 0x04060a, exp: 1, shadow: 0.42, lk: 0, b: [-30, 30, -30, 30] },
+      beach: { hemi: [0xffffff, 0x000000, 0], sun: [0xffffff, 0], rim: [0xfff0d8, 0.16], fog: 0, bg: 0x04060a, exp: 1, shadow: 0.34, lk: 0, b: [-30, 30, -30, 30] },
       car: { hemi: [0x5c6c9c, 0x1a1520, 0.6], sun: [0xa8b8ff, 0.4, new V3(0.6, 0.7, -0.4)], rim: [0x8fa6ff, 0.35], fog: 0.006, bg: 0x0b1028, exp: 1.12, shadow: 0, lk: 0, b: [-30, 30, -30, 30] },
     };
   }
-  clampPos(p) { const b = this.cfg[this.k].b; p.x = clamp(p.x, b[0], b[1]); p.z = clamp(p.z, b[2], b[3]); return p; }
+  /* الفيلا والشاطئ: أماكن واقعية ضوءها محسوب، وفيها أثاث ثابت. والفيلا وحدها فيها جدران */
+  get real() { return !!SITE_OF[this.k]; }
+  get walls() { return this.k === 'home'; }
+  /* تعريف المكان الواقعي (حدوده، قطعه الثابتة، مكان الدخول). المكان العادي: null */
+  siteOf(k = this.k) { return SITE_OF[k] ? SITES[SITE_OF[k]] : null; }
+  isReal(k) { return !!SITE_OF[k]; }
+  get villa() { return this.vs[this.k] || null; }
+  /* الوقت: تلقائي حسب ساعة الجهاز، أو اللي تختارونه */
+  get tmk() { return this.tm === 'auto' ? timeNow() : this.tm; }
+  /* المكان كبير: ننزّله وأنت بمكانك، وبعدها ننتقل. p = التقدّم ٠..١ */
+  prepare(k, p) {
+    if (!SITE_OF[k]) return Promise.resolve(true); const was = this.vs[k]; this._pv = p || null; this._pk = k; clearTimeout(this._vt[k]);
+    if (was && was.ready) return was.k === this.tmk ? Promise.resolve(true) : was.set(this.tmk).then(() => true, () => true);
+    if (this._vp[k]) return this._vp[k]; const v = (this.vs[k] = new Villa({ site: SITE_OF[k], onProgress: (x) => { if (this._pv && this._pk === k) this._pv(x); } })), end = () => { if (this._vp[k] === job) delete this._vp[k]; };
+    const job = (this._vp[k] = v.load(this.tmk).then(() => { end(); return !v.dead; }, () => { end(); if (this.vs[k] === v) delete this.vs[k]; v.dispose(); return false; })); return job;
+  }
+  /* طلعنا من المكان: نفضّي ذاكرته بعد شوي (لو رجعت بسرعة تلقاه جاهز) */
+  villaOff(k) { const v = this.vs[k]; if (!v || this._vp[k] || this.k === k) return; delete this.vs[k]; if (this.G[k]) { this.G[k].removeFromParent(); delete this.G[k]; this.built[k] = false; } v.dispose(); }
+  /* النقطة الجاية بالطريق (من الأبواب وحوالين الأثاث). المكان العادي: المكان نفسه */
+  way(av, x, z) { const Q = this.siteOf(); if (!Q) { const o = this._wo || (this._wo = { x: 0, z: 0, last: true }); o.x = x; o.z = z; return o; } let w = this._ways.get(av); if (!w || w.site !== Q) { w = new Way(this.walls ? null : Q); w.site = Q; this._ways.set(av, w); } return w.to(av.pos.x, av.pos.z, x, z); }
+  get grow() { return this.real ? 0 : 0.9; }
+  /* بينهم جدار؟ */
+  sees(a, b) { return !this.walls || cast(a, b, 0.01) > 0.985; }
+  /* الكاميرا ما تدخل جدار، وما تنزل تحت الرمل والماي */
+  camFit(at, c) { if (this.walls) return camFit(at, c); if (this.real) c.y = Math.max(c.y, 0.35); return c; }
+  /* لمست جدار؟ الأرض اللي وراه ما تنحسب: نوقف عند الجدار */
+  floorHit(o, p) { if (!this.walls) return p; const t = cast(o, p, 0.02); if (t < 0.999) { p.x = o.x + (p.x - o.x) * t; p.z = o.z + (p.z - o.z) * t; } return p; }
+  clampPos(p) { if (this.real) return push(p, 0.24, this.walls ? null : this.siteOf()); const b = this.cfg[this.k].b; p.x = clamp(p.x, b[0], b[1]); p.z = clamp(p.z, b[2], b[3]); return p; }
+  /* ارتفاع الأرض تحت الرجل: الشاطئ ينزل للبحر، والعريش مرفوع شوي */
+  gy(x, z) { return this.real && !this.walls ? ground(x, z, this.siteOf()) : 0; }
   seat(i) { if (this.k !== 'car') return null; const x = (i ? 1 : -1) * SEAT_X, z = CAR_Z + SEAT_Z; return { x, z, yaw: Math.PI, fx: x * 3.4, fz: z }; }
   get shOp() { return this.cfg[this.k].shadow; }
   get lightK() { return this.cfg[this.k].lk; }
@@ -398,113 +368,10 @@ export class Venue {
   build(k) {
     if (this.built[k]) return this.G[k];
     const g = this.G[k] = new THREE.Group(); g.visible = false; this.L.scene.add(g); this.built[k] = true;
-    if (k === 'home') this.buildHome(g); else if (k === 'beach') this.buildBeach(g); else if (k === 'car') this.buildCar(g);
+    if (SITE_OF[k]) { if (this.vs[k]) g.add(this.vs[k].group); } else if (k === 'car') this.buildCar(g);
     return g;
   }
   dome(g) { const m = new THREE.Mesh(new THREE.SphereGeometry(150, 40, 20), skyMat()); m.renderOrder = 50; m.frustumCulled = false; g.add(m); return m; }
-
-  buildHome(g) {
-    const W = 8, Z0 = -6, Z1 = 8, H = 4, wall = '#f3ede4', accent = '#cdd3c1', trim = '#fbfaf7', wood = '#9a6a44', R = rng(21), U = this.home = {};
-    const fl = new THREE.Mesh(Plane(2 * W, Z1 - Z0).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: woodTex(), roughness: 0.55 }));
-    fl.material.map.wrapS = fl.material.map.wrapT = THREE.RepeatWrapping; fl.material.map.repeat.set((2 * W) / 2.4, (Z1 - Z0) / 2.4); fl.position.set(0, 0.002, (Z0 + Z1) / 2); g.add(fl);
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
-    /* كل جدار مع اللي عليه رسمة وحدة، ويختفي إذا الكاميرا وراه (مثل بيت الدمى) */
-    const wallP = (parts, x0, x1, y0, y1, place) => { const w = x1 - x0, h = y1 - y0; if (w > 0.01 && h > 0.01) parts.push(place(Plane(w, h), (x0 + x1) / 2, (y0 + y1) / 2)); };
-    const back = [], left = [], right = [], front = [];
-    const B = (geo, cx, cy) => P(geo, wall, cx, cy, Z0), win = [-4.2, 0, 4.2], ww = 1.8, wy0 = 0.55, wy1 = 3.35;
-    wallP(back, -W, W, 0, wy0, B); wallP(back, -W, W, wy1, H, B);
-    let x = -W; for (const c of win) { wallP(back, x, c - ww / 2, wy0, wy1, B); x = c + ww / 2; } wallP(back, x, W, wy0, wy1, B);
-    for (const c of win) {
-      for (const [fx, fy, fw, fh] of [[c, wy0, ww + 0.16, 0.08], [c, wy1, ww + 0.16, 0.08], [c - ww / 2, (wy0 + wy1) / 2, 0.08, wy1 - wy0], [c + ww / 2, (wy0 + wy1) / 2, 0.08, wy1 - wy0], [c, (wy0 + wy1) / 2, 0.05, wy1 - wy0], [c, wy0 + (wy1 - wy0) * 0.64, ww, 0.05]]) back.push(P(Box(fw, fh, 0.14), trim, fx, fy, Z0 + 0.02));
-      back.push(P(Box(ww + 0.3, 0.05, 0.26), trim, c, wy0 - 0.02, Z0 + 0.1));
-      back.push(P(Cyl(0.02, 0.02, ww + 1.1, 8), '#b9a58c', c, wy1 + 0.25, Z0 + 0.2, 0, 0, Math.PI / 2));
-      for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) back.push(P(Box(0.1, wy1 - 0.05 + 0.2, 0.05), k % 2 ? '#f7f1e6' : '#efe6d6', c + sd * (ww / 2 + 0.12 + k * 0.08), (wy1 + 0.2) / 2, Z0 + 0.18 + (k % 2) * 0.05, 0, sd * (k % 2 ? 0.5 : -0.5)));
-    }
-    const L0 = (geo, cz, cy) => P(geo, wall, -W, cy, cz, 0, Math.PI / 2), dz0 = -1.5, dz1 = 2.5, dy1 = 3.05;
-    wallP(left, Z0, dz0, 0, H, L0); wallP(left, dz1, Z1, 0, H, L0); wallP(left, dz0, dz1, dy1, H, L0);
-    for (const [fz, fy, fw, fh] of [[(dz0 + dz1) / 2, dy1, dz1 - dz0 + 0.16, 0.09], [dz0, dy1 / 2, 0.09, dy1], [dz1, dy1 / 2, 0.09, dy1], [(dz0 + dz1) / 2, dy1 / 2, 0.06, dy1], [(dz0 + dz1) / 2, 2.25, dz1 - dz0, 0.05], [(dz0 + dz1) / 2, 0.02, dz1 - dz0, 0.04]]) left.push(P(Box(0.14, fh, fw), trim, -W + 0.02, fy, fz));
-    const Rw = (geo, cz, cy) => P(geo, accent, W, cy, cz, 0, -Math.PI / 2); wallP(right, Z0, Z1, 0, H, Rw);
-    /* رف كتب مدمج */
-    const sz = 0.6, sw = 3.2, sh = 2.5, sd = 0.38;
-    for (const k of [-1, 1]) right.push(P(Box(sd, sh, 0.05), wood, W - sd / 2, sh / 2, sz + k * sw / 2));
-    for (let i = 0; i <= 4; i++) right.push(P(Box(sd, 0.04, sw), wood, W - sd / 2, 0.08 + i * 0.6, sz));
-    const bk = ['#8c4a3c', '#3f5b6b', '#c9a45c', '#5a6e4f', '#d8cbb3', '#6b4b6e', '#2f3d4f', '#b8673f'];
-    for (let i = 0; i < 4; i++) { let z = sz - sw / 2 + 0.08; while (z < sz + sw / 2 - 0.1) { if (R() < 0.12) { right.push(P(Cyl(0.07, 0.09, 0.26, 12), R() < 0.5 ? '#e8e2d6' : '#4f6f63', W - 0.2, 0.1 + i * 0.6 + 0.13, z + 0.1)); z += 0.28; continue; } const bw = 0.03 + R() * 0.04, bh = 0.3 + R() * 0.17; right.push(P(Box(0.24, bh, bw), bk[(R() * bk.length) | 0], W - 0.17, 0.1 + i * 0.6 + bh / 2, z, 0, 0, R() < 0.08 ? 0.2 : 0)); z += bw + 0.006; } }
-    right.push(P(Box(0.06, 0.95, 1.3), '#3a332d', W - 0.03, 2.05, -3.6));
-    right.push(P(Box(0.42, 0.06, 1.7), wood, W - 0.21, 0.82, -3.6)); for (const k of [-1, 1]) right.push(P(Box(0.04, 0.8, 0.04), '#3a332d', W - 0.21, 0.4, -3.6 + k * 0.78));
-    const F0 = (geo, cx, cy) => P(geo, wall, cx, cy, Z1, 0, Math.PI), d0 = -6.5, d1 = -5.3;
-    wallP(front, -W, d0, 0, H, F0); wallP(front, d1, W, 0, H, F0); wallP(front, d0, d1, 2.3, H, F0);
-    for (const [fx, fy, fw, fh] of [[(d0 + d1) / 2, 2.3, d1 - d0 + 0.18, 0.09], [d0, 1.15, 0.09, 2.3], [d1, 1.15, 0.09, 2.3]]) front.push(P(Box(fw, fh, 0.14), trim, fx, fy, Z1 - 0.02));
-    front.push(P(Box(d1 - d0, 2.3, 0.04), '#ece5d8', (d0 + d1) / 2, 1.15, Z1 + 0.6));
-    /* الوزرة تحت كل جدار */
-    back.push(P(Box(2 * W, 0.12, 0.03), trim, 0, 0.06, Z0 + 0.015)); right.push(P(Box(0.03, 0.12, Z1 - Z0), trim, W - 0.015, 0.06, (Z0 + Z1) / 2));
-    left.push(P(Box(0.03, 0.12, dz0 - Z0), trim, -W + 0.015, 0.06, (Z0 + dz0) / 2), P(Box(0.03, 0.12, Z1 - dz1), trim, -W + 0.015, 0.06, (dz1 + Z1) / 2));
-    front.push(P(Box(W + d0, 0.12, 0.03), trim, (-W + d0) / 2, 0.06, Z1 - 0.015), P(Box(W - d1, 0.12, 0.03), trim, (d1 + W) / 2, 0.06, Z1 - 0.015));
-    U.walls = [];
-    for (const [parts, test] of [[back, (c) => c.z > Z0 + 0.3], [left, (c) => c.x > -W + 0.3], [right, (c) => c.x < W - 0.3], [front, (c) => c.z < Z1 - 0.3]]) { const m = new THREE.Mesh(merged(parts), mat); g.add(m); U.walls.push([m, test]); }
-    const art = new THREE.Mesh(Plane(1.1, 0.78), new THREE.MeshStandardMaterial({ map: artTex(), roughness: 0.9 })); art.position.set(W - 0.065, 2.05, -3.6); art.rotation.y = -Math.PI / 2; U.walls[2][0].add(art);
-    const ceil = new THREE.Mesh(Plane(2 * W, Z1 - Z0).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf7f3ec, roughness: 0.95 })); ceil.position.set(0, H, (Z0 + Z1) / 2); g.add(ceil); U.ceil = ceil;
-    const lights = []; for (const lx of [-4, 0, 4]) for (const lz of [-2, 4]) lights.push(P(Cyl(0.13, 0.13, 0.02, 18), '#fffaf0', lx, H - 0.012, lz));
-    const lm = new THREE.Mesh(merged(lights), new THREE.MeshBasicMaterial({ vertexColors: true })); g.add(lm); U.ceil.userData.l = lm;
-    /* بقع الشمس على الأرض وأشعتها من الشبابيك (الشمس جاية من ورا يسار) */
-    const sd3 = new V3(0.35, -0.75, 0.56).normalize(), hit = (p) => { const t = -p.y / sd3.y; return new V3(p.x + sd3.x * t, 0.005, p.z + sd3.z * t); };
-    const wins = win.map((c) => [new V3(c - ww / 2, wy0, Z0), new V3(c + ww / 2, wy0, Z0), new V3(c + ww / 2, wy1, Z0), new V3(c - ww / 2, wy1, Z0)]);
-    wins.push([new V3(-W, 0.05, dz1), new V3(-W, 0.05, dz0), new V3(-W, dy1, dz0), new V3(-W, dy1, dz1)]);
-    const pp = [], pu = [], bp = [], bn = [], bf = [];
-    for (const w of wins) {
-      const f = w.map(hit), inR = (v) => { v.x = clamp(v.x, -W + 0.02, W - 0.02); v.z = clamp(v.z, Z0 + 0.02, Z1 - 0.02); return v; };
-      const q = [inR(f[0].clone()), inR(f[1].clone()), inR(f[2].clone()), inR(f[3].clone())], uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
-      for (const i of [0, 1, 2, 0, 2, 3]) { pp.push(q[i].x, q[i].y, q[i].z); pu.push(uv[i][0], uv[i][1]); }
-      for (let i = 0; i < 4; i++) {
-        const a = w[i], b = w[(i + 1) % 4], c = f[(i + 1) % 4], d = f[i], n = new V3().subVectors(b, a).cross(new V3().subVectors(d, a)).normalize();
-        for (const [v, ff] of [[a, 1], [b, 1], [c, 0.15], [a, 1], [c, 0.15], [d, 0.15]]) { bp.push(v.x, v.y, v.z); bn.push(n.x, n.y, n.z); bf.push(ff); }
-      }
-    }
-    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(pu, 2));
-    U.patch = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: patchTex(), color: 0xffdcaa, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); g.add(U.patch);
-    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(bn, 3)); bg.setAttribute('f', new THREE.Float32BufferAttribute(bf, 1));
-    U.beam = new THREE.Mesh(bg, new THREE.ShaderMaterial({ vertexShader: BEAM_V, fragmentShader: BEAM_F, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uC: { value: col3(0xffe2b8) }, uOp: { value: 0.07 } } }));
-    U.beam.frustumCulled = false; g.add(U.beam); U.wins = wins; U.sd = sd3;
-    /* برّا: حديقة وشجر وسماء نهار */
-    const trees = []; for (let i = 0; i < 22; i++) { const a = R() * Math.PI * 2, r = 13 + R() * 26, tx = Math.cos(a) * r, tz = 1 + Math.sin(a) * r; if (Math.abs(tx) < 10 && tz > -8 && tz < 10) continue; trees.push(...treeParts(R, tx, tz, 0.9 + R() * 0.8)); }
-    for (let i = 0; i < 3; i++) trees.push(...treeParts(R, -4.5 + i * 4.2, -9.5 - R() * 2, 0.85 + R() * 0.3));
-    trees.push(...treeParts(R, -11, 0.5, 1.1), ...treeParts(R, -12.5, 4, 0.9));
-    g.add(new THREE.Mesh(merged(trees), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
-    U.sky = this.dome(g); setSky(U.sky.material, { top: 0x6fa8e0, mid: 0xb5d4ee, hor: 0xe9eef0, low: 0x9fb48e, sun: 0xfffbea, glow: 0xfff2d0, sunD: sd3.clone().negate(), sunR: 0.0009, cloud: 0.35 });
-    this.grass = new THREE.MeshStandardMaterial({ map: grassTex([46, 46]), roughness: 1 });
-  }
-
-  buildBeach(g) {
-    const R = rng(33), U = this.beach = {};
-    this.sand = new THREE.MeshStandardMaterial({ map: sandTex([44, 44]), roughness: 1 });
-    U.sea = new THREE.Mesh(Plane(560, 250).rotateX(-Math.PI / 2), seaMat({ base: -5.6, run: 1.5, glit: 1, ax: [0, 1], deep: 0x274a6a, near: 0x3f7f86, sky: 0x9a6f9a, hor: 0xf3a77f, sunC: 0xffc488, sunD: new V3(0, 0.06, -1), foam: 0xfdf3e6, wet: 0x8a6b4b }));
-    U.sea.position.set(0, 0.015, -3.6 - 125); g.add(U.sea);
-    const p = [];
-    for (const [x, z, h, l, a] of [[-6.8, -1.6, 5.6, 0.55, 2.6], [-9.6, 2.8, 6.4, 0.4, 3.0], [-12.5, -0.4, 5.0, 0.6, 2.2], [7.6, -0.9, 5.8, 0.5, -2.7], [10.8, 3.4, 6.6, 0.35, -2.9], [14.5, 0.4, 5.2, 0.5, -2.4]]) p.push(...palmParts(R, h, l, a, x, z));
-    for (const [x, z, s] of [[-5, -3.3, 0.5], [-4.2, -3.6, 0.3], [6.2, -3.4, 0.6], [5.4, -3.1, 0.28], [-15, -3.8, 0.9]]) p.push(P(new THREE.DodecahedronGeometry(s, 0), '#6e6672', x, s * 0.45, z, R(), R(), R(), 1, 0.65, 1));
-    /* ورا: كثبان رمل بعشب، نخل، وكوخين أنوارهم شغّالة */
-    for (let i = 0; i < 16; i++) { const x = -34 + i * 4.6 + R() * 2, z = 17 + R() * 9; p.push(P(new THREE.SphereGeometry(1, 14, 8), R() < 0.5 ? '#d8b88b' : '#cfae80', x, -0.25, z, 0, R() * 3, 0, 3.6 + R() * 3, 1 + R() * 0.9, 2.6 + R() * 2)); for (let t = 0; t < 7; t++) p.push(P(new THREE.ConeGeometry(0.06, 0.55 + R() * 0.4, 4), R() < 0.5 ? '#7d8a4c' : '#6a7a40', x + (R() - 0.5) * 4, 0.55 + R() * 0.3, z - 1.2 + (R() - 0.5) * 1.5, (R() - 0.5) * 0.5, 0, (R() - 0.5) * 0.5)); }
-    for (const [x, z, h, a] of [[-4, 14, 6.2, 0.4], [3.5, 15.5, 5.4, -0.3], [-18, 12, 6.0, 0.6], [19, 13, 5.8, -0.5]]) p.push(...palmParts(R, h, 0.3, a, x, z));
-    U.huts = [[-9, 22], [12, 23.5]]; for (const [x, z] of U.huts) { p.push(P(Box(3.2, 2.2, 2.6), '#9b7653', x, 1.1, z), P(new THREE.ConeGeometry(2.6, 1.4, 4), '#6f4f36', x, 2.9, z, 0, Math.PI / 4, 0, 1, 1, 0.85), P(Box(1.2, 0.08, 1.6), '#7f6046', x, 0.04, z - 1.9)); }
-    for (let z = -2.5; z > -34; z -= 3) for (const sx of [-1, 1]) p.push(P(Cyl(0.08, 0.09, 1.8, 7), '#5f4632', 17 + sx * 0.9, 0.0, z));
-    for (let z = -1.5; z > -34; z -= 0.42) p.push(P(Box(2.1, 0.06, 0.36), R() < 0.5 ? '#8f6e50' : '#7f6046', 17, 0.92, z));
-    /* سجادة بحر مقلّمة نقدر نجلس عليها، وفانوسين */
-    const st = ['#e9e1d0', '#d0705a', '#e9e1d0', '#3f7f86', '#e9e1d0', '#d9a441', '#e9e1d0'];
-    for (let i = 0; i < st.length; i++) p.push(P(Box(0.32, 0.012, 2.2), st[i], -0.96 + i * 0.32, 0.007, 1.2));
-    for (const [x, z] of [[-1.5, 0.3], [1.3, 2.3]]) { p.push(P(Cyl(0.1, 0.11, 0.04, 10), '#2e2a26', x, 0.02, z)); p.push(P(Cyl(0.012, 0.012, 0.3, 6), '#2e2a26', x + 0.08, 0.17, z)); p.push(P(Cyl(0.1, 0.1, 0.03, 10), '#2e2a26', x, 0.31, z)); }
-    /* النار: حجارة وحطب */
-    const fx = 2.7, fz = 0.6; for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; p.push(P(new THREE.DodecahedronGeometry(0.13, 0), '#5b5560', fx + Math.cos(a) * 0.46, 0.07, fz + Math.sin(a) * 0.46, a, a * 2, 0, 1, 0.7, 1)); }
-    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.3; p.push(P(Cyl(0.04, 0.06, 0.7, 7), i % 2 ? '#4a3020' : '#3b2618', fx - Math.sin(a) * 0.2, 0.21, fz - Math.cos(a) * 0.2, 0.6, a, 0, 1, 1, 1, 'YXZ')); }
-    g.add(new THREE.Mesh(merged(p), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
-    const lan = []; for (const [x, z] of [[-1.5, 0.3], [1.3, 2.3]]) lan.push(P(Cyl(0.075, 0.075, 0.24, 12), '#ffd79a', x, 0.17, z));
-    for (const [x, z] of U.huts) for (const k of [-0.7, 0.7]) lan.push(P(Box(0.6, 0.6, 0.04), '#ffc46b', x + k, 1.3, z - 1.32));
-    g.add(new THREE.Mesh(merged(lan), new THREE.MeshBasicMaterial({ vertexColors: true })));
-    U.fire = []; const ft = flameTex();
-    for (let i = 0; i < 4; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: i ? 0xffb070 : 0xffe2a8 })); s.userData.ph = i * 1.7; s.position.set(fx + (i - 1.5) * 0.07, 0.42, fz + ((i * 37) % 5 - 2) * 0.04); g.add(s); U.fire.push(s); }
-    U.ember = new THREE.Mesh(Plane(1.6, 1.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.tex.glow, color: 0xff7a30, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })); U.ember.position.set(fx, 0.02, fz); g.add(U.ember);
-    U.fx = fx; U.fz = fz;
-    U.sky = this.dome(g); setSky(U.sky.material, { top: 0x2c3170, mid: 0xc56f8c, hor: 0xffb377, low: 0x6d6b8c, sun: 0xfff1c9, glow: 0xff8f52, sunD: new V3(0, 0.04, -1), sunR: 0.0016, cloud: 0.8, stars: 0.35 });
-  }
 
   buildCar(g) {
     const R = rng(51), U = this.car = {};
@@ -574,62 +441,47 @@ export class Venue {
 
   /* تبديل المكان (يصير وقت ما الشاشة مغطاة بالتلاشي) */
   set(k) {
-    if (!PLACE_K.includes(k)) k = 'night';
+    if (!PLACE_K.includes(k) || (SITE_OF[k] && !(this.vs[k] && this.vs[k].ready))) k = 'night';
     const L = this.L, S = L.scene, C = this.cfg[k];
     if (k !== 'night') this.build(k);
     for (const [kk, g] of Object.entries(this.G)) g.visible = kk === k;
-    this.k = k;
+    { const o = this.k; if (SITE_OF[o] && k !== o) { clearTimeout(this._vt[o]); this._vt[o] = setTimeout(() => this.villaOff(o), 25000); } }
+    this.k = k; L.cam.far = SITE_OF[k] ? 6000 : 200; L.cam.updateProjectionMatrix(); this.lp.intensity = 0; this._lp0 = false;
     S.background.set(C.bg != null ? C.bg : this.bg0); S.fog.color.set(C.bg != null ? C.bg : this.fog0);
     L.hemi.color.setHex(C.hemi[0]); L.hemi.groundColor.setHex(C.hemi[1]);
-    this.sun.color.setHex(C.sun[0]); if (C.sun[2]) this.sun.position.copy(C.sun[2]).normalize().multiplyScalar(30);
+    this.sun.color.setHex(C.sun[0]); this.sun.position.copy(C.sun[2] || _up).normalize().multiplyScalar(30); this.sun.target.position.set(0, 0, 0); this.sun.target.updateMatrixWorld();
     L.R.toneMappingExposure = C.exp; if (L.rimSet) L.rimSet(C.rim);
-    L.floor.visible = k !== 'car';
-    /* العشب برّا أنزل من أرضية البيت ٣ سم: كانوا شبه لاصقين (٢ ملم) فيطلع العشب مثلثات خضراء على الخشب بالنظارة */
-    L.floor.position.y = k === 'home' ? -0.03 : 0;
-    L.floor.material = k === 'home' ? this.grass : k === 'beach' ? this.sand : this.mat0;
-    const M = L.motes, mp = M.geometry.attributes.position;
-    M.visible = k === 'night' || k === 'home';
-    if (k === 'home') { this.homeMotes(mp); M.material.color.setHex(0xfff0cc); M.material.size = 0.04; M.material.opacity = 0.7; }
-    else { mp.array.set(this.mote0); mp.needsUpdate = true; M.material.color.setHex(0xc7d2fe); M.material.size = 0.09; M.material.opacity = 0.55; }
+    L.floor.visible = k === 'night';
+    L.motes.visible = k === 'night';
     this.pt.intensity = 0; this._lampI = 0; this.shdDirty = true;
     this.amb.set(k);
-  }
-  homeMotes(mp) {
-    const U = this.home, R = rng(77), n = mp.count;
-    for (let i = 0; i < n; i++) {
-      const w = U.wins[i % U.wins.length], u = R(), v = R(), a = w[0].clone().lerp(w[1], u), b = w[3].clone().lerp(w[2], u), o = a.lerp(b, v), t = (o.y / -U.sd.y) * (0.1 + R() * 0.85);
-      mp.setXYZ(i, o.x + U.sd.x * t + (R() - 0.5) * 0.3, o.y + U.sd.y * t, o.z + U.sd.z * t + (R() - 0.5) * 0.3);
-    }
-    mp.needsUpdate = true; this._mb = Float32Array.from(mp.array);
   }
   shadows() {
     const L = this.L, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(); let n = 0;
     const SZ = { sofa: [2.5, 1.35], table: [1.45, 1.45], plant: [0.8, 0.8], lamp: [0.75, 0.75], tv: [2.6, 0.9], orb: [0.9, 0.9] };
-    for (const r of L.objs.values()) { const s = SZ[r.o.k]; if (!s || n >= 64) continue; q.setFromAxisAngle(_up, r.o.r); m4.compose(_p.set(r.o.x, 0.024, r.o.z), q, _s.set(s[0], 1, s[1])); this.shd.setMatrixAt(n++, m4); }
+    for (const r of L.objs.values()) { const s = r.fix ? null : SZ[r.o.k]; if (!s || n >= 64) continue; q.setFromAxisAngle(_up, r.o.r); m4.compose(_p.set(r.o.x, 0.024, r.o.z), q, _s.set(s[0], 1, s[1])); this.shd.setMatrixAt(n++, m4); }
     this.shd.count = n; this.shd.instanceMatrix.needsUpdate = true; this.shdDirty = false;
   }
 
+  /* الفيلا كل فريم: البحر والنار، ضوء الشاشة على الغرفة، وضوء المكان على الشخصيات */
+  villaTick(dt, cam, ci) {
+    const L = this.L, v = this.villa, me = L.me; v.update(dt, cam, ci); const tv = L.findK('tv'), F = L.scrFx, on = !!(L.vEl || L.ovOn || (L.cloud && L.cloud.live));
+    if (tv) v.screen(_p.set(tv.o.x + 0.3 * Math.sin(tv.o.r), 1.75, tv.o.z + 0.3 * Math.cos(tv.o.r)), _s.set(Math.sin(tv.o.r), 0, Math.cos(tv.o.r)), F.col, (on ? 0.15 + 0.75 * F.lum : 0.05) * (0.6 + 0.4 * ci));
+    if (!me) return; v.probe(me.pos, this.lpT); const A = this.lp.sh.coefficients, B = this.lpT.sh.coefficients, e = this._lp0 ? ease(5, dt) : 1; this._lp0 = true; for (let i = 0; i < 9; i++) A[i].lerp(B[i], e);
+    /* الضوء الأساسي على الوجه: من جهة البحر بالنهار والغروب، ومن فوق بالليل داخل البيت. ناخذه من نفس المسبار فما يزيد الضوء */
+    const d = (this._kd = this._kd || new V3()); if (v.k === 'night' && this.walls && me.pos.z > -6) d.set(0.35, 0.85, 0.4).normalize(); else d.copy(v.C.uKey.value).normalize();
+    this.lp.sh.getIrradianceAt(d, _s); const l = Math.max(1e-4, (_s.x + _s.y + _s.z) / 3), ex = v.st.exp; this.sun.color.setRGB(_s.x / l, _s.y / l, _s.z / l); this.sun.intensity = 0.42 * l * ex; this.sun.position.copy(me.pos).addScaledVector(d, 20); this.sun.target.position.copy(me.pos); this.sun.target.updateMatrixWorld(); this.lp.intensity = 0.78 * ex;
+  }
   /* كل فريم: الحركة، الأنوار، تعتيم السينما، والأصوات */
   update(dt, cam, ci) {
     this.t += dt; const L = this.L, C = this.cfg[this.k], dim = 1 - 0.7 * ci, k = this.k, G = this.G[k];
     L.hemi.intensity = C.hemi[2] * dim; L.scene.fog.density = C.fog * (1 - 0.55 * ci); this.sun.intensity = C.sun[1] * (1 - 0.8 * ci);
     if (this.shdDirty) this.shadows();
     this.shd.visible = this.furn && this.shOp > 0; this.shd.material.opacity = this.shOp;
-    const st = { wave: 0, foam: 0, lamp: false };
+    const st = { lamp: false };
     if (G) for (const c of G.children) if (c.material && c.material.uniforms && c.material.uniforms.uT) c.material.uniforms.uT.value = this.t;
-    if (k === 'home') {
-      const U = this.home; for (const [m, test] of U.walls) m.visible = test(cam.position);
-      U.ceil.visible = U.ceil.userData.l.visible = cam.position.y < 3.95;
-      U.sky.position.copy(cam.position); U.sky.material.uniforms.uDim.value = dim;
-      U.patch.material.opacity = 0.5 * (1 - 0.85 * ci); U.beam.material.uniforms.uOp.value = 0.07 * (1 - 0.9 * ci);
-      const mp = L.motes.geometry.attributes.position, a = mp.array, b = this._mb, t = this.t;
-      if (b) { for (let i = 0; i < a.length; i += 3) { a[i] = b[i] + Math.sin(t * 0.21 + i) * 0.14; a[i + 1] = b[i + 1] + Math.sin(t * 0.17 + i * 1.3) * 0.1; a[i + 2] = b[i + 2] + Math.cos(t * 0.19 + i * 0.7) * 0.14; } mp.needsUpdate = true; }
-    } else if (k === 'beach') {
-      const U = this.beach; U.sky.position.copy(cam.position); U.sky.material.uniforms.uDim.value = dim; U.sea.material.uniforms.uDim.value = 1 - 0.5 * ci;
-      for (const s of U.fire) { const u = s.userData; const f = 0.75 + 0.25 * Math.sin(this.t * 9 + u.ph) * Math.sin(this.t * 5.3 + u.ph * 2); s.scale.set(0.36 * f, 0.72 * f * (1.1 - 0.2 * Math.sin(this.t * 7 + u.ph)), 1); s.position.y = 0.18 + 0.32 * f; }
-      const fl = 0.8 + 0.2 * Math.sin(this.t * 13) * Math.sin(this.t * 7.7) + 0.06 * Math.sin(this.t * 31);
-      this.pt.position.set(U.fx, 0.75, U.fz); this.pt.color.setHex(0xff8a3d); this.pt.distance = 11; this.pt.intensity = 16 * fl * (1 - 0.3 * ci); U.ember.material.opacity = 0.45 * fl;
-      const ph = ((this.t / 7.5) % 1); st.wave = ph < 0.3 ? Math.sin((ph / 0.3) * Math.PI * 0.5) : Math.max(0, 1 - (ph - 0.3) / 0.45); st.foam = ph > 0.22 && ph < 0.6 ? 1 - Math.abs(ph - 0.38) / 0.22 : 0;
+    if (SITE_OF[k]) {
+      this.villaTick(dt, cam, ci); st.cam = cam; st.fire = this.villa.st ? this.villa.st.fire : 0;
     } else if (k === 'car') {
       const U = this.car; this.carMove(dt); U.sky.position.copy(cam.position); U.sky.material.uniforms.uDim.value = dim;
       U.sea.material.uniforms.uTr.value = this.travel; this.pt.distance = 16; this.pt.intensity = this._lampI * (1 - 0.5 * ci); st.lamp = this._lampHit;
@@ -642,10 +494,9 @@ export class Venue {
   wake() { if (!this.amb.on) return; const fresh = !this.amb.ac; if (!this.amb.ensure()) return; this.amb.resume(); if (fresh || !this.amb.h) this.amb.set(this.k); }
   setSound(on) { this.amb.on = !!on; if (on) { this.amb.ensure(); this.amb.resume(); this.amb.set(this.k); } this.amb.level(); }
   dispose() {
-    this.amb.dispose();
+    this.amb.dispose(); for (const k of Object.keys(SITE_OF)) { clearTimeout(this._vt[k]); const v = this.vs[k]; delete this.vs[k]; if (this.G[k]) { this.G[k].removeFromParent(); delete this.G[k]; } if (v) v.dispose(); } this.lp.removeFromParent();
     for (const g of Object.values(this.G)) { g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); g.removeFromParent(); }
     this.shd.geometry.dispose(); this.shd.material.dispose(); this.shd.removeFromParent(); this.sun.removeFromParent(); this.sun.target.removeFromParent(); this.pt.removeFromParent();
     for (const t of Object.values(this.tex)) t.dispose(); if (this._rt) this._rt.dispose();
-    for (const m of [this.grass, this.sand]) if (m) { m.map.dispose(); m.dispose(); }
   }
 }

@@ -14,7 +14,8 @@ import { PLACES } from './lounge-places.js';
 import { cloneMat } from './lounge-real.js';
 import { HUG_AT, KISS_AT, HAND_N } from './lounge-presence.js';
 import { VrWeb } from './lounge-vr-web.js';
-import { mapH, drawMap } from '../shared/phone-vr.js';
+import { mapH, drawMap, Head, Stereo, Pace } from '../shared/phone-vr.js';
+import { inShell, travel } from '../shared/vr-shell.js'; /* نفس الراس والعدسة والإيقاع لكل النظام */
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -25,11 +26,7 @@ const AR = (n) => String(n).replace(/[0-9]/g, (c) => '٠١٢٣٤٥٦٧٨٩'[c]).
 
 const SKEY = 'lg_vr';
 /* قوة تقويس العدسة (k1, k2): خفيف، وسط (مثل نظارات الجوال الشائعة)، قوي (عدسات واسعة ١٠٠°) */
-const LENS = [[0.2, 0.22], [0.34, 0.55], [0.46, 0.8]];
 const LENS_NM = ['خفيف', 'وسط', 'قوي'];
-const LENS_MM = 39; /* بعد الشاشة عن العدسة تقريباً */
-const IPD = 0.063; /* المسافة بين العينين داخل المكان (متر) */
-const MAX_T = 1.3; /* أقصى زاوية نرسمها (tan ٥٢°) — عدسات ٩٠–١٠٠° ما تشوف أبعد، فما نضيّع رسم */
 const DW = { btn: 1, dock: 1, mate: 0, seat: 1, floor: 1, web: 1 }; /* وش يشتغل بتثبيت النظر (المدة من الإعدادات). شريكك: بالزر بس (تطالعه وأنتم تسولفون، ما نبي قائمة تطلع كل شوي) */
 const UI = ['ask', 'conf', 'learn', 'calib', 'map', 'places', 'set', 'mate', 'menu']; /* لوحات الأزرار: وحدة بس تطلع بالمرة */
 const DWS = [1, 1.5, 2, 3], FAR = [0.8, 1, 1.45], VG = [1, 0.78, 0.6];
@@ -70,125 +67,9 @@ export function vrLoad() {
 /* إعدادات الراحة (غير ضبط العدسة): القيمة الغلط أو الناقصة ترجع للأصل */
 function prefs(o) {
   const pick = (v, A, d) => (A.includes(v) ? v : d);
-  return { dwell: o.dwell === 0 ? 0 : 1, dw: pick(o.dw, DWS, 2), br: num(o.br, 0.6, 1.6, 1), sz: num(o.sz, 0.8, 1.3, 1), far: pick(o.far, [0, 1, 2], 1), qm: pick(o.qm, [0, 1, 2], 0), vg: pick(o.vg, [0, 1, 2], 1), vm: num(o.vm, 0, 1, 1), va: num(o.va, 0, 1, 1), snd: o.snd === 0 ? 0 : 1, dk: pick(o.dk, [0, 1, 2], 0) };
+  return { dwell: o.dwell === 0 ? 0 : 1, dw: pick(o.dw, DWS, 2), br: num(o.br, 0.6, 1.6, 1), sz: num(o.sz, 0.8, 1.3, 1), far: pick(o.far, [0, 1, 2], 1), qm: pick(o.qm, [0, 1, 2], 0), vg: pick(o.vg, [0, 1, 2], 1), vm: num(o.vm, 0, 1, 1), va: num(o.va, 0, 1, 1), snd: o.snd === 0 ? 0 : 1, dk: pick(o.dk, [0, 1, 2], 0), ca: pick(o.ca, [0, 1, 2], 1), sh: pick(o.sh, [0, 1, 2], 1) };
 }
 function vrSave(P) { try { localStorage.setItem(SKEY, JSON.stringify(P)); } catch (e) {} }
-
-/* ---------- الراس: حساس الاتجاه (أندرويد) أو حدث اتجاه الجوال (آيفون وغيره) ---------- */
-class Head {
-  constructor() {
-    this.q = new THREE.Quaternion(); this.ok = false; this.src = ''; this.alive = false; this.at = 0; this.ep = 0; this._new = true; this._rv = 0;
-    this._e = new THREE.Euler(); this._q0 = new THREE.Quaternion(); this._q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); this._z = new V3(0, 0, 1);
-    this._rx = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), -Math.PI / 2); this._sq = new THREE.Quaternion();
-    this.onOri = (e) => this.ori(e);
-  }
-  /* لازم تنادى من ضغطة (الآيفون يطلب إذن) */
-  async start() {
-    this.alive = true;
-    const D = window.DeviceOrientationEvent;
-    /* (الآيفون، والكروم الجديد بعد) — نرفض بس إذا قال «لا» صراحة */
-    if (D && typeof D.requestPermission === 'function') { try { if ((await D.requestPermission()) === 'denied') return false; } catch (e) { if (/iPhone|iPad|iPod/.test(navigator.userAgent)) return false; } }
-    this.open(); return true;
-  }
-  /* قراءة جديدة: أول قراءة من مصدر جديد نرفع رقمها (ep) عشان المشهد ما ينط */
-  got(src) { if (this._new || this.src !== src) { this.ep++; this._new = false; } this.ok = true; this.src = src; this.at = performance.now(); }
-  open() {
-    if ('RelativeOrientationSensor' in window) {
-      try {
-        const s = new window.RelativeOrientationSensor({ frequency: 60, referenceFrame: 'screen' });
-        s.addEventListener('reading', () => { const a = s.quaternion; if (!a || this.src === 'ori') return; this._sq.set(a[0], a[1], a[2], a[3]); this.q.copy(this._rx).multiply(this._sq); this.got('sensor'); });
-        s.addEventListener('error', () => { try { s.stop(); } catch (e) {} if (this.sensor === s) { this.sensor = null; this.listen(); } });
-        s.start(); this.sensor = s;
-        setTimeout(() => { if (this.alive && this.sensor === s && this.src !== 'sensor') { try { s.stop(); } catch (e) {} this.sensor = null; this.listen(); } }, 1200);
-        return;
-      } catch (e) { this.sensor = null; }
-    }
-    this.listen();
-  }
-  /* الحساس سكت (رجعت من تطبيق ثاني، أو النظام وقّفه): نفتحه من جديد، وما نكرر أكثر من مرة كل ٥ ثواني */
-  revive() {
-    const n = performance.now(); if (!this.alive || n - this._rv < 5000) return; this._rv = n; this._new = true;
-    if (this.sensor) { try { this.sensor.stop(); } catch (e) {} this.sensor = null; }
-    if (this._lis) { removeEventListener('deviceorientation', this.onOri); this._lis = false; }
-    if (this.src === 'ori') this.listen(); else { this.src = ''; this.open(); }
-  }
-  listen() { if (this._lis || !this.alive) return; this._lis = true; addEventListener('deviceorientation', this.onOri); }
-  ori(e) {
-    if (e.alpha == null || e.beta == null) return;
-    const d = Math.PI / 180, so = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * d;
-    this._e.set(e.beta * d, e.alpha * d, -(e.gamma || 0) * d, 'YXZ'); this.q.setFromEuler(this._e); this.q.multiply(this._q1); this.q.multiply(this._q0.setFromAxisAngle(this._z, -so));
-    this.got('ori');
-  }
-  stop() { this.alive = false; if (this.sensor) { try { this.sensor.stop(); } catch (e) {} this.sensor = null; } if (this._lis) { removeEventListener('deviceorientation', this.onOri); this._lis = false; } }
-}
-
-/* ---------- الرسم لكل عين + تصحيح العدسة ---------- */
-const LENS_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-const LENS_F = `
-uniform sampler2D tD; uniform vec2 uScr; uniform vec2 uCL; uniform vec2 uCR; uniform float uPxT; uniform vec2 uK; uniform vec4 uFL; uniform vec4 uFR; uniform float uVig; uniform float uBr;
-varying vec2 vUv;
-void main(){
-  vec2 p = vUv * uScr; float rg = step(uScr.x * 0.5, p.x);
-  vec2 c = mix(uCL, uCR, rg); vec4 f = mix(uFL, uFR, rg);
-  vec2 t = (p - c) / uPxT; float r2 = dot(t, t);
-  vec2 q = t * (1.0 + uK.x * r2 + uK.y * r2 * r2);
-  vec2 uv = vec2((q.x - f.x) / (f.y - f.x), (q.y - f.z) / (f.w - f.z));
-  float rq = length(q), lim = ${MAX_T.toFixed(2)} * uVig;
-  float a = 1.0 - smoothstep(lim - 0.14, lim, rq);
-  a *= step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-  uv.x = clamp(uv.x, 0.002, 0.998) * 0.5 + rg * 0.5;
-  gl_FragColor = vec4(texture2D(tD, uv).rgb * a * uBr, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
-class Stereo {
-  constructor(R) {
-    this.R = R; this.rt = null; this.q = 1; this.vig = 1;
-    this.eL = new THREE.PerspectiveCamera(); this.eR = new THREE.PerspectiveCamera();
-    const ext = R.extensions, half = R.capabilities.isWebGL2 && ext.has('EXT_color_buffer_float');
-    this.type = half ? THREE.HalfFloatType : THREE.UnsignedByteType; this.ms = R.capabilities.isWebGL2 ? 4 : 0;
-    this.mat = new THREE.ShaderMaterial({ vertexShader: LENS_V, fragmentShader: LENS_F, depthTest: false, depthWrite: false,
-      uniforms: { tD: { value: null }, uScr: { value: new THREE.Vector2() }, uCL: { value: new THREE.Vector2() }, uCR: { value: new THREE.Vector2() }, uPxT: { value: 236 }, uK: { value: new THREE.Vector2() }, uFL: { value: new THREE.Vector4() }, uFR: { value: new THREE.Vector4() }, uVig: { value: 1 }, uBr: { value: 1 } } });
-    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat); this.quad.frustumCulled = false;
-    this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this._v = new V3(); this._r = new V3();
-  }
-  /* كل الحسابات بنقاط الشاشة (CSS)، والنقطة لكل مم من مقاس الجوال */
-  setup(P, w, h, near) {
-    const pxmm = Math.hypot(screen.width, screen.height) / (P.inch * 25.4), pxT = pxmm * LENS_MM * P.zoom, sep = P.sep * pxmm;
-    const k = P.fix ? LENS[P.lens] : [0, 0], D = (t) => clamp(t * (1 + k[0] * t * t + k[1] * t * t * t * t), -MAX_T, MAX_T);
-    const cl = [w / 2 - sep / 2 + P.off, h / 2], cr = [w / 2 + sep / 2 + P.off, h / 2];
-    const fr = (c, x0, x1) => [D((x0 - c[0]) / pxT), D((x1 - c[0]) / pxT), D((0 - c[1]) / pxT), D((h - c[1]) / pxT)];
-    const fl = fr(cl, 0, w / 2), fR = fr(cr, w / 2, w), U = this.mat.uniforms;
-    U.uScr.value.set(w, h); U.uCL.value.set(cl[0], cl[1]); U.uCR.value.set(cr[0], cr[1]); U.uPxT.value = pxT; U.uK.value.set(k[0], k[1]);
-    U.uFL.value.set(fl[0], fl[1], fl[2], fl[3]); U.uFR.value.set(fR[0], fR[1], fR[2], fR[3]);
-    const pm = (cam, f) => { cam.near = near; cam.far = 200; cam.projectionMatrix.makePerspective(f[0] * near, f[1] * near, f[3] * near, f[2] * near, near, 200); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); };
-    pm(this.eL, fl); pm(this.eR, fR);
-    this.rng = [Math.max(fl[1] - fl[0], fR[1] - fR[0]), Math.max(fl[3] - fl[2], fR[3] - fR[2])]; this.pxT = pxT;
-  }
-  /* دقة الرسم: نفس كثافة نقاط الشاشة بنص العين تقريباً (×٠٫٨)، والحد ٣ ميغا نقطة للعينين */
-  size() {
-    const dev = Math.min(window.devicePixelRatio || 1, 3), d = this.pxT * dev * 0.8 * this.q; let ew = this.rng[0] * d, eh = this.rng[1] * d;
-    const cap = 3.0e6, mx = Math.min(this.R.capabilities.maxTextureSize, 4096), k = Math.min(1, Math.sqrt(cap / (2 * ew * eh)), mx / (2 * ew), mx / eh); ew *= k; eh *= k;
-    const W = Math.max(64, Math.round(ew) * 2), H = Math.max(64, Math.round(eh));
-    if (this.rt && this.rt.width === W && this.rt.height === H) return;
-    if (this.rt) this.rt.dispose();
-    this.rt = new THREE.WebGLRenderTarget(W, H, { type: this.type, samples: this.ms, depthBuffer: true });
-    this.mat.uniforms.tD.value = this.rt.texture;
-  }
-  render(scene, head) {
-    const R = this.R, rt = this.rt, W = rt.width, H = rt.height;
-    this._r.set(1, 0, 0).applyQuaternion(head.quaternion);
-    for (const [cam, s, x] of [[this.eL, -1, 0], [this.eR, 1, W / 2]]) {
-      cam.position.copy(head.position).addScaledVector(this._r, s * IPD / 2); cam.quaternion.copy(head.quaternion); cam.layers.mask = head.layers.mask; cam.updateMatrixWorld(true);
-      rt.viewport.set(x, 0, W / 2, H); rt.scissor.set(x, 0, W / 2, H); rt.scissorTest = true;
-      R.setRenderTarget(rt); R.clear(); R.render(scene, cam);
-    }
-    rt.scissorTest = false; R.setRenderTarget(null);
-    this.mat.uniforms.uVig.value = this.vig; R.render(this.qs, this.qc);
-  }
-  dispose() { if (this.rt) this.rt.dispose(); this.rt = null; this.mat.dispose(); this.quad.geometry.dispose(); }
-}
 
 /* ---------- لوحة عائمة (نص + أزرار) مرسومة على قماش ---------- */
 const FONT = 'system-ui, "Segoe UI", Tahoma, sans-serif';
@@ -286,16 +167,17 @@ export class PhoneVR {
     this.head = new Head(); const ok = await this.head.start().catch(() => false);
     if (!ok) { L.toast('النظارة تحتاج إذن حركة الجوال — اسمح له وجرّب مرة ثانية', 4200); this.head.stop(); return false; }
     if (L.gyro && L.gyro.on) L.gyro.stop();
-    try { const el = document.documentElement; if (el.requestFullscreen && !document.fullscreenElement) { await el.requestFullscreen({ navigationUI: 'hide' }); this._fs = true; } } catch (e) {}
-    try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
+    this.sh = inShell(); this._tv = false; this._rn = 0;
+    if (!this.sh) try { const el = document.documentElement; if (el.requestFullscreen && !document.fullscreenElement) { await el.requestFullscreen({ navigationUI: 'hide' }); this._fs = true; } } catch (e) {}
+    if (!this.sh) try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
     this.wake();
     this.onVis = () => { if (document.visibilityState !== 'visible' || !this.on) return; this.wake(); this.beat(); if (this.head.ok && performance.now() - this.head.at > 1500) this.head.revive(); }; document.addEventListener('visibilitychange', this.onVis);
     /* الشاشة الكاملة انقفلت لحالها (ضغطة على طرف الجوال مثلاً): ما نطلّعه من النظارة. يطلع زر الخروج، وأول لمسة أو زر ترجّعها */
     this.onFs = () => { if (!this._fs || !this.on) return; const off = !document.fullscreenElement; L.root.classList.toggle('lgVRnofs', off); if (off) this.say('الشاشة الكاملة انقفلت — المس الشاشة وترجع', 5000); }; document.addEventListener('fullscreenchange', this.onFs);
     this.onClk = (e) => { if (!(e.target && e.target.id === 'lgVRx')) this.refs(); }; addEventListener('pointerup', this.onClk, true);
     this.keysOn();
-    this.st = new Stereo(L.R); this.cam = new THREE.PerspectiveCamera(90, 1, 0.05, 200); this.hq = new THREE.Quaternion(); this.yq = new THREE.Quaternion(); this.eye = null; this.ne = null; this.sb = { on: false, v: new V3(), o: new V3(), h: 0, k: 0, l: 0 };
-    this.t = 0; this.cd = 3.2; this.ft = []; this.dw = { k: '', t: 0, lock: '' }; this.gz = {}; this._sw = 0; this._sh = 0; this.lensDirty = true; this._qT = 0;
+    this.st = new Stereo(L.R, { cap: 3.2e6 }); this.pace = new Pace(this.st); this.cam = new THREE.PerspectiveCamera(90, 1, 0.05, 200); this.hq = new THREE.Quaternion(); this.yq = new THREE.Quaternion(); this.eye = null; this.ne = null; this.sb = { on: false, v: new V3(), o: new V3(), h: 0, k: 0, l: 0 };
+    this.t = 0; this.cd = this.sh ? 0.5 : 3.2; this.dw = { k: '', t: 0, lock: '' }; this.gz = {}; this._sw = 0; this._sh = 0; this.lensDirty = true;
     this.stk = []; this.cur = ''; this.kf = null; this.km = false; this.mem = {}; this.lrn = null; this.anc = 0; this._sg = null; this._hb = 0; this._ep = 0; this._askT = 0; this._bl = false; this._kg = { k: 'btn', card: null, i: 0, key: '', d: 1, kf: 1 };
     if (navigator.getBattery && !this.bat) navigator.getBattery().then((b) => { this.bat = b; }).catch(() => {});
     this.ui(); this.hideMe(true);
@@ -304,7 +186,7 @@ export class PhoneVR {
     if (!L.root.querySelector('#lgVRx')) { const b = document.createElement('button'); b.id = 'lgVRx'; b.type = 'button'; b.textContent = '✕ اطلع من النظارة'; b.onclick = () => this.stop(); L.root.appendChild(b); const r = document.createElement('div'); r.id = 'lgVRrot'; r.textContent = '↻ لف الجوال بالعرض وحطّه بالنظارة'; L.root.appendChild(r); }
     else L.root.querySelector('#lgVRx').onclick = () => this.stop();
     this.on = true; L.vr = this; this.padAt = 0; this._vh = -1; this._mk = ''; this._sn = true; { const Q = PAD(); if (Q) { Q.vr = true; if (Q.helpOn) Q.help(false); Q.bar(null); } } this.applyP();
-    this.show('hello', { title: 'حط الجوال بالنظارة', sub: 'الشاشة بالعرض', rows: [] }, 1.6, 0);
+    if (!this.sh) this.show('hello', { title: 'حط الجوال بالنظارة', sub: 'الشاشة بالعرض', rows: [] }, 1.6, 0);
     if (L.on) L.send({ t: 'vr', on: 1 });
     return true;
   }
@@ -313,8 +195,8 @@ export class PhoneVR {
     this.head.stop(); this.keysOff(); this.hideMe(false);
     try { if (this.wl) this.wl.release(); } catch (e) {} this.wl = null;
     document.removeEventListener('visibilitychange', this.onVis); document.removeEventListener('fullscreenchange', this.onFs); removeEventListener('pointerup', this.onClk, true);
-    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
-    if (this._fs && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); this._fs = false;
+    if (!this._tv && !this.sh) { try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+      if (this._fs && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } this._fs = false;
     this.lrn = null; this.kf = null; this.stk = []; this.cur = ''; if (L.setMateVol) L.setMateVol(1); this.ambVol(1);
     for (const c of Object.values(this.cards || {})) c.dispose(); this.cards = {};
     if (this.ret) { this.ret.removeFromParent(); this.ret.geometry.dispose(); this.ret.material.dispose(); this.ret = null; }
@@ -323,13 +205,19 @@ export class PhoneVR {
     this.st.dispose(); this.st = null; L.R.localClippingEnabled = false;
     L.root.classList.remove('lgVRon', 'lgVRnofs'); L.orbit.yaw = L.me.yaw + Math.PI; L.orbit.pitch = 0.38; L._w = 0; L.resize();
     if (L.on) L.send({ t: 'vr', on: 0 });
-    L.vr = null; L.toast('رجعت للشاشة العادية', 2000);
+    L.vr = null; if (!this._tv) L.toast('رجعت للشاشة العادية', 2000); if (this.sh && !this._tv) this.sh.close(); this.sh = null;
+  }
+  /* 🪐 نطلع لمدار والنظارة على راسك: نسكّر المكان (والمكالمة) بهدوء ونفتح هناك */
+  travel() {
+    const L = this.L; if (!this.on || this._tv) return;
+    const go = () => { this._tv = true; if (this.sh) { this.sh.go('hub'); return; } this.stop(); this._tv = false; travel('hub'); };
+    if (L.on) this.sure('🪐 تروح لمدار؟', 'المكالمة تنقفل عندك', 'إيه، نروح', go); else go();
   }
   wake() { try { if (navigator.wakeLock && !this.wl) navigator.wakeLock.request('screen').then((w) => { this.wl = w; w.addEventListener('release', () => { if (this.wl === w) this.wl = null; }); }).catch(() => {}); } catch (e) {} }
 
   /* نرجّع الشاشة الكاملة (المتصفح ما يسمح إلا من لمسة أو زر) */
   refs() {
-    if (!this.on || !this._fs || document.fullscreenElement || this._fsP) return; const el = document.documentElement; if (!el.requestFullscreen) return;
+    if (this.sh) { this.sh.refs(); return; } if (!this.on || !this._fs || document.fullscreenElement || this._fsP) return; const el = document.documentElement; if (!el.requestFullscreen) return;
     this._fsP = true; el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}).then(() => { this._fsP = false; });
   }
   /* نبضة كل ثانية: نتأكد إن أزرار السماعة لنا، والشاشة ما تنام، وحساس الراس حي */
@@ -341,7 +229,7 @@ export class PhoneVR {
     const b = this.bat; if (b && !b.charging && b.level <= 0.15 && !this._bl && this.cd <= 0) { this._bl = true; this.say('🔋 بطارية الجوال ' + pct(b.level) + ' — اشحنه قريب', 4500); }
   }
   /* الإعدادات اللي تتطبق على طول */
-  applyP() { const P = this.P, L = this.L; if (L.setMateVol) L.setMateVol(P.vm); this.ambVol(P.va); if (this.st) { this.st.mat.uniforms.uBr.value = P.br; if (P.qm) this.st.q = P.qm === 1 ? 1 : 0.7; } }
+  applyP() { const P = this.P, L = this.L; if (L.setMateVol) L.setMateVol(P.vm); this.ambVol(P.va); if (this.st) { this.st.mat.uniforms.uBr.value = P.br; this.pace.mode(P.qm); this.st.look(P.ca, P.sh); } }
   ambVol(v) { const A = this.L.venue && this.L.venue.amb; if (A) { A.vol = v; A.level(); } }
   /* نقرة ناعمة وقصيرة مع كل زر (تعرف إن ضغطتك وصلت) */
   tick(k) {
@@ -531,10 +419,10 @@ export class PhoneVR {
       [{ k: car ? '' : 'sit', t: sit ? '🧍 قوم' : '🛋️ اجلس' }, { k: 'wave', t: '👋 لوّح' }, { k: 'heart', t: '💗 قلب' }, { k: 'laugh', t: '😄 ضحكة' }],
       [{ k: 'hug', t: '🤗 ضمّة', on: L.myHug > performance.now() }, { k: 'hold', t: '🤝 امسك يده', on: !!L.myHold }, { k: 'cin', t: '🎬 سينما', on: !!L.cinT }, { k: 'places', t: '🗺️ المكان' }],
       ...(more.length ? [more] : []),
-      [{ k: 'go:set', t: '⚙️ الإعدادات' }, { k: 'center', t: '🎯 وسّط النظرة' }, { k: 'close', t: '✕ سكّر' }, { k: 'exit', t: '🚪 اطلع' }],
+      [{ k: 'go:set', t: '⚙️ الإعدادات' }, { k: 'center', t: '🎯 وسّط النظرة' }, { k: 'hub', t: '🪐 مدار' }, { k: 'exit', t: '🚪 اطلع' }],
     ] }, 1.3, 0.16);
   }
-  pPlaces() { const L = this.L, rows = []; let row = []; for (const p of PLACES) { row.push({ k: 'pl:' + p.k, t: p.ic + ' ' + p.nm, on: L.venueK === p.k }); if (row.length === 3) { rows.push(row); row = []; } } if (row.length) rows.push(row); rows.push([{ k: 'back', t: '↩︎ رجوع' }]); this.show('places', { title: 'وين نكون؟', rows, foot: this.foot() }, 1.3, 0.16); }
+  pPlaces() { const L = this.L, rows = []; let row = []; for (const p of PLACES) { row.push({ k: 'pl:' + p.k, t: p.ic + ' ' + p.nm, on: L.venueK === p.k }); if (row.length === 3) { rows.push(row); row = []; } } if (row.length) rows.push(row); if (L.venue.isReal(L.venueK)) { const T = [['auto', '🕰️ الحين'], ['day', '☀️ نهار'], ['sunset', '🌇 غروب'], ['night', '🌙 ليل']]; rows.push(T.map(([k, t]) => ({ k: 'vt:' + k, t, on: L.venue.tm === k }))); } rows.push([{ k: 'back', t: '↩︎ رجوع' }]); this.show('places', { title: 'وين نكون؟', rows, foot: this.foot() }, 1.3, 0.16); }
   pCalib() {
     const P = this.P;
     this.show('calib', { title: '👓 ضبط العدسة', sub: 'الخطوط لازم تكون مستقيمة وصورة وحدة واضحة', grid: true, rows: [
@@ -566,6 +454,7 @@ export class PhoneVR {
     this.sset('🌈 الصورة', [
       this.adj('br', 'السطوع ' + pct(P.br)), this.adj('sz', 'حجم القوائم ' + pct(P.sz)),
       [{ k: 'cy:qm', t: 'الوضوح: ' + QM_NM[P.qm] }, { k: 'cy:far', t: 'القوائم: ' + FAR_NM[P.far] }],
+      [{ k: 'cy:ca', t: 'تنقية ألوان العدسة: ' + VG_NM[P.ca] }, { k: 'cy:sh', t: 'الحدّة: ' + VG_NM[P.sh] }],
       [{ k: 'cy:vg', t: 'راحة المشي: ' + VG_NM[P.vg] }, { k: 'calib', t: '👓 العدسة' }], this.bk()]);
   }
   pCtl() {
@@ -617,6 +506,7 @@ export class PhoneVR {
     if (k.startsWith('wb:') || k.startsWith('kb:')) return this.wb.act(k);
     if (k === 'menu') return this.menu();
     if (k === 'talk') return away(() => { if (L.talk) L.talk.listen(); });
+    if (k === 'hub') return this.travel();
     if (k === 'exit') return this.sure('🚪 تطلع من النظارة؟', 'ترجع للشاشة العادية', 'إيه، اطلع', () => this.stop());
     if (k === 'cfY') { const c = this.cf; this.cf = null; if (c) c.fn(); return; }
     if (k === 'center') return away(() => { this.center(); this.say('🎯 صار قدامك هو قدام شخصيتك', 2000); });
@@ -625,6 +515,7 @@ export class PhoneVR {
     if (k === 'go:rst') return this.sure('↺ ترجّع الإعدادات للأصل؟', 'ضبط العدسة يبقى مثل ما هو', 'إيه، رجّعها', () => { Object.assign(P, prefs({}), { map: null }); vrSave(P); this.applyP(); this.up(); this.say('↺ رجعت الإعدادات للأصل', 2200); });
     if (k === 'go:map') this._inM = false; if (k.startsWith('go:')) return this.go(k.slice(3));
     if (k.startsWith('pl:')) return away(() => L.setPlace(k.slice(3)));
+    if (k.startsWith('vt:')) return away(() => L.setTime(k.slice(3)));
     if (k === 'askY') { this.shut(); const y = L.$('#lgAskY'); if (y) y.click(); return; }
     if (k === 'askN') { this.shut(); L.askOff(); return; }
     if (k === 'sit') return away(() => L.toggleSit());
@@ -642,7 +533,8 @@ export class PhoneVR {
     /* الصورة */
     if (k === 'br+' || k === 'br-') return chg(() => { P.br = step(P.br, k === 'br+' ? 0.1 : -0.1, 0.6, 1.6); });
     if (k === 'sz+' || k === 'sz-') return chg(() => { P.sz = step(P.sz, k === 'sz+' ? 0.05 : -0.05, 0.8, 1.3); });
-    if (k === 'cy:qm') return chg(() => { P.qm = (P.qm + 1) % 3; if (!P.qm && this.st) this.st.q = 1; });
+    if (k === 'cy:qm') return chg(() => { P.qm = (P.qm + 1) % 3; });
+    if (k === 'cy:ca' || k === 'cy:sh') return chg(() => { const f = k.slice(3); P[f] = (P[f] + 1) % 3; });
     if (k === 'cy:far') return chg(() => { P.far = (P.far + 1) % 3; this.cards.set.page = ''; this._bk = true; if (this.kf) { this.mem[this.cur] = this.kf.i; this.km = true; } });
     if (k === 'cy:vg') return chg(() => { P.vg = (P.vg + 1) % 3; });
     /* التحكم */
@@ -772,7 +664,7 @@ export class PhoneVR {
     this.t += dt;
     if (m.real && this._realObj !== m.real.obj) { this.hideMe(false); this.hideMe(true); }
     if (H.ok) {
-      this.hq.copy(H.q);
+      H.pred(this.hq);
       /* الحساس انفتح من جديد: اتجاهه يبدأ من مكان ثاني، فنعوّض الفرق وما تنط الدنيا حولك */
       if (this._ep !== H.ep) { if (this._ep && this.cd <= 0) { _f.set(0, 0, -1).applyQuaternion(H.q); this.yo = wrapA(this.hy - Math.atan2(_f.x, _f.z)); } this._ep = H.ep; }
     }
@@ -892,14 +784,14 @@ export class PhoneVR {
       let best = null;
       for (const r of L.objs.values()) if (r.o.k === 'sofa') for (const i of [0, 1]) {
         const os = ot && ot.sit; if (os && os[0] === r.o.id && os[1] === i) continue; const ms = L.me.sit; if (ms && ms[0] === r.o.id && ms[1] === i) continue;
-        const s = L.seatOf(r.o.id, i); if (!s) continue; _t.set(s.x, 0.5, s.z); const pd = pointRay(o, dir, _t), t = _t.sub(o).dot(dir);
+        const s = L.seatOf(r.o.id, i); if (!s) continue; _t.set(s.x, 0.5, s.z); if (!L.venue.sees(o, _t)) continue; const pd = pointRay(o, dir, _t), t = _t.sub(o).dot(dir);
         if (pd < 0.36 && t > 0.3 && t < 7 && (!best || t < best.d)) best = { k: 'seat', id: r.o.id, i, d: t };
       }
       if (best) return best;
     }
     /* ٥) الأرض: بس لما تطالع تحت وأنت واقف، ومو قريب من رجولك (تطالع جسمك ما يعني تبي تمشي) */
     if (dir.y < -0.2 && L.venue.walk && !L.me.sit && !L.me.floor) {
-      const t = -o.y / dir.y; if (t > 0.5 && t < 7.5) { const p = _p.copy(o).addScaledVector(dir, t); const q = L.venue.clampPos({ x: p.x, z: p.z }); if (Math.hypot(q.x - p.x, q.z - p.z) < 0.05 && Math.hypot(p.x - L.me.pos.x, p.z - L.me.pos.z) > 1.5) return { k: 'floor', p: { x: p.x, z: p.z }, d: t }; }
+      const t = -o.y / dir.y; if (t > 0.5 && t < 7.5) { const p = _p.copy(o).addScaledVector(dir, t); const q = L.venue.clampPos({ x: p.x, z: p.z }); if (L.venue.sees(o, p) && Math.hypot(q.x - p.x, q.z - p.z) < 0.05 && Math.hypot(p.x - L.me.pos.x, p.z - L.me.pos.z) > 1.5) return { k: 'floor', p: { x: p.x, z: p.z }, d: t }; }
     }
     return { k: '', d: 2.2 };
   }
@@ -917,11 +809,9 @@ export class PhoneVR {
   render(dt) {
     const L = this.L, st = this.st, w = L._w || innerWidth, h = L._h || innerHeight;
     const rot = L.root.querySelector('#lgVRrot'); if (rot) rot.classList.toggle('on', h > w);
-    /* سرعة الرسم: إذا ثقل الجوال نصغّر الدقة شوي، وإذا خف نرجّعها */
-    this.ft.push(dt); if (this.ft.length > 90) this.ft.shift();
-    if ((this._qT = (this._qT || 0) + dt) > 2 && this.ft.length > 60 && !this.P.qm) { this._qT = 0; const a = this.ft.reduce((s, x) => s + x, 0) / this.ft.length; if (a > 1 / 42 && st.q > 0.55) st.q = Math.max(0.55, st.q * 0.88); else if (a < 1 / 57 && st.q < 1) st.q = Math.min(1, st.q * 1.06); }
-    if (this.lensDirty || this._sw !== w || this._sh !== h) { this.lensDirty = false; this._sw = w; this._sh = h; st.setup(this.P, w, h, 0.05); }
-    st.size(); st.render(L.scene, L.cam);
+    const skip = this.pace.tick(dt, this.P.qm) && !this.lensDirty;
+    if (this.lensDirty || this._sw !== w || this._sh !== h) { this.lensDirty = false; this._sw = w; this._sh = h; st.setup(this.P, w, h, 0.05, 6000); }
+    st.size(); st.render(L.scene, L.cam, skip); if (this.sh && this._rn < 4 && ++this._rn === 4) this.sh.ready();
     const ov = L.ov; if (ov && ov.style.display !== 'none') ov.style.display = 'none';
   }
 }

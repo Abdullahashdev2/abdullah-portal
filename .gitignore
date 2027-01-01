@@ -13,3 +13,12 @@ key.json
 .env
 .env.*
 .claude/worktrees/
+
+# tools/villa work files
+tools/villa/v/
+tools/villa/out*/
+tools/villa/meta/
+tools/villa/hdr/
+tools/villa/tex/
+tools/villa/mdl/
+tools/villa/*.blend

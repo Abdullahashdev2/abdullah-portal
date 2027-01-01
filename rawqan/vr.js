@@ -63,7 +63,7 @@ export class App {
         return false;
       },
       pages: {
-        menu: () => ({ title: '🌙 روقان', sub: (me.id ? sc(me.id).e + ' ' + sc(me.id).n + '   ' : '') + me.core.clock(), rows: [[{ k: 'go:places', t: '🏞️ الأماكن' }, { k: 'snd', t: h.playing() ? '🔇 سكّت الصوت' : '🔊 شغّل الصوت' }], me.core.adj('vo', 'صوت الجو ' + AR(h.vol()) + '٪'), [{ k: 'go:timer', t: '⏱️ المؤقت: ' + me.tmNm() }, { k: 'go:set', t: '⚙️ الإعدادات' }], [{ k: 'close', t: '✕ سكّر القائمة' }, { k: 'exit', t: '🚪 اطلع' }]], d: 1.3, down: 0.12 }),
+        menu: () => ({ title: '🌙 روقان', sub: (me.id ? sc(me.id).e + ' ' + sc(me.id).n + '   ' : '') + me.core.clock(), rows: [[{ k: 'go:places', t: '🏞️ الأماكن' }, { k: 'snd', t: h.playing() ? '🔇 سكّت الصوت' : '🔊 شغّل الصوت' }], me.core.adj('vo', 'صوت الجو ' + AR(h.vol()) + '٪'), [{ k: 'go:timer', t: '⏱️ المؤقت: ' + me.tmNm() }, { k: 'go:set', t: '⚙️ الإعدادات' }], [{ k: 'hub', t: '🪐 مدار' }, { k: 'close', t: '✕ سكّر' }, { k: 'exit', t: '🚪 اطلع' }]], d: 1.3, down: 0.12 }),
         places: () => { const rows = []; for (let i = 0; i < LIVE.length; i += 2) rows.push(LIVE.slice(i, i + 2).map((s) => ({ k: 'pl:' + s.id, t: s.e + ' ' + s.n, on: s.id === me.id }))); return { title: '🏞️ وين نروح؟', rows: [...rows, me.core.bk()], d: 1.4, down: 0.12 }; },
         timer: () => { const rows = []; for (let i = 0; i < TIMERS.length; i += 2) rows.push(TIMERS.slice(i, i + 2).map(([v, t]) => ({ k: 'tm:' + v, t, on: h.timer() === v }))); return { title: '⏱️ يطفي الصوت بعد', sub: 'بتنام؟ شيل النظارة عن وجهك أول', rows: [...rows, me.core.bk()], d: 1.3, down: 0.12 }; },
       },

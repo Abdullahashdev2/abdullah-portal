@@ -197,7 +197,7 @@ export class Talk {
   seatFor() {
     const L = this.L, m = L.me; let best = null, bd = 9;
     if (m.sit) { const id = m.sit[0], i = 1 - m.sit[1]; if (L.seatOf(id, i)) return [id, i]; }
-    for (const r of L.objs.values()) if (r.o.k === 'sofa') for (const i of [0, 1]) { if (m.sit && m.sit[0] === r.o.id && m.sit[1] === i) continue; const st = L.seatOf(r.o.id, i), d = Math.hypot(st.fx - this.av.pos.x, st.fz - this.av.pos.z); if (d < bd) { bd = d; best = [r.o.id, i]; } }
+    for (const r of L.objs.values()) if (r.o.k === 'sofa') for (const i of [0, 1]) { if (m.sit && m.sit[0] === r.o.id && m.sit[1] === i) continue; const st = L.seatOf(r.o.id, i); if (!L.venue.sees({ x: this.av.pos.x, y: 1, z: this.av.pos.z }, { x: st.fx, y: 1, z: st.fz })) continue; const d = Math.hypot(st.fx - this.av.pos.x, st.fz - this.av.pos.z); if (d < bd) { bd = d; best = [r.o.id, i]; } }
     return best;
   }
   goSit(ask) {
@@ -249,8 +249,8 @@ export class Talk {
       else if (!L.touchQ && !m.touch && (dme > 2.3 || (m.spd > 0.3 && dme > 1.6))) { this.goal = null; const ux = o.pos.x - m.pos.x, uz = o.pos.z - m.pos.z, ul = Math.hypot(ux, uz) || 1; tx = m.pos.x + (ux / ul) * 1.15; tz = m.pos.z + (uz / ul) * 1.15; }
       if (!L.holdOn && this._fs) { this._fs.side = 0; this._fs.t = 0; }
       if (tx != null) {
-        const ex = tx - o.pos.x, ez = tz - o.pos.z, d = Math.hypot(ex, ez);
-        if (d > stop) { dx = ex / d; dz = ez / d; want = Math.min(d > 5 ? 2.8 : 1.35, d * 2.6 + 0.15);
+        const d = Math.hypot(tx - o.pos.x, tz - o.pos.z);
+        if (d > stop) { const wp = L.venue.way(o, tx, tz), ex = wp.x - o.pos.x, ez = wp.z - o.pos.z, el = Math.hypot(ex, ez) || 1; dx = ex / el; dz = ez / el; want = Math.min(d > 5 ? 2.8 : 1.35, d * 2.6 + 0.15);
           /* طريقها يعدّي من عندك: تلف حواليك */
           if (!L.hugOn && !L.kissOn && d > 0.3) { const q = this._sd || (this._sd = { x: 0, z: 0, sd: 0 }); q.x = dx; q.z = dz; steer(o, m, q, gap, q); dx = q.x; dz = q.z; } }
         else if (this.goal && this.goal.sit) { const g = this.goal.sit; this.goal = null; if (L.seatOk(g[0]) && !(m.sit && m.sit[0] === g[0] && m.sit[1] === g[1])) this.sitNow(g); }

@@ -347,7 +347,8 @@ export function createVrUi(o) {
     vb('volUp', L0 + 366, 1); vb('volDn', L0 + 16, -1); ltr(g, () => txt(g, m.mute ? 'مطفي' : m.vol + '%', L0 + 240, vy + H1 / 2 + 3, 42, th.a1, 800, 'center')); ly += H1 + G1;
     L1({ id: 'more', t: 'خيارات أكثر', s: 'الطقس، الوقت، الشخصية، المتجر', ic: 'sliders', act: () => { document.querySelectorAll('.dd').forEach((d) => d.remove()); if ($('#upgList')) $('#upgList').classList.remove('on'); U.page = 'more'; snd.select(); } });
     L1({ id: 'help', t: 'وش يسوي كل زر؟', ic: 'help', act: () => { U.page = 'help'; snd.select(); } });
-    if (y < 780) R1({ id: 'exit', t: 'اطلع من النظارة', ic: 'close', warn: true, act: () => { snd.back(); api.exit(); } });
+    /* آخر صف: مدار (كل الأنظمة) جنب الخروج */
+    if (y < 780) { const w2 = (W1 - 16) / 2; it.push({ id: 'midar', x: R0 + w2 + 16, y, w: w2, h: H1, t: 'مدار', ic: 'globe', act: () => PN.hub() }, { id: 'exit', x: R0, y, w: w2, h: H1, t: 'اطلع', ic: 'close', warn: true, act: () => { snd.back(); api.exit(); } }); y += H1 + G1; }
     for (const b of it) if (!b.nodraw) drawBtn(g, th, b);
     footer(g, ''); return it;
   }

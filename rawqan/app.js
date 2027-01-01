@@ -716,7 +716,7 @@ $('#shX').onclick = () => { snd.close(); closeShield(); };
 
 /* ---------- 🥽 نظارة الجوال: تجلس جوّا المشهد ---------- */
 function vrCan() { return window.isSecureContext !== false && 'DeviceOrientationEvent' in window && ((navigator.maxTouchPoints || 0) > 0 || /[?&]vrtest/.test(location.search)) && Math.min(screen.width, screen.height) < 620; }
-let vrMod = null, vrP = null, vrGo = false;
+let vrMod = null, vrP = null, vrGo = false, shellGo = false;
 const vrLoad = () => vrP || (vrP = import('./vr.js').then((m) => { vrMod = m; return m; }).catch((e) => { vrP = null; throw e; }));
 const vrHooks = {
   playMix: (m, s) => liveHooks.playMix(m, s), pause: () => pause(), playing: () => playing || wantPlay, ac: () => snd.ac, toast: (t) => toast(t, 6000),
@@ -731,7 +731,7 @@ async function enterVr(id) {
     if (!vrMod) {
       toast('🥽 أجهّز النظارة…', 20000); await vrLoad();
       /* النت بطيء؟ المتصفح يطلب لمسة جديدة عشان يفتح الشاشة الكاملة والصوت */
-      if (navigator.userActivation && !navigator.userActivation.isActive) { toast('🥽 جاهزة. اضغط زر النظارة مرة ثانية', 8000); return; }
+      if (!shellGo && navigator.userActivation && !navigator.userActivation.isActive) { toast('🥽 جاهزة. اضغط زر النظارة مرة ثانية', 8000); return; }
       $('#toast').classList.remove('on');
     }
     if (nightOn) closeNight(); closePlayer(); clearTimeout(autoT); vrOn = true; if (isLiveOn()) hold(true); ambSync();
@@ -744,6 +744,8 @@ if (vrCan()) {
   b.onclick = () => { vib(12); let id = st.ambScene; try { id = localStorage.getItem('rawqan_live') || id; } catch (e) { /* */ } enterVr(id); };
   /* نحمّل ملفات النظارة بهدوء أول ما تفتح «مشاهد»، فتدخل بضغطة وحدة */
   const pre = () => { if (location.hash === '#scenes' || isLiveOn()) setTimeout(() => { vrLoad().catch(() => {}); }, 1200); }; addEventListener('hashchange', pre); setTimeout(pre, 1500); b.addEventListener('pointerdown', () => { vrLoad().catch(() => {}); });
+  /* 🪐 جاي من «مدار» والنظارة على راسك: ندخل على طول آخر مكان كنت فيه */
+  if (/[?&]vrgo=1(&|$)/.test(location.search)) import('../apps/shared/vr-shell.js').then((m) => { if (!m.autoGo()) return; shellGo = true; let id = st.ambScene; try { id = localStorage.getItem('rawqan_live') || id; } catch (e) { /* */ } enterVr(id); }).catch(() => {});
 }
 
 /* ---------- 🎬 السينما: فيلم من جوالك داخل النظارة ---------- */

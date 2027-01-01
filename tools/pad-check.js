@@ -11,6 +11,15 @@ const ROOT = path.join(__dirname, '..'), BASE = process.env.BASE || 'http://127.
 const on = (p, q) => p.evaluate((q) => { const e = document.querySelector(q); return !!e && e.classList.contains('on'); }, q), go = async (p, q) => { await p.evaluate((q) => window.Pad.focus(document.querySelector(q)), q); await tap(p, 'A'); };
 const till = (p, f, ms = 15000) => p.waitForFunction(f, null, { timeout: ms, polling: 60 }).then(() => true).catch(() => false);
 
+/* الأماكن (apps/shared/place.js): B يخفي القائمة وتمشي بالعصا */
+async function placePlay(p, T) {
+  /* ننتظر الحركة نفسها مو وقت ثابت: المحاكي يرسم الأماكن الواقعية ببطء */
+  const at = () => p.evaluate(() => { const P = window.__place; return [P.pos.x, P.pos.z, P.yaw]; }), bar = () => p.evaluate(() => window.__place.bar);
+  const moved = (a, turn) => p.waitForFunction(([a, t]) => { const P = window.__place; return t ? Math.abs(P.yaw - a[2]) > 0.05 : Math.hypot(P.pos.x - a[0], P.pos.z - a[1]) > 0.1; }, [a, turn], { timeout: 15000, polling: 80 }).then(() => true).catch(() => false);
+  const is = (v) => p.waitForFunction((v) => window.__place.bar === v, v, { timeout: 9000, polling: 80 }).then(() => true).catch(() => false);
+  if (await bar()) { await tap(p, 'B'); } T('B hides the bar', await is(false)); const a = await at(); await stick(p, 'L', 0, -1); T('left stick walks', await moved(a, false), a); await stick(p, 'L', 0, 0);
+  const b = await at(); await stick(p, 'R', 1, 0); T('right stick looks', await moved(b, true), b); await stick(p, 'R', 0, 0); await frames(p, 3); await hold(p, 'MENU'); const up = await is(true); await hold(p, 'MENU', 0); T('☰ shows the bar', up);
+}
 /* lite = صفحة فحص تغطّي نفسها باختبارات ثقيلة: نتأكد من المحرّك والأخطاء بس.
    min = أقل عدد أزرار لازم اليد توصلها بالأسهم. cls = صنف التركيز لو الصفحة لها شكلها الخاص */
 const PAGES = [
@@ -18,6 +27,8 @@ const PAGES = [
   { n: 'mypad', u: '/mypad.html', min: 3, play: async (p, T) => { const t = () => p.evaluate(() => document.querySelector('[data-tab].on, [data-tab][aria-selected=true]').dataset.tab), a = await t(); await tap(p, 'RB'); await frames(p, 4); T('RB changes the tab', (await t()) !== a, a); } },
   { n: 'tv', u: '/tv/', w: 960, h: 540, min: 0, custom: true, portal: true },
   { n: 'rawqan', u: '/rawqan/', w: 412, h: 780, min: 6 },
+  { n: 'villa', u: '/rawqan/villa.html', w: 740, h: 340, min: 4, gl: true, ready: (p) => till(p, () => window.__place && window.__place.on, 30000), play: placePlay },
+  { n: 'vrhub', u: '/vr/', w: 740, h: 340, min: 4, gl: true, ready: (p) => till(p, () => window.__place && window.__place.on, 30000), play: placePlay },
   { n: 'rahhal', u: '/apps/saeq-albatal/', w: 740, h: 340, min: 4, ls: { sb2_settings: JSON.stringify({ gfx: 'classic', quality: 'eco' }) }, play: async (p, T) => {
     await go(p, '[data-go=play]'); await p.waitForTimeout(700); if (await on(p, '#howto')) { await tap(p, 'A'); await p.waitForTimeout(400); } T('starts with A', await on(p, '#game')); await p.waitForTimeout(3600);
     await hold(p, 'LT'); await frames(p, 5); T('LT brakes', await on(p, '#brake')); await hold(p, 'LT', 0); await tap(p, 'MENU'); await frames(p, 6); T('☰ pauses', await on(p, '#pause')); await tap(p, 'MENU'); await frames(p, 5); T('☰ goes on', !(await on(p, '#pause'))); } },

@@ -39,17 +39,20 @@ function piece(geo, col, x, y, z, ry = 0, sx = 1, sy = 1, sz = 1) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (g.attributes.uv) g.deleteAttribute('uv');
   return g;
 }
-/* شريط منحني من صناديق صغيرة على طول القوس (يتداخل شوي عشان ما تبين فراغات) */
+/* شريط منحني قطعة وحدة متصلة (بدون أوجه داخلية: الأوجه النحيفة بين الصناديق كانت تبين خطوط غامقة فوق الصورة بالنظارة) */
 function arcBand(parts, col, a0, a1, y, h, depth, back, segs) {
-  const da = (a1 - a0) / segs, len = CURVE_R * da * 1.03;
-  for (let i = 0; i < segs; i++) {
-    const a = a0 + (i + 0.5) * da, nx = -Math.sin(a), nz = Math.cos(a), off = back + depth / 2;
-    parts.push(piece(new THREE.BoxGeometry(1, 1, 1), col, arcX(a) - nx * off, y, arcZ(a) - nz * off, -a, len, h, depth));
-  }
+  const pos = [], idx = [], r0 = CURVE_R + back, r1 = CURVE_R + back + depth, y0 = y - h / 2, y1 = y + h / 2;
+  for (let i = 0; i <= segs; i++) { const a = a0 + ((a1 - a0) * i) / segs, xf = arcX(a, r0), zf = arcZ(a, r0), xb = arcX(a, r1), zb = arcZ(a, r1); pos.push(xf, y0, zf, xf, y1, zf, xb, y1, zb, xb, y0, zb); }
+  const quad = (a, b, c, d) => idx.push(a, b, c, a, c, d);
+  for (let i = 0; i < segs; i++) { const o = i * 4, n = o + 4; for (let k = 0; k < 4; k++) { const k2 = (k + 1) % 4; quad(o + k, n + k, n + k2, o + k2); } }
+  quad(0, 1, 2, 3); const e = segs * 4; quad(e + 3, e + 2, e + 1, e);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  parts.push(piece(g, col, 0, 0, 0));
 }
 
 /* الإطار الرفيع + الظهر + القاعدة: قطعة وحدة (رسمة وحدة) */
-export function bezelGeo() {
+/* wall: معلّقة على الجدار (بدون قاعدة) */
+export function bezelGeo(wall) {
   const p = [], m = 0.045, am = m / CURVE_R, a0 = -TH / 2 - am, a1 = TH / 2 + am, H = TV_H + m * 2;
   const shell = '#101116', rim = '#8b93a3', back = '#17181e', metal = '#24262e';
   /* الإطار: أربع حواف حول الصورة (بارزة ٤ ملم) وظهر بعيد ٣ سم — ما فيه سطح لاصق ورا الصورة (كان يسوي خطوط بدقة العمق الضعيفة بالجوالات) */
@@ -64,9 +67,11 @@ export function bezelGeo() {
   /* الظهر: بروز ناعم في النص (فيه «الإلكترونيات») */
   arcBand(p, back, -TH * 0.32, TH * 0.32, TV_Y - 0.08, TV_H * 0.62, 0.07, 0.1, 16);
   /* القاعدة: رقبة نحيفة + صحن بيضاوي */
-  p.push(piece(new THREE.BoxGeometry(0.14, TV_Y - TV_H * 0.31 - 0.02, 0.05), metal, 0, (TV_Y - TV_H * 0.31) / 2, -0.16));
-  p.push(piece(new THREE.CylinderGeometry(0.62, 0.66, 0.035, 36), metal, 0, 0.018, 0.02, 0, 1, 1, 0.36));
-  p.push(piece(new THREE.CylinderGeometry(0.5, 0.5, 0.006, 36), rim, 0, 0.037, 0.02, 0, 1, 1, 0.3));
+  if (!wall) {
+    p.push(piece(new THREE.BoxGeometry(0.14, TV_Y - TV_H * 0.31 - 0.02, 0.05), metal, 0, (TV_Y - TV_H * 0.31) / 2, -0.16));
+    p.push(piece(new THREE.CylinderGeometry(0.62, 0.66, 0.035, 36), metal, 0, 0.018, 0.02, 0, 1, 1, 0.36));
+    p.push(piece(new THREE.CylinderGeometry(0.5, 0.5, 0.006, 36), rim, 0, 0.037, 0.02, 0, 1, 1, 0.3));
+  }
   const g = mergeGeometries(p); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 export const BEZEL_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.55 });

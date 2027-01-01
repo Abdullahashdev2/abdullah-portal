@@ -5,6 +5,7 @@
    - التطبيق يعطينا «المضيف» (H): المشهد، وش تحت النظر، وش تسوي الأزرار، وصفحات قائمته. وهنا كل الباقي.
    ما ينبني شي (ولا صورة ولا صوت) إلا لما يبدأ start()، وstop() يرجّع كل شي مثل ما كان. */
 import * as THREE from 'three';
+import { inShell, travel } from './vr-shell.js';
 
 const V3 = THREE.Vector3;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -51,7 +52,7 @@ export function guessInch() {
 }
 /* إعدادات الراحة (غير ضبط العدسة): القيمة الغلط أو الناقصة ترجع للأصل */
 function prefs(o) {
-  return { dwell: o.dwell === 0 ? 0 : 1, dw: pick(o.dw, DWS, 2), br: num(o.br, 0.6, 1.6, 1), sz: num(o.sz, 0.8, 1.3, 1), far: pick(o.far, [0, 1, 2], 1), qm: pick(o.qm, [0, 1, 2], 0), vg: pick(o.vg, [0, 1, 2], 1), snd: o.snd === 0 ? 0 : 1, dk: pick(o.dk, [0, 1, 2], 0), as: o.as === 0 ? 0 : 1, spd: pick(o.spd, [0, 1, 2], 1) };
+  return { dwell: o.dwell === 0 ? 0 : 1, dw: pick(o.dw, DWS, 2), br: num(o.br, 0.6, 1.6, 1), sz: num(o.sz, 0.8, 1.3, 1), far: pick(o.far, [0, 1, 2], 1), qm: pick(o.qm, [0, 1, 2], 0), vg: pick(o.vg, [0, 1, 2], 1), snd: o.snd === 0 ? 0 : 1, dk: pick(o.dk, [0, 1, 2], 0), as: o.as === 0 ? 0 : 1, spd: pick(o.spd, [0, 1, 2], 1), ca: pick(o.ca, [0, 1, 2], 1), sh: pick(o.sh, [0, 1, 2], 1) };
 }
 export function vrLoad() {
   let o = null; try { o = JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { o = null; }
@@ -62,12 +63,12 @@ export function vrLoad() {
 export function vrSave(P) { try { localStorage.setItem(SKEY, JSON.stringify(P)); } catch (e) { /* وضع خاص */ } }
 
 /* ---------- الراس: حساس الاتجاه (أندرويد) أو حدث اتجاه الجوال (آيفون وغيره) ---------- */
-class Head {
+export class Head {
   constructor() {
     this.q = new THREE.Quaternion(); this.ok = false; this.src = ''; this.alive = false; this.at = 0; this.ep = 0; this._new = true; this._rv = 0;
     this._e = new THREE.Euler(); this._q0 = new THREE.Quaternion(); this._q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); this._z = new V3(0, 0, 1);
     this._rx = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), -Math.PI / 2); this._sq = new THREE.Quaternion();
-    this.onOri = (e) => this.ori(e);
+    this.onOri = (e) => this.ori(e); this.w = new V3(); this.wl = 0; this._lq = new THREE.Quaternion(); this._dq = new THREE.Quaternion(); this._ax = new V3();
   }
   /* لازم تنادى من ضغطة (الآيفون يطلب إذن). نرفض بس إذا قال «لا» صراحة */
   async start() {
@@ -76,7 +77,16 @@ class Head {
     this.open(); return true;
   }
   /* قراءة جديدة: أول قراءة من مصدر جديد نرفع رقمها (ep) عشان المشهد ما ينط */
-  got(src) { if (this._new || this.src !== src) { this.ep++; this._new = false; } this.ok = true; this.src = src; this.at = performance.now(); }
+  got(src) { if (this._new || this.src !== src) { this.ep++; this._new = false; this.wl = 0; this.w.set(0, 0, 0); this.at = 0; }
+    const n = performance.now(), d = (n - this.at) / 1000;
+    if (this.at && d > 0.004 && d < 0.08) { const q = this._dq.copy(this._lq).invert().multiply(this.q), k = q.w < 0 ? -1 : 1, s = Math.hypot(q.x, q.y, q.z), a = 2 * Math.atan2(s, Math.abs(q.w)); this._ax.set(q.x, q.y, q.z).multiplyScalar(s > 1e-6 ? (k * a) / (s * d) : 0); this.w.lerp(this._ax, 0.55); this.wl = this.w.length(); } else { this.w.set(0, 0, 0); this.wl = 0; }
+    this._lq.copy(this.q); this.ok = true; this.src = src; this.at = n; }
+  /* وين راسك لحظة ما توصل الصورة لعينك: نكمّل سرعة اللفّة شوي لقدّام (أقل تأخير، وأنعم على شاشات ١٢٠).
+     وانت ثابت ما نتوقع شي، فما فيه اهتزاز */
+  pred(out, lead = 0.014) {
+    out.copy(this.q); if (this.wl < 0.06 || this.wl > 12) return out; const age = (performance.now() - this.at) / 1000; if (age > 0.06) return out;
+    const a = Math.min(0.11, this.wl * (Math.min(age, 0.022) + lead)) * clamp((this.wl - 0.06) / 0.3, 0, 1); this._ax.copy(this.w).multiplyScalar(1 / this.wl); return out.multiply(this._dq.setFromAxisAngle(this._ax, a));
+  }
   open() {
     if ('RelativeOrientationSensor' in window) {
       try {
@@ -112,35 +122,46 @@ class Head {
    (ما فيه إعادة بناء)، ونص حجم الذاكرة، والقوائم تطلع بألوانها. بعدها مرور واحد يقوّس الصورة عكس العدسة */
 const LENS_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const LENS_F = `
-uniform sampler2D tD; uniform vec2 uScr; uniform vec2 uCL; uniform vec2 uCR; uniform float uPxT; uniform vec2 uK; uniform vec4 uFL; uniform vec4 uFR; uniform float uVig; uniform float uBr; uniform vec2 uGr; uniform vec3 uTint;
-varying vec2 vUv;
+uniform sampler2D tD; uniform vec2 uScr; uniform vec2 uCL; uniform vec2 uCR; uniform float uPxT; uniform vec2 uK; uniform vec4 uFL; uniform vec4 uFR; uniform float uVig; uniform float uBr; uniform vec2 uGr; uniform vec3 uTint; uniform float uCA; uniform float uSh; uniform vec2 uTx; uniform mat3 uRw;
+varying vec2 vUv; vec4 f; float rg;
+vec2 at(vec2 q){ vec3 d = uRw * vec3(q, -1.0); q = d.xy / max(-d.z, 0.05); vec2 u = vec2((q.x - f.x) / (f.y - f.x), (q.y - f.z) / (f.w - f.z)); return vec2(clamp(u.x, 0.002, 0.998) * 0.5 + rg * 0.5, clamp(u.y, 0.002, 0.998)); }
 void main(){
-  vec2 p = vUv * uScr; float rg = step(uScr.x * 0.5, p.x);
-  vec2 c = mix(uCL, uCR, rg); vec4 f = mix(uFL, uFR, rg);
+  vec2 p = vUv * uScr; rg = step(uScr.x * 0.5, p.x);
+  vec2 c = mix(uCL, uCR, rg); f = mix(uFL, uFR, rg);
   vec2 t = (p - c) / uPxT; float r2 = dot(t, t);
   vec2 q = t * (1.0 + uK.x * r2 + uK.y * r2 * r2);
-  vec2 uv = vec2((q.x - f.x) / (f.y - f.x), (q.y - f.z) / (f.w - f.z));
-  float rq = length(q), lim = ${MAX_T.toFixed(2)} * uVig;
-  float a = 1.0 - smoothstep(lim - 0.14, lim, rq);
-  a *= step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-  uv.x = clamp(uv.x, 0.002, 0.998) * 0.5 + rg * 0.5;
-  vec3 col = texture2D(tD, uv).rgb; float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  float rq = length(q), lim = ${MAX_T.toFixed(2)} * uVig, a = 1.0 - smoothstep(lim - 0.14, lim, rq);
+  a *= step(f.x, q.x) * step(q.x, f.y) * step(f.z, q.y) * step(q.y, f.w);
+  vec3 col = vec3(0.0);
+  if (a > 0.0) {
+    vec2 uv = at(q); col = texture2D(tD, uv).rgb; vec3 m = col;
+    /* حدّة تحترم التباين: توضّح التفاصيل الناعمة وما تسوي هالة حول الأطراف */
+    if (uSh > 0.0) { vec3 n = texture2D(tD, uv + vec2(0.0, uTx.y)).rgb, s = texture2D(tD, uv - vec2(0.0, uTx.y)).rgb, e = texture2D(tD, uv + vec2(uTx.x, 0.0)).rgb, w = texture2D(tD, uv - vec2(uTx.x, 0.0)).rgb; vec3 mn = min(col, min(min(n, s), min(e, w))), mx = max(col, max(max(n, s), max(e, w))); vec3 k = -sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(0.002)), 0.0, 1.0)) * uSh; m = clamp((col + (n + s + e + w) * k) / (1.0 + 4.0 * k), 0.0, 1.0); }
+    /* عدسة البلاستيك تفرّق الألوان بالأطراف (حدود حمرا وزرقا): نعكسها لكل لون لحاله */
+    if (uCA > 0.0) { float cr = texture2D(tD, at(q * (1.0 - uCA * (0.004 + 0.004 * r2)))).r, cb = texture2D(tD, at(q * (1.0 + uCA * 0.014))).b; m = vec3(clamp(cr + m.r - col.r, 0.0, 1.0), m.g, clamp(cb + m.b - col.b, 0.0, 1.0)); }
+    col = m;
+  }
+  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(l), col, uGr.x); col = (col - 0.5) * uGr.y + 0.5; col *= uTint;
   col = max(col, vec3(0.0)) * a * uBr;
   float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
   gl_FragColor = vec4(col + n / 255.0 * a, 1.0);
 }`;
-class Stereo {
-  constructor(R, o) {
+export class Stereo {
+  constructor(R, o = {}) {
     this.R = R; this.o = o; this.rt = null; this.q = o.q0 || 1; this.vig = 1;
     this.eL = new THREE.PerspectiveCamera(); this.eR = new THREE.PerspectiveCamera();
     this.ms = R.capabilities.isWebGL2 ? 4 : 0;
     this.mat = new THREE.ShaderMaterial({ vertexShader: LENS_V, fragmentShader: LENS_F, depthTest: false, depthWrite: false, toneMapped: false,
-      uniforms: { tD: { value: null }, uScr: { value: new THREE.Vector2() }, uCL: { value: new THREE.Vector2() }, uCR: { value: new THREE.Vector2() }, uPxT: { value: 236 }, uK: { value: new THREE.Vector2() }, uFL: { value: new THREE.Vector4() }, uFR: { value: new THREE.Vector4() }, uVig: { value: 1 }, uBr: { value: 1 }, uGr: { value: new THREE.Vector2(1, 1) }, uTint: { value: new V3(1, 1, 1) } } });
+      uniforms: { tD: { value: null }, uScr: { value: new THREE.Vector2() }, uCL: { value: new THREE.Vector2() }, uCR: { value: new THREE.Vector2() }, uPxT: { value: 236 }, uK: { value: new THREE.Vector2() }, uFL: { value: new THREE.Vector4() }, uFR: { value: new THREE.Vector4() }, uVig: { value: 1 }, uBr: { value: 1 }, uGr: { value: new THREE.Vector2(1, 1) }, uTint: { value: new V3(1, 1, 1) }, uCA: { value: 0.7 }, uSh: { value: 0.1 }, uTx: { value: new THREE.Vector2() }, uRw: { value: new THREE.Matrix3() } } });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat); this.quad.frustumCulled = false;
     this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this._r = new V3();
+    this._r = new V3(); this._q = new THREE.Quaternion(); this._dq = new THREE.Quaternion(); this._m4 = new THREE.Matrix4(); this.fresh = false; this.half = false; this.calls = 0; this.tris = 0;
+    /* سقف الدقة على قد ذاكرة الجوال: القوي ياخذ دقة شاشته الكاملة */
+    const gb = navigator.deviceMemory || 4; this.cap = (o.cap || 3.0e6) * (gb >= 8 ? 1.75 : gb >= 6 ? 1.35 : 1);
   }
+  /* تنقية العدسة: ca = تفرّق الألوان (٠ طافي)، sh = الحدّة */
+  look(ca, sh) { const U = this.mat.uniforms; U.uCA.value = [0, 0.7, 1.3][ca] || 0; U.uSh.value = [0, 0.1, 0.17][sh] || 0; }
   /* كل الحسابات بنقاط الشاشة (CSS)، والنقطة لكل مم من مقاس الجوال */
   setup(P, w, h, near, far) {
     const pxmm = Math.hypot(screen.width, screen.height) / (P.inch * 25.4), pxT = pxmm * LENS_MM * P.zoom, sep = P.sep * pxmm;
@@ -157,19 +178,22 @@ class Stereo {
     if (this.near === near && this.far === far) return; this.near = near; this.far = far;
     [this.eL, this.eR].forEach((cam, i) => { const f = this.f[i]; cam.near = near; cam.far = far; cam.projectionMatrix.makePerspective(f[0] * near, f[1] * near, f[3] * near, f[2] * near, near, far); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); });
   }
-  /* دقة الرسم: نفس كثافة نقاط الشاشة بنص العين تقريباً (×٠٫٨)، وحد أقصى للعينين مع بعض */
+  /* دقة الرسم: q = ١ يعني ٠٫٨ من كثافة الشاشة بنص العين، و١٫٢٥ يعني الكثافة الكاملة. وحد أقصى للعينين مع بعض */
   size() {
     const dev = Math.min(window.devicePixelRatio || 1, 3), d = this.pxT * dev * 0.8 * this.q; let ew = this.rng[0] * d, eh = this.rng[1] * d;
-    const cap = this.o.cap || 3.0e6, mx = Math.min(this.R.capabilities.maxTextureSize, 4096), k = Math.min(1, Math.sqrt(cap / (2 * ew * eh)), mx / (2 * ew), mx / eh); ew *= k; eh *= k;
+    const cap = this.cap, mx = Math.min(this.R.capabilities.maxTextureSize, 4096), k = Math.min(1, Math.sqrt(cap / (2 * ew * eh)), mx / (2 * ew), mx / eh); ew *= k; eh *= k;
     const W = Math.max(32, Math.round(ew / 4) * 4) * 2, H = Math.max(64, Math.round(eh / 4) * 4);
     if (this.rt && this.rt.width === W && this.rt.height === H) return;
     if (this.rt) this.rt.dispose();
     this.rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.UnsignedByteType, samples: this.ms, depthBuffer: true, generateMipmaps: false });
     this.rt.isXRRenderTarget = true; this.rt.texture.colorSpace = THREE.SRGBColorSpace; if (this.R.capabilities.isWebGL2) this.rt.texture.internalFormat = 'RGBA8';
-    this.mat.uniforms.tD.value = this.rt.texture;
+    this.mat.uniforms.tD.value = this.rt.texture; this.mat.uniforms.uTx.value.set(1 / W, 1 / H); this.fresh = false;
   }
   /* العين الثانية تستخدم نفس الظلال ونفس أماكن الأشياء (محسوبة مرة وحدة) */
-  render(scene, head) {
+  render(scene, head, skip = false) {
+    /* فريم بدون رسم المشهد: نلفّ آخر صورة على اتجاه راسك الجديد. الحركة تبقى ناعمة حتى لو المكان ثقيل */
+    if (skip && this.fresh) { const U = this.mat.uniforms; U.uRw.value.setFromMatrix4(this._m4.makeRotationFromQuaternion(this._dq.copy(this._q).invert().multiply(head.quaternion))); U.uVig.value = this.vig; this.R.setRenderTarget(null); this.R.render(this.qs, this.qc); return; }
+    this._q.copy(head.quaternion); this.mat.uniforms.uRw.value.identity(); this.fresh = true;
     const R = this.R, rt = this.rt, W = rt.width, H = rt.height, sm = R.shadowMap, su = sm.autoUpdate, mu = scene.matrixWorldAutoUpdate, ac = R.autoClear; let calls = 0, tris = 0;
     this._r.set(1, 0, 0).applyQuaternion(head.quaternion);
     try {
@@ -187,6 +211,26 @@ class Stereo {
     this.mat.uniforms.uVig.value = this.vig; R.render(this.qs, this.qc); this.calls = calls + 1; this.tris = tris;
   }
   dispose() { if (this.rt) this.rt.dispose(); this.rt = null; this.mat.dispose(); this.quad.geometry.dispose(); }
+}
+
+/* ---------- الإيقاع: الدقة والنعومة على قد الجوال ----------
+   ثقل؟ نصغّر الدقة شوي. ما كفى؟ نرسم المشهد كل فريمين ونلفّ الصورة مع راسك بينهم (العين تشوف نعومة كاملة).
+   مرتاح؟ نرفع الدقة درجة درجة لين دقة الشاشة الكاملة، ولو رفعنا وثقل نتذكّر السقف وما نكررها */
+export class Pace {
+  constructor(st) { this.st = st; this.ft = []; this.t = 0; this.fps = 0; this.n = 0; this.reset(); }
+  reset() { this.top = 1.25; this.ok = 0; this.up = 0; this.tried = 0; this.st.half = false; this.ft.length = 0; }
+  mode(qm) { if (qm === this.qm) return; this.qm = qm; this.reset(); if (qm === 1) this.st.q = 1.25; else if (qm === 2) this.st.q = 0.7; else this.st.q = Math.min(1, this.st.o.q0 || 1); }
+  /* يرجّع true إذا هذا الفريم «لفّ» بس */
+  tick(dt, qm) {
+    const st = this.st, F = this.ft; if (dt > 0) F.push(dt); if (F.length > 90) F.shift(); this.n++;
+    if ((this.t += dt) > 2 && F.length > 50) {
+      this.t = 0; let s = 0; for (const x of F) s += x; const a = (this.fps = F.length / s); this.up = Math.max(0, this.up - 1);
+      if (a < 45) { this.ok = 0; if (this.up) this.top = Math.max(0.55, st.q * 0.9); if (!qm && st.q > (st.half ? 0.55 : 0.74)) st.q = Math.max(0.55, st.q * 0.88); else if (qm !== 1 && !st.half) { st.half = true; if (this.tried) this.tried = 9; } F.length = 0; }
+      else if (a > 56) { this.ok++; if (!qm && !st.half && this.ok >= 2 && st.q < this.top - 0.01) { st.q = Math.min(this.top, st.q * 1.08); this.up = 3; this.ok = 0; } else if (st.half && this.ok > 14 && this.tried < 2) { st.half = false; this.tried++; this.ok = 0; F.length = 0; } }
+      else this.ok = 0;
+    }
+    return st.half && (this.n & 1) === 1;
+  }
 }
 
 /* ---------- لوحة عائمة (نص + أزرار) مرسومة على قماش ---------- */
@@ -294,7 +338,7 @@ void main(){ vec2 d = vUv - 0.5; float r = length(d) * 2.0; float a = atan(d.x, 
   float arc = ring * step(a, uP) * step(0.001, uP); float al = max(dt * 0.9, max(ring * 0.32 * uOn, arc));
   vec3 c = mix(vec3(1.0), vec3(0.49, 0.83, 0.99), step(0.001, uP) * step(0.5, ring)); gl_FragColor = vec4(c, al); }`;
 
-const _up = new V3(0, 1, 0), _f = new V3(), _d = new V3(), _t = new V3(), _q0 = new THREE.Quaternion();
+const _up = new V3(0, 1, 0), _f = new V3(), _d = new V3(), _t = new V3(), _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion();
 const g0 = { k: '', d: 2.2 }, g1 = { k: '', d: 2 };
 
 /* ---------- المتحكم ----------
@@ -318,9 +362,10 @@ export class PhoneVR {
     try {
       this.P = vrLoad(); this.head = new Head(); ok = await this.head.start().catch(() => false);
       if (!ok) { this.head.stop(); this.toast('النظارة تحتاج إذن حركة الجوال. اسمح له وجرّب مرة ثانية'); return false; }
-      this.keysOn();
-      try { const el = document.documentElement; if (el.requestFullscreen) { if (document.fullscreenElement !== el) await el.requestFullscreen({ navigationUI: 'hide' }); this._fs = true; } } catch (e) { /* بعض الأجهزة ترفض */ }
-      await this.lockLand();
+      this.keysOn(); this.sh = inShell(); this._tv = false; this._rn = 0;
+      /* جاي من «مدار»: الشاشة الكاملة وقفل العرض ماسكتهم الصفحة اللي برّا */
+      if (!this.sh) try { const el = document.documentElement; if (el.requestFullscreen) { if (document.fullscreenElement !== el) await el.requestFullscreen({ navigationUI: 'hide' }); this._fs = true; } } catch (e) { /* بعض الأجهزة ترفض */ }
+      if (!this.sh) await this.lockLand();
     } finally { this._st = false; }
     this.wake();
     this.onVis = () => { if (document.visibilityState !== 'visible' || !this.on) return; this.wake(); this.beat(); if (this.head.ok && performance.now() - this.head.at > 1500) this.head.revive(); }; document.addEventListener('visibilitychange', this.onVis);
@@ -328,14 +373,14 @@ export class PhoneVR {
     this.onFs = () => { if (!this._fs || !this.on) return; const off = !document.fullscreenElement; document.body.classList.toggle('pvrNofs', off); if (off) this.say('الشاشة الكاملة انقفلت. المس الشاشة وترجع', 5000); }; document.addEventListener('fullscreenchange', this.onFs);
     this.onClk = (e) => { if (e.target && e.target.id === 'pvrX') return; this.refs(); if (e.type === 'pointerup') this.tapScreen(); }; addEventListener('pointerup', this.onClk, true);
     this.onKey = (e) => this.key(e); addEventListener('keydown', this.onKey, true);
-    this.st = new Stereo(R, { cap: H.cap, q0: H.q0, eye: H.eye }); this.cam = new THREE.PerspectiveCamera(90, 1, H.near || 0.05, H.far || 200); this.hq = new THREE.Quaternion(); this.yq = new THREE.Quaternion();
-    this.t = 0; this.cd = 3.2; this.ft = []; this.dw = { k: '', t: 0, lock: '', n: 0 }; this.gz = g0; this._sw = 0; this._sh = 0; this.lensDirty = true; this._qT = 0; this.vg = 1; this.dk0 = 1;
+    this.st = new Stereo(R, { cap: H.cap, q0: H.q0, eye: H.eye }); this.pace = new Pace(this.st); this.cam = new THREE.PerspectiveCamera(90, 1, H.near || 0.05, H.far || 200); this.hq = new THREE.Quaternion(); this.yq = new THREE.Quaternion();
+    this.t = 0; this.cd = this.sh ? 0.5 : 3.2; this.dw = { k: '', t: 0, lock: '', n: 0, grace: 5, g0: true, gy: this.hy, gp: this.hp }; this.gz = g0; this._sw = 0; this._sh = 0; this.lensDirty = true; this.vg = 1; this.dk0 = 1;
     this.stk = []; this.cur = ''; this.kf = null; this.km = false; this.mem = {}; this.lrn = null; this.anc = 0; this._sg = null; this._hb = 0; this._ep = 0; this.tl = null; this.sy = null; this._low = false; this._kg = { k: 'btn', card: null, i: 0, key: '', d: 1, kf: 1 }; this._xg = { k: 'btn', ext: 1, i: 0, key: '', d: 1.6 }; this._pp = {}; this.bl.t = -1;
     if (navigator.getBattery && !this.bat) navigator.getBattery().then((b) => { this.bat = b; }).catch(() => {});
     this.ui(); css(); document.body.classList.add('pvrOn');
     if (!document.getElementById('pvrX')) { const b = document.createElement('button'); b.id = 'pvrX'; b.type = 'button'; b.textContent = '✕ اطلع من النظارة'; document.body.appendChild(b); const r = document.createElement('div'); r.id = 'pvrRot'; r.textContent = '↻ لف الجوال بالعرض وحطّه بالنظارة'; document.body.appendChild(r); }
     document.getElementById('pvrX').onclick = (e) => { e.stopPropagation(); this.stop(); };
-    this.on = true; this.padAt = 0; this._vh = -1; this._mk = ''; { const Q = PAD(); if (Q) { Q.vr = true; if (Q.helpOn) Q.help(false); } } this.applyP(); this.show('hello', { title: 'حط الجوال بالنظارة', sub: 'الشاشة بالعرض', rows: [] }, 1.6, 0);
+    this.on = true; this.padAt = 0; this._vh = -1; this._mk = ''; { const Q = PAD(); if (Q) { Q.vr = true; if (Q.helpOn) Q.help(false); } } this.applyP(); if (!this.sh) this.show('hello', { title: 'حط الجوال بالنظارة', sub: 'الشاشة بالعرض', rows: [] }, 1.6, 0);
     return true;
   }
   stop() {
@@ -343,14 +388,20 @@ export class PhoneVR {
     this.head.stop(); this.keysOff();
     try { if (this.wl) this.wl.release(); } catch (e) { /* */ } this.wl = null;
     document.removeEventListener('visibilitychange', this.onVis); document.removeEventListener('fullscreenchange', this.onFs); removeEventListener('pointerup', this.onClk, true); removeEventListener('keydown', this.onKey, true);
-    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* */ }
-    if (this._fs && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); this._fs = false;
+    if (!this._tv && !this.sh) { try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* */ }
+      if (this._fs && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } this._fs = false;
     this.lrn = null; this.kf = null; this.stk = []; this.cur = '';
     for (const c of Object.values(this.cards)) c.dispose(); this.cards = {};
     if (this.ret) { this.ret.removeFromParent(); this.ret.geometry.dispose(); this.ret.material.dispose(); this.ret = null; }
     if (this.dock) { this.dock.dispose(); this.dock = null; } if (this.hnt) { this.hnt.dispose(); this.hnt = null; }
     this.st.dispose(); this.st = null; document.body.classList.remove('pvrOn', 'pvrNofs'); for (const id of ['pvrX', 'pvrRot']) { const e = document.getElementById(id); if (e) e.classList.remove('on'); }
     if (this.H.stopped) this.H.stopped(this);
+    if (this.sh && !this._tv) this.sh.close(); this.sh = null;
+  }
+  /* 🪐 نروح لمدار أو لنظام ثاني والنظارة على راسك: نغمّض، ونفتح هناك */
+  travel(id = 'hub') {
+    if (!this.on || this._tv) return; this._tv = true; this.shut(); this.tick('sel'); if (this.sh) { this.sh.go(id); return; }
+    this.face(this.hy, () => { this.stop(); this._tv = false; travel(id); });
   }
   toast(t) { if (this.H.toast) this.H.toast(t); }
   wake() { try { if (navigator.wakeLock && !this.wl) navigator.wakeLock.request('screen').then((w) => { this.wl = w; w.addEventListener('release', () => { if (this.wl === w) this.wl = null; }); }).catch(() => {}); } catch (e) { /* */ } }
@@ -358,7 +409,7 @@ export class PhoneVR {
   async lockLand() { for (const w of [window, window.top]) { try { const o = w.screen && w.screen.orientation; if (o && o.lock) { await o.lock('landscape'); return; } } catch (e) { /* */ } if (window.top === window) return; } }
   /* نرجّع الشاشة الكاملة (المتصفح ما يسمح إلا من لمسة أو زر) */
   refs() {
-    if (!this.on || !this._fs || document.fullscreenElement || this._fsP) return; const el = document.documentElement; if (!el.requestFullscreen) return;
+    if (this.sh) { this.sh.refs(); return; } if (!this.on || !this._fs || document.fullscreenElement || this._fsP) return; const el = document.documentElement; if (!el.requestFullscreen) return;
     this._fsP = true; el.requestFullscreen({ navigationUI: 'hide' }).then(() => this.lockLand()).catch(() => {}).then(() => { this._fsP = false; });
   }
   /* نبضة كل ثانية: أزرار السماعة لنا، والشاشة ما تنام، وحساس الراس حي */
@@ -371,7 +422,7 @@ export class PhoneVR {
     const b = this.bat; if (b && !b.charging && b.level <= 0.15 && !this._low && this.cd <= 0) { this._low = true; this.say('🔋 بطارية الجوال ' + pct(b.level) + '، اشحنه قريب', 4500); }
   }
   /* الإعدادات اللي تتطبق على طول */
-  applyP() { const P = this.P; if (this.st && P.qm) this.st.q = P.qm === 1 ? 1 : 0.7; if (this.H.applied) this.H.applied(P, this); }
+  applyP() { const P = this.P; if (this.st) { this.pace.mode(P.qm); this.st.look(P.ca, P.sh); } if (this.H.applied) this.H.applied(P, this); }
   save() { vrSave(this.P); }
   /* نقرة ناعمة وقصيرة مع كل زر (تعرف إن ضغطتك وصلت) */
   tick(k) {
@@ -484,7 +535,7 @@ export class PhoneVR {
     if (again) { if (this.kf) this.focus(this.near(c, this.kf.i)); return c; }
     if (ui) {
       /* لوحة جديدة: الزر اللي صادف تحت نظرك ما يشتغل لين تشيل نظرك عنه. ولو تتنقل بالأزرار يبدأ التركيز من أول زر */
-      this.dw.grace = 0.12; this.dw.gy = this.hy; this.dw.gp = this.hp; this.dw.gl = ''; if (!this.stk.length && !this._bk) this.anc = this.hy;
+      this.dw.grace = 0.12; this.dw.g0 = false; this.dw.gy = this.hy; this.dw.gp = this.hp; this.dw.gl = ''; if (!this.stk.length && !this._bk) this.anc = this.hy;
       const km = this.km, bk = this._bk || this.cur === 'conf'; this.km = false; this._bk = false; this.kf = null;
       this.place(c, dr, down); if (km) this.focus(this.near(c, bk ? this.mem[this.cur] || 0 : 0)); return c;
     }
@@ -524,6 +575,7 @@ export class PhoneVR {
     this.sset('🌈 الصورة', [
       this.adj('br', 'السطوع ' + pct(P.br)), this.adj('sz', 'حجم القوائم ' + pct(P.sz)),
       [{ k: 'cy:qm', t: 'الوضوح: ' + QM_NM[P.qm] }, { k: 'cy:far', t: 'القوائم: ' + FAR_NM[P.far] }],
+      [{ k: 'cy:ca', t: 'تنقية ألوان العدسة: ' + VG_NM[P.ca] }, { k: 'cy:sh', t: 'الحدّة: ' + VG_NM[P.sh] }],
       [...(this.H.moving ? [{ k: 'cy:vg', t: 'راحة المشي: ' + VG_NM[P.vg] }] : []), { k: 'go:calib', t: '👓 العدسة' }], this.bk()]);
   }
   pCtl() {
@@ -569,15 +621,17 @@ export class PhoneVR {
     if (k === 'menu') return this.menu();
     if (k === 'exit') return this.sure('🚪 تطلع من النظارة؟', 'ترجع للشاشة العادية', 'إيه، اطلع', () => this.stop());
     if (k === 'cfY') { const c = this.cf; if (performance.now() - (this._cfT || 0) < 800) return; this.cf = null; if (c) c.fn(); return; }
+    if (k === 'hub') return this.travel('hub');
     if (k === 'center') { this.shut(); this.center(); this.say('🎯 صار هذا قدّام', 2000); return; }
     if (k === 'learn') { this.lrn = null; return this.go('learn'); }
-    if (k === 'go:rst') return this.sure('↺ ترجّع الإعدادات للأصل؟', 'ضبط العدسة يبقى مثل ما هو', 'إيه، رجّعها', () => { Object.assign(P, prefs({}), { map: null }); this.save(); this.applyP(); if (this.st) this.st.q = 1; this.up(); this.say('↺ رجعت الإعدادات للأصل', 2200); });
+    if (k === 'go:rst') return this.sure('↺ ترجّع الإعدادات للأصل؟', 'ضبط العدسة يبقى مثل ما هو', 'إيه، رجّعها', () => { Object.assign(P, prefs({}), { map: null }); this.save(); this.applyP(); this.up(); this.say('↺ رجعت الإعدادات للأصل', 2200); });
     if (k === 'go:map') this._inM = false; if (k.startsWith('go:')) return this.go(k.slice(3));
     if (k.startsWith('wz:')) { if (k === 'wz:skip') return this.wzNext(); if (k === 'wz:again') { this.lrn = null; this.cards.learn.page = ''; this.kf = null; return this.pLearn(); } P.map = cleanMap(this.lrn && this.lrn.got); this.save(); this.up(); this.say('✓ انحفظت أزرار نظارتك', 2400); return; }
     if (k === 'tg:snd') return this.chg(() => { P.snd = P.snd ? 0 : 1; });
     if (k === 'br+' || k === 'br-') return this.chg(() => { P.br = step(P.br, k === 'br+' ? 0.1 : -0.1, 0.6, 1.6); });
     if (k === 'sz+' || k === 'sz-') return this.chg(() => { P.sz = step(P.sz, k === 'sz+' ? 0.05 : -0.05, 0.8, 1.3); });
-    if (k === 'cy:qm') return this.chg(() => { P.qm = (P.qm + 1) % 3; if (!P.qm && this.st) this.st.q = 1; });
+    if (k === 'cy:qm') return this.chg(() => { P.qm = (P.qm + 1) % 3; });
+    if (k === 'cy:ca' || k === 'cy:sh') return this.chg(() => { const f = k.slice(3); P[f] = (P[f] + 1) % 3; });
     if (k === 'cy:far') return this.chg(() => { P.far = (P.far + 1) % 3; this.cards.set.page = ''; this._bk = true; if (this.kf) { this.mem[this.cur] = this.kf.i; this.km = true; } });
     if (k === 'cy:vg') return this.chg(() => { P.vg = (P.vg + 1) % 3; });
     if (k === 'cy:dk') return this.chg(() => { P.dk = (P.dk + 1) % 3; });
@@ -641,7 +695,7 @@ export class PhoneVR {
       /* الحساس انفتح من جديد: اتجاهه يبدأ من مكان ثاني، فنعوّض الفرق وما تنط الدنيا حولك */
       const nw = this._ep !== H.ep, was = nw && this._ep && this.cd <= 0; this._ep = H.ep;
       if (was && this.tl) { _q0.copy(H.q).invert().premultiply(this.hq); this.sy = (this.sy || new THREE.Quaternion()).set(0, _q0.y, 0, _q0.w).normalize(); }
-      this.hq.copy(H.q); if (this.sy) this.hq.premultiply(this.sy);
+      this.hq.copy(H.pred(_q1)); if (this.sy) this.hq.premultiply(this.sy);
       if (was && !this.tl) { _f.set(0, 0, -1).applyQuaternion(this.hq); this.yo = wrapA(this.hy - Math.atan2(_f.x, _f.z)); }
     }
     this.aim();
@@ -695,7 +749,7 @@ export class PhoneVR {
     if (g.p) { if (D.fp && D.k.startsWith('f:') && Math.hypot(g.p.x - D.fp.x, g.p.z - D.fp.z) < 0.6) key = D.k; else { D.fp = { x: g.p.x, z: g.p.z }; key = 'f:' + ++D.n; } }
     if (key !== D.k) { D.k = key; D.t = 0; if (D.lock && D.lock !== key) D.lock = ''; }
     /* لوحة توّها طلعت: نقفل بس الزر اللي كان تحت نظرك لحظتها. ولو حرّكت راسك بعدها (٤ درجات) فأنت تبيه، فنفتحه حتى لو هو نفس الزر */
-    const mvd = Math.hypot(wrapA(this.hy - D.gy), this.hp - D.gp) > 0.07; if (D.grace > 0) { D.grace -= dt; if (g.k === 'btn' && !mvd) { D.lock = key; D.gl = key; } } else if (D.gl && mvd) { if (D.lock === D.gl) D.lock = ''; D.gl = ''; }
+    const mvd = Math.hypot(wrapA(this.hy - D.gy), this.hp - D.gp) > 0.07; if (D.grace > 0) { D.grace -= dt; /* أول ما تدخل: اللي قدّامك بالصدفة ما ينختار لحاله */ if (D.g0 && g.dw && g.k !== 'btn') { D.gy = this.hy; D.gp = this.hp; D.lock = key; D.gl = key; } else if (g.k === 'btn' && !mvd) { D.lock = key; D.gl = key; } } else if (D.gl && mvd) { if (D.lock === D.gl) D.lock = ''; D.gl = ''; }
     const can = dwOn && need > 0 && key !== D.lock && !(g.k === 'btn' && !g.ext && !g.key) && this.cd <= 0 && this.bl.t < 0;
     if (can) D.t += dt; else D.t = 0;
     /* ＋ و－: تبقى تطالعها وتكمّل زيادة كل ٠٫٧ ثانية بدون ما تشيل نظرك */
@@ -739,11 +793,9 @@ export class PhoneVR {
   /* ٣) الرسم بدل الرسم العادي */
   render(dt) {
     const H = this.H, st = this.st, w = innerWidth, h = innerHeight, rot = document.getElementById('pvrRot'); if (rot) rot.classList.toggle('on', h > w);
-    /* سرعة الرسم: إذا ثقل الجوال نصغّر الدقة شوي، وإذا خف نرجّعها */
-    this.ft.push(dt); if (this.ft.length > 90) this.ft.shift();
-    if ((this._qT += dt) > 2 && this.ft.length > 60) { this._qT = 0; let s = 0; for (const x of this.ft) s += x; const a = this.fps = this.ft.length / s; if (!this.P.qm) { if (a < 42 && st.q > 0.55) st.q = Math.max(0.55, st.q * 0.88); else if (a > 57 && st.q < 1) st.q = Math.min(1, st.q * 1.06); } }
+    const skip = this.pace.tick(dt, this.P.qm) && !this.lensDirty; this.fps = this.pace.fps;
     if (this.lensDirty || this._sw !== w || this._sh !== h) { this.lensDirty = false; this._sw = w; this._sh = h; st.setup(this.P, w, h, H.near || 0.05, H.far || 200); }
-    st.planes(H.near || 0.05, H.far || 200); st.size(); st.render(this.scn(), this.cam);
+    st.planes(H.near || 0.05, H.far || 200); st.size(); st.render(this.scn(), this.cam, skip); if (this.sh && this._rn < 4 && ++this._rn === 4) this.sh.ready();
   }
 }
 /* صوت شبه صامت ٦ ثواني (أقصر من ٥ ثواني كروم ما يعطينا أزرار السماعة) */

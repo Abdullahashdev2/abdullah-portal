@@ -27,3 +27,11 @@
 /rawqan/live/vid/*
   ! Cache-Control
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+# 🏡 الأماكن الواقعية (الفيلا ومدار بالنظارة): كبيرة والرابط فيه رقم نسخة (v=) من villa.js
+/apps/shared/villa/*.webp
+  ! Cache-Control
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/apps/shared/villa/*.bin
+  ! Cache-Control
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
