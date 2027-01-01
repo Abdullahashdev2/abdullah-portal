@@ -1,7 +1,7 @@
 /* الجلسة مع بعض: جلسة السيارة (الرجول داخلها)، وقربهم من بعض على الكنبة (ذراعه وراها، وراسها على كتفه، ويدهم بيد بعض).
    كل شي هنا ينحسب فوق لقطة الجلوس كل فريم، فما يتراكم. الأطوال بالمتر، والزوايا بالراديان */
 import * as THREE from 'three';
-import { turnW } from './lounge-real.js';
+import { turnW, OUTFITS } from './lounge-real.js';
 import { SEG_I } from './lounge-contact.js';
 import { CAR_K } from '../shared/villa/villa.js';
 
@@ -35,6 +35,40 @@ export function carPose(R, av, w) {
     _qf.setFromAxisAngle(_r, -(drv ? 0.5 : 0.3)).multiply(g.q); g.ca.getWorldQuaternion(_q); g.ft.quaternion.slerp(_q.invert().multiply(_qf), w); g.ft.updateMatrixWorld(true);
   }
 }
+/* ---------- كرسي الشمس ---------- */
+/* منسدح: الظهر على ميلة المسند (من الأفق tilt)، الرجول ممدودة على الفرشة (ولها ركبة مثنية شوي)، الراس مسنود ونظره للبحر، ويد على البطن */
+const SP = { hip: 0.1, heel: 0.055, neck: 0.85, head: 0.46, knee: 0.66, half: 0.063, sink: 0.018 }, _n = new V3(), _nb = new V3(), _sv = new V3(), SBK = [['Bip01_Spine', 0.5, 0.055, 0], ['Bip01_Spine1', 0.5, 0.03, 0], ['Bip01_Spine2', 0.3, 0, 1], ['Bip01_Spine2', 0.6, 0, 1]], SBT = [['Bip01_Pelvis', 0.3], ['Bip01_L_Thigh', 0.12], ['Bip01_R_Thigh', 0.12]], SBL = [['Bip01_Pelvis', 0.7], ['Bip01_Spine', 0.2], ['Bip01_Spine', 0.5], ['Bip01_Spine', 0.8], ['Bip01_Spine1', 0.15]], _hq0 = new Q4(), _nq0 = new Q4(), _yq = new Q4(), _sd = new V3();
+const setW = (b, q, w) => { b.parent.getWorldQuaternion(_pq).invert(); _pq.multiply(q); if (w < 0.999) b.quaternion.slerp(_pq, w); else b.quaternion.copy(_pq); b.updateMatrixWorld(true); };
+export function sunPose(R, av, w, S, tilt) {
+  const B = R.bones, P = R.pel, N = B.Bip01_Neck, H = B.Bip01_Head; if (!P || !N || !H || !S || w < 0.005) return; const legs = R.legS || (R.legS = legSet(R)), O0 = OUTFITS[R.po] || {}, skirt = R.po === 'f_dress' || R.po === 'f_blouse' || O0.m === 'o_f_dress', fem = R.g === 'f' && !skirt;
+  _f.set(Math.sin(av.yaw), 0, Math.cos(av.yaw)); _r.set(_f.z, 0, -_f.x); for (const g of legs) g.ft.getWorldQuaternion(g.q); N.getWorldQuaternion(_nq0); H.getWorldQuaternion(_hq0);
+  /* الظهر: من الحوض للرقبة على نفس ميلة المسند */
+  P.getWorldPosition(_p); N.getWorldPosition(_t).sub(_p); const a0 = Math.atan2(_t.dot(_f), _t.y), da = (-(Math.PI / 2 - tilt) - (R.sunO || (R.sunO = { f: 0, u: 0, a: 0 })).a - a0) * w; turnW(P, _q.setFromAxisAngle(_r, da));
+  /* كل جسم وسماكته: ننزّله ونقدّمه لين ظهره يلمس المسند وحوضه يلمس الفرشة بالضبط */
+  const O = R.sunO; _p.y += (S.pad + SP.hip + O.u - _p.y) * w; _p.addScaledVector(_f, O.f * w); P.parent.worldToLocal(_p); P.position.copy(_p); P.updateMatrixWorld(true);
+  if (w > 0.6 && R.volume()) {
+    R.V.frame(); _n.copy(_f).multiplyScalar(Math.sin(tilt)).addScaledVector(_up, Math.cos(tilt)); _nb.copy(_n).negate(); let mb = 9, mh = 9, mt = 9; const c = _n.x * S.bx + _n.y * S.by + _n.z * S.bz + SP.half;
+    for (const [nm, t, tol, up] of SBK) if (R.V.surf(SEG_I[nm], t, _nb, 0, _sv)) { const d = _sv.dot(_n) - c + tol; if (up) mh = Math.min(mh, d); else mb = Math.min(mb, d); } _nb.set(0, -1, 0); for (const [nm, t] of SBT) if (R.V.surf(SEG_I[nm], t, _nb, 0, _sv)) mt = Math.min(mt, _sv.y - S.pad);
+    const e = 1 - Math.exp(-(R.dtN || 0.016) * 6), cl = (v, a) => Math.max(-a, Math.min(a, v)); if (mt < 1) O.u = cl(O.u - (mt + SP.sink) * e, 0.08); if (mb < 1) O.f = cl(O.f - ((mb + SP.sink) / Math.sin(tilt)) * e, 0.2); if (mh < 1 && mb < 1) O.a = Math.max(-0.1, Math.min(0.24, O.a + ((mh - mb) / 0.32) * e * 0.5)); R.sunM = [mb, mh, mt];
+  }
+  /* الرقبة والراس يرجعون يطالعون قدّام (وفوق شوي)، واتجاه نظرته يبقى مثل ما هو */
+  setW(N, _yq.setFromAxisAngle(_r, -SP.neck).multiply(_nq0), w); setW(H, _yq.setFromAxisAngle(_r, -SP.head).multiply(_hq0), w);
+  for (const g of legs) {
+    g.th.getWorldPosition(_h); g.ca.getWorldPosition(_a); g.ft.getWorldPosition(_b); const len = _h.distanceTo(_a) + _a.distanceTo(_b), up = fem && g.sg < 0, y = S.pad + (up ? R.ank0 * 0.95 : SP.heel), dy = _h.y - y, d = len * (up ? SP.knee : skirt ? 0.975 : 0.988);
+    _t.copy(_h).addScaledVector(_f, Math.sqrt(Math.max(0.04, d * d - dy * dy))).addScaledVector(_r, g.sg * (up ? -0.02 : skirt ? -0.03 : 0.035)); _t.y = y; _back.copy(_up).addScaledVector(_r, g.sg * (up ? -0.05 : skirt ? 0.02 : 0.35)).normalize(); knee(g, _t, _back, w);
+    _qf.setFromAxisAngle(_r, up ? -0.06 : -1.02).multiply(g.q); if (!up) _qf.premultiply(_q.setFromAxisAngle(_up, g.sg * (skirt ? 0.08 : 0.22))); g.ca.getWorldQuaternion(_q); g.ft.quaternion.slerp(_q.invert().multiply(_qf), w); g.ft.updateMatrixWorld(true);
+  }
+}
+/* اليدين: وحدة على البطن، والثانية مرتاحة على الفرشة جنبه */
+export function sunArms(R, av, w, S, free) {
+  if (!R.volume() || !R.pn || w < 0.005) return; const B = R.bones; _f.set(Math.sin(av.yaw), 0, Math.cos(av.yaw)); _r.set(_f.z, 0, -_f.x); R.V.frame();
+  for (const sd of ['L', 'R']) {
+    const sg = sd === 'L' ? 1 : -1, k = w * (1 - (free[sd] || 0)), T = _sd; if (k < 0.01) continue; const belly = sd === 'R';
+    if (belly) { B.Bip01_Spine1.getWorldPosition(_u).sub(B.Bip01_Pelvis.getWorldPosition(_v)).normalize(); _nd.copy(_u).multiplyScalar(-_f.dot(_u)).add(_f).normalize(); if (_nd.y < 0) _nd.negate(); let m = -9; for (const [nm, t] of SBL) if (R.V.surf(SEG_I[nm], t, _nd, 0, _sv)) m = Math.max(m, _sv.sub(_v).dot(_nd)); if (m < 0.03) m = 0.12; T.copy(_v).addScaledVector(_u, B.Bip01_Spine1.getWorldPosition(_sv).sub(_v).length() * 0.62).addScaledVector(_nd, m + 0.022).addScaledVector(_r, sg * 0.035); _fd.copy(_r).multiplyScalar(-sg).addScaledVector(_f, 0.35); _ax.copy(_nd).negate(); _pole.copy(_r).multiplyScalar(sg).addScaledVector(_f, -0.5).addScaledVector(_up, -0.5).normalize(); }
+    else { R.pel.getWorldPosition(T); T.addScaledVector(_r, sg * 0.255).addScaledVector(_f, 0.05); T.y = S.pad + 0.035; _fd.copy(_f).addScaledVector(_r, sg * 0.1); _fd.y = -0.05; _ax.set(0, -1, 0); _pole.copy(_r).multiplyScalar(sg * 0.7).addScaledVector(_f, -0.7).addScaledVector(_up, 0.1).normalize(); }
+    for (let i = 0; i < 2; i++) { R.reach(sd, T, _pole, k); orient(R, sd, _fd, _ax, k); } R.reach(sd, T, _pole, k);
+  }
+}
 /* حل الرجل من مفصلين، والركبة باتجاه pole بالضبط */
 const _o = new Q4(), _o2 = new Q4(), _u = new V3(), _v = new V3(), _w = new V3(), _pq = new Q4();
 function aim(J, E, to) { J.getWorldPosition(_u); E.getWorldPosition(_v).sub(_u).normalize(); _w.copy(to).sub(_u).normalize(); turnW(J, _pq.setFromUnitVectors(_v, _w)); }
@@ -59,9 +93,9 @@ function halfW(av) {
 /* مين ذراعه وراها (أ) ومين راسها على كتفه: الرجل مع المرأة، وإلا الأطول. الجهازين يحسبون نفس الجواب */
 function armSide(a, b) { const A = a.real, B = b.real; if (!A || !B) return true; if (A.g !== B.g) return A.g === 'm'; const d = A.pelW0.y - B.pelW0.y; return Math.abs(d) > 0.004 ? d > 0 : String(a.realK) > String(b.realK); }
 /* كل فريم: الوزن، ومكان اللي يقرب (رفيقة القصة تقرب لك، أو الضيف يقرب لصاحب المساحة). car: كل واحد يبقى بمقعده */
-export function nestTick(L, dt, carId) {
+export function nestTick(L, dt, carId, sunId) {
   const m = L.me, o = L.other, S = L.nesS || (L.nesS = { p: 0, t: 0, w: 0 }), bot = !!L.botOn;
-  const same = !!(o && m.sit && o.sit && m.sit[0] === o.sit[0] && m.sit[1] !== o.sit[1] && !L.sitTr && !(bot && L.talk.tw));
+  const same = !!(o && m.sit && o.sit && m.sit[0] === o.sit[0] && m.sit[0] !== sunId && m.sit[1] !== o.sit[1] && !L.sitTr && !(bot && L.talk.tw));
   S.t = same && L.holdOn ? S.t + dt : 0; S.p = clamp01(S.p + (S.t > 0.7 ? dt / T_IN : -dt / (same ? T_IN : T_OUT))); S.w = sm(S.p); if (same) S.car = m.sit[0] === carId;
   if (!o || S.p <= 0) { m.nes = null; if (o) o.nes = null; S.was = false; if (!o) S.p = 0; if (same && S.mv) { const a = L.seatOf(S.mv.sit[0], S.mv.sit[1]); if (a) { S.mv.pos.x = a.x; S.mv.pos.z = a.z; } } S.mv = null; return S; }
   if (!S.was) { S.was = true; S.a = armSide(m, o); }

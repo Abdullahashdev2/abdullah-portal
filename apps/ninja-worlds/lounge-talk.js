@@ -201,7 +201,7 @@ export class Talk {
   seatFor() {
     const L = this.L, m = L.me; let best = null, bd = 9;
     if (m.sit) { const id = m.sit[0], i = 1 - m.sit[1]; if (L.seatOf(id, i)) return [id, i]; }
-    for (const r of L.objs.values()) if (r.o.k === 'sofa') for (const i of [0, 1]) { if (m.sit && m.sit[0] === r.o.id && m.sit[1] === i) continue; const st = L.seatOf(r.o.id, i); if (!L.venue.sees({ x: this.av.pos.x, y: 1, z: this.av.pos.z }, { x: st.fx, y: 1, z: st.fz })) continue; const d = Math.hypot(st.fx - this.av.pos.x, st.fz - this.av.pos.z); if (d < bd) { bd = d; best = [r.o.id, i]; } }
+    for (const [id, i] of L.seats()) { if (m.sit && m.sit[0] === id && m.sit[1] === i) continue; const st = L.seatOf(id, i); if (!L.venue.sees({ x: this.av.pos.x, y: 1, z: this.av.pos.z }, { x: st.fx, y: 1, z: st.fz })) continue; const d = Math.hypot(st.fx - this.av.pos.x, st.fz - this.av.pos.z); if (d < bd) { bd = d; best = [id, i]; } }
     return best;
   }
   goSit(ask) {

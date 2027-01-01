@@ -10,8 +10,8 @@ import { MeshoptDecoder } from '../saeq-albatal/lib/libs/meshopt_decoder.module.
 import { clone as skClone } from '../saeq-albatal/lib/utils/SkeletonUtils.js';
 import { applyPose, BASE } from './hero.js';
 import { Vol, SEG_I } from './lounge-contact.js';
-import { carPose, nestBody, nestHands } from './lounge-seat.js';
-import { carPt, CAR_K, WHEEL } from '../shared/villa/villa.js';
+import { carPose, nestBody, nestHands, sunPose, sunArms } from './lounge-seat.js';
+import { carPt, CAR_K, WHEEL, LIE_T } from '../shared/villa/villa.js';
 import { PART, UP, LOW, WIDE, FUN, PUC, VO, VE, VA } from '../shared/lips/lips.js';
 
 /* الأشخاص (أسماء من عندنا، وجوه شرقية، بدون غطاء راس) — t = لون البشرة عند الرقبة */
@@ -1769,6 +1769,8 @@ export class RealBody {
     }
     /* السيارة: الرجول قدّام على أرضيتها (كانت نازلة على الشارع)، والورك على الجلدة */
     { const on = !!(av.sit && av.sit[0] === '_car' && av.L && av.L.venue && av.L.venue.k === 'car'); this.carW = on ? Math.min(1, (this.carW || 0) + dt * 4) : 0; if (this.carW > 0) carPose(this, av, this.carW); }
+    /* كرسي الشمس: منسدح عليه */
+    { const S = av.sit && av.sit[0] === '_sun' && av.L && av.L.venue ? av.L.venue.bedAt(av.sit[1]) : null, tr = S && av.L.me === av && av.L.sitTr; if (S) this.sunS = S; this.sunP = Math.max(0, Math.min(1, (this.sunP || 0) + (S ? (tr && tr.t < 0.35 ? 0 : dt / 1.1) : -dt / 0.5))); const x = this.sunP; av.sunW = x * x * (3 - 2 * x); if (x > 0 && this.sunS) sunPose(this, av, av.sunW, this.sunS, LIE_T); }
     /* الجسمين يتلامسون بدون ما يدخلون ببعض (الضمة، البوسة، السرير) */
     const tch = C ? Math.max(av.hugW || 0, av.kissW || 0, av.lie ? av.lieK || 0 : 0) : 0;
     /* الراس يميل بالضمّة والبوسة والترقوة معلّقة بالرقبة، فكان كتف يرتفع ١٣ سم فوق الثاني: الترقوة تتبع الصدر */
@@ -1835,6 +1837,7 @@ export class RealBody {
     if (av.nes) nestBody(this, av, C);
     this.steer(dt, av, ctx, kw, lw);
     if (av.nes) nestHands(this, av, C);
+    if (av.sunW > 0.01) { const fr = this.sunF || (this.sunF = { L: 0, R: 0 }), gw = g ? clamp01(g.t / 0.3) * clamp01((g.d - g.t) / 0.4) : 0; for (const sd of ['L', 'R']) fr[sd] = Math.max(ctx && ctx.holdSide === sd ? av.holdW || 0 : 0, av.touch && av.touch.s === sd ? av.touch.w : 0, g && (sd === 'R' || g.k === 'heart' || g.k === 'laugh') ? gw : 0); sunArms(this, av, av.sunW, this.sunS, fr); }
     this.face(dt, av);
   }
   /* الكف يوصل لنقطة (والكوع باتجاه pole) */

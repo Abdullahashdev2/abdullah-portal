@@ -114,7 +114,7 @@ def build():
         for v in (-.85,.75):
             for u in (-.28,.28): a,b=P(u,v); box(a-.03,a+.03,0,.30,b-.03,b+.03,'walnut','ext',skip='b')
         o=box(-.35,.35,.28,.34,-.98,.98,'walnut','ext',bev=.008); o.matrix_world=Matrix.Translation(T(x,0,z))@Euler((0,0,ry)).to_matrix().to_4x4()
-        a,b=P(0,-.30); soft(a,.39,b,.64,.10,1.28,'linen',puff=.012,r=.035,ry=ry,g='ext',seed=seed); a,b=P(0,.62); soft(a,.60,b,.64,.10,.78,'linen',puff=.012,r=.035,ry=ry,tilt=.62,g='ext',seed=seed+1)
+        a,b=P(0,-.30); soft(a,.39,b,.64,.10,1.28,'linen',puff=.012,r=.035,ry=ry,g='ext',seed=seed); a,b=P(0,.62); soft(a,.60,b,.64,.10,.78,'linen',puff=.012,r=.035,ry=ry,tilt=-.62,g='ext',seed=seed+1)
     sunbed(7.6,-1.7,-.12,61); sunbed(9.1,-1.5,-.2,63); model('side_table_01',8.45,0,-1.25,g='ext',dec=900)
     for q in ((7.25,7.95,-2.7,-.75),(8.75,9.5,-2.5,-.5)): SOLID.append(list(q))
     # رصيف خشب طويل

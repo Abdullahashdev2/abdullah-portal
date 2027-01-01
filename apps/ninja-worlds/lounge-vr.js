@@ -694,7 +694,7 @@ export class PhoneVR {
     /* قص الجسم فوق الرقبة (عشان ما نشوف داخل الراس) */
     if (m.real && m.real.bones.Bip01_Neck) { m.real.bones.Bip01_Neck.getWorldPosition(_e3); this.clip.constant = _e3.y + 0.035 - (m.lieK > 0.3 ? 0 : 0.13 * (m.kissW || 0));
       /* مستلقي: القص يمشي مع ميلان الرقبة، مو أفقي (وإلا يختفي صدرك وتشوف داخل القميص) */
-      const C = this.clip, k = m.lieK || 0, sp = m.real.bones.Bip01_Spine2; C.normal.set(0, -1, 0);
+      const C = this.clip, k = Math.max(m.lieK || 0, m.sunW || 0), sp = m.real.bones.Bip01_Spine2; C.normal.set(0, -1, 0);
       if (k > 0.01 && sp) { const ax = _t.copy(_e3).sub(sp.getWorldPosition(_w)).normalize(), h = C.constant - _e3.y; C.normal.lerp(ax.negate(), k).normalize(); C.constant = -C.normal.dot(_e3) + h * (1 - k) + 0.02 * k; }
     }
     m.tag.visible = false; m.ring.visible = false; m.spk.visible = false; if (L.other) L.other.tag.visible = false;
@@ -788,10 +788,10 @@ export class PhoneVR {
     /* ٤) الكنب */
     if (L.venue.walk && L.venue.furn) {
       let best = null;
-      for (const r of L.objs.values()) if (r.o.k === 'sofa') for (const i of [0, 1]) {
-        const os = ot && ot.sit; if (os && os[0] === r.o.id && os[1] === i) continue; const ms = L.me.sit; if (ms && ms[0] === r.o.id && ms[1] === i) continue;
-        const s = L.seatOf(r.o.id, i); if (!s) continue; _t.set(s.x, 0.5, s.z); if (!L.venue.sees(o, _t)) continue; const pd = pointRay(o, dir, _t), t = _t.sub(o).dot(dir);
-        if (pd < 0.36 && t > 0.3 && t < 7 && (!best || t < best.d)) best = { k: 'seat', id: r.o.id, i, d: t };
+      for (const [id, i] of L.seats()) {
+        const os = ot && ot.sit; if (os && os[0] === id && os[1] === i) continue; const ms = L.me.sit; if (ms && ms[0] === id && ms[1] === i) continue;
+        const s = L.seatOf(id, i); if (!s) continue; _t.set(s.x, 0.5, s.z); if (!L.venue.sees(o, _t)) continue; const pd = pointRay(o, dir, _t), t = _t.sub(o).dot(dir);
+        if (pd < (s.pad ? 0.5 : 0.36) && t > 0.3 && t < 7 && (!best || t < best.d)) best = { k: 'seat', id, i, d: t };
       }
       if (best) return best;
     }

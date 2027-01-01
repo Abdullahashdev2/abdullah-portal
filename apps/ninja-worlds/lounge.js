@@ -20,7 +20,7 @@ import { SoundDesk, AUDIO_CSS, micCons } from './lounge-audio.js';
 import { Steady, STEADY_CSS } from './lounge-steady.js';
 import * as DM from './devmode.js';
 import { ExprCam, packExpr, cleanExpr } from './lounge-expr.js';
-import { Venue, PLACES, PLACE_K, CAR_ID, placeOf } from './lounge-places.js';
+import { Venue, PLACES, PLACE_K, CAR_ID, SUN_ID, placeOf } from './lounge-places.js';
 import { TIMES as VT } from '../shared/villa/villa.js';
 import { LaughEar } from './lounge-laugh.js';
 import { RealBody, composeReal, cleanReal, PEOPLE, OUTFITS, outfitName, overSwap, RIM } from './lounge-real.js';
@@ -131,7 +131,7 @@ function P(geo, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1
 }
 const merged = (parts) => { const g = mergeGeometries(parts); g.computeVertexNormals(); g.computeBoundingSphere(); return g; };
 const Box = (w, h, d) => new THREE.BoxGeometry(w, h, d), Cyl = (a, b, h, s = 16, open) => new THREE.CylinderGeometry(a, b, h, s, 1, !!open);
-const SEAT_Y = 0.46;
+const SEAT_Y = 0.46, _sv = new THREE.Vector3();
 const BUILD = {
   lamp: () => merged([P(Cyl(0.2, 0.25, 0.05, 20), '#1b1b21', 0, 0.025), P(Cyl(0.018, 0.018, 1.5, 8), '#2b2b33', 0, 0.8), P(Cyl(0.17, 0.3, 0.34, 20, true), '#efe3cc', 0, 1.62), P(Cyl(0.03, 0.03, 0.06, 8), '#2b2b33', 0, 1.5)]),
   orb: () => merged([P(Cyl(0.36, 0.4, 0.04, 28), '#121218', 0, 0.02), P(new THREE.TorusGeometry(0.3, 0.018, 6, 40), '#cfd8ff', 0, 0.045, 0, Math.PI / 2)]),
@@ -243,7 +243,7 @@ class Avatar {
     composeReal(r.pp, r.po, { ...r, face: fo }).then((c) => {
       if (this.realK !== k || this.gone) { for (const m of c.mats) m.dispose(); for (const x of c.skels) x.dispose(); for (const g of c.geos || []) g.dispose(); return; }
       if (this.real) this.real.dispose();
-      this.real = new RealBody(c, this.h, this.face);
+      this.real = new RealBody(c, this.h, this.face); this.real.po = r.po;
     }).catch(() => { if (this.realK === k) this.realK = ''; });
   }
   /* وجه خاص (لي من جهازي، أو لشريكي من رسالته) */
@@ -762,9 +762,11 @@ class Lounge {
 
   /* ================= الحركة والجلوس ================= */
   camFwd() { return new V3(-Math.sin(this.orbit.yaw), 0, -Math.cos(this.orbit.yaw)); }
-  seatOk(id) { return id === CAR_ID ? this.venue.k === 'car' : !!this.objs.get(id); }
-  seatRot(id) { if (id === CAR_ID) return Math.PI; const r = this.objs.get(id); return r ? r.o.r : 0; }
-  seatOf(id, i) { if (id === CAR_ID) return this.venue.seat(i); const r = this.objs.get(id); if (!r) return null; const o = r.o, sx = i ? 0.48 : -0.48, sz = 0.06, c = Math.cos(o.r), s = Math.sin(o.r); return { x: o.x + sx * c + sz * s, z: o.z - sx * s + sz * c, yaw: o.r, fx: o.x + sx * c + 0.95 * s, fz: o.z - sx * s + 0.95 * c }; }
+  seatOk(id) { return id === CAR_ID ? this.venue.k === 'car' : id === SUN_ID ? !!this.venue.bedAt(0) : !!this.objs.get(id); }
+  /* كل أماكن الجلوس: الكنب وكراسي الشمس */
+  seats() { const A = this._seats || (this._seats = []); A.length = 0; for (const r of this.objs.values()) if (r.o.k === 'sofa') A.push([r.o.id, 0], [r.o.id, 1]); for (let i = 0; i < 2; i++) if (this.venue.bedAt(i)) A.push([SUN_ID, i]); return A; }
+  seatRot(id) { if (id === CAR_ID || id === SUN_ID) return Math.PI; const r = this.objs.get(id); return r ? r.o.r : 0; }
+  seatOf(id, i) { if (id === CAR_ID) return this.venue.seat(i); if (id === SUN_ID) return this.venue.bedAt(i); const r = this.objs.get(id); if (!r) return null; const o = r.o, sx = i ? 0.48 : -0.48, sz = 0.06, c = Math.cos(o.r), s = Math.sin(o.r); return { x: o.x + sx * c + sz * s, z: o.z - sx * s + sz * c, yaw: o.r, fx: o.x + sx * c + 0.95 * s, fz: o.z - sx * s + 0.95 * c }; }
   goSit(id, idx) {
     if (this.me.lie || this.myBed > performance.now()) this.setBed(false);
     const oth = this.other && this.other.sit;
@@ -784,11 +786,12 @@ class Lounge {
     const s = this.seatOf(id, idx), m = this.me; if (!s) return;
     m.sit = [id, idx]; m.floor = false; m.spd = 0; this.walk = null;
     if (snap || Math.hypot(m.pos.x - s.x, m.pos.z - s.z) > 2.5) { m.pos.set(s.x, 0, s.z); m.yaw = s.yaw; this.sitTr = null; }
-    else this.sitTr = { ax: m.pos.x, az: m.pos.z, bx: s.x, bz: s.z, t: 0, d: 0.7, yaw: s.yaw };
+    else this.sitTr = { ax: m.pos.x, az: m.pos.z, bx: s.x, bz: s.z, t: 0, d: id === SUN_ID ? 1.1 : 0.7, yaw: s.yaw };
+    if (id === SUN_ID && !(this.vr && this.vr.on) && !this.cinT) { this.orbit.yaw = s.yaw - Math.PI + 0.55; this.orbit.pitch = 0.3; this.orbit.dist = Math.min(this.orbit.dist, 3.6); }
   }
   freeSeat(maxD) {
     let best = null, bd = maxD; const oth = this.other && this.other.sit, m = this.me;
-    for (const r of this.objs.values()) if (r.o.k === 'sofa') for (const i of [0, 1]) { if (oth && oth[0] === r.o.id && oth[1] === i) continue; const s = this.seatOf(r.o.id, i), d = Math.hypot(s.fx - m.pos.x, s.fz - m.pos.z); if (d < bd) { bd = d; best = [r.o.id, i]; } }
+    for (const [id, i] of this.seats()) { if (oth && oth[0] === id && oth[1] === i) continue; const s = this.seatOf(id, i), d = Math.hypot(s.fx - m.pos.x, s.fz - m.pos.z); if (d < bd) { bd = d; best = [id, i]; } }
     return best;
   }
   /* زر «اجلس / قوم»: أقرب مكان فاضي بالكنبة (لين ٣٫٥ متر)، وإذا ما فيه كنبة قريبة يجلس على الأرض بمكانه */
@@ -803,9 +806,9 @@ class Lounge {
     if (seat) this.goSit(seat[0], seat[1]); else { this.walk = null; m.floor = true; m.spd = 0; this.floorRoom(); }
   }
   sitUI() {
-    const b = this.$('#lgSit'), up = !!(this.me.sit || this.me.floor || this.me.lie || (this.walk && this.walk.sit));
-    if (up === this._sitUp) return; this._sitUp = up;
-    b.innerHTML = pic(up ? 'stand' : 'sit') + '<span>' + (up ? 'قوم' : 'اجلس') + '</span>'; b.classList.toggle('on', up);
+    const b = this.$('#lgSit'), up = !!(this.me.sit || this.me.floor || this.me.lie || (this.walk && this.walk.sit)), ns = up || !this.venue.bedAt(0) ? null : this.freeSeat(3.5), st = up ? 1 : ns && ns[0] === SUN_ID ? 2 : 0;
+    if (st === this._sitUp) return; this._sitUp = st;
+    b.innerHTML = pic(up ? 'stand' : 'sit') + '<span>' + (up ? 'قوم' : st ? 'انسدح' : 'اجلس') + '</span>'; b.classList.toggle('on', up);
   }
   moveMe(dt) {
     const m = this.me, K = this.keys, o = this.other, pad = this.padS; let dx = 0, dz = 0;
@@ -1182,7 +1185,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     }
     m.hugW += (hugW - m.hugW) * ease(hugW ? 5 : 7, dt); m.kissW += (kissW - m.kissW) * ease(kissW ? 1.9 : 2.6, dt); m.holdW += (holdW - m.holdW) * ease(holdW ? 6 : 8, dt);
     if (o) { o.kissW += (kissW - o.kissW) * ease(kissW ? 1.9 : 2.6, dt); o.hugW += (hugW - o.hugW) * ease(hugW ? 5 : 7, dt); o.holdW += (holdW - o.holdW) * ease(holdW ? 6 : 8, dt); }
-    nestTick(this, dt, CAR_ID);
+    nestTick(this, dt, CAR_ID, SUN_ID);
     return [ctxM, ctxO];
   }
   /* ================= الإدخال ================= */
@@ -1260,14 +1263,18 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     const id = this.pickObj(x, y);
     if (id) { this.select(this.sel === id ? null : id); return; }
     this.select(null);
+    /* لمست كرسي الشمس: تروح تنسدح عليه */
+    { const s = this.sunAt(); if (s >= 0) { if (this.myHug) this.setHug(false); this.goSit(SUN_ID, s); return; } }
     if (p) { if (this.me.sit || this.me.floor) this.stand(true); if (this.myHug) this.setHug(false); this.sitTr = null; const q = this.venue.clampPos({ x: p.x, z: p.z }); this.walk = { x: q.x, z: q.z }; this.tapFx(p); }
   }
+  /* الشعاع الأخير يمر فوق كرسي شمس؟ (على ارتفاع الفرشة) */
+  sunAt() { const r = this.ray.ray; for (let i = 0; i < 2; i++) { const s = this.venue.bedAt(i); if (!s || r.direction.y > -0.02) continue; const t = (s.pad - r.origin.y) / r.direction.y; if (!(t > 0) || t > 14) continue; const x = r.origin.x + r.direction.x * t - s.cx, z = r.origin.z + r.direction.z * t - s.cz, c = Math.cos(s.yaw), n = Math.sin(s.yaw); if (Math.abs(x * c - z * n) < 0.5 && Math.abs(x * n + z * c) < 1.15) { _sv.set(s.cx, 0.8, s.cz); if (this.venue.sees(r.origin, _sv)) return i; } } return -1; }
   touchAt(zt) {
     const m = this.me, o = this.other; if (!o) return;
     if (zt.k === 'hand') { this.setHold(!this.myHold); return; }
     if (m.touch || this.hugOn) return;
     if (!this.on && !this.botOn) return;
-    const d = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z), same = m.sit && o.sit && m.sit[0] === o.sit[0];
+    const d = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z), same = m.sit && o.sit && m.sit[0] === o.sit[0] && m.sit[0] !== SUN_ID;
     if (d > 1.05 && !same && this.venue.walk) {
       /* بعيد: نمشي لها أول (قدّامها لو جالسة، أو جنبها لو واقفة) وبعدين نلمس */
       if (m.sit || m.floor) this.stand(true); this.sitTr = null;
@@ -2158,7 +2165,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       else { this.touchQ = null; this.me.yaw = Math.atan2(o.pos.x - this.me.pos.x, o.pos.z - this.me.pos.z); this.doTouch(q.z, q.g); } } }
     tickTouch(this.me, dt); if (o) tickTouch(o, dt);
     /* على نفس الكنبة: يقرّب لها شوي وهو يلمسها (ويرجع مكانه بعدين) */
-    { const m = this.me, T = m.touch; if (m.sit && o && o.sit && o.sit[0] === m.sit[0] && !this.sitTr) { const st = this.seatOf(m.sit[0], m.sit[1]), so = this.seatOf(o.sit[0], o.sit[1]); if (st && so) { this._scoot = (this._scoot || 0) + (((T ? T.w : 0) > 0.05 ? 1 : 0) - (this._scoot || 0)) * ease(T && T.w > 0.05 ? 5 : 3, dt); const dx = so.x - st.x, dz = so.z - st.z, dl = Math.hypot(dx, dz) || 1, k = 0.3 * this._scoot; m.pos.x = st.x + (dx / dl) * k; m.pos.z = st.z + (dz / dl) * k; } } else this._scoot = 0; }
+    { const m = this.me, T = m.touch; if (m.sit && o && o.sit && o.sit[0] === m.sit[0] && m.sit[0] !== SUN_ID && !this.sitTr) { const st = this.seatOf(m.sit[0], m.sit[1]), so = this.seatOf(o.sit[0], o.sit[1]); if (st && so) { this._scoot = (this._scoot || 0) + (((T ? T.w : 0) > 0.05 ? 1 : 0) - (this._scoot || 0)) * ease(T && T.w > 0.05 ? 5 : 3, dt); const dx = so.x - st.x, dz = so.z - st.z, dl = Math.hypot(dx, dz) || 1, k = 0.3 * this._scoot; m.pos.x = st.x + (dx / dl) * k; m.pos.z = st.z + (dz / dl) * k; } } else this._scoot = 0; }
     const [cm, co] = this.presence(dt);
     const nowE = performance.now(); this.me.expr = this.expr.fresh() ? this.expr.v : null; if (o) o.expr = o.netE && nowE - o.netEAt < 700 ? o.netE : null;
     this.me.animate(dt, cm); if (o) o.animate(dt, co);
@@ -2183,7 +2190,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     if (tv && this.venue.furn) { const c = Math.cos(tv.o.r), s = Math.sin(tv.o.r), sc = 1 + this.venue.grow * ci; this.scrLight.position.set(tv.o.x + s * 2.2 * sc, TV_Y * (1 + 0.1 * ci), tv.o.z + c * 2.2 * sc); /* ما نرفعه مع الشاشة: كان يلصق بالسقف ويبيّضه */ this.scrLight.color.copy(this.scrFx.col); this.scrLight.intensity = (playing ? 5 - 3.4 * ci + (20 - 7 * ci) * this.scrFx.lum : 4) * (0.5 + 0.5 * ci) * sc; } else this.scrLight.intensity = 0;
     this.motes.rotation.y += dt * 0.012;
     /* الكاميرا */
-    const cam = this.cam, m = this.me, tg = this.tgt; tg.x += (m.pos.x - tg.x) * ease(6, dt); tg.y += ((m.sit ? 0.95 : m.floor ? 0.72 : 1.15) - tg.y) * ease(6, dt); tg.z += (m.pos.z - tg.z) * ease(6, dt);
+    const cam = this.cam, m = this.me, tg = this.tgt; tg.x += (m.pos.x - tg.x) * ease(6, dt); tg.y += ((m.sit && m.sit[0] === SUN_ID ? 0.62 : m.sit ? 0.95 : m.floor ? 0.72 : 1.15) - tg.y) * ease(6, dt); tg.z += (m.pos.z - tg.z) * ease(6, dt);
     const O = this.orbit, cp = Math.cos(O.pitch), want = new V3(tg.x + Math.sin(O.yaw) * cp * O.dist, tg.y + Math.sin(O.pitch) * O.dist, tg.z + Math.cos(O.yaw) * cp * O.dist), look = tg.clone();
     if (ci > 0.002 && tv) {
       const sc = 1 + this.venue.grow * ci, C = new V3(tv.o.x, TV_Y * sc, tv.o.z), ux = Math.sin(tv.o.r), uz = Math.cos(tv.o.r);

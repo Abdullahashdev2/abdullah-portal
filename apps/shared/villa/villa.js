@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from '../../saeq-albatal/lib/libs/meshopt_decoder.module.js';
 import { Sea, skyDome, skyUniforms, SKY_GLSL, WAVE_GLSL, SHORE_GLSL, shoreWob, swashAt } from '../sea.js';
 
-const V = 1, HERE = new URL('./', import.meta.url).href, url = (f) => HERE + f + '?v=' + V;
+const V = 1, FV = { 'beach.bin': 2, 'beach-lm-day-T.webp': 2, 'beach-lm-sunset-T.webp': 2, 'beach-lm-night-T.webp': 2 }, HERE = new URL('./', import.meta.url).href, url = (f) => HERE + f + '?v=' + (FV[f] || V);
 const PI = Math.PI, V3 = THREE.Vector3;
 /* السيارة أكبر ٨٪ من الموديل المحسوب. WHEEL: نقرّب الدركسون للسايق (على محوره) عشان يمسكه وظهره على المقعد */
 export const CAR_K = 1.08, WHEEL = { c: [-0.4, 0.835, 2.205], a: [0, 0.4, 0.917], r: 0.178, d: 0.08 };
@@ -177,10 +177,13 @@ const put = (s) => s.replace('RF_GLSL', RF).replace('BX', 'bend(2.6 - vW.z)').re
 
 /* الأماكن اللي يعرف هذا الملف يرسمها. كل مكان: ملف الشبكات، مناطقه، مستوى البحر، وبداية أسماء خرائط ضوئه */
 const SOL_B = /*SOLB*/[[-7.89,-5.91,2.2,4.6],[1.54,3.86,1.03,2.05],[2.04,4.36,2.93,3.95],[0.5,5.9,8.35,9.5],[2.08,3.32,-1.22,0.02],[7.25,7.95,-2.7,-0.75],[8.75,9.5,-2.5,-0.5]]/*END*/;
+/* كراسي الشمس (ينسدح عليها): [x, z, ry, ارتفاع الفرشة، جهة الوقوف، نص المسند (قدّام/ورا) وارتفاعه]. ترجع مكان الحوض والاتجاه ومكان الوقوف جنبها وعين المنسدح */
+export const LIE_T = 0.62, LIE_V = 0.24;
+export const lieAt = (S, i) => { const q = S && S.lie && S.lie[i]; if (!q) return null; const s = Math.sin(q[2]), c = Math.cos(q[2]), P = (u, v) => [q[0] + u * c + v * s, q[1] - u * s + v * c], a = P(0, LIE_V), f = P(q[4], -0.1), e = P(0, 0.72), b = P(0, q[5]); return { bx: b[0], by: q[6], bz: b[1], x: a[0], z: a[1], yaw: PI + q[2], fx: f[0], fz: f[1], pad: q[3], ex: e[0], ez: e[1], ey: q[3] + 0.56, cx: q[0], cz: q[1] }; };
 export const SITES = {
-  villa: { bin: 'villa.bin', pre: '', props: 'props', level: -10.5, zone: (x, z) => zoneOf(x, z), vz: (m) => (m.c[2] > -6 && m.n === 'leaf' ? 'G' : 'T'), fire: true, fl: 0, fr: [[8.5, 0.75, 1.1], [8.5, 0.6, -13]], spots: SPOTS },
+  villa: { bin: 'villa.bin', pre: '', props: 'props', level: -10.5, zone: (x, z) => zoneOf(x, z), vz: (m) => (m.c[2] > -6 && m.n === 'leaf' ? 'G' : 'T'), lie: [[-5.6, -8.55, 0, 0.365, 0.74, 0.6, 0.5], [-3.4, -8.55, 0, 0.365, -0.74, 0.6, 0.5]], fire: true, fl: 0, fr: [[8.5, 0.75, 1.1], [8.5, 0.6, -13]], spots: SPOTS },
   beach: { bin: 'beach.bin', pre: 'beach-', props: 'props_beach', level: -0.25, shore: { z: -7, slope: 0.09 }, zone: () => 'T', vz: () => 'T', exp: { day: 0.86, sunset: 0.72, night: 1 }, fire: true, fl: [[2.7, 0.06, -0.6, 0.17, 7, 0.42, 0.82]], warm: [[-6.5, 2.3, 2.3, 1.15]], fr: [[2.7, 0.55, -0.6], [0, -60, 0]],
-    solid: SOL_B, bounds: [-27, 27, -12, 16], deck: [[-8.6, -5.2, 1.8, 4.8, 0.06], [-1.35, 1.15, 0.1, 2.1, 0.014]],
+    lie: [[7.6, -1.7, -0.12, 0.44, -0.74, 0.62, 0.6], [9.1, -1.5, -0.2, 0.44, 0.74, 0.62, 0.6]], solid: SOL_B, bounds: [-27, 27, -12, 16], deck: [[-8.6, -5.2, 1.8, 4.8, 0.06], [-1.35, 1.15, 0.1, 2.1, 0.014]],
     spots: { tv: { id: 'btv', x: 3.2, z: 8.8, r: PI }, sofas: [{ id: 'bs1', x: 2.7, z: 1.55, r: PI }, { id: 'bs2', x: 3.2, z: 3.45, r: 0 }], bed: { id: 'bbed', x: -6.9, z: 3.32, r: PI }, start: { x: -0.9, z: -0.9, yaw: PI } } },
   /* سيارة مكشوفة على طريق ساحلي: السيارة ثابتة، وبلاطات الطريق (١٤٤ م) والبحر يمشون. الشمس فوق البحر يمين */
   drive: { bin: 'drive.bin', pre: 'drive-', props: 'props', level: -9.5, zone: () => 'T', vz: (m) => (m.z === 'W' ? 'R' : 'T'), az: { day: 62, sunset: 56, night: 60 }, exp: { day: 0.84, sunset: 0.8, night: 1.25 }, fire: false, fr: [[0, -60, 0], [0, -60, 0]], solid: [], bounds: [-0.6, 0.6, 2, 3.2],

@@ -1,7 +1,7 @@
 /* أماكن «مساحتنا»: كل مكان مشهد خفيف (رسمات قليلة مدموجة)، يتبدّل بنعومة، والاثنين يشوفون نفس المكان.
    الليل (الأصلي)، والفيلا والشاطئ ومشوار السيارة: أماكن واقعية ضوءها محسوب (../shared/villa). */
 import * as THREE from 'three';
-import { Villa, SITES, push, ground, timeNow, CAR_K } from '../shared/villa/villa.js';
+import { Villa, SITES, push, ground, timeNow, CAR_K, lieAt } from '../shared/villa/villa.js';
 import { Way, near, camFit, cast } from '../shared/villa/room.js';
 import { Air, Ride } from '../shared/villa/air.js';
 
@@ -9,7 +9,7 @@ const V3 = THREE.Vector3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
 
-export const CAR_ID = '_car';
+export const CAR_ID = '_car', SUN_ID = '_sun';
 /* أي مكان هنا يشتغل بمحرّك الأماكن الواقعية (shared/villa) */
 const SITE_OF = { home: 'villa', beach: 'beach', car: 'drive' };
 export const PLACES = [
@@ -117,6 +117,8 @@ export class Venue {
   /* ارتفاع الأرض تحت الرجل: الشاطئ ينزل للبحر، والعريش مرفوع شوي */
   gy(x, z) { return this.real && !this.walls ? ground(x, z, this.siteOf()) : 0; }
   seat(i) { if (this.k !== 'car') return null; const x = (i ? 1 : -1) * SEAT_X, z = CAR_Z + SEAT_Z; return { x, z, yaw: Math.PI, fx: x * 3.4, fz: z }; }
+  /* كرسي الشمس رقم i بالمكان الحالي (أو null) */
+  bedAt(i) { return lieAt(this.siteOf(), i); }
   get shOp() { return this.cfg[this.k].shadow; }
   get lightK() { return this.cfg[this.k].lk; }
 
