@@ -27,7 +27,7 @@ import { RealBody, composeReal, cleanReal, PEOPLE, OUTFITS, outfitName, overSwap
 import { myFace, faceObj, faceChunks, FaceRx } from './lounge-myface.js';
 import { Wardrobe } from './lounge-wardrobe.js';
 import { PhoneVR, vrLoad } from './lounge-vr.js';
-import { autoGo } from '../shared/vr-shell.js';
+import { autoGo, inShell } from '../shared/vr-shell.js';
 import { Talk, TALK_CSS, TALK_HTML } from './lounge-talk.js';
 import { ZONE_N, cleanTouch, startTouch, tickTouch, touchSide, pickZone } from './lounge-touch.js';
 import { FilmNight } from './lounge-film.js';
@@ -507,11 +507,10 @@ const ERR = { 'peer-unavailable': 'ما لقينا المساحة — يمكن �
 let INST = null;
 export function openLounge() {
   if (INST) return INST; INST = new Lounge(); window.__LG = INST;
-  /* 🪐 باب المكان بـ«مدار النظارة»: محفوظ بهذا الجوال بس */
-  try { const K = 'midar_vr_doors', u = '/apps/ninja-worlds/?lounge', a = (JSON.parse(localStorage.getItem(K) || '[]') || []).filter((d) => d && d.url !== u).slice(0, 2); a.unshift({ ic: '🏡', nm: 'مساحتنا', url: u }); localStorage.setItem(K, JSON.stringify(a)); } catch (e) {}
-  if (autoGo()) setTimeout(() => { if (INST && !(INST.vr && INST.vr.on)) INST.$('#lgVRgo').onclick(); }, 500);
   return INST;
 }
+/* 🪐 باب المكان بـ«مدار النظارة»: محفوظ بهذا الجوال بس، ولصاحب المساحة بس */
+function vrDoor(on) { try { const K = 'midar_vr_doors', u = '/apps/ninja-worlds/?lounge', a = (JSON.parse(localStorage.getItem(K) || '[]') || []).filter((d) => d && d.url !== u).slice(0, 2); if (on) a.unshift({ ic: '🏡', nm: 'مساحتنا', url: u }); localStorage.setItem(K, JSON.stringify(a)); } catch (e) {} }
 
 class Lounge {
   constructor() {
@@ -521,7 +520,9 @@ class Lounge {
     this.name = cleanName(this.S.name || nm) || 'أنا'; this.col = cleanCol(this.S.col, COLS[0]);
     /* objsG: قطعكم اللي تحطونها. objsV: الأثاث الثابت للمكان الواقعي (مرسوم معه). objs = اللي بالمكان الحالي */
     this.objsG = new Map(); this.objsV = null; this.fixO = {}; this.objs = this.objsG; this.role = null; this.peer = null; this.conn = null; this.pending = null; this.accepted = false;
-    this.venueK = PLACE_K.includes(this.S.place) ? this.S.place : 'night'; this.muted = false; this.voxK = 'off'; this.vfx = null; this.spatial = false; this.mateVol = 1; this.cinT = 0; this.cin = 0; this.place = null; this.sel = null; this.keys = {};
+    /* الفيلا هي بيتنا: أول مرة (ومرة وحدة للي كان على «الليل») نفتح فيها. والضيف يروح لمكان صاحب المساحة */
+    const gst = !!roomFrom(new URLSearchParams(location.search).get('lounge') || ''); if (!gst && !this.S.vh) { this.S.vh = 1; if (!PLACE_K.includes(this.S.place) || this.S.place === 'night') this.S.place = 'home'; }
+    this.venueK = !gst && PLACE_K.includes(this.S.place) ? this.S.place : 'night'; this.muted = false; this.voxK = 'off'; this.vfx = null; this.spatial = false; this.mateVol = 1; this.cinT = 0; this.cin = 0; this.place = null; this.sel = null; this.keys = {};
     this.media = null; this.src = null; this.shareOut = null; this.shareIn = null; this.rtt = 0.12; this.syncT = 0; this.pingT = 0; this.sendT = 0; this.suppress = 0; this.seekHold = 0; this.t = 0;
     this.orbit = { yaw: 0, pitch: 0.42, dist: 7.5 }; this.tgt = new V3(0, 1.1, 3);
     /* الحضور: نظرة، إيماءات، ضمّة/مسك يد (لازم الاثنين يوافقون)، يد تحكم، جيروسكوب، وكاميرا الوجه */
@@ -1285,18 +1286,31 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
   /* ================= البداية ================= */
   /* ===== 🔒 القفل: للكبار، وصاحب المساحة بس (السيرفر يتأكد)، وبكلمة سره. الشريك يدخل بدعوة موقّعة ===== */
   async gate(rid) {
-    const S = this.S; if (S.gate && !pwShape(S.gate)) delete S.gate;
-    if (!S.adult && !(await this.gateAdult())) return this.close();
+    const S = this.S, sh = (this.vgo = !rid && autoGo() ? inShell() : null); if (S.gate && !pwShape(S.gate)) delete S.gate;
+    if (!S.adult) { this.need('وافق على الشرط مرة وحدة'); if (!(await this.gateAdult())) return this.close(); }
     if (rid) return this.startSheet(rid);
-    if (!S.gate) { if (!(await this.gateOwner())) return; if (!(await this.gateSet())) return this.close(); }
+    if (!S.gate) { if (!(await this.gateOwner())) return; this.need('اختار كلمة سر'); if (!(await this.gateSet())) return this.close(); }
+    /* 🥽 فتحتها بكلمة السر وأنت بنفس جلسة النظارة: ما نعيد السؤال. والسيرفر يتأكد من الحساب كل مرة */
+    else if (sh && sh.mem.pw === S.gate.h) { if (!(await this.gateOwner())) return; }
     else {
+      this.need('اكتب كلمة السر مرة وحدة');
       const r = await this.gatePw(); if (!r) return this.close();
       if (!(await this.gateOwner())) return;
       if (r === 'reset' && !(await this.gateSet())) return this.close();
     }
+    if (sh) sh.mem.pw = S.gate.h; vrDoor(true);
     /* وصلنا هنا = صاحب المساحة (السيرفر تأكد). خزنة الوجه له بس، والسيرفر يتأكد مرة ثانية مع كل طلب */
     this.vaultOK = true;
-    if (this.alive) this.startSheet('');
+    if (!this.alive) return; this.startSheet(''); if (sh) this.goVr(sh);
+  }
+  /* جاي من «مدار» والنظارة على راسك، وفيه شي لازم ينكتب: نقولها قدّام عيونك */
+  need(s) { if (this.vgo) this.vgo.hold('🔒 الباب مقفول', 'شيل الجوال و' + s + ' · المس الشاشة'); }
+  /* نفتح المكان وندخل النظارة لحالنا، بدون أي ضغطة */
+  async goVr(sh) {
+    let q = ''; try { q = (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) {} if (!this.alive) return;
+    if (q === 'prompt') sh.hold('🎙️ نحتاج إذن المايك', 'شيل الجوال واسمح له مرة وحدة · المس الشاشة');
+    this._invShown = true; await this.$('#lgHost').onclick(); if (!this.alive) return; sh.resume(); this.unlockAudio();
+    const v = this._vrC || (this._vrC = new PhoneVR(this)); v.P = vrLoad(); if (!(await v.start())) sh.bad();
   }
   gateAdult() {
     return new Promise((res) => {
@@ -1315,7 +1329,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
       this._sheetEsc = () => this.close();
       this.sheet(`<div class="lgLogo">${pic('lock')}</div><h2>نتأكد إنك صاحب المساحة…</h2><p class="lgNote">لحظة</p>`);
       const r = await ownerOk(); if (!this.alive) return false;
-      if (r === 'ok') return true;
+      if (r === 'ok') return true; if (r === 'no') vrDoor(false); this.need('شوف الرسالة');
       const m = r === 'login' ? ['ادخل بحسابك', 'المساحة تنفتح لصاحبها بس. ادخل بحساب Google حقك بالبوابة، وبعدين ارجع هنا.'] : r === 'no' ? ['هذا مو حساب صاحب المساحة', 'المساحة تنفتح لصاحبها بس. لو وصلتك دعوة، افتح الرابط اللي وصلك.'] : r === 'setup' ? ['باقي خطوة بلوحة Cloudflare', 'السيرفر ما يعرف إيميل صاحب المساحة. بلوحة Cloudflare: Workers ← abdullah-portal ← Settings ← Variables and Secrets ← Add: النوع Secret، الاسم OWNER_EMAIL، والقيمة إيميلك. بعدها اضغط «جرّب مرة ثانية».'] : r === 'slow' ? ['محاولات كثيرة', 'استنى عشر دقايق وجرّب مرة ثانية.'] : ['ما قدرنا نتأكد', 'تأكد من النت وجرّب مرة ثانية.'];
       const again = await new Promise((res) => {
         this._sheetEsc = () => res(false);
@@ -2340,7 +2354,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     try { this.ac && this.ac.close(); } catch (e) {}
     removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onKey, true); removeEventListener('blur', this.onBlur);
     this.steady.dispose(); try { this.R.dispose(); this.R.forceContextLoss(); } catch (e) {}
-    this.root.remove(); window.__loungeOn = false; INST = null; if (window.__LG === this) window.__LG = null;
+    this.root.remove(); window.__loungeOn = false; INST = null; if (window.__LG === this) window.__LG = null; if (this.vgo && this.vgo.on) { const sh = this.vgo; this.vgo = null; sh.go('hub'); }
     try { if (this._gameAc) this._gameAc.resume(); } catch (e) {}
     if (/[?&]lounge/.test(location.search)) { const u = new URL(location.href); u.searchParams.delete('lounge'); u.searchParams.delete('ps'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); }
   }

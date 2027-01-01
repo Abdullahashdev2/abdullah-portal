@@ -167,7 +167,7 @@ export class PhoneVR {
     this.head = new Head(); const ok = await this.head.start().catch(() => false);
     if (!ok) { L.toast('النظارة تحتاج إذن حركة الجوال — اسمح له وجرّب مرة ثانية', 4200); this.head.stop(); return false; }
     if (L.gyro && L.gyro.on) L.gyro.stop();
-    this.sh = inShell(); this._tv = false; this._rn = 0;
+    this.sh = inShell(); this._tv = false; this._rn = 0; this._rw = 0;
     if (!this.sh) try { const el = document.documentElement; if (el.requestFullscreen && !document.fullscreenElement) { await el.requestFullscreen({ navigationUI: 'hide' }); this._fs = true; } } catch (e) {}
     if (!this.sh) try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
     this.wake();
@@ -177,7 +177,7 @@ export class PhoneVR {
     this.onClk = (e) => { if (!(e.target && e.target.id === 'lgVRx')) this.refs(); }; addEventListener('pointerup', this.onClk, true);
     this.keysOn();
     this.st = new Stereo(L.R, { cap: 3.2e6 }); this.pace = new Pace(this.st); this.cam = new THREE.PerspectiveCamera(90, 1, 0.05, 200); this.hq = new THREE.Quaternion(); this.yq = new THREE.Quaternion(); this.eye = null; this.ne = null; this.sb = { on: false, v: new V3(), o: new V3(), h: 0, k: 0, l: 0 };
-    this.t = 0; this.cd = this.sh ? 0.5 : 3.2; this.dw = { k: '', t: 0, lock: '' }; this.gz = {}; this._sw = 0; this._sh = 0; this.lensDirty = true;
+    this.t = 0; const wr = !this.sh || this.sh.wear; /* توّه بيلبسها */ this.cd = wr ? 3.2 : 0.5; this.dw = { k: '', t: 0, lock: '' }; this.gz = {}; this._sw = 0; this._sh = 0; this.lensDirty = true;
     this.stk = []; this.cur = ''; this.kf = null; this.km = false; this.mem = {}; this.lrn = null; this.anc = 0; this._sg = null; this._hb = 0; this._ep = 0; this._askT = 0; this._bl = false; this._kg = { k: 'btn', card: null, i: 0, key: '', d: 1, kf: 1 };
     if (navigator.getBattery && !this.bat) navigator.getBattery().then((b) => { this.bat = b; }).catch(() => {});
     this.ui(); this.hideMe(true);
@@ -186,7 +186,7 @@ export class PhoneVR {
     if (!L.root.querySelector('#lgVRx')) { const b = document.createElement('button'); b.id = 'lgVRx'; b.type = 'button'; b.textContent = '✕ اطلع من النظارة'; b.onclick = () => this.stop(); L.root.appendChild(b); const r = document.createElement('div'); r.id = 'lgVRrot'; r.textContent = '↻ لف الجوال بالعرض وحطّه بالنظارة'; L.root.appendChild(r); }
     else L.root.querySelector('#lgVRx').onclick = () => this.stop();
     this.on = true; L.vr = this; this.padAt = 0; this._vh = -1; this._mk = ''; this._sn = true; { const Q = PAD(); if (Q) { Q.vr = true; if (Q.helpOn) Q.help(false); Q.bar(null); } } this.applyP();
-    if (!this.sh) this.show('hello', { title: 'حط الجوال بالنظارة', sub: 'الشاشة بالعرض', rows: [] }, 1.6, 0);
+    if (wr) this.show('hello', { title: 'حط الجوال بالنظارة', sub: 'الشاشة بالعرض', rows: [] }, 1.6, 0);
     if (L.on) L.send({ t: 'vr', on: 1 });
     return true;
   }
@@ -210,7 +210,7 @@ export class PhoneVR {
   /* 🪐 نطلع لمدار والنظارة على راسك: نسكّر المكان (والمكالمة) بهدوء ونفتح هناك */
   travel() {
     const L = this.L; if (!this.on || this._tv) return;
-    const go = () => { this._tv = true; if (this.sh) { this.sh.go('hub'); return; } this.stop(); this._tv = false; travel('hub'); };
+    const go = () => { this._tv = true; if (this.sh) { this.sh.go('hub'); return; } this.stop(); this._tv = false; const g = L.S.gate; travel('hub', L.vaultOK && g ? { pw: g.h } : null); L.close(); };
     if (L.on) this.sure('🪐 تروح لمدار؟', 'المكالمة تنقفل عندك', 'إيه، نروح', go); else go();
   }
   wake() { try { if (navigator.wakeLock && !this.wl) navigator.wakeLock.request('screen').then((w) => { this.wl = w; w.addEventListener('release', () => { if (this.wl === w) this.wl = null; }); }).catch(() => {}); } catch (e) {} }
@@ -817,7 +817,7 @@ export class PhoneVR {
     const rot = L.root.querySelector('#lgVRrot'); if (rot) rot.classList.toggle('on', h > w);
     const skip = this.pace.tick(dt, this.P.qm) && !this.lensDirty;
     if (this.lensDirty || this._sw !== w || this._sh !== h) { this.lensDirty = false; this._sw = w; this._sh = h; st.setup(this.P, w, h, 0.05, 6000); }
-    st.size(); st.render(L.scene, L.cam, skip); if (this.sh && this._rn < 4 && ++this._rn === 4) this.sh.ready();
+    st.size(); st.render(L.scene, L.cam, skip); /* نرفع الستارة بعد ما يجهز البيت نفسه (وبالكثير ٢٥ ثانية لو النت ضعيف) */ if (this.sh && this._rn < 4) { this._rw = (this._rw || 0) + dt; if ((L.venueK === L.venue.k && !L._plT) || this._rw > 25) { if (++this._rn === 4) { this._rw = 0; this.sh.ready(); } } }
     const ov = L.ov; if (ov && ov.style.display !== 'none') ov.style.display = 'none';
   }
 }

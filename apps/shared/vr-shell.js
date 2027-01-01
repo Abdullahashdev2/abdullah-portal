@@ -38,10 +38,10 @@ const CSS = `#vrShell{position:fixed;inset:0;z-index:2147483600;background:#000;
 #vrShell .x{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);min-height:46px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(15,23,42,.92);color:#fff;font:700 15px system-ui,Tahoma,sans-serif;display:none}
 #vrShell.nofs .x{display:block}`;
 class Shell {
-  constructor() { this.on = false; this.cur = ''; this.hist = []; }
+  constructor() { this.on = false; this.cur = ''; this.hist = []; this.mem = {}; this.held = this.wear = false; } /* mem: ذاكرة صغيرة للأنظمة ما دامت النظارة مفتوحة، وتنمسح مع الإغلاق */
   /* لازم من لمسة أو زر أول مرة (الشاشة الكاملة). لو كنا أصلاً بالشاشة الكاملة ما نحتاج شي */
-  async open(id = 'hub') {
-    if (this.on) { this.go(id); return true; } this.on = true; window.__vrShell = this; window.__cover = true;
+  async open(id = 'hub', mem = null) {
+    if (this.on) { this.go(id); return true; } this.on = true; this.mem = { ...(mem || {}) }; this.held = this.wear = false; window.__vrShell = this; window.__cover = true;
     if (!document.getElementById('vrShellCss')) { const s = document.createElement('style'); s.id = 'vrShellCss'; s.textContent = CSS; document.head.appendChild(s); }
     const el = (this.el = document.createElement('div')); el.id = 'vrShell';
     el.innerHTML = '<iframe allow="fullscreen; autoplay; accelerometer; gyroscope; magnetometer; gamepad; screen-wake-lock; microphone; camera" title="النظارة"></iframe><div class="ld"><div class="e"><i></i><b></b><span></span></div><div class="e"><i></i><b></b><span></span></div></div><button type="button" class="x">✕ اطلع من النظارة</button>';
@@ -65,17 +65,22 @@ class Shell {
   }
   say(b, s) { this.ld.querySelectorAll('.e').forEach((e) => { e.querySelector('b').textContent = b; e.querySelector('span').textContent = s; }); }
   go(id, first) {
-    const a = find(id); this.cur = a.id; this.t0 = performance.now(); this.rdy = false; this.say(a.ic + ' ' + a.nm, a.id === 'hub' ? 'لحظة وتوصل' : 'نفتح لك الباب…'); this.ld.classList.remove('off');
+    const a = find(id); if (this.held) this.flat(false); this.held = this.wear = false; this.cur = a.id; this.t0 = performance.now(); this.rdy = false; this.say(a.ic + ' ' + a.nm, a.id === 'hub' ? 'لحظة وتوصل' : 'نفتح لك الباب…'); this.ld.classList.remove('off');
     const u = a.url + (a.url.includes('?') ? '&' : '?') + 'vrgo=1'; clearTimeout(this._g);
     this._g = setTimeout(() => { if (!this.on) return; try { this.fr.contentWindow.location.replace(new URL(u, location.origin).href); } catch (e) { this.fr.src = u; } }, first ? 0 : 380);
   }
   /* النظام يقول: أول صورة انرسمت */
-  ready() { if (!this.on || this.rdy) return; this.rdy = true; this.ld.classList.add('off'); try { this.fr.contentWindow.focus(); } catch (e) { /* */ } }
+  ready() { if (!this.on || this.rdy) return; this.rdy = true; this.wear = false; this.ld.classList.add('off'); try { this.fr.contentWindow.focus(); } catch (e) { /* */ } }
+  /* النظام يحتاج كتابة أو إذن من الشاشة العادية: نقولها قدّام العينين، وأول لمسة تبيّن الصفحة بدون عيون (والجوال يلف براحته) */
+  hold(b, s) { if (!this.on || this.held) return; this.held = true; this.say(b, s); this.ld.classList.remove('off'); this.ld.onclick = () => { if (this.held) { this.ld.classList.add('off'); this.flat(true); } }; }
+  /* خلصنا من الشاشة العادية: البس، ونكمّل الفتح */
+  resume() { if (!this.on || !this.held) return; this.held = false; this.wear = true; this.flat(false); this.rdy = false; this.t0 = performance.now(); this.say('🥽 البس النظارة', 'نفتح لك الباب…'); this.ld.classList.remove('off'); this.full(); }
+  flat(on) { try { const o = screen.orientation; if (!o) return; if (on) o.unlock && o.unlock(); else if (o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* */ } if (!on && this.ld) this.ld.onclick = null; }
   /* النظام ما قدر ينفتح: نقول للاعب ونرجّعه لمدار (ولو مدار نفسه ما انفتح، نطلع) */
   bad() { if (!this.on) return; const h = this.cur === 'hub'; this.ld.classList.remove('off'); this.say('ما انفتح الباب', h ? 'تأكد من النت وجرّب مرة ثانية' : 'نرجّعك لمدار'); clearTimeout(this._g); this._g = setTimeout(() => { if (this.on) { if (h) this.close(); else this.go('hub'); } }, 2600); }
   watch() {
-    if (this.rdy || !this.on) return; const s = (performance.now() - this.t0) / 1000;
-    const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null, b = !!(gp && gp.buttons[1] && gp.buttons[1].pressed); if (b && !this._b && s > 2 && this.cur !== 'hub') this.go('hub'); this._b = b;
+    if ((this.rdy && !this.held) || !this.on) return; const s = (performance.now() - this.t0) / 1000;
+    const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null, b = !!(gp && gp.buttons[1] && gp.buttons[1].pressed); if (b && !this._b && s > 2 && this.cur !== 'hub') this.go('hub'); this._b = b; if (this.held) return;
     if (s > 14 && !this.slow) { this.slow = true; this.say('النت بطيء شوي…', 'نكمّل التحميل'); }
     if (s > 75) { if (this.cur === 'hub') this.close(); else { this.slow = false; this.go('hub'); } }
   }
@@ -83,12 +88,12 @@ class Shell {
     if (!this.on) return; this.on = false; clearInterval(this.iv); clearTimeout(this._g); removeEventListener('resize', this.onRs); document.removeEventListener('fullscreenchange', this.onFs);
     try { this.fr.contentWindow.location.replace('about:blank'); } catch (e) { /* */ } this.el.remove(); this.el = null; this.slow = false; window.__cover = false;
     try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* */ } try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) { /* */ }
-    dispatchEvent(new Event('vrshellclose'));
+    this.mem = {}; this.held = this.wear = false; dispatchEvent(new Event('vrshellclose'));
   }
 }
 let S = null;
 /* من أي صفحة: افتح «مدار بالنظارة» (أو نظام معيّن) فوق هذي الصفحة */
-export function openShell(id) { S = S || new Shell(); return S.open(id); }
+export function openShell(id, mem) { S = S || new Shell(); return S.open(id, mem); }
 /* من داخل أي نظام: روح لمدار أو لنظام ثاني */
-export function travel(id = 'hub') { const p = inShell(); if (p) { p.go(id); return true; } openShell(id); return true; }
+export function travel(id = 'hub', mem = null) { const p = inShell(); if (p) { p.go(id); return true; } openShell(id, mem); return true; }
 export const vrPhone = () => window.isSecureContext !== false && 'DeviceOrientationEvent' in window && ((navigator.maxTouchPoints || 0) > 0 || /[?&]vrtest/.test(location.search)) && Math.min(screen.width, screen.height) < 620;
