@@ -173,7 +173,7 @@ export class Place {
     const W = this.w || []; for (let i = W.length - 1; i >= 0; i--) { const w = W[i]; w.t -= dt; if (w.t < 0 || w.f()) { W.splice(i, 1); w.r(); } }
   }
   step1(dt, cam, h) {
-    this.v.update(dt, cam); if (this.o.tick) this.o.tick(this, dt, cam); if ((this._an = (this._an || 0) + dt) > 0.2) { this._an = 0; const n = this.o.near ? this.o.near(cam.position, h) : { sea: 1, in: 0, fire: 0, pan: 0 }; this.air.set(n.sea, n.in, n.fire, n.pan); }
+    this.v.update(dt, cam); if (this.o.tick) this.o.tick(this, dt, cam); if (this.v.mir) this.v.rear(this.R, this.S, cam, dt); if ((this._an = (this._an || 0) + dt) > 0.2) { this._an = 0; const n = this.o.near ? this.o.near(cam.position, h) : { sea: 1, in: 0, fire: 0, pan: 0 }; this.air.set(n.sea, n.in, n.fire, n.pan); }
   }
   /* 🌿 تركته ٢٥ ثانية؟ يتمشّى بك بين أجمل الزوايا (بالشاشة العادية بس، بالنظارة أبداً) */
   drift(dt) {

@@ -12,6 +12,7 @@ wrangler.jsonc
 netlify.toml
 firestore.rules
 README.md
+CLAUDE.md
 private-worlds
 worker.js
 package.json

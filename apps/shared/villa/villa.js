@@ -160,6 +160,15 @@ float h(vec2 p){ p = fract(p * vec2(.3183, .3678) + .1); p *= 17.; return fract(
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main(){ vec2 u = vU; float t = mod(uTime, 60.) * 1.9 + vS * 7.; float d = n(vec2(u.x * 3.2 + vS * 5., u.y * 2.4 - t)) * .6 + n(vec2(u.x * 7. + vS * 3., u.y * 5. - t * 1.7)) * .4; float x = (u.x - .5) * 2. + (d - .5) * .9 * u.y; float w = (1. - u.y) * (.45 + .55 * smoothstep(0., .22, u.y)); float f = smoothstep(0., .55, w - abs(x) * .9 + (d - .5) * .55 * u.y) * smoothstep(.0, .08, u.y); f *= 1. - smoothstep(.55, 1., u.y + (d - .5) * .5);
   vec3 c = mix(vec3(1., .16, .02), vec3(1., .62, .18), smoothstep(.2, .7, f)); c = mix(c, vec3(1., .93, .62), smoothstep(.72, 1., f) * (1. - u.y)); gl_FragColor = vec4(c * f * uI * 1.5, 1.); TONE }`;
+/* المرايا: كاميرا ثانية ورا المقاعد تصوّر الطريق، وكل مراية تاخذ من الصورة الاتجاه اللي تعكسه لعينك فعلاً */
+const MIR_F = /* glsl */`
+uniform sampler2D uRr; uniform vec3 uSeat; uniform vec2 uRt; uniform float uRon; varying vec2 vUv, vLm; varying vec3 vW, vN, vL; varying float vM;
+void main(){
+  float sd = abs(vW.x) < .3 ? 0. : sign(vW.x); vec3 c = sd == 0. ? vec3(0., 1.253, 2.1) : vec3(sd * .872, .945, 2.097), b = normalize(vec3(sd * .07, sd == 0. ? -.02 : -.045, 1.));
+  vec3 v = normalize(vW - cameraPosition), n = normalize(normalize(uSeat - c) + b), r = reflect(v, n); r = normalize(b + (r - b) * (sd == 0. ? 1.35 : 1.6));
+  vec2 q = .5 + .5 * vec2(-r.x, r.y) / max(r.z, .2) / uRt; vec3 k = mix(vec3(.42, .46, .5), texture2D(uRr, clamp(q, .004, .996)).rgb, uRon);
+  vec2 e = sd == 0. ? abs(vW.xy - c.xy) / vec2(.093, .021) : vec2(length(vW.xy - c.xy) / .057); float rim = smoothstep(.9, 1., max(e.x, e.y));
+  gl_FragColor = vec4(k * (.9 - .45 * rim), 1.); }`;
 const put = (s) => s.replace('RF_GLSL', RF).replace('BX', 'bend(2.6 - vW.z)').replace('BEND_FN', BEND).replace('SKY_GLSL', SKY_GLSL).replace('WAVE_GLSL', WAVE_GLSL.replace('uniform vec2 uFA, uFB; uniform float uKA, uKB, uChop;', 'uniform vec2 uFA, uFB;')).replace('SHORE_GLSL', SHORE_GLSL.replace(', uTime', '').replace(' uniform vec3 uShal;', '')).replaceAll('TONE', TONE);
 
 /* الأماكن اللي يعرف هذا الملف يرسمها. كل مكان: ملف الشبكات، مناطقه، مستوى البحر، وبداية أسماء خرائط ضوئه */
@@ -234,7 +243,8 @@ export class Villa {
     return o;
   }
   mat(m) {
-    const u = (v) => ({ value: v }), zl = m.z === 'V' ? this.site.vz(m) : m.z, tx = this.tx[tn(m.n)], F = FLAT[m.n] || [1, 1, 1, 0.7], d = {};
+    if (m.n === 'mirror') { const M = (this.mir = new THREE.ShaderMaterial({ uniforms: { uRr: { value: null }, uSeat: { value: new V3(-0.37, 1.12, 2.85) }, uRt: { value: new THREE.Vector2(0.5, 0.2) }, uRon: { value: 0 }, uUv: { value: new THREE.Vector4(0, 0, 1, 1) }, uS: this.C.uS, uTime: this.C.uTime }, vertexShader: VS, fragmentShader: MIR_F, fog: false })); return M; }
+    const u = (v) => ({ value: v }), zl = m.z === 'V' ? this.site.vz(m) : m.z, tx = this.tx[tn(m.z === 'V' && this.site.road ? 'grass' : m.n)] /* جبال بعيدة: خامة وحدة، وإلا يبان مربع صخر لحاله */, F = FLAT[m.n] || [1, 1, 1, 0.7], d = {};
     if (tx) d.MAP = 1; if (m.z === 'V') d.VLIT = 1; if (m.n === 'frond' || m.n === 'reed') d.WIND = m.n === 'reed' ? '.12' : '.085'; if (m.n === 'frond' || m.n === 'leaf' || m.n === 'reed') d.SSS = 1; if (m.n === 'sheer') d.SHEER = 1; if (m.n === 'pool') d.CAUST = 1; if (m.n === 'grass') d.GRASS = 1; if ((m.n === 'sand' || m.n === 'dune') && this.site.shore) { d.SAND = 1; } if (this.site.shore && (m.n === 'cliff' || m.n === 'grass' || m.n === 'dune')) d.HAZE = 1;
     const rd = m.z === 'R' || m.z === 'W'; if (rd) { d.BEND = 1; d.HL = 1; } if (m.n === 'asphalt') d.ROAD = 1; if (this.site.road && m.z !== 'T' && m.z !== 'X') d.HAZE = 1; if (m.z === 'W') d.VLIT = 1; if (m.n === 'needle' || m.n === 'bush' || m.n === 'flower') { d.WIND = '.02'; d.SSS = 1; } d.CLEAR = m.n === 'paint' ? '.7' : m.n === 'chrome' ? '.35' : '0.'; if (m.n === 'wheel') d.WHEEL = d.AMB = 1;
     const U = { ...this.C, ...this.Z[zl], uMap: u(tx ? tx[0] : null), uNrm: u(tx ? tx[1] : null), uFlat: u(new THREE.Vector4(...F)), uUv: u(new THREE.Vector4(...m.u)), uNk: u(m.n === 'props' ? 0.9 : 0.8), uSpec: u(m.n === 'velvet' || m.n === 'linen' || m.n === 'wool' || m.n === 'cotton' || m.n === 'frond' || m.n === 'leaf' ? 0.35 : m.n === 'grass' || m.n === 'bush' || m.n === 'needle' ? 0.15 : m.n === 'asphalt' ? 0.8 : 1) }; if (rd) U.uFrI = u(new THREE.Vector2()); if (m.n === 'paint') this.paintU = U.uFlat;
@@ -318,8 +328,20 @@ export class Villa {
     const l = s.lamp * (1 - 0.8 * ci); this.lamp.glow.color.setRGB(l, l * 0.84, l * 0.62); this.lamp.led.color.setRGB(l * 1.1, l * 0.94, l * 0.72);
     if (cam && this.glassU) { const p = cam.isVector3 ? cam : cam.position, z = this.site.zone(p.x, p.z); if (z !== this._gz && this.Z[z].uRf.value) { this._gz = z; for (const k of ['uRf', 'uRfC', 'uRfA', 'uRfB']) this.glassU[k].value = this.Z[z][k].value; } }
   }
+  /* نصوّر اللي ورا السيارة (صورة صغيرة، ٢٠ مرة بالثانية) قبل رسم المشهد. ما تشتغل إذا المرايا مو قدامك */
+  rear(R, scene, cam, dt) {
+    const M = this.mir; if (!M || !this.st || !cam.isCamera) return; const p = cam.position, U = M.uniforms, near = Math.abs(p.x) < 1.1 && p.z > 1.9 && p.z < 4.2; this._mt = (this._mt || 0) - dt;
+    if (near) { const x = p.x < 0 ? -0.37 : 0.37, s = U.uSeat.value, e = 1 - Math.exp(-3 * dt); s.x += (x - s.x) * e; s.y += (p.y - s.y) * e; s.z += (p.z - s.z) * e; }
+    if (this._mt > 0 || cam.getWorldDirection(this._md || (this._md = new V3())).z > 0.35) return; this._mt = near ? 0.05 : 0.5;
+    if (!this.rrt) {
+      const t = (this.rrt = new THREE.WebGLRenderTarget(640, 256, { type: THREE.UnsignedByteType, samples: 4, generateMipmaps: false })); t.isXRRenderTarget = true; t.texture.colorSpace = THREE.SRGBColorSpace; if (R.capabilities.isWebGL2) t.texture.internalFormat = 'RGBA8';
+      const c = (this.rc = new THREE.PerspectiveCamera(22.6, 2.5, 0.1, 9000)); U.uRt.value.set(Math.tan(c.fov * PI / 360) * c.aspect, Math.tan(c.fov * PI / 360)); U.uRr.value = t.texture; c.position.set(0, 1.42, 4.3); c.rotation.y = PI; c.updateMatrixWorld();
+    }
+    const sm = R.shadowMap, a = sm.autoUpdate, n = sm.needsUpdate, t0 = R.getRenderTarget(), ac = R.autoClear; sm.autoUpdate = false; sm.needsUpdate = false; M.visible = false; this.rc.layers.mask = cam.layers.mask;
+    try { R.autoClear = true; R.setRenderTarget(this.rrt); R.render(scene, this.rc); U.uRon.value = 1; } finally { R.setRenderTarget(t0); R.autoClear = ac; sm.autoUpdate = a; sm.needsUpdate = n; M.visible = true; }
+  }
   dispose() {
-    this.dead = true; this.sea.dispose(); for (const t of this.own) t.dispose(); for (const t of Object.values(this.S)) if (t && t.isTexture) t.dispose();
+    this.dead = true; if (this.rrt) { this.rrt.dispose(); this.rrt = null; } this.sea.dispose(); for (const t of this.own) t.dispose(); for (const t of Object.values(this.S)) if (t && t.isTexture) t.dispose();
     this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); this.group.removeFromParent();
   }
 }

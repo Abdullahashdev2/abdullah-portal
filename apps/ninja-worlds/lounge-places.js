@@ -155,7 +155,7 @@ export class Venue {
 
   /* الفيلا كل فريم: البحر والنار، ضوء الشاشة على الغرفة، وضوء المكان على الشخصيات */
   villaTick(dt, cam, ci) {
-    const L = this.L, v = this.villa, me = L.me; v.update(dt, cam, ci); const tv = L.findK('tv'), F = L.scrFx, on = !!(L.vEl || L.ovOn || (L.cloud && L.cloud.live));
+    const L = this.L, v = this.villa, me = L.me; v.update(dt, cam, ci); if (v.mir) v.rear(L.R, L.scene, cam, dt); const tv = L.findK('tv'), F = L.scrFx, on = !!(L.vEl || L.ovOn || (L.cloud && L.cloud.live));
     if (tv) v.screen(_p.set(tv.o.x + 0.3 * Math.sin(tv.o.r), 1.75, tv.o.z + 0.3 * Math.cos(tv.o.r)), _s.set(Math.sin(tv.o.r), 0, Math.cos(tv.o.r)), F.col, (on ? 0.15 + 0.75 * F.lum : 0.05) * (0.6 + 0.4 * ci));
     if (!me) return; v.probe(me.pos, this.lpT); const A = this.lp.sh.coefficients, B = this.lpT.sh.coefficients, e = this._lp0 ? ease(5, dt) : 1; this._lp0 = true; for (let i = 0; i < 9; i++) A[i].lerp(B[i], e);
     /* الضوء الأساسي على الوجه: من جهة البحر بالنهار والغروب، ومن فوق بالليل داخل البيت. ناخذه من نفس المسبار فما يزيد الضوء */

@@ -11,6 +11,7 @@ Claude Code loads every `<name>/SKILL.md` here automatically; the `description` 
 | `game-views` | **start any new game, world or app**: the owner's rule of three views (contemplation, virtual reality, gamepad), the card to fill before coding. |
 | `gamepad-first` | **every new game, world, page or menu**, and any change to buttons, focus or controls: the owner plays everything with a gamepad (phone, TV, phone headset). Check with `node tools/pad-check.js`. |
 | `game-ui-motion` | touch menus, HUD, pause/title screens, navigation (gamepad/TV remote/keyboard), transitions, text sizes, safe areas. |
+| `real-places` | build or change a realistic place (villa, beach, sea road, islands, headset hall): light calculated offline, real sea and moon, mirrors, cloth, budget, adding a new place. |
 | `threejs-graphics-perf` | add meshes, worlds, materials, lights, shadows, post-processing, models; check draw calls and the lite/TV path. |
 | `webxr-vr` | work on headset/VR play: session, loop, rig, comfort, controllers, VR menus. |
 | `phone-vr-controls` | control anything inside a phone-in-headset viewer: headset Bluetooth buttons, gaze, in-headset menus and settings, learning the buttons, recovery. |
@@ -36,6 +37,16 @@ Claude Code loads every `<name>/SKILL.md` here automatically; the `description` 
 | `threejs-labels` | CloudAI-X/threejs-skills · MIT | put DOM/HTML (labels, a web page or an iframe) on or inside the 3D scene, CSS2D/CSS3D overlays, clicks through them. |
 | `threejs-renderers` | full-stack-skills/threejs-skills · Apache-2.0 | tune the renderer itself: pixel ratio, colour space, render targets, CSS2D/CSS3D overlay renderers. |
 | `webrtc` | claude-dev-suite/claude-dev-suite · MIT | work on peer-to-peer calls, data channels, screen sharing, STUN/TURN. |
+| `threejs-lighting-and-gi` | scottstts/threejs-awesome-graphics-agent-skills · MIT | balance sun, sky and lamps with numbers, clean an HDRI from its own sun, lamps that really light a room. |
+| `threejs-visual-validation` | scottstts/threejs-awesome-graphics-agent-skills · MIT | judge a picture with numbers (`measure.py`), find which layer is wrong, sea horizon stripes, flicker. |
+| `threejs-temporal-stability` | scottstts/threejs-awesome-graphics-agent-skills · MIT | something shimmers, crawls or ghosts when the head moves. |
+| `threejs-exposure-color-grading` | scottstts/threejs-awesome-graphics-agent-skills · MIT | set exposure, tone mapping or a colour grade. |
+| `threejs-terrain-and-landscapes` | scottstts/threejs-awesome-graphics-agent-skills · MIT | shape rocks, cliffs, dunes, far mountains, and where buildings meet the ground. |
+| `blender-texture-baking` | EL4CTEO/blender-skills · MIT | bake normal, AO and colour maps from a detailed mesh to a light one. |
+| `blender-clothing` | EL4CTEO/blender-skills · MIT | fit clothes on a character and measure where the body pokes through. |
+| `blender-hair-grooming` | EL4CTEO/blender-skills · MIT | make or repair hair cards, scalp coverage, silhouette. |
+| `blender-character-artist`, `blender-materials`, `rigging-animation`, `animation-systems`, `vr-avatar-engineer`, `humanoit-face`, `game-dev-character-model` | see the note at the top of each file | model, texture, rig or animate a person. |
+| `threejs-animation`, `threejs-loaders`, `threejs-materials`, `threejs-textures` | CloudAI-X/threejs-skills · MIT | need three.js API detail on that subject. |
 
 The CloudAI-X skills target three.js r188; this repo runs **r160** — each has a project note at the top. When a vendored skill and one of our skills disagree, **our skill wins**.
 
