@@ -30,6 +30,7 @@ import { PhoneVR, vrLoad } from './lounge-vr.js';
 import { autoGo, inShell } from '../shared/vr-shell.js';
 import { Talk, TALK_CSS, TALK_HTML } from './lounge-talk.js';
 import { nestTick } from './lounge-seat.js';
+import { VoiceLips } from '../shared/lips/lips.js';
 import { ZONE_N, cleanTouch, startTouch, tickTouch, touchSide, pickZone } from './lounge-touch.js';
 import { FilmNight } from './lounge-film.js';
 import { Blanket } from './lounge-blanket.js';
@@ -1425,7 +1426,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     try {
       const k = this.snd.want(), s = await navigator.mediaDevices.getUserMedia(micCons(k));
       this.mic = s; this.micK = k; const t = s.getAudioTracks()[0]; if (t) { t.enabled = !this.muted; try { t.contentHint = 'speech'; } catch (e) {} }
-      if (this.ac) { try { this._lSrc && this._lSrc.disconnect(); } catch (e) {} this.lAn = this.ac.createAnalyser(); this.lAn.fftSize = 512; this._lSrc = this.ac.createMediaStreamSource(s); this._lSrc.connect(this.lAn); (this.ear || (this.ear = new LaughEar())).attach(this.ac, s); }
+      if (this.ac) { try { this._lSrc && this._lSrc.disconnect(); } catch (e) {} this.lAn = this.ac.createAnalyser(); this.lAn.fftSize = 512; this._lSrc = this.ac.createMediaStreamSource(s); this._lSrc.connect(this.lAn); if (this.myLips) this.myLips.stop(); this.myLips = new VoiceLips(this.ac, this._lSrc); (this.ear || (this.ear = new LaughEar())).attach(this.ac, s); }
       this.micUI(); return true;
     } catch (e) { this.mic = null; this.micUI(); this.toast('ما سمحت بالمايك — تسمع شريكك بس هو ما يسمعك. اضغط زر المايك عشان تسمح', 5200); return false; }
   }
@@ -1768,6 +1769,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     try {
       if (this.rSrc) this.rSrc.disconnect();
       this.rSrc = this.ac.createMediaStreamSource(s); this.rAn = this.ac.createAnalyser(); this.rAn.fftSize = 512; this.rSrc.connect(this.rAn);
+      if (this.hisLips) this.hisLips.stop(); this.hisLips = new VoiceLips(this.ac, this.rSrc);
       if (!this.pan) { const p = this.pan = this.ac.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 2; p.rolloffFactor = 0.8; p.maxDistance = 40; p.connect(this.spG); }
       this.rSrc.connect(this.pan);
     } catch (e) {}
@@ -2205,10 +2207,16 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     }
     this.seekHold = Math.max(0, this.seekHold - wdt);
     /* مستوى الصوت (مؤشر الكلام) */
-    if ((this._lvT = (this._lvT || 0) - dt) <= 0) { this._lvT = 0.05; m.level = this.levelOf(this.lAn); if (o) o.level = this.levelOf(this.rAn); }
+    this.lipTick(wdt);
     this.laughTick(wdt);
     if (this.ac && this.pan && this.spatial && o) this.place3D(o);
     if (this.media && !this.seeking) { const md = this.media, du = md.dur; this.$('#lgSeek').value = du ? Math.round((md.time / du) * 1000) : 0; const tl = fmt(md.time) + ' / ' + fmt(du); if (tl !== this._tl) { this._tl = tl; this.$('#lgTime').textContent = tl; } if (md.paused !== this._pp) { this._pp = md.paused; this.setPP(); } }
+  }
+  /* الشفايف من الصوت: تفتح بالكلام بس (مو بالهوا والموج والفلم)، وبشكل كل حرف */
+  lipTick(dt) {
+    const m = this.me, o = this.other, a = this.myLips, b = this.hisLips, film = this.media && !this.media.paused && this.micK !== 'call';
+    if (a) { a.mute = m.muted || !this.mic || (this.botOn && this.talk && this.talk.say > 0); a.min = film ? 0.5 : 0; m.vis = a.update(dt); m.level = a.level; }
+    if (o && !this.botOn) { if (b) { b.mute = !!o.muted; o.vis = b.update(dt); o.level = b.level; } else { o.vis = null; o.level = 0; } }
   }
   /* ضحكتي: أذن الضحكة على مايكي (قبل مغيّر الصوت، بس الحساب بالجهاز)، ونرسل لشريكك يضحك/ما يضحك + تذكير كل ثانية ونص */
   laughTick(dt) {
@@ -2353,7 +2361,7 @@ ${ios ? '<p class="lgNote">بالآيفون: أفضل تضيف الصفحة لل
     for (const c of [this.vcall, this.shareCall, this.shareOut && this.shareOut.call]) { try { c && c.close(); } catch (e) {} }
     setTimeout(() => { try { this.conn && this.conn.close(); } catch (e) {} try { this.peer && this.peer.destroy(); } catch (e) {} }, 150);
     if (this.media) this.media.destroy(); this.film.dispose(); this.web.dispose(); this.cloud.dispose(); this.wd.dispose(); if (this.vfx) this.vfx.dispose(); if (this._vxA) { try { this._vxA.pause(); } catch (e) {} }
-    try { this.ac && this.ac.close(); } catch (e) {}
+    for (const k of ['myLips', 'hisLips']) if (this[k]) { this[k].stop(); this[k] = null; } try { this.ac && this.ac.close(); } catch (e) {}
     removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onKey, true); removeEventListener('blur', this.onBlur);
     this.steady.dispose(); try { this.R.dispose(); this.R.forceContextLoss(); } catch (e) {}
     this.root.remove(); window.__loungeOn = false; INST = null; if (window.__LG === this) window.__LG = null; if (this.vgo && this.vgo.on) { const sh = this.vgo; this.vgo = null; sh.go('hub'); }

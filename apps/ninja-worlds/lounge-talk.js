@@ -11,6 +11,7 @@
 import { ownerToken } from './cloud-screen.js';
 import { PEOPLE, OUTFITS, COLORS, JEWEL, LENS } from './lounge-real.js';
 import { startTouch, towardOf } from './lounge-touch.js';
+import { TextLips } from '../shared/lips/lips.js';
 import { FLOOR_D, gapOf, steer, keepOut, follow } from './lounge-near.js';
 
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
@@ -71,7 +72,7 @@ const BYE = 'تصبح على خير {me} 🤍 أنا هنا متى ما رجعت
 
 export class Talk {
   constructor(L) {
-    this.L = L; this.av = null; this.busy = false; this.dock = false; this.say = 0; this.sayT = 0; this.t = 0;
+    this.L = L; this.av = null; this.lips = new TextLips(); this.lipK = 1; this.busy = false; this.dock = false; this.say = 0; this.sayT = 0; this.t = 0;
     this.goal = null; this.tw = null; this.mood = 'calm'; this.moodT = 0; this.shyT = 0; this.blinkT = 2; this.lastMyG = null; this.react = null;
     this.ex = new Float32Array(12); this.rec = null; this.voice = null;
     this.glance = null; this.glT = 6; this.tuckT = 22; this.quietT = 0; this.selfN = 0; this.leanW = 0; this.leanT = 0;
@@ -152,15 +153,18 @@ export class Talk {
     return ar.find((v) => /female|laila|mariam|hoda|zariyah|salma|amira|sara|lana|noura/i.test(v.name)) || ar.find((v) => /SA|AE|KW|QA|BH|OM/i.test(v.lang)) || ar[0] || null;
   }
   speak(t) {
-    const ss = window.speechSynthesis; if (!this.S.vo || !ss || typeof SpeechSynthesisUtterance === 'undefined') { this.say = Math.min(9, 1 + t.length / 14); return; }
+    const ss = window.speechSynthesis; if (!this.S.vo || !ss || typeof SpeechSynthesisUtterance === 'undefined') { this.lips.start(t, false); this.say = Math.min(14, 0.4 + this.lips.len); return; }
     this.hush(); const v = this.voice = this.voice || this.pickVoice();
     const clean = t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').trim(); if (!clean) return;
     const u = new SpeechSynthesisUtterance(clean); u.lang = v ? v.lang : 'ar-SA'; if (v) u.voice = v; u.rate = 0.98; u.pitch = 1.12; u.volume = this.L.mateVol;
-    u.onstart = () => { this.say = 60; }; u.onend = u.onerror = () => { this.say = 0; };
+    /* الشفايف تبدأ مع أول صوت، وتمشي بسرعة قارئ الجهاز (نتعلمها من كل جملة) */
+    const P = this.lips; P.start(clean, true, this.lipK || 1); let t0 = 0;
+    u.onstart = () => { this.say = 60; t0 = performance.now(); P.go(); }; u.onboundary = (e) => { if (e.charIndex > 0) P.at(e.charIndex); };
+    u.onend = () => { const d = (performance.now() - t0) / 1000; if (t0 && d > 1.2) this.lipK = Math.max(0.6, Math.min(1.7, (this.lipK || 1) * 0.5 + (P.len / d) * 0.5)); this.say = 0; P.stop(); }; u.onerror = () => { this.say = 0; P.stop(); };
     this.say = Math.min(12, 1 + clean.length / 12);
     try { ss.speak(u); } catch (e) { this.say = 0; }
   }
-  hush() { this.say = 0; try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} }
+  hush() { this.say = 0; this.lips.stop(); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} }
   /* كلّمها بصوتك: يحوّل كلامك لنص بالجهاز (Chrome يرسله لخدمة Google للتحويل) */
   listen() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition, L = this.L, b = L.$('#lgTkMic');
@@ -280,7 +284,7 @@ export class Talk {
     this.quietT += dt;
     if (this.dock && this.quietT > 120 + this.selfN * 60 && this.selfN < 5 && !this.busy && this.say <= 0 && dme < 4 && document.visibilityState === 'visible') { this.selfN++; this.ask('[He has been quiet for a minute or two. Gently start a small warm topic, or ask him something about his day or your story, in one or two sentences.]', true); }
     /* الكلام: الفم والراس يتحركون وهي تتكلم */
-    if (this.say > 0) { this.say -= dt; this.sayT += dt; o.level = 0.07 + 0.11 * Math.abs(Math.sin(this.sayT * 10.5) * Math.sin(this.sayT * 3.1 + 1)); } else { o.level += (0 - o.level) * ease(12, dt); }
+    if (this.say > 0) { this.say -= dt; this.sayT += dt; } o.vis = this.lips.update(dt, this.say > 30); o.level = this.lips.level;
     /* الوجه: ابتسامة على حسب مزاجها + رمشة */
     if ((this.moodT -= dt) <= 0 && this.mood !== 'calm') { this.mood = 'calm'; }
     const me = MOOD_E[this.mood] || MOOD_E.calm, E = this.ex; this.blinkT -= dt; const bl = this.blinkT < 0.12 && this.blinkT > 0 ? 1 : 0; if (this.blinkT <= 0) this.blinkT = 2.4 + Math.random() * 3.2;

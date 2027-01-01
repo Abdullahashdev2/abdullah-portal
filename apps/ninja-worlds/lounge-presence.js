@@ -335,7 +335,7 @@ export class Life {
     const shut = lr > 0.86; if (F.glint.visible === shut) { F.glint.visible = !shut; F.eyes[0].visible = F.eyes[1].visible = !shut; }
     F.lash.visible = shut && lw > 0.3 && bl < 0.5;
     /* الفم من مستوى الصوت (يفتح بسرعة ويسكّر أبطأ) */
-    const jv = Math.max(clamp((lv - 0.012) * 9, 0, 1), lw * (0.42 + 0.3 * Math.max(0, Math.sin(this.lPh)))), jw = lerp(jv, Math.max(E[1], jv * 0.25), xw); this.jaw += (jw - this.jaw) * ease(jw > this.jaw ? 30 : 14, dt);
+    const vs = av.vis, jv = Math.max(vs ? (av.muted ? 0 : clamp(vs[0] * 1.9, 0, 1)) : clamp((lv - 0.012) * 9, 0, 1), lw * (0.42 + 0.3 * Math.max(0, Math.sin(this.lPh)))), jw = lerp(jv, Math.max(E[1], jv * 0.25), xw); this.jaw += (jw - this.jaw) * ease(vs ? 48 : jw > this.jaw ? 30 : 14, dt);
     const S = F.mouthS, pk = E[10] * xw, sm = this.smile;
     /* فم الضحكة (D) لما يضحك أو يبتسم وفمه مفتوح، وإلا الفم العادي + خط الابتسامة */
     const gw = clamp(Math.max(lw * 1.4, (sm - 0.45) * 2 * clamp(this.jaw * 3, 0, 1)), 0, 1);

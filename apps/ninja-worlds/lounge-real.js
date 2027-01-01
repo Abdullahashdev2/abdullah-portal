@@ -12,6 +12,7 @@ import { applyPose, BASE } from './hero.js';
 import { Vol, SEG_I } from './lounge-contact.js';
 import { carPose, nestBody, nestHands } from './lounge-seat.js';
 import { carPt, CAR_K, WHEEL } from '../shared/villa/villa.js';
+import { PART, UP, LOW, WIDE, FUN, PUC, VO, VE, VA } from '../shared/lips/lips.js';
 
 /* الأشخاص (أسماء من عندنا، وجوه شرقية، بدون غطاء راس) — t = لون البشرة عند الرقبة */
 export const PEOPLE = {
@@ -315,6 +316,11 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0, pf = 0, nl = 0.356, HU = n
     sh.fragmentShader = 'uniform float uF;\nuniform float uSm;\nuniform float uNL;\nuniform float uNR;\nuniform vec3 uSkin;\nuniform float uSkR;\nuniform float uCut;\nvarying float vNwH;\nvarying float vNwY;\nvarying float vNwC;\nvarying float vNwR;\nvarying float vNwO;\nfloat nwSss = 0.0;\n' + NW_PORE_U + HAIR_FP + sh.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', NW_SSS().replace('* uScat; }', '* uScat; }' + HAIR_LIT))
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + hairSet('max(smoothstep(0.6, 0.95, vNwH), smoothstep(0.8, 1.0, nwHair) * max(1.0 - smoothstep(0.012, 0.04, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), smoothstep(0.1, 0.4, dot(vNwQ, uHA)))) * (1.0 - nwEye) * (1.0 - nwLip)'))
+      /* داخل الفم (الأسنان واللسان واللثة بزاوية الصورة): الشمس كانت توصلها من خلال الراس فتبان بقعة بيضاء. الضو جوّا الفم منتشر وخافت */
+      .replace('#include <opaque_fragment>', `#ifdef USE_MAP
+ if (vMapUv.y < 0.39 && (vMapUv.x < 0.145 || (vMapUv.x < 0.185 && vMapUv.y < 0.13))) { vec3 nwId = reflectedLight.indirectDiffuse; outgoingLight = nwId * 0.85 + min(reflectedLight.directDiffuse, nwId * 0.5); }
+#endif
+#include <opaque_fragment>`)
       .replace('void main() {', 'void main() {\n float nwHair = 0.0, nwLip = 0.0, nwEye = 0.0, nwPw = 0.0;\n vec4 nwPt = vec4(0.5, 0.5, 1.0, 0.5);\n float nwF = max(smoothstep(0.0, 1.0, vNwY), vNwR), nwLb = max(smoothstep(0.2, 0.9, vNwY), vNwR);\n if (vNwC > 0.5 && uCut < 50.0) { nwF = max(nwF, smoothstep(uCut - 0.3, uCut, vNwY)); nwLb = max(nwLb, smoothstep(uCut - 0.35, uCut - 0.05, vNwY)); }\n nwF = max(nwF, uSm * smoothstep(-0.85, -0.25, vNwY));\n float nwD = uSm > 0.5 ? mix(dot(uSkin, vec3(0.299, 0.587, 0.114)), uNR, nwLb) : 0.356;')
       .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
@@ -370,7 +376,7 @@ function beautyHead(m0, f, skin, skR = 0.62, cut = 0, pf = 0, nl = 0.356, HU = n
  totalEmissiveRadiance += diffuseColor.rgb * mix(mix(0.05, 0.09, uSm) * uF * (1.0 - nwHair) * (1.0 - nwEye), 0.09, nwF);` + NW_RIM(' * (1.0 - nwEye) * smoothstep(1.0, 1.8, length((vec2(vMapUv.x, 1.0 - vMapUv.y) - vec2(0.498, 0.407)) / vec2(0.046, 0.019))) * smoothstep(-0.05, 0.35, vNwO)'));
   };
   m.extensions = { ...(m.extensions || {}), derivatives: true };
-  m.customProgramCacheKey = () => 'nwHead20';
+  m.customProgramCacheKey = () => 'nwHead21';
   return m;
 }
 /* الوجه الخاص بشكل راسه: نفس الراس، بس كل نقطة تتحرك شوي (الإزاحة من ملف الوجه). نسخة وحدة لكل وجه، والباقي مشترك.
@@ -1588,6 +1594,7 @@ function ik2(A, B, palm, t, back, w) {
 /* الدركسون بالسيارة: مركزه، محوره لجهة السايق، فوقه، ويمينه. وثنية مفاصل الأصابع عليه */
 const _sA = new THREE.Vector3(...WHEEL.a).normalize(), _sC = carPt(...WHEEL.c, new THREE.Vector3()).addScaledVector(_sA, WHEEL.d * CAR_K), _sX = new THREE.Vector3(1, 0, 0), _sU = new THREE.Vector3().crossVectors(_sA, _sX).normalize(), STC = [0.75, 1.15, 0.7];
 const _sr = new THREE.Vector3(), _sf = new THREE.Vector3(), _sp = new THREE.Vector3(), _st = new THREE.Vector3(), _sa = new THREE.Vector3(), _sb = new THREE.Vector3(), _sc = new THREE.Vector3(), _sm = new THREE.Matrix4(), _sn = new THREE.Matrix4(), _sq = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), _sq3 = new THREE.Quaternion();
+let MIN_G = null, MIN_M = null;
 export class RealBody {
   /* c = نتيجة composeReal (لكل شخصية نسختها)، h = الشخصية العادية المخفية، F = وجهها */
   constructor(c, h, F) {
@@ -1601,7 +1608,7 @@ export class RealBody {
     const D = this.head ? this.head.morphTargetDictionary : {};
     this.M = Object.fromEntries(Object.keys(D).map((k) => [k, D[k]]));
     h.root.add(this.obj);
-    this.rest();
+    this.rest(); this.mouthIn();
     /* نخفي الشخصية العادية بالطبقات (مو visible لأن كودها يغيّر visible كل فريم) */
     this.hid = []; this.hideOld();
     this.t = 0; this.W = { leg: 1, sp: 1, hd: 1, aL: 1, aR: 1, eye: 1 }; this.mix = null; this.gy = 0; this.talkT = 0; this.listenT = 0;
@@ -2092,6 +2099,12 @@ export class RealBody {
       }
     }
   }
+  /* داخل الفم: تجويف غامق ورا الأسنان (كان فاضي، فالسما والأرض تبان من خلال الفم المفتوح) */
+  mouthIn() {
+    if (this.mouthL === undefined) this.mouthL = this.findMouth(); const hb = this.bones.Bip01_Head; if (!this.mouthL || !this.mouthF || !hb) return;
+    const k = 1 / Math.max(1e-4, hb.getWorldScale(new THREE.Vector3()).x), m = new THREE.Mesh(MIN_G || (MIN_G = new THREE.SphereGeometry(1, 20, 14)), MIN_M || (MIN_M = new THREE.MeshBasicMaterial({ color: 0x1c0806, side: THREE.BackSide })));
+    m.name = 'mouth_in'; m.frustumCulled = false; m.scale.set(0.033 * k, 0.033 * k, 0.03 * k); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), this.mouthF); m.position.copy(this.mouthL).addScaledVector(this.mouthF, -0.038 * k); hb.add(m);
+  }
   /* نقطة الفم بعظمة الراس: وسط أكثر نقاط تتحرك مع «تبويز الشفايف» (هي الشفايف نفسها)، محسوبة مرة وحدة */
   findMouth() {
     let hm = null; this.obj.traverse((o) => { if (o.isSkinnedMesh && /_head$/.test(o.name)) hm = o; });
@@ -2115,6 +2128,8 @@ export class RealBody {
     const m4 = new THREE.Matrix4(), out = new THREE.Vector3(), t = new THREE.Vector3();
     for (const [x, w] of Object.entries(wt)) { const B = sk.bones[x]; if (!B) continue; m4.multiplyMatrices(B.matrixWorld, sk.boneInverses[x]).multiply(hm.bindMatrix); out.addScaledVector(t.copy(c).applyMatrix4(m4), w); }
     let tw = 0; for (const x in wt) if (sk.bones[x]) tw += wt[x]; if (!(tw > 0)) return null; out.multiplyScalar(1 / tw);
+    /* اتجاه الفم (قدام) بعظمة الراس: اتجاه تبويز الشفايف */
+    if (dir.lengthSq() > 0) { const B = sk.bones[bi]; m4.multiplyMatrices(B.matrixWorld, sk.boneInverses[bi]).multiply(hm.bindMatrix); this.mouthF = dir.clone().transformDirection(m4).transformDirection(new THREE.Matrix4().copy(hb.matrixWorld).invert()); }
     return out.applyMatrix4(m4.copy(hb.matrixWorld).invert());
   }
   /* السرير: كم ننزّل حوض الشخصية العادية عشان حوض الحقيقي يصير على ارتفاع y (الحقيقي = pelW0 + k × فرق العادية) */
@@ -2234,14 +2249,17 @@ export class RealBody {
     set('AU_12_LipCornerPuller', soft * 0.9 + lw * 0.45); set('AU_06_CheekRaiser', sm * 0.6 + lw * 0.6);
     set('HB_07_MouthSmile', lw * 0.8); set('AK_44_MouthSmileLeft', sm * 0.3); set('AK_45_MouthSmileRight', sm * 0.3);
     set('AK_07_CheekSquintLeft', lw * 0.5 + sm * 0.25); set('AK_08_CheekSquintRight', lw * 0.5 + sm * 0.25);
-    set('AK_25_JawOpen', jaw * (0.55 - lw * 0.25) * (1 - kw)); set('AU_25_LipsPart', Math.min(1, jaw * 2) * 0.5);
-    set('AK_34_MouthLowerDownLeft', jaw * 0.15 * (1 - lw)); set('AK_35_MouthLowerDownRight', jaw * 0.15 * (1 - lw));
-    /* أشكال الفم وهو يتكلم (آ، إي، أو) تتبدل مع الصوت عشان ما يكون فتح وسكر بس */
-    const t = this.t, vw = talk * (1 - lw);
-    set('AA_VI_10_aa', vw * jaw * (0.5 + 0.5 * Math.sin(t * 8.7)) * 0.6); set('AA_VI_11_E', vw * (0.5 + 0.5 * Math.sin(t * 6.1 + 2)) * 0.35); set('AA_VI_13_O', vw * (0.5 + 0.5 * Math.sin(t * 4.3 + 4)) * 0.3);
+    set('AK_25_JawOpen', jaw * (0.55 - lw * 0.25) * (1 - kw));
+    /* شكل الفم من الكلام نفسه (صوتك، صوت شريكك، أو كلام الرفيق المكتوب): كل حرف له شكله */
+    const V = av.vis, vk = V && !av.muted ? (1 - lw) * (1 - kw) : 0, q = (i) => (V ? V[i] * vk : 0);
+    set('AU_25_LipsPart', Math.max(q(PART), Math.min(1, jaw * 2) * 0.5 * (V ? Math.max(lw, xw) : 1)));
+    const lo = Math.max(q(LOW), V ? 0 : jaw * 0.15 * (1 - lw)); set('AK_34_MouthLowerDownLeft', lo); set('AK_35_MouthLowerDownRight', lo);
+    set('AK_48_MouthUpperUpLeft', q(UP)); set('AK_49_MouthUpperUpRight', q(UP)); set('AK_46_MouthStretchLeft', q(WIDE)); set('AK_47_MouthStretchRight', q(WIDE));
+    if (V) { set('AA_VI_10_aa', q(VA)); set('AA_VI_11_E', q(VE)); set('AA_VI_13_O', q(VO)); }
+    else { const t = this.t, vw = talk * (1 - lw); set('AA_VI_10_aa', vw * jaw * (0.5 + 0.5 * Math.sin(t * 8.7)) * 0.6); set('AA_VI_11_E', vw * (0.5 + 0.5 * Math.sin(t * 6.1 + 2)) * 0.35); set('AA_VI_13_O', vw * (0.5 + 0.5 * Math.sin(t * 4.3 + 4)) * 0.3); }
     set('AK_03_BrowInnerUp', br * 0.45 + E[3] * xw * 0.9 + lw * 0.2); set('AK_04_BrowOuterUpLeft', br * 0.35 + E[3] * xw * 0.8 + lw * 0.25); set('AK_05_BrowOuterUpRight', br * 0.35 + E[3] * xw * 0.8 + lw * 0.25);
     set('AK_01_BrowDownLeft', E[4] * xw); set('AK_02_BrowDownRight', E[4] * xw);
-    set('AK_38_MouthPucker', E[10] * xw + kw * 0.28); set('AK_32_MouthFunnel', E[10] * xw * 0.35);
+    set('AK_38_MouthPucker', Math.max(q(PUC), E[10] * xw + kw * 0.28)); set('AK_32_MouthFunnel', Math.max(q(FUN), E[10] * xw * 0.35));
   }
   dispose() {
     this.gone = true;
