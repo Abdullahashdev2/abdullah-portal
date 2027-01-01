@@ -56,9 +56,9 @@ if (at === 'drive') {
     rows: () => [{ k: 'sp+', t: '◀ زاوية ثانية' }, { k: 'spd', t: '🏁 السرعة' }, { k: 'tm', t: '🌇 الوقت' }],
     menuRows: () => [[{ k: 'spd', t: '🏁 ' + CRUISE[C.s].nm }, { k: 'col', t: '🎨 ' + PAINTS[C.c].nm }], ...B.menuRows()],
     act: (k, P) => { if (k === 'spd') { speed(C.s + 1); return true; } if (k === 'col') { paint(C.c + 1); return true; } return B.act(k, P); },
-    ready: hi('🚗 مشوار سعيد', 'drive', 'الطريق يمشي لحاله. طالع البحر يمينك. «زاوية ثانية» والسرعة والوقت من الشريط تحت') };
-} else if (at === 'shore') o = { ...base(SHORE), site: 'beach', shellId: 'shore', title: '🏖️ شاطئ العريش', push: (p) => push(p, 0.24, SITES.beach), ready: hi('🏖️ حيّاك بالشاطئ', 'shore', 'طالع أي حلقة على الأرض وتروح لها. «مكان ثاني» والوقت من الشريط تحت') };
-else o = { ...base(VILLA), site: 'villa', shellId: 'villa', title: '🏡 فيلا على البحر', push, ready: hi('🏡 حيّاك بالفيلا', 'villa', 'طالع أي حلقة على الأرض وتروح لها. «مكان ثاني» والوقت من الشريط تحت') };
+    ready: hi('🚗 مشوار سعيد', 'drive', 'الطريق يمشي لحاله. البحر على يمينك') };
+} else if (at === 'shore') o = { ...base(SHORE), site: 'beach', shellId: 'shore', title: '🏖️ شاطئ العريش', push: (p) => push(p, 0.24, SITES.beach), ready: hi('🏖️ حيّاك بالشاطئ', 'shore', 'طالع أي حلقة على الأرض وتروح لها') };
+else o = { ...base(VILLA), site: 'villa', shellId: 'villa', title: '🏡 فيلا على البحر', push, ready: hi('🏡 حيّاك بالفيلا', 'villa', 'طالع أي حلقة على الأرض وتروح لها') };
 document.title = o.title.replace(/^\S+\s/, '') + ' — روقان';
 window.__place = new Place(o);
 window.__place.start();

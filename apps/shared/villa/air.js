@@ -31,17 +31,23 @@ export class Air {
 
 /* صوت السيارة: الطريق تحت الكفرات، الهوا، ومكينة هادية. يتبع السرعة، ونفخة هوا عند كل عمود نور */
 export class Ride {
-  constructor(v = 1) { this.v = v; this.g = []; }
+  /* glide: طيران شراعي (هوا بس، بدون مكينة ولا طريق) */
+  constructor(v = 1, glide = false) { this.v = v; this.g = []; this.gl = glide; }
   start(ac, out) {
     if (this.ac || !ac) return; this.ac = ac; this.out = ac.createGain(); this.out.gain.value = 0; this.out.connect(out || ac.destination); const n = ac.sampleRate * 3, b = (this.nz = ac.createBuffer(1, n, ac.sampleRate)), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const src = (f, hz, q) => { const s = ac.createBufferSource(), l = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; s.loop = true; l.type = f; l.frequency.value = hz; l.Q.value = q; g.gain.value = 0; s.connect(l); l.connect(g); g.connect(this.out); s.start(0, Math.random() * 2.5); this.g.push(s, l, g); return { g, l }; };
     const osc = (hz, k, lp) => { const o = ac.createOscillator(), l = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = hz; l.type = 'lowpass'; l.frequency.value = lp; g.gain.value = k; o.connect(l); l.connect(g); g.connect(this.out); o.start(); this.g.push(o, l, g); return { o, g }; };
-    this.road = src('lowpass', 420, 0.5); this.wind = src('bandpass', 760, 0.45); this.e1 = osc(41, 0.05, 210); this.e2 = osc(82.6, 0.025, 260); this.out.gain.setTargetAtTime(this.v, ac.currentTime, 0.5);
+    this.road = src('lowpass', 420, 0.5); this.wind = src('bandpass', 760, 0.45); const e = this.gl ? 0 : 1; this.e1 = osc(41, 0.05 * e, 210); this.e2 = osc(82.6, 0.025 * e, 260); this.out.gain.setTargetAtTime(this.v, ac.currentTime, 0.5);
   }
   /* m/ث. ينادى كل فريم أو أقل */
   set(speed) {
     const ac = this.ac; if (!ac) return; const t = ac.currentTime; if (t - (this.lt || 0) < 0.1) return; this.lt = t; const k = clamp(speed / 15, 0, 1.7), gust = 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.11), hz = 24 + 17 * k + Math.sin(t * 0.21) * 1.2 * k;
-    this.road.g.gain.setTargetAtTime(0.2 * k, t, 0.5); this.road.l.frequency.setTargetAtTime(260 + 160 * k, t, 0.5); this.wind.g.gain.setTargetAtTime((0.06 + 0.05 * gust) * k * k, t, 0.6); this.e1.o.frequency.setTargetAtTime(hz, t, 0.5); this.e2.o.frequency.setTargetAtTime(hz * 2.014, t, 0.5); this.out.gain.setTargetAtTime(this.v, t, 0.3);
+    this.road.g.gain.setTargetAtTime((this.gl ? 0.11 : 0.2) * k, t, 0.5); this.road.l.frequency.setTargetAtTime(260 + 160 * k, t, 0.5); this.wind.g.gain.setTargetAtTime(this.gl ? (0.035 + 0.05 * gust) * k + 0.03 * k * k : (0.06 + 0.05 * gust) * k * k, t, 0.6); if (this.gl) this.wind.l.frequency.setTargetAtTime(420 + 420 * k + 160 * gust, t, 0.6); this.e1.o.frequency.setTargetAtTime(hz, t, 0.5); this.e2.o.frequency.setTargetAtTime(hz * 2.014, t, 0.5); this.out.gain.setTargetAtTime(this.v, t, 0.3);
+  }
+  /* نورس بعيد: نغمتين تنزل، خفيفة */
+  gull(pan = 0) {
+    const ac = this.ac; if (!ac) return; let t = ac.currentTime + 0.02; const n = 2 + ((Math.random() * 3) | 0), o = ac.createOscillator(), m = ac.createOscillator(), mg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; o.type = 'triangle'; m.frequency.value = 31; mg.gain.value = 46; m.connect(mg); mg.connect(o.frequency); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 1.1; g.gain.value = 0; o.connect(f); f.connect(g); if (p) { p.pan.value = clamp(pan, -0.9, 0.9); g.connect(p); p.connect(this.out); } else g.connect(this.out);
+    const t0 = t; for (let i = 0; i < n; i++) { const d = 0.24 + Math.random() * 0.16, h = 1250 + Math.random() * 260; o.frequency.setValueAtTime(h * 0.82, t); o.frequency.linearRampToValueAtTime(h, t + d * 0.25); o.frequency.exponentialRampToValueAtTime(h * 0.6, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.02, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0002, t + d); t += d + 0.08 + Math.random() * 0.12; } o.start(t0); m.start(t0); o.stop(t + 0.1); m.stop(t + 0.1);
   }
   pass() {
     const ac = this.ac; if (!ac) return; const t = ac.currentTime + 0.01, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();

@@ -11,9 +11,9 @@ const PI = Math.PI, V3 = THREE.Vector3;
 const ST = {
   day: { nm: 'نهار', ic: '☀️', az: 122, su: -34, el: 47.9, exp: 0.8, sat: 1, lamp: 1.1, sea: { sunC: [9, 8.6, 8], deep: [0.006, 0.035, 0.055], scat: [0.012, 0.11, 0.12], haze: [0.75, 0.8, 0.85], shal: [0.16, 0.42, 0.42], foam: 1 }, key: [1, 0.97, 0.92, 0.9], fire: 0 },
   sunset: { nm: 'غروب', ic: '🌇', az: 108, su: -36, el: 6.1, exp: 0.62, sat: 0.8, lamp: 2.4, sea: { sunC: [14, 7.5, 3.2], deep: [0.012, 0.03, 0.045], scat: [0.05, 0.07, 0.07], haze: [0.75, 0.6, 0.5], shal: [0.16, 0.2, 0.18], foam: 0.8 }, key: [1, 0.78, 0.52, 0.8], fire: 0.8 },
-  night: { nm: 'ليل', ic: '🌙', az: 80, su: -36, el: 20, exp: 0.8, sat: 0.88, lamp: 3.6, sea: { sunC: [0.9, 0.95, 1.05], deep: [0.002, 0.006, 0.012], scat: [0.003, 0.01, 0.016], haze: [0.06, 0.08, 0.11], shal: [0.008, 0.022, 0.03], foam: 0.5 }, key: [1, 0.86, 0.68, 0.35], fire: 1 },
+  night: { nm: 'ليل', ic: '🌙', az: 80, su: -36, el: 13.9, exp: 0.8, sat: 0.88, lamp: 3.6, sea: { sunC: [0.9, 0.95, 1.05], deep: [0.002, 0.006, 0.012], scat: [0.003, 0.01, 0.016], haze: [0.06, 0.08, 0.11], shal: [0.008, 0.022, 0.03], foam: 0.5 }, key: [1, 0.86, 0.68, 0.35], fire: 1 },
 };
-export const TIMES = Object.entries(ST).map(([k, s]) => ({ k, nm: s.nm, ic: s.ic }));
+export const LOOKS = ST; export const TIMES = Object.entries(ST).map(([k, s]) => ({ k, nm: s.nm, ic: s.ic }));
 export const timeNow = (h = new Date().getHours()) => (h >= 7 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'sunset' : 'night');
 /* أماكن ثابتة يستعملها أي نظام: الشاشة، الجلسات (نفس قياس كنبة الشخصين)، السرير، نقاط وقوف حلوة */
 export const SPOTS = {
@@ -291,7 +291,7 @@ export class Villa {
     const Zk = Object.keys(this.Z), pr = this.site.pre, L = await Promise.all(Zk.flatMap((z) => [tex(`${pr}lm-${k}-${z}.webp`, false, false, 4), tex(`${pr}rf-${k}-${this.site.road ? 'T' : z}.webp`, false, true, 1)]).concat([tex(`sky-${k}.webp`, true, true, 2), fetch(url(pr + 'sh.json')).then((r) => r.json())])); if (this.site.road) { const t = await tex(`${pr}shd-${k}.webp`, false, false, 2); t.userData.sh = 1; L.splice(Zk.length * 2, 0, t); } if (tok !== this._tok || this.dead) { for (const t of L) if (t.isTexture) t.dispose(); return; }
     for (const t of Object.values(old)) if (t && t.isTexture) t.dispose(); const S = this.S = { sky: L[L.length - 2] }; Zk.forEach((z, i) => { S['l' + z] = L[i * 2]; S['r' + z] = L[i * 2 + 1]; }); this.SH = L[L.length - 1][k];
     if (this.shU) { const t = L.find((x) => x.isTexture && x.userData.sh); this.shU.value = S.shd = t; } for (const z of Zk) { this.Z[z].uLm.value = S['l' + z]; this.Z[z].uRf.value = S['r' + z]; } if (this.glassU) this._gz = null;
-    const az = this.site.az ? this.site.az[k] : s.az, a = (az * PI) / 180, e = (s.el * PI) / 180; this.sun = new V3(Math.cos(a) * Math.cos(e), Math.sin(e), -Math.sin(a) * Math.cos(e)); this.sky.uSky.value = S.sky; this.sky.uSkyRot.value = (s.su - az) / 360; this.sea.look({ sun: this.sun.toArray(), ...s.sea });
+    const az = this.site.az ? this.site.az[k] : s.az, a = (az * PI) / 180, e = (s.el * PI) / 180; this.sun = new V3(Math.cos(a) * Math.cos(e), Math.sin(e), -Math.sin(a) * Math.cos(e)); this.sky.uSky.value = S.sky; this.sky.uMoon.value.set(this.sun.x, this.sun.y, this.sun.z, k === 'night' ? 1 : 0); this.sky.uSkyRot.value = (s.su - az) / 360; this.sea.look({ sun: this.sun.toArray(), ...s.sea });
     this.C.uS.value.set(k === 'day' ? 1 : 0, k === 'sunset' ? 1 : 0, k === 'night' ? 1 : 0); this.C.uKey.value.set(this.sun.x * 0.6, 0.45, -0.8).normalize(); this.C.uExpo.value = s.exp * (this.site.exp ? this.site.exp[k] : 1); this.C.uSat.value = s.sat; if (this.tint) this.tint.value.setRGB(...(k === 'night' ? [0.01, 0.07, 0.09] : k === 'sunset' ? [0.03, 0.12, 0.14] : [0.05, 0.3, 0.34]));
     if (this.slC) this.slC.value.set(...(k === 'day' ? [0.13, 0.08, 0.05] : k === 'sunset' ? [0.1, 0.045, 0.022] : [0.035, 0.017, 0.008]));
     this.k = k; this.st = s; this.update(0, null, 0);

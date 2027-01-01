@@ -26,6 +26,12 @@ async function drivePlay(p, T) {
   await tap(p, 'B'); T('B hides the bar', await is(() => window.__place.bar === false)); const v0 = await p.evaluate(() => window.__place.v.v); await stick(p, 'L', 0, -1); T('left stick goes faster', await is((v) => window.__place.v.v > v + 0.4, v0), v0); await stick(p, 'L', 0, 0);
   const y = await p.evaluate(() => window.__place.yaw); await stick(p, 'R', 1, 0); T('right stick looks', await is((a) => Math.abs(window.__place.yaw - a) > 0.05, y), y); await stick(p, 'R', 0, 0); await frames(p, 3); await hold(p, 'MENU'); const up = await is(() => window.__place.bar === true); await hold(p, 'MENU', 0); T('☰ shows the bar', up);
 }
+/* سماء مدار: العصا الشمال توجّه الجناح، وA تبدأ الجولة وتوقفها */
+async function skyPlay(p, T) {
+  const is = (f, v) => p.waitForFunction(f, v, { timeout: 15000, polling: 80 }).then(() => true).catch(() => false);
+  await tap(p, 'B'); T('B hides the bar', await is(() => window.__place.bar === false)); const h = await p.evaluate(() => window.__F.h); await stick(p, 'L', 1, 0); T('left stick turns the wing', await is((a) => Math.abs(window.__F.h - a) > 0.05, h), h); await stick(p, 'L', 0, 0); await frames(p, 3);
+  await tap(p, 'A'); T('A starts the tour', await is(() => window.__F.tour || window.__F.near)); await hold(p, 'RT'); T('RT flies faster', await is(() => window.__F.boost > 0.2)); await hold(p, 'RT', 0); await frames(p, 3); await hold(p, 'MENU'); const up = await is(() => window.__place.bar === true); await hold(p, 'MENU', 0); T('☰ shows the bar', up);
+}
 /* lite = صفحة فحص تغطّي نفسها باختبارات ثقيلة: نتأكد من المحرّك والأخطاء بس.
    min = أقل عدد أزرار لازم اليد توصلها بالأسهم. cls = صنف التركيز لو الصفحة لها شكلها الخاص */
 const PAGES = [
@@ -40,6 +46,7 @@ const PAGES = [
   { n: 'rahhal', u: '/apps/saeq-albatal/', w: 740, h: 340, min: 4, ls: { sb2_settings: JSON.stringify({ gfx: 'classic', quality: 'eco' }) }, play: async (p, T) => {
     await go(p, '[data-go=play]'); await p.waitForTimeout(700); if (await on(p, '#howto')) { await tap(p, 'A'); await p.waitForTimeout(400); } T('starts with A', await on(p, '#game')); await p.waitForTimeout(3600);
     await hold(p, 'LT'); await frames(p, 5); T('LT brakes', await on(p, '#brake')); await hold(p, 'LT', 0); await tap(p, 'MENU'); await frames(p, 6); T('☰ pauses', await on(p, '#pause')); await tap(p, 'MENU'); await frames(p, 5); T('☰ goes on', !(await on(p, '#pause'))); } },
+  { n: 'sky', u: '/apps/saeq-albatal/sky.html', w: 740, h: 340, min: 4, gl: true, ready: (p) => till(p, () => window.__place && window.__place.on, 40000), play: skyPlay },
   { n: 'flight', u: '/apps/saeq-albatal/flight.html', w: 640, h: 320, min: 4 },
   { n: 'ali', u: '/apps/ali-draws/', w: 420, h: 240, min: 4 },
   { n: 'memory', u: '/apps/memory-game/', w: 640, h: 360, min: 6, play: async (p, T) => { await p.evaluate(() => window.Pad.focus(document.querySelector('.c'))); await tap(p, 'A'); await frames(p, 4); T('A turns a card', await p.evaluate(() => !!document.querySelector('.c.flip'))); } },
@@ -57,7 +64,7 @@ const SKIP = ['worlds/index.html', 'apps/sleep/index.html', 'pad.html', 'apps/ni
 const VIEWS = {
   'sleep': { calm: 'روقان كله تأمل', vr: 'عشر مشاهد وسينما وثلاث أماكن حقيقية', pad: 'كله' },
   'ninja-worlds': { calm: 'باقي: وادي الأزهار بس، والعوالم الثانية لا', vr: 'كل العوالم', pad: 'كله' },
-  'saeq-albatal': { calm: 'قيادة الروقان وطيران الروقان', vr: 'باقي', pad: 'كله' },
+  'saeq-albatal': { calm: 'قيادة الروقان، وجولة سماء مدار', vr: 'سماء مدار كاملة. باقي القيادة الكرتونية', pad: 'كله' },
   'ali-draws': { calm: 'باقي: تتمشّى بدون خسارة، بس ما فيه وضع تأمل', vr: 'باقي', pad: 'كله' },
   'memory-game': { calm: 'باقي', vr: 'باقي', pad: 'كله' },
 };
@@ -101,6 +108,6 @@ async function check(b, g, out) {
   }
   /* متصفحين مع بعض: الثقيلة (ثلاثية الأبعاد) لحالها بواحد */
   const A = ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'], out = [], run = async (gs) => { if (!gs.length) return; const b = await chromium.launch({ args: A }); for (const g of gs) if (!(await check(b, g, out))) bad++; await b.close(); };
-  const heavy = ['worlds', 'rahhal', 'flight', 'ali']; await Promise.all([run(list.filter((g) => heavy.includes(g.n))), run(list.filter((g) => !heavy.includes(g.n)))]);
+  const heavy = ['worlds', 'rahhal', 'sky', 'flight', 'ali']; await Promise.all([run(list.filter((g) => heavy.includes(g.n))), run(list.filter((g) => !heavy.includes(g.n)))]);
   console.log(bad ? '❌ فيه ' + bad + ' مشكلة' : '✅ اليد تشتغل بكل الصفحات (' + out.length + ')'); process.exit(bad ? 1 : 0);
 })();

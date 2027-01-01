@@ -31,6 +31,7 @@ h1{font-size:40px;margin:6px 0 0;background:linear-gradient(90deg,#fde68a,#fb923
 .m2{background:linear-gradient(135deg,#f97316,#db2777)}
 .m3{background:linear-gradient(135deg,#4c1d95,#1e3a8a 60%,#0f172a)}
 .m4{background:linear-gradient(160deg,#0ea5e9,#2563eb 55%,#f59e0b 130%);flex-shrink:0;width:min(100%,420px)}
+.m5{background:linear-gradient(180deg,rgba(8,14,26,.05) 20%,rgba(8,14,26,.72) 52%,rgba(8,14,26,.92)),url(sky-card.webp) center 30%/cover;flex-shrink:0;width:min(100%,420px);min-height:236px;display:flex;flex-direction:column;justify-content:flex-end}
 .m4::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 80% 15%,rgba(255,255,255,.35),transparent 45%);pointer-events:none}
 .verBtn{margin-top:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#e2e8f0;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700}
 #verSheet{position:fixed;inset:0;z-index:50;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
@@ -266,6 +267,9 @@ html.pad-on #leftBtn,html.pad-on #rightBtn,html.pad-on #cLeft,html.pad-on #cRigh
   </div>
   <canvas id="homeCanvas"></canvas>
   <div class="sceneTag" id="sceneTag">🌧️ ممطر</div>
+    <div class="mode m5"><span class="best">🥽 نظارة ويد</span>
+      <h3>🪂 سماء مدار <span class="newTag">جديد</span></h3><p>طر بجناح شراعي فوق بحر وجبال وغيوم واقعية، وانزل بالمكان اللي يعجبك. بالنظارة تطير وين تطالع.</p>
+      <div class="row"><button type="button" onclick="location.href='sky.html'">🪂 طر الحين</button></div></div>
   <div class="modes">
     <div class="mode m1"><span class="best">🏆 <b id="best2">٠</b></span>
       <h3>🎮 من داخل السيارة <span class="newTag">3D</span></h3><p>قُد بالمقود، راقب المرايا، وتوقّف عند الإشارة الحمراء.</p>
@@ -277,7 +281,7 @@ html.pad-on #leftBtn,html.pad-on #rightBtn,html.pad-on #cLeft,html.pad-on #cRigh
       <h3>🌙 وضع الروقان <span class="newTag">جديد: واقعي 3D</span></h3><p>قيادة، وتجديف 🚣، وغوص في أعماق البحار 🤿 — بلا نهاية وبدون اصطدام. ١٥ عالماً: مطر ورعد، مخيف، السبع، كوارث، صواريخ، نهاية العالم… البحر، أضف كلامك وصوتك ويوتيوب، وسجّل مقطعك بجرافيكس واقعي.</p>
       <div class="row"><button data-go="chill">✨ ادخل وضع الروقان</button></div></div>
   </div>
-    <div class="mode m4"><span class="best">✨ جديد</span>
+    <div class="mode m4">
       <h3>✈️ عالم السماء <span class="newTag">طيران 3D</span></h3><p>اقلع بطائرة من المدرج، أو خلّ سيارتك تتحوّل وتطير — بين طرق جوية وإشارات معلّقة في السماء.</p>
       <div class="row"><button type="button" onclick="location.href='flight.html?mode=game&auto=1'">🎮 مغامرة</button><button type="button" class="alt" onclick="location.href='flight.html'">⚙️ خيارات</button></div></div>
   <button class="galleryBtn" data-go="gallery">🖼️ المعرض</button>

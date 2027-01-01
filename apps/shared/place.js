@@ -37,7 +37,7 @@ const CSS = `.plc{position:fixed;inset:0;width:100%;height:100%;display:block;ba
 @media (prefers-reduced-motion:reduce){.plU,.plL,.plF{transition-duration:.12s}}`;
 
 /* o = { site:'villa'|'hub', title, start:{x,z,yaw}, push(p), spots:[{nm,ic,x,z,yaw,eye?,sit?}], cards:[{id,ic,nm,sub,go()}],
-         fixed (جالس: ما فيه مشي)، axis(r,dt,place) العصا وهو جالس، sound(ac,place)، tip، special(m), built(place), tick(place,dt), look(o,d) هدف تحت النظر, fire(g), lit(id) إبراز, pages, rows, act(k), menuRows, near(p)->{sea,in,fire,pan}, music } */
+         world(cb) مكان غير الفيلا (نفس واجهتها)، clip [أقرب، أبعد]، tour(place,on) تركته لحاله، fixed (جالس: ما فيه مشي)، axis(r,dt,place) العصا وهو جالس، sound(ac,place)، tip، special(m), built(place), tick(place,dt), look(o,d) هدف تحت النظر, fire(g), lit(id) إبراز, pages, rows, act(k), menuRows, near(p)->{sea,in,fire,pan}, music } */
 export class Place {
   constructor(o) {
     this.o = o; this.C = load(); this.t = 0; this.pos = new V3(o.start.x, 0, o.start.z); this.eyeH = this.ey = o.start.eye || EYE; this.yaw = o.start.yaw || 0; this.pit = o.start.pit || 0; this.vy = 0; this.vp = 0; this.spd = 0; this.spot = (o.spots || []).includes(o.start) ? o.start : null; this.go2 = null; this.idle = 0; this.calm = false; this.bar = true; this.pv = new V3(); this.air = new Air(); this.air.v = this.C.vol; this.pr = {}; this.q = 1; this.fp = []; this.K = {}; this.dm = 0; this.T = { k: 'sp', id: '', d: 2, dw: 1, o: null }; this.eye = new V3();
@@ -50,8 +50,8 @@ export class Place {
     try {
       const R = (this.R = new THREE.WebGLRenderer({ canvas: c, antialias: !this.auto, alpha: false, powerPreference: 'high-performance' })); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1; R.info.autoReset = false;
       c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (this.core && this.core.on) this.core.stop(); this.fail('الجوال احتاج كرت الشاشة لشي ثاني. حدّث الصفحة وترجع'); });
-      this.S = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(70, 1, 0.05, 6000); this.cam.rotation.order = 'YXZ'; this.S.add(this.cam);
-      this.v = new Villa({ site: o.site, special: o.special, onProgress: (p) => this.ld && this.ld.style.setProperty('--p', p) }); this.S.add(this.v.group); this.mark();
+      this.S = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(70, 1, ...(o.clip || [0.05, 6000])); this.cam.rotation.order = 'YXZ'; this.S.add(this.cam);
+      const pg = (p) => this.ld && this.ld.style.setProperty('--p', p); this.v = o.world ? o.world({ onProgress: pg }) : new Villa({ site: o.site, special: o.special, onProgress: pg }); this.S.add(this.v.group); this.mark();
       await this.v.load(this.time()); if (o.built) await o.built(this); this.fit(); try { await Promise.race([R.compileAsync(this.S, this.cam), new Promise((r) => setTimeout(r, 6000))]); } catch (e) { /* */ }
     } catch (e) { console.error('place', e); this.fail('ما قدرت أفتح المكان ثلاثي الأبعاد. تأكد من النت وحدّث الصفحة'); const sh = this.auto && inShell(); if (sh && sh.bad) sh.bad(); return false; }
     this.on = true; this.lt = performance.now(); this.input(); requestAnimationFrame(this.loop); this.ldEl.classList.add('off'); setTimeout(() => this.ldEl.remove(), 800);
@@ -113,7 +113,7 @@ export class Place {
   async vr() {
     if (!PhoneVR.ok()) { this.msg('🥽 هذي للجوال: افتحها بالجوال وحطه داخل النظارة', 6000); return false; } const me = this, o = this.o; this.sound();
     this.core = this.core || new PhoneVR({
-      renderer: this.R, canvas: this.c, scene: this.S, title: o.title, near: 0.05, far: 6000, cap: 3.4e6, q0: 0.9, heading: () => wrapA(me.yaw + PI), ac: () => me.ac, toast: (t) => me.msg(t, 6000), quiet: () => me.idle > 7, moving: () => me.spd,
+      renderer: this.R, canvas: this.c, scene: this.S, title: o.title, near: (o.clip || [0.05])[0], far: (o.clip || [0, 6000])[1], cap: 3.4e6, q0: 0.9, heading: () => wrapA(me.yaw + PI), ac: () => me.ac, toast: (t) => me.msg(t, 6000), quiet: () => me.idle > 7, moving: () => me.spd,
       look: (a, d) => me.gaze(a, d), hint: (g) => (g.k === 'sp' ? '⏯ ' + g.o.nm : g.k && o.hint ? o.hint(g, me) : ''), fire: (g) => (g.k === 'sp' ? me.goSpot(g.o) : o.fire(g, me)),
       press: (k, g, K) => { if (k === 'sel') { if (g.k === 'sp') me.goSpot(g.o); else if (g.k) o.fire(g, me); else if (o.sel) o.sel(me); else K.menu(); } else if (k === 'next') (o.next || ((d) => me.step(d)))(1, me); else K.menu(); },
       padHit: (n, K) => { if (o.padHit && o.padHit(n, me)) return true; if (n === 4 || n === 5) (o.next || ((d) => me.step(d)))(n === 5 ? 1 : -1, me); else if (n === 3) me.nextTime(); else if (n === 2) { me.vol(me.air.v > 0 ? 0 : 0.7); K.say(me.air.v ? '🔊 صوت المكان' : '🔇 هدوء', 1400); } else if (n === 11) { K.lie(!K.tl); } else return false; return true; },
@@ -146,7 +146,7 @@ export class Place {
 
   /* ===== كل فريم ===== */
   walk(dt, mx, my, yaw) {
-    if (this.o.fixed) { this.spd = 0; this.ey += (this.eyeH - this.ey) * ease(5, dt); return; }
+    if (this.o.fixed) { this.spd = this.flow || 0; this.ey += (this.eyeH - this.ey) * ease(5, dt); return; }
     const l = Math.hypot(mx, my); let want = 0; if (l > 0.05) { want = Math.min(1, l) * 1.7; this.go2 = null; } _f.set(-Math.sin(yaw), 0, -Math.cos(yaw)); _u.set(Math.cos(yaw), 0, -Math.sin(yaw)); _a.set(0, 0, 0); if (want) _a.addScaledVector(_u, mx / l).addScaledVector(_f, -my / l);
     if (!want && this.go2) { const G = this.go2; _a.set(G.x - this.pos.x, 0, G.z - this.pos.z); const d = _a.length(); G.t += dt; if (d < 0.08 || G.t > 9) { this.go2 = null; _a.set(0, 0, 0); } else { _a.multiplyScalar(1 / d); want = Math.min(1.7, 0.35 + d * 1.6); } }
     if (want) { if (this.spot) { this.spot = null; this.pos.y = 0; } this.eyeH = EYE; } this.pv.lerp(_a.multiplyScalar(want), ease(9, dt)); const v = this.pv.length(); this.spd = clamp(v / 1.5, 0, 1); if (v > 0.01) { this.pos.addScaledVector(this.pv, dt); if (!this.spot) this.o.push(this.pos); } this.ey += (this.eyeH - this.ey) * ease(5, dt);
@@ -177,6 +177,7 @@ export class Place {
   }
   /* 🌿 تركته ٢٥ ثانية؟ يتمشّى بك بين أجمل الزوايا (بالشاشة العادية بس، بالنظارة أبداً) */
   drift(dt) {
+    if (this.o.tour) { const on = (this.calm ? this.idle > 5 : this.idle > 30) && !document.hidden; if (on && !this.calm && this.bar && !this._df) { this._df = true; this.U.classList.add('off'); } this.o.tour(this, on); return; }
     const A = this.o.spots || [], on = (this.calm ? this.idle > 6 : this.idle > 25) && A.length && !document.hidden; if (!on) { if (this.dx || this.dz) { const e = ease(3, dt); this.dx -= this.dx * e; this.dz -= this.dz * e; if (Math.abs(this.dx) + Math.abs(this.dz) < 0.002) this.dx = this.dz = 0; } this.dr = null; return; }
     const D = this.dr || (this.dr = { t: 0, n: 0 }); if (!this.calm && this.bar) this.U.classList.add('off'), (this._df = true); D.t += dt; const k = Math.sin(Math.min(1, D.t / 14) * PI * 0.5); this.yaw += Math.sin(D.t * 0.16 + D.n) * 0.011 * dt; const mv = this.spot && this.spot.still ? 0 : 0.5 * k; this.dx = -Math.sin(this.yaw) * mv; this.dz = -Math.cos(this.yaw) * mv;
     if (D.t > 15) { D.t = 0; D.n++; const i = A.indexOf(this.spot), id = this.idle, s = A[(i + 1) % A.length]; this.fEl.classList.add('on'); setTimeout(() => { if (!this.on || this.idle < 1 || (this.core && this.core.on)) { this.fEl.classList.remove('on'); return; } this.goSpot(s, true); this.idle = id; this.dx = this.dz = 0; this.fEl.classList.remove('on'); }, 380); }

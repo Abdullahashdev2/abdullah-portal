@@ -2,7 +2,7 @@
 import sys,os,json,math; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import ph,numpy as np
 from PIL import Image
-SITE=os.environ.get('SITE',''); PRE=SITE+'-' if SITE else ''; TX=R=ph.R; TX=R+'/out/tex/'; O=R+('/out_'+SITE+'/' if SITE else '/out/'); BL=R+('/baked_'+SITE+'.blend' if SITE else '/baked.blend'); ZZ='T' if SITE in ('hub','beach') else 'TR' if SITE=='drive' else 'GBT'; OUT=os.path.join(ph.R if 'ph' in globals() else os.path.dirname(os.path.abspath(__file__)),'../../apps/shared/villa/'); os.makedirs(OUT,exist_ok=True); os.makedirs(O+'raw',exist_ok=True); STS=('day','sunset','night')
+SITE=os.environ.get('SITE',''); PRE=SITE+'-' if SITE else ''; TX=R=ph.R; TX=R+'/out/tex/'; O=R+('/out_'+SITE+'/' if SITE else '/out/'); BL=R+('/baked_'+SITE+'.blend' if SITE else '/baked.blend'); ZZ='T' if SITE in ('hub','beach') else 'TR' if SITE=='drive' else 'GBT'; OUT='../../apps/shared/villa/'; os.makedirs(OUT,exist_ok=True); os.makedirs(O+'raw',exist_ok=True); STS=('day','sunset','night')
 import light
 EX={'day':1.35,'sunset':.95,'night':1.55}; GAIN={('day','B'):1.9,('day','G'):1.15,('day','T'):.42,('sunset','T'):.80,('night','T'):1.25}; RNG=4.
 def enc(x,r=RNG): return np.clip(x/r,0,1)**(1/3.)
@@ -83,4 +83,4 @@ if sys.argv[1]=='sh':
         D[s]=out
     json.dump(D,open(OUT+PRE+'sh.json','w'),separators=(',',':')); print('sh',os.path.getsize(OUT+PRE+'sh.json')//1024,'KB',list(D))
 if sys.argv[1]=='solid':
-    p=os.path.join(R,'../../apps/shared/villa/villa.js'); s=open(p).read(); tg={'':'/*SOLID*/','beach':'/*SOLB*/'}[SITE]; i=s.index(tg)+len(tg); j=s.index('/*END*/',i); L=[a for a in json.load(open(O+'solid.json'))]; s=s[:i]+json.dumps([[round(v,2) for v in q] for q in L],separators=(',',':'))+s[j:]; open(p,'w').write(s); print('solids',len(L))
+    p='../../apps/shared/villa/villa.js'; s=open(p).read(); tg={'':'/*SOLID*/','beach':'/*SOLB*/'}[SITE]; i=s.index(tg)+len(tg); j=s.index('/*END*/',i); L=[a for a in json.load(open(O+'solid.json'))]; s=s[:i]+json.dumps([[round(v,2) for v in q] for q in L],separators=(',',':'))+s[j:]; open(p,'w').write(s); print('solids',len(L))

@@ -86,13 +86,21 @@ vec3 skyAt(vec3 d, float lod){ vec2 u = skyUv(d); u.y = clamp(u.y, .004, .996); 
 /* الصورة ألوانها جاهزة للعين؛ للانعكاس نرجّعها لقوة الضوء */
 vec3 unTone(vec3 c){ return c / max(1.06 - c * .9, vec3(.28)); }
 `;
+/* قمر حقيقي بالليل (uMoon: اتجاهه وقوته): قرص ببقعه وهالة خفيفة حوله */
+const MOON = /* glsl */`uniform vec4 uMoon;
+float mh(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mh(i), mh(i + vec2(1., 0.)), f.x), mix(mh(i + vec2(0., 1.)), mh(i + 1.), f.x), f.y); }
+vec3 moon(vec3 c, vec3 d){ float k = dot(d, uMoon.xyz); if (k < .9) return c; vec3 x = normalize(cross(vec3(0., 1., 0.), uMoon.xyz)), y = cross(uMoon.xyz, x); vec2 q = vec2(dot(d, x), dot(d, y)) / .0118; float r = length(q), a = r * .68;
+  c += uMoon.w * vec3(.80, .88, 1.) * (exp(-a * .95) * .30 + exp(-a * .2) * .10); if (r > 1.1) return c;
+  float e = max(fwidth(r), .012), m = mn(q * 2.3 + 7.) * .5 + mn(q * 5.1 + 9.) * .32 + mn(q * 12. + 2.) * .18; vec3 s = mix(vec3(1., .97, .90), vec3(.66, .655, .64), smoothstep(.36, .74, m)) * (.80 + .20 * sqrt(max(1. - r * r, 0.))); return mix(c, s, uMoon.w * (1. - smoothstep(1. - e, 1. + e, r))); }
+`;
 export function skyDome(U, r = 900) {
   const m = new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
-    fragmentShader: SKY_GLSL + 'uniform float uDim; varying vec3 vD; void main(){ vec3 d = normalize(vD); float l = log2(max(length(dFdx(d)), length(dFdy(d))) * float(textureSize(uSky, 0).x) * .1592 + 1e-5); gl_FragColor = vec4(skyAt(d, max(0., l)) * uDim, 1.);\n#include <colorspace_fragment>\n}' });
+    fragmentShader: SKY_GLSL + MOON + 'uniform float uDim; varying vec3 vD; void main(){ vec3 d = normalize(vD); float l = log2(max(length(dFdx(d)), length(dFdy(d))) * float(textureSize(uSky, 0).x) * .1592 + 1e-5); vec3 c = skyAt(d, max(0., l)); if (uMoon.w > 0.) c = moon(c, d); gl_FragColor = vec4(c * uDim, 1.);\n#include <colorspace_fragment>\n}' });
   const s = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 24), m); s.frustumCulled = false; s.renderOrder = 40; return s;
 }
-export function skyUniforms() { return { uSky: { value: null }, uSkyRot: { value: 0 }, uSkyLow: { value: -0.06 }, uDim: { value: 1 } }; }
+export function skyUniforms() { return { uSky: { value: null }, uSkyRot: { value: 0 }, uSkyLow: { value: -0.06 }, uDim: { value: 1 }, uMoon: { value: new THREE.Vector4(0, 1, 0, 0) } }; }
 
 /* شبكة دائرية: كثيفة قدام العين وتتباعد للأفق */
 function radial(rings, segs, r0, r1) {
@@ -118,6 +126,9 @@ void main(){
   vec3 p = position; p.xz += uCtr.xz; float d = length(position.xz), fd = 1. - smoothstep(160., 620., d); vec2 u = (p.xz + uOrg) / ${A.L.toFixed(1)}; float f = floor(uFA.x);
   vec4 q = mix(textureLod(uDA, vec3(u, f), 0.), textureLod(uDA, vec3(u, mod(f + 1., ${A.F}.)), 0.), fract(uFA.x));
   vDep = 99.; float sh = 1.;
+  #ifdef SMAP
+  vec3 mp = textureLod(uMap, vec2(p.x, -p.z) / uMapS + .5, 0.).rgb; vDep = mp.r * mp.r * 32. - 2.; sh = smoothstep(-.5, 5., vDep);
+  #endif
   #ifdef SHORE
   vDep = shoreDepth(p.xz); sh = smoothstep(-.1, 3.2, vDep); vec4 br = breaker(p.xz, vDep); q.y += br.x / max(uKA * fd * sh, .001);
   #endif
@@ -139,6 +150,9 @@ void main(){
   float nr = 1. - smoothstep(30., 260., D), md = 1. - smoothstep(200., 900., D);
   vec2 sA = a.xy * uKA, sB = b.xy * uKB, sC = c.xy * uKB * .8, sD = arrB(p * 3.3 + uTime * .11).xy * uKB * .62; float nn = 1. - smoothstep(6., 45., D);
   float calm = 1.;
+  #ifdef SMAP
+  vec3 mp = texture2D(uMap, vec2(p.x, -p.y) / uMapS + .5).rgb; float dp = mp.r * mp.r * 32. - 2.; calm = mix(.45, 1., smoothstep(0., 5., dp)); sA *= mix(.4, 1., smoothstep(0., 6., dp));
+  #endif
   #ifdef SHORE
   calm = mix(.35, 1., smoothstep(0., 2.5, vDep)); sA *= smoothstep(0., 3.2, vDep); vec4 br = breaker(p, vDep); sA.y += br.z;
   #endif
@@ -158,10 +172,22 @@ void main(){
   #ifdef SHORE
   float th = clamp(vDep / 2.6, 0., 1.); body = mix(uShal, body, smoothstep(.0, 1., th)); fm = max(fm * calm, shoreFoam(p, vDep, br, ft)); al = max(smoothstep(-.015, .55, vDep + swash(p)) * .94 + .0, fm); al = max(al, F * smoothstep(0., .1, vDep + swash(p)));
   #endif
+  /* بحر الجزر: العمق والظل من خريطة. الضحل فيروزي، والرغوة تلفّ على الساحل */
+  #ifdef SMAP
+  float tp = exp(-max(dp, 0.) * .17); body = mix(body * (.55 + .45 * mp.g), uShal * (.5 + .5 * mp.g), tp * .92 * (1. - F)); sky *= mix(.5, 1., mp.b); sun *= smoothstep(.3, .9, mp.g);
+  float f3 = arrB(p * .113 + 2.).w * .5 + arrB(p * .031).w * .5, f4 = arrB(p * .23 - uTime * .02).w * .6 + ft * .4, e1 = dp + (f3 - .5) * 1.5 + (ft - .5) * .5 + .28 * sin(uTime * .42 + p.x * .023 + p.y * .017 + f3 * 5.), cl = smoothstep(.34, .72, f4); fm = max(fm * calm, max((1. - smoothstep(.0, .8, e1)) * (.22 + .78 * cl), exp(-pow((e1 - 1.9) * 2.1, 2.)) * smoothstep(.42, .74, f4) * smoothstep(.38, .6, f3) * .8)) * (.45 + .55 * mp.g);
+  #endif
   vec3 col = mix(body, sky, F) + sun; col = mix(col, foamC, clamp(fm, 0., 1.)); 
-  float hz = 1. - exp(-D * uHazeD); vec3 hd = normalize(vec3(-V.x, .012, -V.z)); col = mix(col, unTone(skyAt(hd, 3.)), hz * hz);
+  float hz = 1. - exp(-D * uHazeD);
+  vec3 hd = normalize(vec3(-V.x, .012, -V.z));
+  #ifndef SMAP
+  col = mix(col, unTone(skyAt(hd, 3.)), hz * hz);
+  #endif
   gl_FragColor = vec4(col * uExpo * uDim, al);
   #include <tonemapping_fragment>
+  #ifdef SMAP
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, skyAt(hd, 3.) * uDim, sqrt(1. - exp(-pow(D * uHazeD * 1.25, 1.35))));
+  #endif
   #include <colorspace_fragment>
 }`;
 /* شاطئ اختياري: x = على طول الساحل، z = للبحر (سالب). العمق يزيد كل ما ابتعدنا */
@@ -189,16 +215,17 @@ float shoreFoam(vec2 p, float dep, vec4 br, float ft){
 `;
 
 export class Sea {
-  /* o: { sky: uniforms السماء، level، shore: {z, slope}, near } */
+  /* o: { sky: uniforms السماء، level، shore: {z, slope}، map: خريطة عمق وظل (R عمق، G شمس، B سماء)، mapS عرضها، rad نصف قطر الشبكة } */
   constructor(o = {}) {
     this.t = 0; this.ready = false; this.skyU = o.sky || skyUniforms(); const one = half([0, 0, 0, 0.5]);
     const U = this.U = { ...this.skyU, uNA: { value: arr(one.slice(), 1, 1, THREE.HalfFloatType, false) }, uNB: { value: arr(one.slice(), 1, 1, THREE.HalfFloatType, false) }, uDA: { value: arr(new Uint16Array(4), 1, 1, THREE.HalfFloatType, false) },
       uFA: { value: new THREE.Vector2() }, uFB: { value: new THREE.Vector2() }, uKA: { value: o.waves == null ? 1 : o.waves }, uKB: { value: 1 }, uChop: { value: 1 }, uCtr: { value: new THREE.Vector3() }, uOrg: { value: new THREE.Vector2() }, uLvl: { value: o.level || 0 }, uTime: { value: 0 },
       uSun: { value: new THREE.Vector3(0, 0.3, -1).normalize() }, uSunC: { value: new THREE.Color(1, 0.9, 0.7) }, uDeep: { value: new THREE.Color(0.01, 0.045, 0.06) }, uScat: { value: new THREE.Color(0.02, 0.1, 0.1) }, uHaze: { value: new THREE.Color(0.7, 0.75, 0.8) }, uVa: { value: 0.01 }, uVb: { value: 0.02 }, uHazeD: { value: 0.0006 }, uFoam: { value: 1 }, uDim: { value: 1 }, uExpo: { value: 1 },
       uShZ: { value: o.shore ? o.shore.z : 0 }, uSlope: { value: o.shore ? o.shore.slope : 0.1 }, uShal: { value: new THREE.Color(0.2, 0.42, 0.42) } };
-    const sh = !!o.shore, put = (s) => s.replace('SKY_GLSL', SKY_GLSL).replace('WAVE_GLSL', WAVE_GLSL).replace('SHORE_V', sh ? SHORE_U : '').replace('SHORE_F', sh ? SHORE_U.replace(', uTime', '') + SHORE_FN : '');
-    this.mat = new THREE.ShaderMaterial({ uniforms: U, defines: sh ? { SHORE: 1 } : {}, vertexShader: put(SEA_V), fragmentShader: put(SEA_F), fog: false, transparent: sh, depthWrite: !sh });
-    this.mesh = new THREE.Mesh(radial(o.rings || 120, o.segs || 150, 0.6, 4200), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = o.order == null ? 30 : o.order;
+    if (o.map) { U.uMap = o.map; U.uMapS = { value: o.mapS || 8192 }; }
+    const sh = !!o.shore, mp = o.map ? 'uniform sampler2D uMap; uniform float uMapS; uniform vec3 uShal;' : '', put = (s) => s.replace('SKY_GLSL', SKY_GLSL).replace('WAVE_GLSL', WAVE_GLSL).replace('SHORE_V', sh ? SHORE_U : mp).replace('SHORE_F', sh ? SHORE_U.replace(', uTime', '') + SHORE_FN : mp);
+    this.mat = new THREE.ShaderMaterial({ uniforms: U, defines: sh ? { SHORE: 1 } : o.map ? { SMAP: 1 } : {}, vertexShader: put(SEA_V), fragmentShader: put(SEA_F), fog: false, transparent: sh, depthWrite: !sh });
+    this.mesh = new THREE.Mesh(radial(o.rings || 120, o.segs || 150, 0.6, o.rad || 4200), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = o.order == null ? 30 : o.order;
     bakeAll().then((r) => {
       if (this.dead) return; for (const k of ['uNA', 'uNB', 'uDA']) U[k].value.dispose();
       U.uNA.value = arr(half(r.a.nor), A.N, A.F, THREE.HalfFloatType, true); U.uNB.value = arr(half(r.b.nor), B.N, B.F, THREE.HalfFloatType, true); U.uDA.value = arr(half(r.a.disp), A.N, A.F, THREE.HalfFloatType, false);

@@ -2,7 +2,7 @@
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import ph,numpy as np,math,json
 from PIL import Image
-LOW=-0.06; W=4096; OUT=os.path.join(ph.R if 'ph' in globals() else os.path.dirname(os.path.abspath(__file__)),'../../apps/shared/villa/'); os.makedirs(OUT,exist_ok=True)
+LOW=-0.06; W=4096; OUT='../../apps/shared/villa/'; os.makedirs(OUT,exist_ok=True)
 def aces(x):
     a=x@np.array([[.59719,.07600,.02840],[.35458,.90834,.13383],[.04823,.01566,.83777]])/.6; b=(a*(a+.0245786)-.000090537)/(a*(.983729*a+.4329510)+.238081); return np.clip(b@np.array([[1.60475,-.10208,-.00327],[-.53108,1.10813,-.07276],[-.07367,-.00605,1.07602]]),0,1)
 S={'day':('kloofendal_48d_partly_cloudy_puresky',.62,1.0),'sunset':('qwantani_sunset_puresky',.30,1.38),'night':('qwantani_moonrise_puresky',.105,.9)}

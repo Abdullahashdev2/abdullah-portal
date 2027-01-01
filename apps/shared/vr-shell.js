@@ -2,7 +2,7 @@
    الفكرة: صفحة وحدة تمسك الشاشة الكاملة وقفل العرض (المتصفح ما يعطيهم إلا من لمسة)، وكل نظام ينفتح داخل إطار يملأ الشاشة
    ويبدأ وضع النظارة لحاله (?vrgo=1). بين نظام ونظام شاشة هادية لكل عين. ما فيه أي شي ينرسل لبرّا. */
 export const APPS = [
-  { id: 'rahhal', ic: '🛞', nm: 'رحّال', sub: 'سيارة وطيران', url: '/apps/saeq-albatal/' },
+  { id: 'rahhal', ic: '🪂', nm: 'رحّال', sub: 'طر فوق سماء مدار', url: '/apps/saeq-albatal/sky.html' },
   { id: 'worlds', ic: '🌀', nm: 'عالم العوالم', sub: 'مغامرة بكل عالم', url: '/apps/ninja-worlds/' },
   { id: 'rawqan', ic: '🌙', nm: 'روقان', sub: 'تروق وتنام', url: '/rawqan/' },
   { id: 'villa', ic: '🏡', nm: 'الفيلا', sub: 'بيتك على البحر', url: '/rawqan/villa.html' },
