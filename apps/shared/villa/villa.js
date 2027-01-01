@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from '../../saeq-albatal/lib/libs/meshopt_decoder.module.js';
 import { Sea, skyDome, skyUniforms, SKY_GLSL, WAVE_GLSL, SHORE_GLSL, shoreWob, swashAt } from '../sea.js';
 
-const V = 1, FV = { 'beach.bin': 3, 'beach-lm-day-T.webp': 2, 'beach-lm-sunset-T.webp': 2, 'beach-lm-night-T.webp': 2 }, HERE = new URL('./', import.meta.url).href, url = (f) => HERE + f + '?v=' + (FV[f] || V);
+const V = 1, FV = { 'beach.bin': 3, 'villa.bin': 2, 'beach-b-lp-T.webp': 2, 'beach-lm-day-T.webp': 2, 'beach-lm-sunset-T.webp': 2, 'beach-lm-night-T.webp': 2 }, HERE = new URL('./', import.meta.url).href, url = (f) => HERE + f + '?v=' + (FV[f] || V);
 const PI = Math.PI, V3 = THREE.Vector3;
 /* السيارة أكبر ٨٪ من الموديل المحسوب. WHEEL: نقرّب الدركسون للسايق (على محوره) عشان يمسكه وظهره على المقعد */
 export const CAR_K = 1.08, WHEEL = { c: [-0.4, 0.835, 2.205], a: [0, 0.4, 0.917], r: 0.178, d: 0.08 };
@@ -26,7 +26,7 @@ export const SPOTS = {
   bed: { id: 'vbed', x: 13.0, z: 0.36, r: PI },
   stand: [{ nm: 'الصالة', ic: '🛋️', x: 0.6, z: 2.4, yaw: 0.35 }, { nm: 'المدفأة', ic: '🔥', x: 3.4, z: 1.1, yaw: -PI / 2 }, { nm: 'التراس', ic: '🌅', x: 2.2, z: -9.2, yaw: 0 }, { nm: 'الموقد', ic: '🏮', x: 8.4, z: -9.6, yaw: 0 }, { nm: 'غرفة النوم', ic: '🛏️', x: 12.6, z: -3.6, yaw: 0 }, { nm: 'المطبخ', ic: '☕', x: 1.8, z: 4.6, yaw: -PI / 2 }],
 };
-const SIZE = { floor: 1, terr: 1, grass: 1, sand: 1, dune: 1, bwood: 1 }, DOUBLE = { leaf: 1, frond: 1, sheer: 1, reed: 1, needle: 1, bush: 1, flower: 1 };
+const SIZE = { floor: 1, terr: 1, grass: 1, sand: 1, dune: 1, bwood: 1 }, DOUBLE = { leaf: 1, frond: 1, sheer: 1, reed: 1, needle: 1, bush: 1, flower: 1, ssail: 1 };
 /* لون موحّد للخامات اللي بدون صورة */
 const FLAT = { black: [0.02, 0.02, 0.022, 0.42], white: [0.8, 0.79, 0.77, 0.7], brass: [0.66, 0.46, 0.2, 0.28], steel: [0.5, 0.5, 0.52, 0.3], soil: [0.05, 0.035, 0.025, 1], dark: [0.05, 0.05, 0.055, 0.5], sheer: [0.9, 0.89, 0.86, 1], frond: [0.062, 0.092, 0.024, 0.62], rope: [0.42, 0.34, 0.22, 0.95], reed: [0.2, 0.18, 0.08, 0.8],
   paint: [0.2, 0.012, 0.018, 0.07], chrome: [0.74, 0.75, 0.77, 0.07], mirror: [0.82, 0.83, 0.85, 0.02], rubber: [0.02, 0.02, 0.021, 0.8], carpet: [0.035, 0.03, 0.027, 1], canvas: [0.05, 0.043, 0.036, 0.95], dashl: [0.05, 0.036, 0.028, 0.48], rlens: [0.75, 0.32, 0.05, 0.1], needle: [0.032, 0.052, 0.018, 0.7], bush: [0.05, 0.072, 0.026, 0.7], flower: [0.42, 0.03, 0.15, 0.6], wheel: [0.5, 0.5, 0.5, 0.5] };
@@ -56,6 +56,9 @@ void main(){
   #ifdef WIND
   float q = uTime * 1.25 + w.x * .35 + w.z * .27, h = smoothstep(.0, 6., w.y); w.xyz += vec3(sin(q) + .5 * sin(q * 2.3 + w.y), 0., cos(q * .8)) * WIND * (.25 + h);
   #endif
+  #ifdef SAIL
+  w.xyz += normalize(normal) * (.03 * sin(uTime * 1.6 + w.x * .9 + w.y * .7) + .014 * sin(uTime * 3.7 + w.y * 1.9 - w.x * 1.3)); /* الهوا بالشراع */
+  #endif
   #ifdef BEND
   w.x -= bend(2.6 - w.z);
   #endif
@@ -68,7 +71,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`.replace('BEND_GLSL', '#ifdef BEND\n' + BEND + '\n#endif');
 const FS = /* glsl */`
-uniform sampler2D uMap, uNrm, uLm; uniform vec4 uFlat; uniform float uExpo, uDim, uNk, uTime, uSpec, uSat; uniform vec3 uKey;
+uniform sampler2D uMap, uNrm, uLm; uniform vec4 uFlat; uniform float uExpo, uDim, uNk, uTime, uSpec, uSat, uToe; uniform vec3 uKey;
 uniform vec3 uTv, uTvN, uTvC, uFr[2]; uniform vec2 uFrI; uniform vec3 uFrC; uniform float uHl, uSz;
 varying vec2 vUv, vLm; varying vec3 vW, vN, vL; varying float vM;
 #ifdef ROAD
@@ -119,7 +122,8 @@ void main(){
   vec3 L = texture2D(uLm, vLm).rgb; L = L * L * L * 4.;
   #endif
   L = mix(vec3(dot(L, vec3(.3, .59, .11))), L, uSat);
-  float lum = dot(L, vec3(.3, .59, .11)); vec3 E = L * (1. + 1.15 * dot(N - G, uKey));
+  float lum = dot(L, vec3(.3, .59, .11)); { float k = 1. + uToe / (1. + lum * 22.); L *= k; lum *= k; } /* العين تتعوّد على الظل وتشوف فيه */
+  vec3 E = L * (1. + 1.15 * dot(N - G, uKey));
   #ifdef CAUST
   { vec2 p = vW.xz + vW.y * .35; float c = arrB(p * 1.5).w * .6 + arrB(p * 2.6 + 3.).w * .4; c = pow(1. - abs(c * 2. - 1.), 7.) * 1.5; E *= .8 + c; alb *= vec3(.62, .9, .95); }
   #endif
@@ -156,9 +160,9 @@ uniform float uExpo, uDim; varying vec3 vW, vN; RF_GLSL
 void main(){ vec3 V = normalize(cameraPosition - vW), N = normalize(vN); if (dot(N, V) < 0.) N = -N; float NV = dot(N, V), F = .035 + .965 * pow(1. - NV, 5.);  vec3 c = rfAt(rfBox(vW, reflect(-V, N)), .4) * uDim;
   gl_FragColor = vec4(c * uExpo, 1.); TONE gl_FragColor = vec4(gl_FragColor.rgb * F, F * .9); }`;
 const POOL_F = /* glsl */`
-uniform float uExpo, uDim, uGl; uniform vec3 uTint; varying vec3 vW, vN; SKY_GLSL WAVE_GLSL
-void main(){ vec3 V = cameraPosition - vW; float D = length(V); V /= D; vec2 p = vW.xz; vec2 s = (arrB(p * 1.4).xy + arrB(p * 3.1 + 5.).xy * .6) * .34; vec3 N = normalize(vec3(-s.x, 1., -s.y)); float NV = max(dot(N, V), .02), F = .02 + .98 * pow(1. - NV, 5.);
-  vec3 R = reflect(-V, N); R.y = abs(R.y); vec3 c = unTone(skyAt(R, 2.)) * uDim; float a = clamp(.16 + .22 * (1. - NV), 0., 1.); vec3 b = uTint * uDim;
+uniform float uExpo, uDim, uGl; uniform vec3 uTint, uSun, uSunC; varying vec3 vW, vN; SKY_GLSL WAVE_GLSL
+void main(){ vec3 V = cameraPosition - vW; float D = length(V); V /= D; vec2 p = vW.xz; vec2 s = (arrB(p * 1.4).xy + arrB(p * 3.1 + 5.).xy * .6) * .5; vec3 N = normalize(vec3(-s.x, 1., -s.y)); float NV = max(dot(N, V), .02), F = .02 + .98 * pow(1. - NV, 5.);
+  vec3 R = reflect(-V, N); R.y = abs(R.y); vec3 c = unTone(skyAt(R, 2.)) * uDim; c += uSunC * uDim * min(.5, .00012 / pow(max(1.0004 - dot(R, uSun), 1e-4), 1.5)) * .22; float a = clamp(.16 + .22 * (1. - NV), 0., 1.); vec3 b = uTint * uDim;
   gl_FragColor = vec4(mix(b, c, F / (F + a * (1. - F))) * uExpo, 1.); TONE gl_FragColor.a = F + a * (1. - F); }`;
 const FLAME_V = /* glsl */`
 attribute vec4 off; uniform float uTime; varying vec2 vU; varying float vS;
@@ -194,10 +198,12 @@ export const SITES = {
   /* سيارة مكشوفة على طريق ساحلي: السيارة ثابتة، وبلاطات الطريق (١٤٤ م) والبحر يمشون. الشمس فوق البحر يمين */
   drive: { bin: 'drive.bin', pre: 'drive-', props: 'props', level: -9.5, zone: () => 'T', vz: (m) => (m.z === 'W' ? 'R' : 'T'), az: { day: 62, sunset: 56, night: 60 }, exp: { day: 0.84, sunset: 0.8, night: 1.25 }, fire: false, fr: [[0, -60, 0], [0, -60, 0]], solid: [], bounds: [-0.6, 0.6, 2, 3.2],
     road: { size: CAR_K, len: 144, from: -3, to: 1, k0: 0.0014, k1: 0.0007, wave: 0.01496, lamps: [-48, 0, 48], far: ['rocks', 'flower', 'bark', 'dark'], wheels: [[-0.72, -1], [0.72, 1]], wz: [-1.35, 1.3] }, spots: { sofas: [], start: { x: -0.4 * CAR_K, z: 2.73, yaw: PI } } },
+  /* ⛵ سفينة شراعية وسط البحر: المقدمة جهة الغروب (-z)، وأرضية وسطها الصفر. ship.map = ارتفاع السطح بكل شبر تقدر توقف عليه */
+  ship: { bin: 'ship.bin', toe: 1.3, pre: 'ship-', props: 'props_ship', level: -2.5, zone: () => 'T', vz: () => 'T', exp: { day: 0.86, sunset: 0.72, night: 1 }, fire: false, fr: [[0, -60, 0], [0, -60, 0]], solid: [], bounds: [-4.6, 4.6, -15, 18], ship: { map: 'ship-map.bin', keel: -2.5 }, spots: { sofas: [], start: { x: -1.8, z: 3.9, yaw: PI } } },
   hub: { bin: 'hub.bin', pre: 'hub-', props: 'props_hub', level: -2.2, zone: () => 'T', vz: () => 'T', fire: false, still: 1, fr: [[0, -60, 0], [0, -60, 0]] },
 };
 /* حدود كل مكان لمسبار الانعكاس */
-const ZBS = { villa: { G: [[-1, 1.6, 0], [-9, 0, -6.2], [9, 4.3, 8]], B: [[12.6, 1.5, -2.4], [9.3, 0, -6.1], [16.3, 3.1, 1.6]], T: [[3, 1.9, -10], [-60, -10, -900], [60, 90, 40]] }, hub: { T: [[0, 1.6, 0], [-60, -2.4, -60], [60, 90, 60]] }, beach: { T: [[0, 1.6, 0], [-300, -0.5, -900], [300, 300, 200]] }, drive: { T: [[0, 0.95, 2.6], [-60, -9.5, -900], [900, 300, 600]], R: [[0, 0.95, 2.6], [-60, -9.5, -900], [900, 300, 600]] } };
+const ZBS = { villa: { G: [[-1, 1.6, 0], [-9, 0, -6.2], [9, 4.3, 8]], B: [[12.6, 1.5, -2.4], [9.3, 0, -6.1], [16.3, 3.1, 1.6]], T: [[3, 1.9, -10], [-60, -10, -900], [60, 90, 40]] }, hub: { T: [[0, 1.6, 0], [-60, -2.4, -60], [60, 90, 60]] }, beach: { T: [[0, 1.6, 0], [-300, -0.5, -900], [300, 300, 200]] }, ship: { G: [[1.6, 3.6, 4], [-300, -2.8, -900], [300, 300, 900]], T: [[1.6, 3.6, 4], [-300, -2.8, -900], [300, 300, 900]] }, drive: { T: [[0, 0.95, 2.6], [-60, -9.5, -900], [900, 300, 600]], R: [[0, 0.95, 2.6], [-60, -9.5, -900], [900, 300, 600]] } };
 export const SOLID = /*SOLID*/[[8.98,9.32,-6.3,-4.87],[8.98,9.32,-3.43,8.3],[-9.5,-9.0,-6.3,8.3],[-9.0,9.0,8.0,8.5],[8.35,9.0,-0.95,3.15],[-9,-2.25,-6.1,-5.9],[2.25,9,-6.1,-5.9],[-9.0,-8.6,-5.55,-2.15],[-9.0,-8.5,-2.05,3.45],[-2.02,-0.98,-0.5,1.9],[-5.55,-3.15,3.43,4.5],[-4.95,-3.75,0.35,1.55],[4.58,6.02,-0.76,0.56],[4.58,6.02,1.64,2.96],[5.13,5.57,0.92,1.28],[5.19,6.61,-5.05,-3.55],[5.2,5.8,-5.5,-4.9],[6.71,7.09,-5.09,-4.71],[-8.55,-7.7,3.8,4.7],[7.5,8.4,3.3,4.2],[2.85,3.55,-5.7,-5.0],[-0.92,-0.48,2.13,2.57],[-6.9,-4.3,5.45,7.35],[2.45,9,7.3,8],[8.35,9,4.85,8],[3.4,7.4,4.1,5.85],[9.3,16.3,1.55,2.0],[16.28,16.7,-6.3,1.6],[9.3,11.6,-6.1,-5.9],[13.9,16.3,-6.1,-5.9],[12.05,13.95,-0.8,1.6],[11.25,11.85,1.05,1.6],[14.15,14.75,1.05,1.6],[14.68,15.92,-5.14,-3.86],[9.5,10.4,0.5,1.5],[15.76,16.28,-2.82,-0.38],[-11.05,0.65,-15.55,-10.3],[-13.0,-11.85,-16.0,-6],[16.85,18.0,-16.0,-6],[-12.0,17.0,-17.0,-15.85],[7.4,9.8,-11.2,-10.1],[5.45,6.5,-14.1,-11.7],[7.85,9.15,-13.64,-12.36],[-6.02,-5.18,-9.55,-7.55],[-3.82,-2.98,-9.55,-7.55],[-11.7,-10.9,-7.3,-6.5],[15.9,16.7,-7.3,-6.5],[1.2,2.0,-15.6,-14.8],[15.8,16.6,-15.6,-14.8]]/*END*/;
 const _wd = new V3(), _wb = new Array(9).fill(0);
 export const BOUNDS = [-11.7, 16.7, -15.7, 7.75];
@@ -216,6 +222,27 @@ export const waterAt = (x, z, t, Q) => (Q && Q.shore ? (Q.shore.z + shoreWob(x) 
 /* الطريق بين نقطتين: نقاط مرور بسيطة عند الأبواب */
 export const zoneOf = (x, z) => (x > 9.15 && z > -6 ? 'B' : z < -6 ? 'T' : 'G');
 
+/* سطح السفينة: خريطة ارتفاع (١٠ سم). الصفر = ما تقدر توقف هنا (حاجز، صاري، برّا) */
+export class Deck {
+  static async load(u) { const r = await fetch(u); if (!r.ok) throw new Error('deck'); return new Deck(await r.arrayBuffer()); }
+  constructor(b) { const d = new DataView(b); this.nx = d.getUint16(0, true); this.nz = d.getUint16(2, true); this.s = d.getFloat32(4, true); this.x0 = d.getFloat32(8, true); this.z0 = d.getFloat32(12, true); this.k = d.getFloat32(16, true); this.a = new Uint8Array(b, 20); }
+  raw(i, j) { return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? 0 : this.a[j * this.nx + i]; }
+  has(x, z) { return this.raw(Math.floor((x - this.x0) / this.s), Math.floor((z - this.z0) / this.s)) > 0; }
+  /* ارتفاع ناعم بين أربع خانات (خانة بعيدة بالارتفاع = حافة، ما ندخلها بالحساب) */
+  at(x, z) { const u = (x - this.x0) / this.s - 0.5, v = (z - this.z0) / this.s - 0.5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, c = this.raw(Math.floor(u + 0.5), Math.floor(v + 0.5)), m = 0.55 / this.k; let h = 0, w = 0; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const r = this.raw(i + a, j + b); if (!r || (c && Math.abs(r - c) > m)) continue; const q = (a ? f : 1 - f) * (b ? g : 1 - g) + 1e-4; h += r * q; w += q; } return w ? (h / w - 1) * this.k : null; }
+  /* نمشي من p0 إلى p: لو الطريق مسدود نزحلق على طول الحاجز */
+  slide(p0, p) { const ok = (x, z) => { const h = this.at(x, z); return this.has(x, z) && Math.abs(h - (this.at(p0.x, p0.z) ?? h)) < 0.6; }; if (ok(p.x, p.z)) return p; if (ok(p.x, p0.z)) p.z = p0.z; else if (ok(p0.x, p.z)) p.x = p0.x; else { p.x = p0.x; p.z = p0.z; } return p; }
+  /* وين يلمس الشعاع السطح (للمس والنظر) */
+  hit(o, d, max = 30) { for (let t = 0.6; t < max; t += 0.12) { const x = o.x + d.x * t, z = o.z + d.z * t; if (!this.has(x, z)) continue; const y = this.at(x, z); if (o.y + d.y * t <= y + 0.05) return o.y + d.y * (t - 0.12) < y - 0.6 ? null : { x, y, z }; } return null; }
+  /* الأشرعة بمكعبات ٤٠ سم: نعرف أي جهة من السماء مغطّاة */
+  cloth(o) {
+    const P = o.geometry.attributes.position, I = o.geometry.index.array, G = (this.g = this.g || new Uint8Array(32 * 64 * 96)), m = o.matrix.elements, k = m[0], q = [0, 0, 0, 0, 0, 0, 0, 0, 0], W = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.5, 0, 0.5, 0, 0.5, 0, 0.5, 0.5, 0.34, 0.33, 0.33];
+    for (let t = 0; t < I.length; t += 3) { for (let v = 0; v < 3; v++) { const i = I[t + v]; q[v * 3] = P.getX(i) * k + m[12]; q[v * 3 + 1] = P.getY(i) * k + m[13]; q[v * 3 + 2] = P.getZ(i) * k + m[14]; } for (let w = 0; w < 21; w += 3) { const c = this.cell(q[0] * W[w] + q[3] * W[w + 1] + q[6] * W[w + 2], q[1] * W[w] + q[4] * W[w + 1] + q[7] * W[w + 2], q[2] * W[w] + q[5] * W[w + 1] + q[8] * W[w + 2]); if (c >= 0) G[c] = 1; } }
+  }
+  cell(x, y, z) { const i = Math.floor(x / 0.4) + 16, j = Math.floor(y / 0.4), k = Math.floor(z / 0.4) + 48; return i < 0 || j < 0 || k < 0 || i > 31 || j > 63 || k > 95 ? -1 : (j * 96 + k) * 32 + i; }
+  open(o, d) { if (!this.g) return true; for (let t = 0.8; t < 34; t += 0.3) { const c = this.cell(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t); if (c >= 0 && this.g[c]) return false; } return true; }
+}
+
 const TL = new THREE.TextureLoader();
 const tex = (f, srgb, rep, aniso = 4) => new Promise((ok, no) => TL.load(url(f), (t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; ok(t); }, undefined, () => no(new Error('villa ' + f))));
 
@@ -224,8 +251,8 @@ export class Villa {
   constructor(o = {}) {
     this.key = SITES[o.site] ? o.site : 'villa'; const Q = (this.site = SITES[this.key]);
     this.group = new THREE.Group(); this.o = o; this.k = null; this.t = 0; this.tx = {}; this.own = []; this.S = {}; this.flick = 1;
-    const sky = this.sky = skyUniforms(); this.sea = new Sea({ sky, level: Q.level, order: 30, shore: Q.shore }); this.dome = skyDome(sky); this.group.add(this.sea.mesh, this.dome);
-    const u = (v) => ({ value: v }), C = this.C = { uExpo: u(1), uSat: u(1), uDim: u(1), uTime: u(0), uS: u(new V3(1, 0, 0)), uKey: u(new V3(0, 0.5, -0.8)), uTv: u(new V3(0, -50, 0)), uTvN: u(new V3(1, 0, 0)), uTvC: u(new THREE.Color(0, 0, 0)), uFr: u(Q.fr.map((a) => new V3(...a))), uFrI: u(new THREE.Vector2()), uFrC: u(new THREE.Color(1, 0.42, 0.13)) };
+    const sky = this.sky = skyUniforms(); this.sea = new Sea({ sky, level: Q.level, order: 30, shore: Q.shore, ship: !!Q.ship }); this.dome = skyDome(sky); this.group.add(this.sea.mesh, this.dome); if (Q.ship) { this.hull = new THREE.Group(); this.hull.matrixAutoUpdate = false; this.hull.name = 'ship'; this.out = new THREE.Group(); this.out.matrixAutoUpdate = false; this.out.add(this.dome); this.group.add(this.hull, this.out); this.sway = { k: 1, a: 1, out: 0, h: 0, p: 0, r: 0 }; this.v = 3; }
+    const u = (v) => ({ value: v }), C = this.C = { uExpo: u(1), uSat: u(1), uToe: u(this.site.toe || 0), uDim: u(1), uTime: u(0), uS: u(new V3(1, 0, 0)), uKey: u(new V3(0, 0.5, -0.8)), uTv: u(new V3(0, -50, 0)), uTvN: u(new V3(1, 0, 0)), uTvC: u(new THREE.Color(0, 0, 0)), uFr: u(Q.fr.map((a) => new V3(...a))), uFrI: u(new THREE.Vector2()), uFrC: u(new THREE.Color(1, 0.42, 0.13)) };
     Object.assign(C, { uB: u([0, 1, 2, 3, 4, 5].map(() => new V3())), uBL: u(new V3()), uHl: u(0), uSz: u(0), uBd: u(new THREE.Vector4(0, 0, 0.01, 0)) }); this.s = 0; this.v = 0; this.Z = {}; for (const [k, b] of Object.entries(ZBS[this.key])) this.Z[k] = { uRf: u(null), uLm: u(null), uRfC: u(new V3(...b[0])), uRfA: u(new V3(...b[1])), uRfB: u(new V3(...b[2])) };
     this.lamp = { glow: new THREE.MeshBasicMaterial({ color: 0xffffff }), led: new THREE.MeshBasicMaterial({ color: 0xffffff }) }; if (Q.road) for (const k of ['hlamp', 'tlamp', 'dial']) this.lamp[k] = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this._c = C;
@@ -237,7 +264,8 @@ export class Villa {
     const mats = [...new Set(J.meshes.filter((m) => m.z !== 'X').map((m) => tn(m.n)).filter((n) => !FLAT[n]))]; let n = 0;
     await Promise.all(mats.map(async (k) => { const an = SIZE[k] ? 8 : 4, f = k === 'props' ? this.site.props : k, [d, r] = await Promise.all([tex('m-' + f + '-d.webp', true, k !== 'props', an), tex('m-' + f + '-n.webp', false, k !== 'props', an)]); this.tx[k] = [d, r]; this.own.push(d, r); this.prog(0.25 + 0.4 * (++n / mats.length)); }));
     if (this.dead) return this;
-    for (const m of J.meshes) { const o = this.mesh(m, buf, base); if (this.site.road && (m.z === 'R' || m.z === 'W' || m.n === 'rlamp')) this.tile(o, m); else if (m.n === 'wheel') this.wheel(o, m); else if (this.site.road && (m.z === 'T' || m.z === 'X')) this.body().add(o); else this.group.add(o); await 0; }
+    for (const m of J.meshes) { const o = this.mesh(m, buf, base); if (this.site.road && (m.z === 'R' || m.z === 'W' || m.n === 'rlamp')) this.tile(o, m); else if (m.n === 'wheel') this.wheel(o, m); else if (this.site.road && (m.z === 'T' || m.z === 'X')) this.body().add(o); else (this.hull || this.group).add(o); await 0; }
+    if (this.site.ship) { this.deck = await Deck.load(url(this.site.ship.map)); for (const o of this.hull.children) if (o.name.endsWith('_ssail')) this.deck.cloth(o); }
     if (this.site.road) this.shadowPlane();
     if (this.site.fire) this.flames(); if (this.key === 'villa') this.sill();
     /* لو وقت ما انحمل (نت ضعيف)، نفتح أقرب وقت جاهز بدل ما يعلّق المكان */
@@ -269,7 +297,7 @@ export class Villa {
   mat(m) {
     if (m.n === 'mirror') { const M = (this.mir = new THREE.ShaderMaterial({ uniforms: { uRr: { value: null }, uSeat: { value: new V3(-0.4, 1.2, 2.87) }, uRt: { value: new THREE.Vector2(0.5, 0.2) }, uRon: { value: 0 }, uUv: { value: new THREE.Vector4(0, 0, 1, 1) }, uS: this.C.uS, uTime: this.C.uTime }, vertexShader: VS, fragmentShader: MIR_F, fog: false })); return M; }
     const u = (v) => ({ value: v }), zl = m.z === 'V' ? this.site.vz(m) : m.z, tx = this.tx[tn(m.z === 'V' && this.site.road ? 'grass' : m.n)] /* جبال بعيدة: خامة وحدة، وإلا يبان مربع صخر لحاله */, F = FLAT[m.n] || [1, 1, 1, 0.7], d = {};
-    if (tx) d.MAP = 1; if (m.z === 'V') d.VLIT = 1; if (m.n === 'frond' || m.n === 'reed') d.WIND = m.n === 'reed' ? '.12' : '.085'; if (m.n === 'frond' || m.n === 'leaf' || m.n === 'reed') d.SSS = 1; if (m.n === 'sheer') d.SHEER = 1; if (m.n === 'pool') d.CAUST = 1; if (m.n === 'grass') d.GRASS = 1; if ((m.n === 'sand' || m.n === 'dune') && this.site.shore) { d.SAND = 1; } if (this.site.shore && (m.n === 'cliff' || m.n === 'grass' || m.n === 'dune')) d.HAZE = 1;
+    if (tx) d.MAP = 1; if (m.z === 'V') d.VLIT = 1; if (m.n === 'ssail') d.SAIL = 1; if (m.n === 'frond' || m.n === 'reed') d.WIND = m.n === 'reed' ? '.12' : '.085'; if (m.n === 'frond' || m.n === 'leaf' || m.n === 'reed') d.SSS = 1; if (m.n === 'sheer') d.SHEER = 1; if (m.n === 'pool') d.CAUST = 1; if (m.n === 'grass') d.GRASS = 1; if ((m.n === 'sand' || m.n === 'dune') && this.site.shore) { d.SAND = 1; } if (this.site.shore && (m.n === 'cliff' || m.n === 'grass' || m.n === 'dune')) d.HAZE = 1;
     const rd = m.z === 'R' || m.z === 'W'; if (rd) { d.BEND = 1; d.HL = 1; } if (m.n === 'asphalt') d.ROAD = 1; if (this.site.road && m.z !== 'T' && m.z !== 'X') d.HAZE = 1; if (m.z === 'W') d.VLIT = 1; if (m.n === 'needle' || m.n === 'bush' || m.n === 'flower') { d.WIND = '.02'; d.SSS = 1; } d.CLEAR = m.n === 'paint' ? '.7' : m.n === 'chrome' ? '.35' : '0.'; if (m.n === 'wheel') d.WHEEL = d.AMB = 1;
     const U = { ...this.C, ...this.Z[zl], uMap: u(tx ? tx[0] : null), uNrm: u(tx ? tx[1] : null), uFlat: u(new THREE.Vector4(...F)), uUv: u(new THREE.Vector4(...m.u)), uNk: u(m.n === 'props' ? 0.9 : 0.8), uSpec: u(m.n === 'velvet' || m.n === 'linen' || m.n === 'wool' || m.n === 'cotton' || m.n === 'frond' || m.n === 'leaf' ? 0.35 : m.n === 'grass' || m.n === 'bush' || m.n === 'needle' ? 0.15 : m.n === 'asphalt' ? 0.8 : 1) }; if (rd) U.uFrI = u(new THREE.Vector2()); if (m.n === 'paint') this.paintU = U.uFlat;
     if (d.CAUST || d.SAND) for (const k of ['uNA', 'uNB', 'uFA', 'uFB']) U[k] = this.sea.U[k]; if (d.SAND) { U.uShZ = this.sea.U.uShZ; U.uSlope = this.sea.U.uSlope; }
@@ -280,7 +308,7 @@ export class Villa {
     if (this.lamp[m.n]) return this.lamp[m.n]; if (this.o.special) { const q = this.o.special(m); if (q) return q; }
     const U = { uExpo: this.C.uExpo, uDim: this.C.uDim, uUv: { value: new THREE.Vector4(0, 0, 1, 1) }, uS: this.C.uS, uTime: this.C.uTime };
     if (m.n === 'glass') { const zg = this.Z.G || this.Z.T; this.glassU = { ...zg }; for (const k of Object.keys(this.glassU)) this.glassU[k] = { value: zg[k].value }; return new THREE.ShaderMaterial({ uniforms: { ...U, ...this.glassU }, vertexShader: VS, fragmentShader: put(GLASS_F), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, fog: false }); }
-    const s = this.sea.U; return new THREE.ShaderMaterial({ uniforms: { ...U, ...this.sky, uDim: this.C.uDim, uNA: s.uNA, uNB: s.uNB, uFA: s.uFA, uFB: s.uFB, uTint: (this.tint = { value: new THREE.Color(0.02, 0.12, 0.14) }), uGl: { value: 1 } }, vertexShader: VS, fragmentShader: put(POOL_F), transparent: true, depthWrite: false, fog: false });
+    const s = this.sea.U; return new THREE.ShaderMaterial({ uniforms: { ...U, ...this.sky, uDim: this.C.uDim, uNA: s.uNA, uNB: s.uNB, uFA: s.uFA, uFB: s.uFB, uSun: s.uSun, uSunC: s.uSunC, uTint: (this.tint = { value: new THREE.Color(0.02, 0.12, 0.14) }), uGl: { value: 1 } }, vertexShader: VS, fragmentShader: put(POOL_F), transparent: true, depthWrite: false, side: THREE.DoubleSide /* وجه السطح للتحت بالملف: من غيرها المسبح يبان فاضي */, fog: false });
   }
   /* الطريق: نفس القطع نكررها قدّام وورا (هندسة وحدة بالذاكرة)، وكل فريم نقدّمها */
   tile(o, m) {
@@ -310,6 +338,15 @@ export class Villa {
     /* عمود النور اللي نمر تحته الحين */
     let lz = 0; for (let k = -1; k <= 1; k++) for (const a of Q.lamps) { const z = a + f + k * L, d = Math.abs(z - 2.6); if (d < best) { best = d; lz = z; } } const on = this.nf(); this.C.uFr.value[0].set(-4.5 - off(2.6 - lz), 6.5, lz); this.C.uFrC.value.setRGB(1, 0.72, 0.44); this.lampZ = lz; this.lampD = best; this.lampOn = on; this.pass = s !== s0 && best < 2.5;
   }
+  /* ⛵ تمايل السفينة: ترتفع وتنزل وتميل على مهل. اللي على السطح: السفينة ثابتة تحته والبحر هو اللي يتحرك (ما يدوّخ). اللي يطالعها من برّا: السفينة تتحرك */
+  rock(dt, cam) {
+    const S = this.sway, t = this.t, e = 1 - Math.exp(-0.8 * dt), U = this.sea.U; S.a += (S.k - S.a) * e; this.s += this.v * dt; U.uOrg.value.y = -(this.s % 46080); U.uSail.value = Math.min(1, this.v / 5); const a = S.a;
+    S.h = a * (0.17 * Math.sin(t * 0.61) + 0.08 * Math.sin(t * 0.97 + 1.3)); S.p = a * (0.0115 * Math.sin(t * 0.52 + 0.8) + 0.005 * Math.sin(t * 0.83)); S.r = a * (0.019 * Math.sin(t * 0.43) + 0.009 * Math.sin(t * 0.71 + 2.1));
+    const M = this._M || (this._M = new THREE.Matrix4()), I = this._I || (this._I = new THREE.Matrix4()), E = this._e || (this._e = new THREE.Euler()), k = this.site.ship.keel;
+    M.makeRotationFromEuler(E.set(S.p, 0, S.r)); /* نلف حول خط الماء */
+    M.elements[12] = -M.elements[4] * k; M.elements[13] = k - M.elements[5] * k + S.h; M.elements[14] = -M.elements[6] * k; I.copy(M).invert();
+    const o = S.out, H = this.hull, O = this.out; if (o) { H.matrix.copy(M); U.uTl.value.identity(); U.uTi.value.identity(); O.matrix.identity(); } else { H.matrix.identity(); U.uTl.value.copy(I); U.uTi.value.copy(M); O.matrix.extractRotation(I); } H.matrixWorldNeedsUpdate = O.matrixWorldNeedsUpdate = true;
+  }
   /* عتبة خشب عند باب غرفة النوم: تسد الفراغ بين بلاط الصالة وخشب الغرفة */
   sill() {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 1.5), new THREE.ShaderMaterial({ uniforms: { uExpo: this.C.uExpo, uDim: this.C.uDim, uC: (this.slC = { value: new V3() }) }, vertexShader: 'varying vec3 vN; void main(){ vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float uExpo, uDim; uniform vec3 uC; varying vec3 vN; void main(){ gl_FragColor = vec4(uC * (.55 + .45 * abs(normalize(vN).y)) * uDim * uExpo, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
@@ -336,7 +373,7 @@ export class Villa {
   /* الوقت: نحمّل خرائط الضوء والسماء لهذا الوقت بس */
   async set(k) {
     if (!ST[k]) k = 'sunset'; if (this.k === k && !this.live) return; const tok = (this._tok = (this._tok || 0) + 1), s = ST[k], old = this.S;
-    const Zk = Object.keys(this.Z), pr = this.site.pre, L = await Promise.all(Zk.flatMap((z) => [tex(`${pr}lm-${k}-${z}.webp`, false, false, 4), tex(`${pr}rf-${k}-${this.site.road ? 'T' : z}.webp`, false, true, 1)]).concat([tex(`sky-${k}.webp`, true, true, 2), fetch(url(pr + 'sh.json')).then((r) => r.json())])); if (this.site.road) { const t = await tex(`${pr}shd-${k}.webp`, false, false, 2); t.userData.sh = 1; L.splice(Zk.length * 2, 0, t); } if (tok !== this._tok || this.dead) { for (const t of L) if (t.isTexture) t.dispose(); return; }
+    const Zk = Object.keys(this.Z), pr = this.site.pre, L = await Promise.all(Zk.flatMap((z) => [tex(`${pr}lm-${k}-${z}.webp`, false, false, 4), tex(`${pr}rf-${k}-${this.site.road || this.site.ship ? 'T' : z}.webp`, false, true, 1)]).concat([tex(`sky-${k}.webp`, true, true, 2), fetch(url(pr + 'sh.json')).then((r) => r.json())])); if (this.site.road) { const t = await tex(`${pr}shd-${k}.webp`, false, false, 2); t.userData.sh = 1; L.splice(Zk.length * 2, 0, t); } if (tok !== this._tok || this.dead) { for (const t of L) if (t.isTexture) t.dispose(); return; }
     this.liveOff(); for (const t of Object.values(old)) if (t && t.isTexture) t.dispose(); const S = this.S = { sky: L[L.length - 2] }; Zk.forEach((z, i) => { S['l' + z] = L[i * 2]; S['r' + z] = L[i * 2 + 1]; }); this.SH = L[L.length - 1][k];
     if (this.shU) { const t = L.find((x) => x.isTexture && x.userData.sh); this.shU.value = S.shd = t; } for (const z of Zk) { this.Z[z].uLm.value = S['l' + z]; this.Z[z].uRf.value = S['r' + z]; } if (this.glassU) this._gz = null;
     const az = this.site.az ? this.site.az[k] : s.az, a = (az * PI) / 180, e = (s.el * PI) / 180; this.sun = new V3(Math.cos(a) * Math.cos(e), Math.sin(e), -Math.sin(a) * Math.cos(e)); this.sky.uSky.value = S.sky; this.sky.uMoon.value.set(this.sun.x, this.sun.y, this.sun.z, k === 'night' ? 1 : 0); this.sky.uSkyRot.value = (s.su - az) / 360; this.sea.look({ sun: this.sun.toArray(), ...s.sea });
@@ -355,8 +392,15 @@ export class Villa {
       const H = new Heavens({ sky: this.sky, az: this.key === 'drive' ? 56 : 108, cov: o.cov }), G = new LiveLight(this, R, url); try { await Promise.all([H.load(R), G.load()]); } catch (e) { H.dispose(); G.dispose(); throw e; }
       if (tok !== this._tok || this.dead) { H.dispose(); G.dispose(); return false; } this.H = H; this.G = G;
     }
-    this.R = R; if (o.cov != null) this.H.cov = o.cov; this.H.place(o.lat, o.lon).start(o.mode || 'now', o.at); if (o.T) this.H.T = o.T; if (!this.live) { for (const t of Object.values(this.S)) if (t && t.isTexture) t.dispose(); this.S = {}; this.H.attach(); this.G.on(); this.domeM0 = this.dome.material; this.dome.material = this.H.domeM; this.group.add(this.H.group); this.live = true; this.LS = { lamp: 1, fire: 0, exp: 1, sat: 1, nf: 0, sf: 0 }; }
+    this.R = R; if (o.cov != null) this.H.cov = o.cov; this.H.place(o.lat, o.lon).start(o.mode || 'now', o.at); if (o.T) this.H.T = o.T; if (!this.live) { for (const t of Object.values(this.S)) if (t && t.isTexture) t.dispose(); this.S = {}; this.H.attach(); this.G.on(); this.domeM0 = this.dome.material; this.dome.material = this.H.domeM; (this.out || this.group).add(this.H.group); this.live = true; this.LS = { lamp: 1, fire: 0, exp: 1, sat: 1, nf: 0, sf: 0 }; }
     this.st = this.LS; this.H._a = 1e9; this.H._lt = null; this.H.update(0, null, R); this.liveLook(); this.G.all(); this.update(0, null, 0); return true;
+  }
+  /* السماء باينة من مكان العين p بهذا الاتجاه؟ بالفلة: من زجاج البحر، أو بين عوارض فتحة السقف، وبرّا ما يغطّيها البيت والمظلة */
+  open(p, d) {
+    if (this.key !== 'villa') return true; if (d.y <= 0) return false; const bed = p.x > 9.1 && p.z > -6.1 && p.z < 1.8, h = bed ? 3.1 : 4.3, x0 = bed ? 9.3 : -9.3, x1 = bed ? 16.4 : 9.3, out = p.z < -6.05 || p.x < -9.1 || p.z > 8.2;
+    const t = (h - p.y) / d.y, x = p.x + d.x * t, z = p.z + d.z * t;
+    if (!out) { if (t > 0 && z > -7.5) { if (bed || x < -6.9 || x > -1.5 || z < -1.3 || z > 3.1) return false; const a = x + d.x * (0.04 / d.y), b = x + d.x * (0.26 / d.y), lo = Math.min(a, b) - 0.04, hi = Math.max(a, b) + 0.04, k = Math.ceil((lo + 6.68) / 0.4133); return -6.68 + k * 0.4133 > hi; } if (d.z >= 0) return false; const q = (-6 - p.z) / d.z, w = p.x + d.x * q; return w > x0 + 0.5 && w < x1 - 0.5; }
+    if (p.z < -6.05) { if (t > 0 && z > -7.5 && x > -9.3 && x < 16.4) return false; if (d.z > 0) { const q = (-7.5 - p.z) / d.z, w = p.x + d.x * q; if (q > 0 && w > -9.3 && w < 16.4 && p.y + d.y * q < 4.6) return false; } } return true;
   }
   cov(v) { if (this.H) { this.H.cov = v; this.H._lt = null; this.H._a = 1e9; } }
   liveOff() { if (!this.live) return; this.live = false; this.dome.material = this.domeM0; this.H.detach(); this.G.dispose(); this.H.dispose(); this.H = this.G = null; this.k = null; }
@@ -385,6 +429,7 @@ export class Villa {
   update(dt, cam, ci = 0) {
     this.t += dt; this.ci = ci; const t = this.t, C = this.C, s = this.st; if (!s) return; if (this.live) { if (this.H.update(dt, cam, this.R)) this.liveLook(); if (dt > 0) this.G.step(this.H.speed > 2 ? 3 : 1, cam && this.site.zone((cam.position || cam).x, (cam.position || cam).z)); } C.uTime.value = t; C.uDim.value = 1 - 0.72 * ci; this.sky.uDim.value = 1 - 0.5 * ci; this.sea.update(dt, cam || undefined);
     const f = 0.78 + 0.16 * Math.sin(t * 11.3) * Math.sin(t * 7.1) + 0.1 * Math.sin(t * 23.7 + Math.sin(t * 5)); C.uFrI.value.set(0.5 * (f - 0.6) * s.fire, 0.9 * (f - 0.55) * s.fire); if (this.fl) { for (const f of this.fl) f.visible = s.fire > 0; if (this.emM) this.emM.uniforms.uF.value = Math.min(1, s.fire); this.flM.uniforms.uI.value = (1 - 0.4 * ci) * Math.min(1, s.fire * 1.6); }
+    if (this.site.ship) this.rock(dt, cam);
     if (this.site.road) { this.drive(dt); const n = this.nf(), q = this.sf() * (1 - n), w = Math.max(n, q); C.uFrI.value.set(24 * n, 0); C.uHl.value = 1.5 * n + 0.35 * q; this.lamp.hlamp.color.setScalar(1 + 8 * n + 4 * q); this.lamp.tlamp.color.setRGB(0.5 + 1.9 * n + 0.9 * q, 0.02, 0.015); this.lamp.dial.color.setRGB(0.9 + 0.6 * n + 0.1 * q, 0.9 + 0.35 * n, 0.9 + 0.1 * n - 0.1 * q); this.rl.uniforms.uI.value.setRGB(0.5 + 6.5 * w, 0.5 + 4.5 * w, 0.5 + 2.5 * w); }
     const l = s.lamp * (1 - 0.8 * ci); this.lamp.glow.color.setRGB(l, l * 0.84, l * 0.62); this.lamp.led.color.setRGB(l * 1.1, l * 0.94, l * 0.72);
     if (cam && this.glassU) { const p = cam.isVector3 ? cam : cam.position, z = this.site.zone(p.x, p.z); if (z !== this._gz && this.Z[z].uRf.value) { this._gz = z; for (const k of ['uRf', 'uRfC', 'uRfA', 'uRfB']) this.glassU[k].value = this.Z[z][k].value; } }

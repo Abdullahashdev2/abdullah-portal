@@ -1,9 +1,9 @@
-/* 🏝️ أماكن روقان الواقعية: الفيلا، شاطئ العريش، ومشوار البحر بسيارة مكشوفة. بالشاشة العادية وباليد وبالنظارة.
-   ?at=villa|shore|drive. المكان والضوء من ../apps/shared/villa، والمشي والنظارة من ../apps/shared/place.js */
+/* 🏝️ أماكن روقان الواقعية: الفيلا، شاطئ العريش، مشوار البحر بسيارة مكشوفة، وسفينة شراعية وسط البحر. بالشاشة العادية وباليد وبالنظارة.
+   ?at=villa|shore|drive|ship. المكان والضوء من ../apps/shared/villa، والمشي والنظارة من ../apps/shared/place.js */
 import { Place } from '../apps/shared/place.js';
 import { push, SITES, PAINTS } from '../apps/shared/villa/villa.js';
 import { near as airAt } from '../apps/shared/villa/room.js';
-import { Ride } from '../apps/shared/villa/air.js';
+import { Ride, Deckside } from '../apps/shared/villa/air.js';
 import { inShell, travel } from '../apps/shared/vr-shell.js';
 
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -34,12 +34,23 @@ const DRIVE = [
   { nm: 'من ورا السيارة', ic: '🎥', x: -0.9, z: 9.4, yaw: -0.13, pit: -0.17, eye: 2.5 },
   { nm: 'من جهة البحر', ic: '🌊', x: 2.1, z: -2.6, yaw: 2.35, pit: -0.05, eye: 1.25, still: 1 },
 ];
-const at = (/[?&]at=(shore|drive)(&|$)/.exec(location.search) || [])[1] || 'villa', K = 'rawqan_drive', CRUISE = [{ v: 8, nm: 'على مهلك' }, { v: 15, nm: 'رايق' }, { v: 23, nm: 'سريع' }];
-const OTHER = [['villa', '🏡 الفيلا'], ['shore', '🏖️ الشاطئ'], ['drive', '🚗 المشوار']].filter((x) => x[0] !== at);
+/* ⛵ السفينة: y من خريطة السطح (لو ما كتبناه). lock: مكان تطالع منه بس. out: من برّا، السفينة هي اللي تتمايل */
+const SHIP = [
+  { nm: 'السطح العالي', ic: '⛵', x: -1.8, z: 3.9, yaw: -0.12, pit: 0.04 },
+  { nm: 'مقدمة السفينة', ic: '🧭', x: 1.35, z: -11.1, yaw: -0.02, pit: -0.02 },
+  { nm: 'جلسة السطح', ic: '🧺', x: -1.85, z: -10.2, yaw: -0.16, pit: 0.02, eye: 0.84, my: 0.05 },
+  { nm: 'منسدح تحت الأشرعة', ic: '🌌', x: 1.92, z: 8.5, yaw: 0.3, pit: 0.82, eye: 0.42, my: 0.1 },
+  { nm: 'وسط السفينة', ic: '🪵', x: -2.6, z: -3.2, yaw: -0.5, pit: 0.1 },
+  { nm: 'المؤخرة', ic: '🌊', x: 0.1, z: 14.6, yaw: 0, pit: 0.02 },
+  { nm: 'فوق الصاري', ic: '🔭', x: 0.05, y: 10.02, z: -9.72, yaw: 0.1, pit: -0.27, lock: 1 },
+  { nm: 'من برّا', ic: '🎥', x: -21, y: 1.2, z: -17, yaw: -2.24, pit: 0.07, lock: 1, out: 1, still: 1 },
+];
+const at = (/[?&]at=(shore|drive|ship)(&|$)/.exec(location.search) || [])[1] || 'villa', K = 'rawqan_drive', CRUISE = [{ v: 8, nm: 'على مهلك' }, { v: 15, nm: 'رايق' }, { v: 23, nm: 'سريع' }];
+const OTHER = [['villa', '🏡 الفيلا'], ['shore', '🏖️ الشاطئ'], ['drive', '🚗 المشوار'], ['ship', '⛵ السفينة']].filter((x) => x[0] !== at);
 let day = false; const near = (p, h) => { const n = airAt(p, h, at === 'shore' ? 'beach' : undefined); if (day && at === 'villa') n.fire = 0; return n; }; /* المدفأة طافية بالنهار */
 const go = (k) => (inShell() ? travel(k) : (location.href = k === 'villa' ? 'villa.html' : 'villa.html?at=' + k));
-const base = (S) => ({ home: inShell() ? '/vr/' : './#scenes', start: S[0], spots: S, cards: S.map((s, i) => ({ id: 's' + i, ic: s.ic, nm: s.nm, go: (P) => P.goSpot(s) })), near, timed: (P, k) => { day = k === 'day'; }, built: (P) => { day = P.v.k === 'day'; },
-  menuRows: () => [OTHER.map((x) => ({ k: 'at:' + x[0], t: x[1] }))], act: (k) => { if (k.startsWith('at:')) { go(k.slice(3)); return true; } return false; } });
+const base = (S) => ({ home: inShell() ? '/vr/' : /[?&]from=worlds(&|$)/.test(location.search) ? '../apps/ninja-worlds/' : './#scenes', start: S[0], spots: S, cards: S.map((s, i) => ({ id: 's' + i, ic: s.ic, nm: s.nm, go: (P) => P.goSpot(s) })), near, timed: (P, k) => { day = k === 'day'; }, built: (P) => { day = P.v.k === 'day'; },
+  menuRows: () => [OTHER.slice(0, 2), OTHER.slice(2)].filter((a) => a.length).map((a) => a.map((x) => ({ k: 'at:' + x[0], t: x[1] }))), act: (k) => { if (k.startsWith('at:')) { go(k.slice(3)); return true; } return false; } });
 const hi = (t, id, tip) => (P, C) => { C.say(t, 2400); setTimeout(() => C.on && C.once(id, tip, 7000), 3200); };
 
 let o;
@@ -58,8 +69,23 @@ if (at === 'drive') {
     menuRows: () => [[{ k: 'spd', t: '🏁 ' + CRUISE[C.s].nm }, { k: 'col', t: '🎨 ' + PAINTS[C.c].nm }], ...B.menuRows()],
     act: (k, P) => { if (k === 'spd') { speed(C.s + 1); return true; } if (k === 'col') { paint(C.c + 1); return true; } return B.act(k, P); },
     ready: hi('🚗 مشوار سعيد', 'drive', 'الطريق يمشي لحاله. البحر على يمينك') };
+} else if (at === 'ship') {
+  const KS = 'rawqan_ship', GO = [{ v: 0, nm: 'واقفة' }, { v: 2.5, nm: 'على مهل' }, { v: 4.5, nm: 'الريح معنا' }], SW = [{ v: 0, nm: 'ثابتة' }, { v: 1, nm: 'هادي' }, { v: 2, nm: 'موج' }]; let C = null; try { C = JSON.parse(localStorage.getItem(KS) || 'null'); } catch (e) { C = null; }
+  C = { g: C && GO[C.g] ? C.g : 1, w: C && SW[C.w] ? C.w : 1 }; const save = () => { try { localStorage.setItem(KS, JSON.stringify(C)); } catch (e) { /* */ } }, snd = new Deckside(0.6), gl = new Ride(0.5, true); let me = null, D = null, want = GO[C.g].v, gull = 9; const say = (t) => me.tell(t);
+  const cards = () => { if (me && me.cd.go) { me.cd.go.lastChild.textContent = GO[C.g].nm; me.cd.sw.lastChild.textContent = SW[C.w].nm; } };
+  const speed = () => { C.g = (C.g + 1) % GO.length; want = GO[C.g].v; save(); cards(); say('⛵ ' + GO[C.g].nm); }, sway = () => { C.w = (C.w + 1) % SW.length; save(); cards(); say('🌊 التمايل: ' + SW[C.w].nm); }, B = base(SHIP);
+  o = { ...B, site: 'ship', shellId: 'ship', title: '⛵ السفينة', timed: null, push: (p, x, z) => (D ? D.slide({ x, z }, p) : p), floor: (x, z) => (D ? D.at(x, z) : 0), hit: (a, d) => (D ? D.hit(a, d) : null), skyOk: (P, d) => !D || D.open((P.core && P.core.on ? P.core.cam : P.cam).position, d),
+    cards: [...B.cards, { id: 'go', ic: '💨', nm: 'السرعة', sub: GO[C.g].nm, go: speed }, { id: 'sw', ic: '🌊', nm: 'التمايل', sub: SW[C.w].nm, go: sway }],
+    built: (P) => { me = P; D = P.v.deck; for (const s of SHIP) if (s.y == null) s.y = D.at(s.x, s.z) || 0; P.pos.y = P.spot ? P.spot.y : 0; P.v.v = want; },
+    near: (p) => ({ sea: p.y > 9 ? 0.34 : 0.6 + 0.25 * clamp(-(p.z + 6) / 6, 0, 1), in: 0, fire: 0, pan: 0 }), sound: (ac, P) => { snd.v = 0.6 * (P.air.v / 0.7); snd.start(ac); gl.start(ac); gl.v = 0; }, padA: speed, padKeys: [['A', 'سرعة السفينة']],
+    tick: (P, dt) => {
+      const v = P.v, S = v.sway, s = P.spot, calm = P.lr ? 0.12 : 1; v.v += (want - v.v) * (1 - Math.exp(-0.35 * dt)); if (Math.abs(want - v.v) < 0.01) v.v = want; S.out = s && s.out ? 1 : 0; S.k = SW[C.w].v * (S.out ? 1.7 : 1) * calm; if (!P.ac) snd.ac = gl.ac = null;
+      snd.v = 0.6 * (P.air.v / 0.7); snd.tick(dt, v.t, v.v, S.a); gl.v = 0.5 * (P.air.v / 0.7); gull -= dt; if (gull < 0) { gull = 14 + Math.random() * 26; if (v.nf() < 0.3) gl.gull(Math.random() * 1.6 - 0.8); }
+    },
+    menuRows: () => [[{ k: 'go', t: '💨 ' + GO[C.g].nm }, { k: 'sw', t: '🌊 التمايل: ' + SW[C.w].nm }], ...B.menuRows()], act: (k, P) => { if (k === 'go') { speed(); if (P.core) P.core.page(P.core.cur); return true; } if (k === 'sw') { sway(); if (P.core) P.core.page(P.core.cur); return true; } return B.act(k, P); },
+    ready: hi('⛵ حيّاك على السفينة', 'ship', 'طالع أي حلقة وتروح لها. التمايل تقدر توقفه من القائمة') };
 } else if (at === 'shore') o = { ...base(SHORE), site: 'beach', shellId: 'shore', title: '🏖️ شاطئ العريش', push: (p) => push(p, 0.24, SITES.beach), ready: hi('🏖️ حيّاك بالشاطئ', 'shore', 'طالع أي حلقة على الأرض وتروح لها') };
-else o = { ...base(VILLA), site: 'villa', shellId: 'villa', title: '🏡 فيلا على البحر', push, ready: hi('🏡 حيّاك بالفيلا', 'villa', 'طالع أي حلقة على الأرض وتروح لها') };
+else o = { ...base(VILLA), site: 'villa', shellId: 'villa', title: '🏡 فيلا على البحر', push: (p) => push(p), skyOk: (P, d) => P.v.open((P.core && P.core.on ? P.core.cam : P.cam).position, d), /* جوّا الفلة: من الزجاج وفتحة السقف بس */ ready: hi('🏡 حيّاك بالفيلا', 'villa', 'طالع أي حلقة على الأرض وتروح لها') };
 document.title = o.title.replace(/^\S+\s/, '') + ' — روقان';
 window.__place = new Place(o);
 window.__place.start();

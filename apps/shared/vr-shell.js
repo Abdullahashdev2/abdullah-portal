@@ -11,6 +11,7 @@ export const APPS = [
 export const PLACES = [
   { id: 'shore', ic: '🏖️', nm: 'شاطئ العريش', url: '/rawqan/villa.html?at=shore' },
   { id: 'drive', ic: '🚗', nm: 'مشوار البحر', url: '/rawqan/villa.html?at=drive' },
+  { id: 'ship', ic: '⛵', nm: 'السفينة', url: '/rawqan/villa.html?at=ship' },
 ];
 const HUB = { id: 'hub', ic: '🪐', nm: 'مدار', url: '/vr/' }, DKEY = 'midar_vr_doors';
 /* أبواب زيادة محفوظة بجوالك (بعض الأنظمة تضيف بابها): روابط من نفس الموقع بس، والأسماء نص قصير */

@@ -25,12 +25,17 @@ def setup(st,lamps=None):
         elif n=='sheer': tr=nt.nodes.new('ShaderNodeBsdfTranslucent'); mx.inputs[0].default_value=.72; nt.links.new(t.outputs[0],mx.inputs[1]); nt.links.new(tr.outputs[0],mx.inputs[2])
         else: t.inputs[0].default_value=(.62,.88,.92,1); g=nt.nodes.new('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value=.02; mx.inputs[0].default_value=.12; nt.links.new(t.outputs[0],mx.inputs[1]); nt.links.new(g.outputs[0],mx.inputs[2])
         nt.links.new(mx.outputs[0],out.inputs[0])
+    m=bpy.data.materials.get('ssail')   # الشراع: قماش يمرّر نور الشمس من وراه
+    if m:
+        nt=m.node_tree; b=nt.nodes['Principled BSDF']; tr=nt.nodes.new('ShaderNodeBsdfTranslucent'); mx=nt.nodes.new('ShaderNodeMixShader'); mx.inputs[0].default_value=.42; nt.links.new(b.outputs[0],mx.inputs[1]); nt.links.new(tr.outputs[0],mx.inputs[2]); nt.links.new(mx.outputs[0],nt.nodes['Material Output'].inputs[0])
+        for l in b.inputs['Base Color'].links: nt.links.new(l.from_socket,tr.inputs[0]); break
     import os
     if os.environ.get('SITE')=='hub':
         import colorsys
         for i,c in enumerate(((0.,0.,0.),(1.,.66,.28),(.30,.66,1.),(.62,.46,1.),(1.,.58,.46))): em('door%d'%i,c,{'day':.9,'sunset':1.8,'night':2.6}[st]/max(L,.01)*(1 if L else 0))
         V=[(-4000,-4000,-2.2),(4000,-4000,-2.2),(4000,5000,-2.2),(-4000,5000,-2.2)]
     elif os.environ.get('SITE')=='drive': V=[(5.,-4000,-9.5),(4000,-4000,-9.5),(4000,5000,-9.5),(5.,5000,-9.5)]
+    elif os.environ.get('SITE')=='ship': V=[(-4000,-4000,-2.5),(4000,-4000,-2.5),(4000,4000,-2.5),(-4000,4000,-2.5)]
     elif os.environ.get('SITE')=='beach': V=[(-4000,17.5,-.25),(4000,17.5,-.25),(4000,5000,-.25),(-4000,5000,-.25)]
     else: V=[(-4000,14,-10.5),(4000,14,-10.5),(4000,5000,-10.5),(-4000,5000,-10.5)]
     me=bpy.data.meshes.new('sea'); me.from_pydata(V,[],[(0,1,2,3)]); o=bpy.data.objects.new('SEA',me); S.collection.objects.link(o); m=bpy.data.materials.new('SEA'); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.012,.045,.06,1); b.inputs['Roughness'].default_value=.22; me.materials.append(m)

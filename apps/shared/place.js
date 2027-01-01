@@ -39,12 +39,13 @@ const CSS = `.plc{position:fixed;inset:0;width:100%;height:100%;display:block;ba
 .plM{position:fixed;top:calc(70px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;box-sizing:border-box;width:max-content;max-width:min(560px,92vw);padding:12px 18px;border-radius:16px;background:rgba(10,13,22,.94);color:#fff;font:600 16px/1.5 system-ui,Tahoma,sans-serif;direction:rtl;display:none}.plM.on{display:block}
 .pad-on .plU .pad-f{outline:3px solid #ffd9a0;outline-offset:3px}
 @media (min-width:1700px){.plU{font-size:26px}.plB{min-height:76px;padding:0 26px;border-radius:22px}.plC{min-width:230px;min-height:112px;padding:16px 26px}.plC b{font-size:30px}.plC span{font-size:24px}.plN{font-size:38px}.plP{top:calc(5vh + 92px);width:900px;padding:26px;gap:20px;max-height:calc(95vh - 110px)}.plP header b{font-size:34px}.plP header span,.plP h3{font-size:25px}.plG{gap:14px}.plG button{min-height:80px;font-size:27px;border-radius:22px}.plT{top:5vh;inset-inline:5vw}.plD{bottom:4vh;gap:18px}}
-@media (max-width:560px){.plN{display:none}.plB{padding:0 12px}}
+@media (max-width:560px){.plN{display:none}.plB{padding:0 12px}}@media (max-width:370px){.plT{gap:6px}.plB{padding:0 9px;gap:5px;font-size:14px}}
 @media (max-height:420px){.plP{top:calc(8px + env(safe-area-inset-top));max-height:calc(100dvh - 16px);width:min(720px,calc(100vw - 24px))}.plP .plm{grid-template-columns:repeat(5,minmax(0,1fr))}.plC{min-height:56px;padding:6px 14px}}
 @media (prefers-reduced-motion:reduce){.plU,.plL,.plF{transition-duration:.12s}}`;
 
 /* o = { site:'villa'|'hub', title, start:{x,z,yaw}, push(p), spots:[{nm,ic,x,z,yaw,eye?,sit?}], cards:[{id,ic,nm,sub,go()}],
-         world(cb) مكان غير الفيلا (نفس واجهتها)، clip [أقرب، أبعد]، tour(place,on) تركته لحاله، fixed (جالس: ما فيه مشي)، axis(r,dt,place) العصا وهو جالس، sound(ac,place)، tip، special(m), built(place), tick(place,dt), look(o,d) هدف تحت النظر, fire(g), lit(id) إبراز, pages, rows, act(k), menuRows, near(p)->{sea,in,fire,pan}, music } */
+         world(cb) مكان غير الفيلا (نفس واجهتها)، clip [أقرب، أبعد]، tour(place,on) تركته لحاله، fixed (جالس: ما فيه مشي)، axis(r,dt,place) العصا وهو جالس، sound(ac,place)، tip، special(m), built(place), tick(place,dt), look(o,d) هدف تحت النظر, fire(g), lit(id) إبراز, pages, rows, act(k), menuRows, near(p)->{sea,in,fire,pan}, music,
+         floor(x,z) ارتفاع الأرض لو فيها درج، hit(o,d) وين يلمس الشعاع الأرض. spot.lock: مكان تجلس فيه وتطالع بس (ما تمشي منه) } */
 export class Place {
   constructor(o) {
     this.o = o; this.C = load(); this.t = 0; this.pos = new V3(o.start.x, 0, o.start.z); this.eyeH = this.ey = o.start.eye || EYE; this.yaw = o.start.yaw || 0; this.pit = o.start.pit || 0; this.vy = 0; this.vp = 0; this.spd = 0; this.spot = (o.spots || []).includes(o.start) ? o.start : null; this.go2 = null; this.idle = 0; this.calm = false; this.bar = true; this.pv = new V3(); this.air = new Air(); this.air.v = this.C.vol; this.pr = {}; this.q = 1; this.fp = []; this.K = {}; this.dm = 0; this.T = { k: 'sp', id: '', d: 2, dw: 1, o: null }; this.eye = new V3();
@@ -136,12 +137,13 @@ export class Place {
   /* لمسة: على هدف (باب) يفتح، على الأرض تمشي لها */
   tap(x, y) {
     const r = (this._r = this._r || new THREE.Raycaster()); r.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 }, this.cam); const o = r.ray.origin, d = r.ray.direction, g = this.o.look ? this.o.look(o, d, this) : null; if (g) { this.o.fire(g, this); return; } if (this.lr && d.y > 0.04 && this.lr.tap(d)) return;
+    if (this.o.hit) { const p = !(this.spot && this.spot.lock) && this.o.hit(o, d); if (p) this.go2 = { x: p.x, z: p.z, t: 0 }; return; }
     if (!this.o.fixed && d.y < -0.04) { const t = -o.y / d.y; if (t < 14) { this.spot = null; this.go2 = { x: o.x + d.x * t, z: o.z + d.z * t, t: 0 }; } }
   }
   sound() { if (!this.ac) { try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } setTimeout(() => { if (!this.ac) return; this.air.start(this.ac); if (this.o.sound) this.o.sound(this.ac, this); }, 60); } if (this.ac.state !== 'running' && !document.hidden) this.ac.resume().catch(() => {}); }
   /* نروح لمكان جاهز: بالشاشة العادية غمضة ناعمة، وبالنظارة غمضة العين (ما نلف الدنيا أبداً) */
   goSpot(s, snap) {
-    if (!s) return; this.go2 = null; this.idle = 0; const put = () => { this.spot = s; this.pos.set(s.x, s.y || 0, s.z); this.eyeH = this.ey = s.eye || EYE; this.yaw = s.yaw || 0; this.pit = s.pit || 0; this.vy = this.vp = 0; }, K = this.core;
+    if (!s) return; this.go2 = null; this.idle = 0; const put = () => { this.spot = s; this.pos.set(s.x, s.y || 0, s.z); this.eyeH = this.ey = s.eye || EYE; this.yaw = s.yaw || 0; this.pit = s.pit || 0; this.vy = this.vp = 0; this.pv.set(0, 0, 0); this.gap = 0; }, K = this.core;
     if (K && K.on) { K.face(wrapA((s.yaw || 0) + PI), put); K.say(s.ic + ' ' + s.nm, 1600); return; } if (snap) { put(); return; } this.fEl.classList.add('on'); setTimeout(() => { put(); this.fEl.classList.remove('on'); }, 330);
   }
   step(d) { const A = this.o.spots || []; if (!A.length) return; const i = A.indexOf(this.spot); this.goSpot(A[i < 0 ? (d > 0 ? 0 : A.length - 1) : (i + d + A.length) % A.length]); }
@@ -188,7 +190,7 @@ export class Place {
   marks(hov) { const A = this.o.spots || [], m = this._mm || (this._mm = new THREE.Matrix4()); if (!this.mk) return; A.forEach((s, i) => { const d = Math.hypot(s.x - this.pos.x, s.z - this.pos.z), k = s === this.spot || d < 1 ? 0.0001 : (s === hov ? 1.5 : 1) * clamp(d * 0.2, 0.7, 1.7); m.makeScale(k, 1, k).setPosition(s.x, (s.y || 0) + (s.my || 0.02), s.z); this.mk.setMatrixAt(i, m); }); this.mk.instanceMatrix.needsUpdate = true; }
   gaze(o, d) {
     const g = this.o.look ? this.o.look(o, d, this) : null; if (g) { this.hv = null; return g; } let b = null, bd = 0.1; for (const s of (!this.o.noMarks && this.o.spots) || []) { if (s === this.spot) continue; _a.set(s.x - o.x, (s.my || 0.02) + (s.y || 0) - o.y, s.z - o.z); const l = _a.length(); if (l < 1.3) continue; const a = Math.acos(clamp(_a.dot(d) / l, -1, 1)), m = Math.max(0.06, 0.28 / l); if (a < m && a < bd + m * 0.2) { bd = a; b = s; } }
-    this.hv = b; if (!b) return null; const T = this.T; T.id = b.nm; T.o = b; T.d = clamp(_a.set(b.x - o.x, -o.y, b.z - o.z).length(), 1, 8); return T;
+    this.hv = b; if (!b) return null; const T = this.T; T.id = b.nm; T.o = b; T.d = clamp(_a.set(b.x - o.x, (b.y || 0) - o.y, b.z - o.z).length(), 1, 8); return T;
   }
 
   /* ===== كل فريم ===== */
@@ -196,7 +198,8 @@ export class Place {
     if (this.o.fixed) { this.spd = this.flow || 0; this.ey += (this.eyeH - this.ey) * ease(5, dt); return; }
     const l = Math.hypot(mx, my); let want = 0; if (l > 0.05) { want = Math.min(1, l) * 1.7; this.go2 = null; } _f.set(-Math.sin(yaw), 0, -Math.cos(yaw)); _u.set(Math.cos(yaw), 0, -Math.sin(yaw)); _a.set(0, 0, 0); if (want) _a.addScaledVector(_u, mx / l).addScaledVector(_f, -my / l);
     if (!want && this.go2) { const G = this.go2; _a.set(G.x - this.pos.x, 0, G.z - this.pos.z); const d = _a.length(); G.t += dt; if (d < 0.08 || G.t > 9) { this.go2 = null; _a.set(0, 0, 0); } else { _a.multiplyScalar(1 / d); want = Math.min(1.7, 0.35 + d * 1.6); } }
-    if (want) { if (this.spot) { this.spot = null; this.pos.y = 0; } this.eyeH = EYE; } this.pv.lerp(_a.multiplyScalar(want), ease(9, dt)); const v = this.pv.length(); this.spd = clamp(v / 1.5, 0, 1); if (v > 0.01) { this.pos.addScaledVector(this.pv, dt); if (!this.spot) this.o.push(this.pos); } this.ey += (this.eyeH - this.ey) * ease(5, dt);
+    if (want && this.spot && this.spot.lock) { want = 0; this.go2 = null; this.lkT = (this.lkT || 0) - dt; if (this.lkT <= 0) { this.lkT = 6; this.tell('تبي تمشي؟ اختر مكان ثاني أول'); } _a.set(0, 0, 0); }
+    if (want) { if (this.spot) { this.spot = null; if (!this.o.floor) this.pos.y = 0; } this.eyeH = EYE; } if (this.gap > 0.14) want *= 0.28; this.pv.lerp(_a.multiplyScalar(want), ease(this.gap > 0.14 ? 20 : 9, dt)); const v = this.pv.length(); this.spd = clamp(v / 1.5, 0, 1); if (v > 0.01) { const x = this.pos.x, z = this.pos.z; this.pos.addScaledVector(this.pv, dt); if (!this.spot) this.o.push(this.pos, x, z); if (this.go2 && Math.hypot(this.pos.x - x, this.pos.z - z) < 0.2 * dt) { this.go2.s = (this.go2.s || 0) + dt; if (this.go2.s > 0.5) this.go2 = null; } } if (this.o.floor && !this.spot) { const y = this.o.floor(this.pos.x, this.pos.z); if (y != null) { this.gap = Math.abs(y - this.pos.y); this.pos.y += clamp((y - this.pos.y) * ease(9, dt), -1.15 * dt, 1.15 * dt); } } /* الدرج: نطلع وننزل على مهل */ this.ey += (this.eyeH - this.ey) * ease(5, dt);
   }
   loop(now) {
     if (!this.on) return; requestAnimationFrame(this.loop); if (window.__cover && !(this.core && this.core.on)) { this.lt = now; return; } const raw = Math.max(0, (now - this.lt) / 1000), dt = Math.min(0.1, raw); this.lt = now; this.t += dt; const K = this.core && this.core.on ? this.core : null, P = window.Pad, r = this.pr;

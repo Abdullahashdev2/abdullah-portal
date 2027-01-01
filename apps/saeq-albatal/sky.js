@@ -110,7 +110,7 @@ function cards() { if (!P || !P.cd) return; for (const d of D) { const b = P.cd[
 
 const step = (k) => { const i = D.indexOf(F.to); course(D[i < 0 ? (k > 0 ? 0 : D.length - 1) : (i + k + D.length) % D.length]); };
 const o = {
-  site: 'isles', title: '🪂 سماء مدار', world: (c) => new Isles(c), clip: [0.3, 9500], fixed: true, noMarks: true, shellId: 'rahhal', home: inShell() ? '/vr/' : './', start: { x: 130, z: 560, yaw: 0.12, pit: -0.06, eye: 0.01 }, spots: [], push: (p) => p,
+  site: 'isles', title: '🪂 سماء مدار', world: (c) => new Isles(c), clip: [0.3, 9500], fixed: true, noMarks: true, shellId: 'rahhal', home: inShell() ? '/vr/' : /[?&]from=worlds(&|$)/.test(location.search) ? '../ninja-worlds/' : './', start: { x: 130, z: 560, yaw: 0.12, pit: -0.06, eye: 0.01 }, spots: [], push: (p) => p,
   cards: [...D.map((d) => ({ id: d.id, ic: d.ic, nm: d.nm, sub: '', go: () => pick(d) })), { id: 'auto', ic: '🧭', nm: 'الجولة', sub: 'تطير لحالها', go: () => { tour(!F.tour); say(F.tour ? '🧭 خذ راحتك، الجناح يعرف الطريق' : '🎮 القيادة معك', 2000); } }, { id: 'spd', ic: '💨', nm: 'السرعة', sub: SPEED[C.s].nm, go: () => speed(C.s + 1) }],
   built: (Pl) => { P = Pl; P.pos.y = 72; F.h = wrapA(0.12 + PI); build(); }, tick, look, fire: (g) => pick(g.o), next: step, sel: () => { if (F.near) land(F.near); else P.core.menu(); },
   near: (p) => ({ sea: clamp(1 - (p.y - 8) / 170, 0.05, 0.9), in: 0, fire: 0, pan: 0 }), sound: (ac) => { wind.start(ac); },

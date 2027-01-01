@@ -14,8 +14,10 @@ The owner's bar: «كل شيء يجب ان يكون نفس الواقع». The w
 | Places (villa, beach, road, headset hall): load, light per time of day, glass, water, fire, car | `apps/shared/villa/villa.js` (`SITES`, `LOOKS`, `ZBS`, class `Villa`) |
 | A page around a place: camera, walking, spots, cards, time, contemplation, headset, gamepad, sound | `apps/shared/place.js` (class `Place`) |
 | The sea (spectrum waves, foam, shore mode, map mode) and the sky dome with the real moon | `apps/shared/sea.js` |
+| The living sky: sun, moon, planets, 11k stars, Milky Way, colours per sun height, and «look to learn» | `apps/shared/heavens/heavens.js`, `learn.js` |
+| Light that follows the sun (mixes seven baked parts on the phone) | `apps/shared/villa/live.js` |
 | Islands for the flight | `apps/shared/isles/`, `apps/saeq-albatal/sky.js` |
-| روقان's pages for the places | `rawqan/villa.html?at=villa / shore / drive`, `rawqan/villa.js` |
+| روقان's pages for the places | `rawqan/villa.html?at=villa / shore / drive / ship`, `rawqan/villa.js` |
 | The headset hall and travelling between places | `apps/shared/vr-shell.js` (`APPS`, `PLACES`) |
 | Offline tools (Blender as a Python module, headless) | `tools/villa/` (`bake-all.sh` runs everything) |
 
@@ -29,10 +31,25 @@ Coordinates: x right, y up, z towards the back, the sea at −z (on the road the
 4. `export.py` writes webp files (cube root, range 4), a small reflection panorama per zone (`rf-*`) and `*-sh.json`. `pack.mjs` writes one meshopt `.bin`.
 5. In the browser one shader (`FS` in `villa.js`) reads: albedo × lightmap + reflection × fresnel. **No real-time light and no shadow map** for the place itself.
 
+### Living light (any minute of the day)
+
+- `basis.py` bakes seven parts instead of three pictures: horizon glow `gl`, rest of the sky `sk`, the sun at 1°, 4°, 14° and 40° (`u1 u4 u14 u40`), and lamps `lp`. `basis_out.py tex` and `basis-vb.mjs` export them (`<site>-b-*`).
+- `live.js` mixes them: L = Σ colour(now) × part. It redraws the small lightmap in strips, one per frame, so the phone never feels it.
+- The colours come from `heavens.js`. At speed 1 it follows the **wall clock**, so 15 minutes are 15 minutes even if the phone slept.
+- Baking a new place only needs the parts: `SITE=<id> derive.py make` makes the day, sunset and night pictures from them (the fallback for weak devices).
+- Textures and `.bin` files share one quantisation box. After `export.py geo` always redo the vertex part (`basis-vb.mjs`) and bump the version in `FV` (`villa.js`).
+
+### A place that moves (the ship)
+
+- On board, **the ship stays still and the sea and the sky tilt** (`uTl`, `uTi`), so walking, spots and reflections need no change. From the outside spot the ship tilts instead.
+- Walking on several decks: a height map (`shipmap.py` → class `Deck`): `at` = height, `slide` = along the rails, `hit` = where the gaze lands, `open` = is the sky free of sails there. Steps are climbed slowly (≤ 1.15 m/s) so stairs never jump in the headset.
+- Tilt is always optional, and nearly off while the player learns the sky.
+
 Run long bakes in the background, one time of day after the other, and pause them (`kill -STOP` / `-CONT` on the process you started) while a browser test runs.
 
 ## Rules learned the hard way
 
+- **Test every site after changing a shared signature.** `push(pos, x0, z0)` for the ship broke walking in the villa, and only `pad-check villa` saw it.
 - **One sun.** The sun in the sky picture, the sun of the bake and the glitter on the water use the same direction (`az` in `SITES`). Cut the sun's own energy out of the sky picture before using it as fill, or the place looks overcast.
 - **Night is moon light, not grey.** The moon is analytic (`uMoon`): a sharp disc, its halo in the sky, a silver path on the water. Keep a few warm lamps in the picture for the eye to rest on.
 - **The sea never touches land as a plain plane.** On a beach use `shore` mode (waves that break and run up the sand); near a wall keep the level well under it. Look at the line between sea and sky from low and high cameras.
@@ -68,5 +85,5 @@ Load the nearest time of day first and the others only when asked. Free the old 
 - [ ] Pictures at day, sunset and night, portrait (412 × 915) and landscape, opened and compared with a real photo of the same kind of place. `threejs-visual-validation` has `measure.py` for numbers, including the stripe check for the sea horizon.
 - [ ] `renderer.info` under the budget from the worst spot; no page errors; no horizontal overflow.
 - [ ] The same place inside the headset view: text readable, doors reachable, view steady.
-- [ ] `node tools/pad-check.js villa shore drive vrhub sky`
+- [ ] `node tools/pad-check.js villa shore drive ship vrhub sky`
 - [ ] Say plainly what was not tried on a real phone or headset.

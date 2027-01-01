@@ -35,3 +35,9 @@
 /apps/shared/villa/*.bin
   ! Cache-Control
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/apps/shared/heavens/*.bin
+  ! Cache-Control
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/apps/shared/heavens/*.webp
+  ! Cache-Control
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000

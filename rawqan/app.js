@@ -377,7 +377,7 @@ $('#micB').onclick = () => {
 
 /* ---------- 🖼️ المشاهد ---------- */
 /* أماكن واقعية بإضاءة محسوبة شعاع شعاع: تتمشّى فيها، أو تتركها تتأمّل لحالها، أو تدخلها بالنظارة */
-const REALS = [['villa', 'villa.html', '🏡 فيلا على البحر', 'صالة ومسبح ومدفأة وغرفة نوم'], ['shore', 'villa.html?at=shore', '🏖️ شاطئ العريش', 'بساط ونار وموج يوصل رجلك'], ['drive', 'villa.html?at=drive', '🚗 مشوار البحر', 'سيارة مكشوفة على طريق الساحل']];
+const REALS = [['villa', 'villa.html', '🏡 فيلا على البحر', 'صالة ومسبح ومدفأة وغرفة نوم'], ['shore', 'villa.html?at=shore', '🏖️ شاطئ العريش', 'بساط ونار وموج يوصل رجلك'], ['drive', 'villa.html?at=drive', '🚗 مشوار البحر', 'سيارة مكشوفة على طريق الساحل'], ['ship', 'villa.html?at=ship', '⛵ السفينة', 'أشرعة وبحر ونجوم حقيقية فوقك']];
 function renderReals() {
   const box = $('#reals'); if (!box) return; box.innerHTML = '';
   REALS.forEach(([id, u, n, d], i) => { const a = document.createElement('a'); a.className = 'lv rise' + (i ? '' : ' big'); a.style.setProperty('--i', String(1 + i * .25)); a.href = u; a.innerHTML = '<img alt="" loading="lazy" src="live/r-' + id + '.webp"><span class="lo"><b></b><small></small></span><span class="nw">جديد</span>'; a.querySelector('b').textContent = n; a.querySelector('small').textContent = d; a.addEventListener('click', () => { vib(8); snd.open(); }); box.appendChild(a); });

@@ -54,6 +54,7 @@ const PAGES = [
   { n: 'rawqan', u: '/rawqan/', w: 412, h: 780, min: 6 },
   { n: 'villa', u: '/rawqan/villa.html', w: 740, h: 340, min: 4, gl: true, ready: (p) => till(p, () => window.__place && window.__place.on, 30000), play: placePlay },
   { n: 'shore', u: '/rawqan/villa.html?at=shore', w: 740, h: 340, min: 4, gl: true, ready: (p) => till(p, () => window.__place && window.__place.on, 30000), play: placePlay },
+  { n: 'ship', u: '/rawqan/villa.html?at=ship', w: 740, h: 340, min: 4, gl: true, ready: (p) => till(p, () => window.__place && window.__place.on, 30000), play: placePlay },
   { n: 'drive', u: '/rawqan/villa.html?at=drive', w: 740, h: 340, min: 4, gl: true, ready: (p) => till(p, () => window.__place && window.__place.on, 30000), play: drivePlay },
   { n: 'vrhub', u: '/vr/', w: 740, h: 340, min: 4, gl: true, ready: (p) => till(p, () => window.__place && window.__place.on, 30000), play: placePlay },
   { n: 'rahhal', u: '/apps/saeq-albatal/', w: 740, h: 340, min: 4, ls: { sb2_settings: JSON.stringify({ gfx: 'classic', quality: 'eco' }) }, play: async (p, T) => {
@@ -76,7 +77,7 @@ const SKIP = ['worlds/index.html', 'apps/sleep/index.html', 'pad.html', 'apps/ni
 /* 🌿🥽🎮 قاعدة المناظير الثلاثة (.claude/skills/game-views): كل تطبيق بـ config.js له سطر هنا.
    «باقي: …» مسموح بس للقديم (OLD). أي لعبة جديدة لازم الثلاثة جاهزة قبل النشر. */
 const VIEWS = {
-  'sleep': { calm: 'روقان كله تأمل', vr: 'عشر مشاهد وسينما وثلاث أماكن حقيقية', pad: 'كله' },
+  'sleep': { calm: 'روقان كله تأمل', vr: 'عشر مشاهد وسينما وأربع أماكن حقيقية', pad: 'كله' },
   'ninja-worlds': { calm: 'كل العوالم: «تأمّل» من شاشة البداية والاستراحة', vr: 'كل العوالم', pad: 'كله' },
   'saeq-albatal': { calm: 'قيادة الروقان، وجولة سماء مدار', vr: 'سماء مدار كاملة. باقي القيادة الكرتونية', pad: 'كله' },
   'ali-draws': { calm: 'باقي: تتمشّى بدون خسارة، بس ما فيه وضع تأمل', vr: 'باقي', pad: 'كله' },

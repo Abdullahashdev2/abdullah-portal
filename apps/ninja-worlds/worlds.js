@@ -60,6 +60,13 @@ export function hub(K, L, S) {
     { id: 'w21', nm: 'غابة الظلال المضيئة 🌙', col: 0x67e8f9 },
     { id: 'w13', nm: 'وادي الأزهار 🌸', col: 0xf9a8d4, modes: [{ to: 'w13', ico: '🏁', t: 'المباراة', s: '«الحياة أو الموت»: ٤٩ متسابق… واحد يبقى' }, { to: 'vexplore', ico: '🌿', t: 'استكشاف وراحة', s: 'بدون سباق: تمشّى، اكتشف أسرار الوادي، وارتاح' }, { to: 'vtrain', ico: '🌸', t: 'تدريب البقاء', s: 'نفس الوادي بدون متسابقين: ٧ دروس', rec: !vtrainDone() }] },
   ];
+  /* 🎮/🌍 عوالم لها وجهين: عالم اللعبة، والمكان الحقيقي (روقان ورحّال). البوابة نفسها تسألك */
+  const REAL = {
+    w7: { ico: '⛵', t: 'السفينة الحقيقية', s: 'نفس السفينة قبل العاصفة: بحر وسماء حقيقيين، تمشي فوقها وترتاح', url: '/rawqan/villa.html?at=ship&from=worlds', vr: 'ship' },
+    w2: { ico: '🪂', t: 'السماء الحقيقية', s: 'طر فوق جزر «سماء مدار» وانزل وين تبي', url: '/apps/saeq-albatal/sky.html?from=worlds', vr: 'rahhal' },
+    w4: { ico: '🏖️', t: 'الشاطئ الحقيقي', s: 'بساط ونار وموج يوصل رجلك، وشمس تغيب بوقتها', url: '/rawqan/villa.html?at=shore&from=worlds', vr: 'shore' },
+  }, GAME = { w7: 'مغامرة تسلّل طويلة وسط العاصفة', w2: 'تسلّق واقفز بين الجزر', w4: 'اغطس تحت البحر' };
+  RING.forEach((w) => { const r = REAL[w.id]; if (r) w.modes = [{ to: w.id, ico: '🎮', t: 'عالم اللعبة', s: GAME[w.id] }, r]; });
   // 🔒 عوالم «عالمي+» لو الأقفال شغّالة وما عندك اشتراك: البوابة تبين مقفلة بنجمة وتقول لك كيف تفتحها
   const acc = access(), plan = (acc && acc.plan) || {};
   RING.forEach((w) => { if (w.open !== false && !allowed(w.id, acc)) { w.open = false; w.paid = true; w.msg = `${plan.ico || '⭐'} «${w.nm}» مع اشتراك «${plan.name || 'عالمي+'}» — ${plan.pitch || 'عوالم إضافية'}. تفعّله من البوابة: حسابي ← 🔑 عندك كود؟`; } });

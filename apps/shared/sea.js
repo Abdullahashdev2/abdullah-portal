@@ -122,6 +122,9 @@ const SEA_V = /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uDA; uniform vec2 uFA, uOrg; uniform vec3 uCtr; uniform float uKA, uChop, uLvl;
 varying vec3 vW; varying float vH, vDep;
+#ifdef SHIP
+uniform mat4 uTl;
+#endif
 SHORE_V
 void main(){
   vec3 p = position; p.xz += uCtr.xz; float d = length(position.xz), fd = 1. - smoothstep(160., 620., d); vec2 u = (p.xz + uOrg) / ${A.L.toFixed(1)}; float f = floor(uFA.x);
@@ -137,16 +140,28 @@ void main(){
   #ifdef SHORE
   p.y += swash(p.xz);
   #endif
-  vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); gl_Position.z = min(gl_Position.z, gl_Position.w * .99999);
+  vW = p;
+  #ifdef SHIP
+  p = (uTl * vec4(p, 1.)).xyz;
+  #endif
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); gl_Position.z = min(gl_Position.z, gl_Position.w * .99999);
 }`;
 const SEA_F = /* glsl */`
 uniform vec2 uOrg; uniform vec3 uSun, uSunC, uDeep, uScat, uHaze; uniform float uVa, uVb, uTime, uHazeD, uFoam, uDim, uExpo;
 varying vec3 vW; varying float vH, vDep;
+#ifdef SHIP
+SHIP_GLSL
+#endif
 SKY_GLSL
 WAVE_GLSL
 SHORE_F
 void main(){
-  vec3 V = cameraPosition - vW; float D = length(V); V /= D; vec2 p = vW.xz + uOrg;
+  #ifdef SHIP
+  vec3 sp = (uTl * vec4(vW, 1.)).xyz; if (hullOut(sp) < -.05) discard; vec3 V = (uTi * vec4(cameraPosition, 1.)).xyz - vW;
+  #else
+  vec3 V = cameraPosition - vW;
+  #endif
+  float D = length(V); V /= D; vec2 p = vW.xz + uOrg;
   vec4 a = arrA(p), b = arrB(p), c = arrB(p * .31 + 7.3);
   float nr = 1. - smoothstep(30., 260., D), md = 1. - smoothstep(200., 900., D);
   vec2 sA = a.xy * uKA, sB = b.xy * uKB, sC = c.xy * uKB * .8, sD = arrB(p * 3.3 + uTime * .11).xy * uKB * .62; float nn = 1. - smoothstep(6., 45., D);
@@ -170,6 +185,9 @@ void main(){
   vec3 body = uDeep + uScat * (.35 + .65 * (1. - NV)) * (.30 + crest * (.5 + back * 1.3)) * (1. - F);
   vec3 foamC = uHaze * 1.05 + uSunC * .04; float ft = arrB(p * .47 + uTime * .03).w * .6 + arrB(p * 1.7).w * .5, fm = smoothstep(.30, .85, (a.z * .9 + b.z * .25 * nr) * uFoam + ft * .22 - .10) * (.25 + .75 * ft) * (.4 + .6 * md);
   float al = 1.;
+  #ifdef SHIP
+  if (D < 170.) { vec2 w = wake(sp, arrB(p * .74).w, arrB(p * 2.6 + 3.).w, arrB(p * .19 + 1.).w); fm = max(fm, w.x); body += uShal * w.y * (1. - F); }
+  #endif
   #ifdef SHORE
   float th = clamp(vDep / 2.6, 0., 1.); body = mix(uShal, body, smoothstep(.0, 1., th)); fm = max(fm * calm, shoreFoam(p, vDep, br, ft)); al = max(smoothstep(-.015, .55, vDep + swash(p)) * .94 + .0, fm); al = max(al, F * smoothstep(0., .1, vDep + swash(p)));
   #endif
@@ -215,17 +233,32 @@ float shoreFoam(vec2 p, float dep, vec4 br, float ft){
   return clamp(max(max(lip * .95, back), max(roll, tr)), 0., 1.); }
 `;
 
+/* ⛵ سفينة وسط البحر: البحر يرتفع وينزل ويميل حولها (uTl)، ومكان البدن فاضي، والرغوة تنشق من المقدمة وتمتد ورا */
+const SHIP_GLSL = /* glsl */`uniform mat4 uTl, uTi; uniform float uSail; uniform vec3 uShal;
+float hullW(float z){ float a = clamp((z + 13.2) / 11.2, 0., 1.), b = clamp((16.3 - z) / 18.3, 0., 1.); return 4.28 * min(pow(max(1. - pow(1. - a, 2.6), 0.), .6), 1. - pow(1. - b, 2.2)); }
+float hullOut(vec3 q){ return q.z < -13.2 || q.z > 16.3 ? 1. : abs(q.x) - hullW(q.z); }
+/* n: رغوة وسط، f: فقاقيع ناعمة، big: بقع كبيرة. يرجّع (رغوة، ماء مخلوط بالهوا) */
+vec2 wake(vec3 q, float n, float f, float big){
+  float z = q.z + 13.2, ax = abs(q.x); if (z < -3.) return vec2(0.); float o = max(hullOut(q), 0.), k = uSail, foam = 0., tu = 0., m = n * .62 + f * .38, d;
+  float on = step(0., z) * step(q.z, 16.25), lace = smoothstep(.40, .62, m + .22 * (big - .5));
+  foam += on * exp(-o * mix(3.2, 1.7, k)) * (.3 + .7 * exp(-z * .09)) * (.25 + .75 * lace) * (.35 + .9 * k);
+  d = (ax - (.45 + z * .34)) / (.26 + z * .045); foam += smoothstep(-2., 1., z) * exp(-d * d) * exp(-z * .050) * k * smoothstep(.44, .60, m + .34 * (big - .48) + .12 * exp(-z * .2));
+  float s = q.z - 14.; if (s > 0.) { float w = 1.3 + s * .085, r = ax / w, c = exp(-r * r * r * r) * smoothstep(0., 3., s), a = exp(-s * .020); tu = c * a * k * .34; d = (ax - w) / (.35 + s * .02); foam += c * k * exp(-s * .030) * smoothstep(.44 + s * .0022, .60 + s * .0022, m + .42 * (big - .45)) + k * .55 * exp(-d * d) * exp(-s * .03) * lace; }
+  tu += on * exp(-o * .9) * .16 * k; return vec2(clamp(foam, 0., 1.), tu); }
+`;
+
 export class Sea {
-  /* o: { sky: uniforms السماء، level، shore: {z, slope}، map: خريطة عمق وظل (R عمق، G شمس، B سماء)، mapS عرضها، rad نصف قطر الشبكة } */
+  /* o: { ship: بحر حول سفينة،  sky: uniforms السماء، level، shore: {z, slope}، map: خريطة عمق وظل (R عمق، G شمس، B سماء)، mapS عرضها، rad نصف قطر الشبكة } */
   constructor(o = {}) {
     this.t = 0; this.ready = false; this.skyU = o.sky || skyUniforms(); const one = half([0, 0, 0, 0.5]);
     const U = this.U = { ...this.skyU, uNA: { value: arr(one.slice(), 1, 1, THREE.HalfFloatType, false) }, uNB: { value: arr(one.slice(), 1, 1, THREE.HalfFloatType, false) }, uDA: { value: arr(new Uint16Array(4), 1, 1, THREE.HalfFloatType, false) },
       uFA: { value: new THREE.Vector2() }, uFB: { value: new THREE.Vector2() }, uKA: { value: o.waves == null ? 1 : o.waves }, uKB: { value: 1 }, uChop: { value: 1 }, uCtr: { value: new THREE.Vector3() }, uOrg: { value: new THREE.Vector2() }, uLvl: { value: o.level || 0 }, uTime: { value: 0 },
       uSun: { value: new THREE.Vector3(0, 0.3, -1).normalize() }, uSunC: { value: new THREE.Color(1, 0.9, 0.7) }, uDeep: { value: new THREE.Color(0.01, 0.045, 0.06) }, uScat: { value: new THREE.Color(0.02, 0.1, 0.1) }, uHaze: { value: new THREE.Color(0.7, 0.75, 0.8) }, uVa: { value: 0.01 }, uVb: { value: 0.02 }, uHazeD: { value: 0.0006 }, uFoam: { value: 1 }, uDim: { value: 1 }, uExpo: { value: 1 },
       uShZ: { value: o.shore ? o.shore.z : 0 }, uSlope: { value: o.shore ? o.shore.slope : 0.1 }, uShal: { value: new THREE.Color(0.2, 0.42, 0.42) } };
+    if (o.ship) { U.uTl = { value: new THREE.Matrix4() }; U.uTi = { value: new THREE.Matrix4() }; U.uSail = { value: 0 }; }
     if (o.map) { U.uMap = o.map; U.uMapS = { value: o.mapS || 8192 }; }
-    const sh = !!o.shore, mp = o.map ? 'uniform sampler2D uMap; uniform float uMapS; uniform vec3 uShal;' : '', put = (s) => s.replace('SKY_GLSL', SKY_GLSL).replace('WAVE_GLSL', WAVE_GLSL).replace('SHORE_V', sh ? SHORE_U : mp).replace('SHORE_F', sh ? SHORE_U.replace(', uTime', '') + SHORE_FN : mp);
-    this.mat = new THREE.ShaderMaterial({ uniforms: U, defines: sh ? { SHORE: 1 } : o.map ? { SMAP: 1 } : {}, vertexShader: put(SEA_V), fragmentShader: put(SEA_F), fog: false, transparent: sh, depthWrite: !sh });
+    const sh = !!o.shore, mp = o.map ? 'uniform sampler2D uMap; uniform float uMapS; uniform vec3 uShal;' : '', put = (s) => s.replace('SKY_GLSL', SKY_GLSL).replace('WAVE_GLSL', WAVE_GLSL).replace('SHIP_GLSL', SHIP_GLSL).replace('SHORE_V', sh ? SHORE_U : mp).replace('SHORE_F', sh ? SHORE_U.replace(', uTime', '') + SHORE_FN : mp);
+    this.mat = new THREE.ShaderMaterial({ uniforms: U, defines: sh ? { SHORE: 1 } : o.map ? { SMAP: 1 } : o.ship ? { SHIP: 1 } : {}, vertexShader: put(SEA_V), fragmentShader: put(SEA_F), fog: false, transparent: sh, depthWrite: !sh });
     this.mesh = new THREE.Mesh(radial(o.rings || 120, o.segs || 150, 0.6, o.rad || 4200, sh), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = o.order == null ? 30 : o.order;
     bakeAll().then((r) => {
       if (this.dead) return; for (const k of ['uNA', 'uNB', 'uDA']) U[k].value.dispose();

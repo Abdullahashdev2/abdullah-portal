@@ -64,7 +64,7 @@ void main(){ vec3 d = normalize(uRot * dir); float m = mb.x * 9.107143 - 2., bv 
   if (uCov.x > 0. && h > .004) { float t = sqrt(h * h * 40589641. + 114678.) - h * 6371., t2 = sqrt(h * h * 40589641. + 70081.) - h * 6371.; float a = textureLod(uCi, d.xz * t / 210. + uCov.zw, 1.).r, b = textureLod(uAl, d.xz * t2 / 64. + uCov.zw * 2.2 + .3, 1.).r; v *= exp(-a * a * uCov.x * 1.3 - b * b * uCov.y * 3.); }
   float ph = fract(sin(dot(dir.xy, vec2(127.1, 311.7))) * 437.5453) * 6.2832, sc = .035 + .26 * clamp((am - 1.) / 6., 0., 1.), tw = 1. + sc * (sin(uTm * (5.1 + ph) + ph) * .6 + sin(uTm * (9.7 + ph * 1.3) + ph * 3.) * .4);
   float b = pow(10., -.4 * (m - 1.6) * .66); vec3 c = bvc(bv); c = mix(vec3(dot(c, vec3(.333))), c, 1.25); c *= mix(vec3(1.), vec3(1., .84, .66), clamp((am - 4.) / 14., 0., .8)); if (sc > .1 && m < 1.5) c *= 1. + .22 * sin(vec3(0., 2.1, 4.2) + uTm * 13. + ph);
-  float s = clamp(1.9 + 1.5 * max(0., 3.2 - m) * .62, 1.9, 8.5); vS = s; vC = c * min(b, 5.) * v * tw * uK * 1.05; vC *= max(1., 2.2 / (uPx * 1.)); gl_PointSize = s * uPx; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(d * 100., 1.); gl_Position.z = gl_Position.w * .999995; }`;
+  float s = clamp(1.9 + 1.5 * max(0., 3.2 - m) * .62, 1.9, 8.5); vS = s; vC = c * min(b, 5.) * v * tw * uK * 1.05; vC *= max(1., 2.2 / (uPx * 1.)); gl_PointSize = s * uPx; gl_Position = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(d * 100., 1.); gl_Position.z = gl_Position.w * .999995; }`;
 const STAR_F = 'varying vec3 vC; varying float vS; uniform float uDim; void main(){ vec2 q = gl_PointCoord * 2. - 1.; float r = dot(q, q); if (r > 1.) discard; float k = mix(3.2, 9., clamp((vS - 2.) / 5., 0., 1.)), a = exp(-r * k) + .10 * (1. - r) * (1. - r) * step(3.2, vS); gl_FragColor = vec4(vC * a * uDim, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 
 const TL = new THREE.TextureLoader(), img = (f, rep) => new Promise((ok, no) => TL.load(url(f), (t) => { t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = rep === 2 ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 2; ok(t); }, undefined, () => no(new Error('sky ' + f))));
@@ -134,7 +134,7 @@ export class Heavens {
     this.eqj.copy(this.toScene(AE.Rotation_EQJ_HOR(t, this.obs))); this.U.uGal.value.copy(this.eqj).transpose().premultiply(GAL);
   }
   /* مصفوفة من إحداثيات النجوم (J2000) للمشهد */
-  toScene(r) { const q = r.rot, a = this.F * RAD, c = Math.cos(a), s = Math.sin(a), M = new THREE.Matrix3(); /* هور: x شمال، y غرب، z فوق */
+  toScene(r) { const q = r.rot, a = this.F * RAD, c = Math.cos(a), s = Math.sin(a), M = this._M3 || (this._M3 = new THREE.Matrix3()); /* هور: x شمال، y غرب، z فوق */
     const row = (fx, fy, fz) => [q[0][0] * fx + q[0][1] * fy + q[0][2] * fz, q[1][0] * fx + q[1][1] * fy + q[1][2] * fz, q[2][0] * fx + q[2][1] * fy + q[2][2] * fz]; /* يمين = شمال·(-sinF) + شرق·cosF */
     const X = row(-s, -c, 0), Y = row(0, 0, 1), Z = row(-c, s, 0); return M.set(X[0], X[1], X[2], Y[0], Y[1], Y[2], Z[0], Z[1], Z[2]); }
   /* ===== لون السماء الحين ===== */
@@ -165,7 +165,7 @@ export class Heavens {
     if (e < 9) this.at(D.d2, 129, -6, 0.125, e, this.discC); else this.at(D.disc, 193, -6, 0.5, e, this.discC); const vis = sm(-0.32, 0.25, e); this.sunC.copy(this.discC).multiplyScalar((this.ev / PI) * (e < 0.25 ? vis : 1)); const mx = Math.max(this.discC.x, this.discC.y, this.discC.z, 1e-9); U.uDisc.value.copy(this.discC).multiplyScalar(1 / mx); U.uSunB.value = e < -1 ? 0 : 5 + 6 * sm(0, 4, e) + 26 * sm(3, 16, e); U.uFlat.value = 1 - 0.17 * (1 - sm(0, 6, e)); U.uSunEl.value = e; U.uEv.value = this.ev;
     /* القمر: ضوءه يزيد كل ما أظلمت الدنيا. مكتمل وعالي = ليل فضي */
     const mu = sm(-1, 9, this.moonEl), full = Math.pow(this.moonF, 2.2), mC = U.uMoonC.value, ml = this.moonEl; this.at(D.disc, 193, -6, 0.5, Math.max(ml, 0.4), mC); const mm = Math.max(mC.x, mC.y, mC.z); mC.multiplyScalar(1 / mm); mC.x = Math.pow(mC.x, 0.75); mC.y = Math.pow(mC.y, 0.75); mC.z = Math.pow(mC.z, 0.75); U.uMoonB.value = ml < -1 ? 0 : Math.min(0.05 * this.ev, 1.5) * clamp(Math.pow(mm, 0.5) * 1.25, 0.25, 1); U.uMoonG.value = dk * full * mu; this.moonK = dk * full * mu;
-    U.uNight.value.set(0.0075, 0.0108, 0.0205).multiplyScalar(dk); const am = [0.021, 0.028, 0.046]; for (const [v, k] of [[this.skyC, 1], [this.glowC, 1.15]]) { v.x += am[0] * dk * k * (1 + 1.5 * this.moonK); v.y += am[1] * dk * k * (1 + 1.5 * this.moonK); v.z += am[2] * dk * k * (1 + 1.5 * this.moonK); }
+    U.uNight.value.set(0.0075, 0.0108, 0.0205).multiplyScalar(dk); const am = dk * (1 + 1.5 * this.moonK); this.skyC.x += 0.021 * am; this.skyC.y += 0.028 * am; this.skyC.z += 0.046 * am; this.glowC.x += 0.021 * 1.15 * am; this.glowC.y += 0.028 * 1.15 * am; this.glowC.z += 0.046 * 1.15 * am;
     U.uAmb.value.copy(this.skyC).multiplyScalar(1 - 0.72 * dk); U.uAmbL.value.copy(this.glowC).multiplyScalar(1 - 0.72 * dk); this.lim = lut(LIM, e) - 1.7 * this.moonK; U.uLim.value = this.lim; U.uMwK.value = 0.42 * (1 - sm(-17, -11, e)) * (1 - 0.8 * this.moonK); U.uCov.value.x = this.cov; U.uCov.value.y = this.cov * 0.8; this.stars.visible = this.plan.visible = e < 2; this.N++;
   }
   /* كل فريم. يرجّع true إذا تغيّر الضوء */

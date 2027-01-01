@@ -1,17 +1,17 @@
 # ملفات الضوء المفكوك للعبة (بعد basis.py). basis_out.py tex | vb  (الأول صور ومجسّات، والثاني ضوء النقاط: يحتاج basis-vb.mjs قبله وبعده)
 import sys,os,json; H=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,H)
 import ph,numpy as np
-SITE=os.environ.get('SITE',''); PRE=SITE+'-' if SITE else ''; O=ph.R+('/out_'+SITE+'/' if SITE else '/out/'); OUT=os.environ.get('OUT') or H+'/../../apps/shared/villa/'; ZZ='T' if SITE=='beach' else 'TR' if SITE=='drive' else 'GBT'
+SITE=os.environ.get('SITE',''); PRE=SITE+'-' if SITE else ''; O=ph.R+('/out_'+SITE+'/' if SITE else '/out/'); OUT=os.environ.get('OUT') or H+'/../../apps/shared/villa/'; ZZ='T' if SITE=='beach' else 'TR' if SITE=='drive' else 'GT' if SITE=='ship' else 'GBT'
 PT=('gl','sk','u1','u4','u14','u40'); RNG={'gl':.6,'sk':1.3,'u1':1.4,'u4':1.4,'u14':1.4,'u40':1.4,'lp':4.}; LUM=np.array([.3,.59,.11],np.float32)
 enc=lambda x,r:np.clip(x/r,0,1)**(1/3.)
 if sys.argv[1]=='tex':
-    from PIL import Image; rng=np.random.default_rng(5); tot=0
+    from PIL import Image; rng=np.random.default_rng(5); tot=0; ONE=tuple(sys.argv[2:])   # tex lp = قطعة وحدة بس
     def sv(a,f,q):
         global tot
         a=np.clip(a*255+rng.random(a.shape)-.5,0,255).round().astype('uint8'); Image.fromarray(a).save(OUT+f,quality=q,method=6); tot+=os.path.getsize(OUT+f); print(f,a.shape,os.path.getsize(OUT+f)//1024,'KB')
     def half(x): return (x[0::2,0::2]+x[1::2,0::2]+x[0::2,1::2]+x[1::2,1::2])/4
     for z in ZZ:
-        for s in PT+('lp',):
+        for s in ONE or PT+('lp',):
             a=np.load(O+f'lm_{s}_{z}.npy').astype(np.float32); m=a[...,3]>0; x=a[...,:3] if s=='lp' else (a[...,:3]@LUM)[...,None]; x=x.copy(); x[~m]=0; c=m.copy()
             for _ in range(10):
                 if m.all(): break
@@ -20,7 +20,12 @@ if sys.argv[1]=='tex':
                 q=(~m)&(w>0); x[q]=acc[q]/w[q][:,None]; m|=q
             x[~m]=x[c].mean(0); big=s[0]=='u'
             if not big and x.shape[0]>=1536: x=half(x)
-            sv(enc(x,RNG[s]) if s=='lp' else enc(x[...,0],RNG[s]),f'{PRE}b-{s}-{z}.webp',80 if big else 86)
+            if s=='lp':   # اللمبات: السطوع بصورة، ولونها لحاله بصورة صغيرة بدون ضغط. لو كانوا مع بعض يخلّي الضغط بقع وردية وخضرا على الجدران بالليل
+                l=np.maximum((x@LUM)[...,None],1e-6); n=x.shape[0]//256; w=np.minimum(l,.5)+1e-4; k=x/l*w; d=lambda a:a.reshape(256,n,256,n,-1).mean((1,3)); k,w=d(k),d(w)
+                for _ in range(6): k,w=[(a+np.roll(a,1,0)+np.roll(a,-1,0)+np.roll(a,1,1)+np.roll(a,-1,1))/5 for a in (k,w)]
+                k=np.clip(k/w/2.5*255,0,255).round().astype('uint8'); f=f'{PRE}b-lk-{z}.webp'; Image.fromarray(k).save(OUT+f,lossless=True,quality=100,method=6); tot+=os.path.getsize(OUT+f); print(f,k.shape,os.path.getsize(OUT+f)//1024,'KB'); x=l
+            sv(enc(x[...,0],RNG[s]),f'{PRE}b-{s}-{z}.webp',80 if big else 90 if s=='lp' else 86)
+    if ONE: sys.exit()
     # صور الانعكاس: ٧ أجزاء بورقة وحدة لكل منطقة (٢×٤ كل وحدة ٢٥٦×١٢٨)
     for z in ('T' if SITE else 'GBT'):
         A=np.zeros((512,512,3),np.float32)

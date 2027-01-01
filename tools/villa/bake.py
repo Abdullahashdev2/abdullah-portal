@@ -4,7 +4,7 @@ import ph,light,numpy as np
 from mathutils import Vector,Matrix
 from PIL import Image
 SITE=os.environ.get('SITE',''); R=ph.R; O=R+('/out_'+SITE+'/' if SITE else '/out/'); TX=R+'/out/tex/'; BL=R+('/baked_'+SITE+'.blend' if SITE else '/baked.blend'); os.makedirs(O,exist_ok=True); cmd=sys.argv[1]; S=None; TH=int(os.environ.get('TH','4'))
-ZN={'G':2048,'B':1536,'T':1536 if os.environ.get('SITE')=='hub' else 2048,'R':1536}; VERTM=('dune','reed','frond','bark','grass','cliff','rocks','leaf','sheer')
+ZN={'G':2048,'B':1536,'T':1536 if os.environ.get('SITE')=='hub' else 2048,'R':1536}; ZN['G']=1536 if os.environ.get('SITE')=='ship' else ZN['G']; VERTM=('dune','reed','frond','bark','grass','cliff','rocks','leaf','sheer')
 # ---- أطلس القطع الجاهزة ----
 BIG={'mid_century_lo''unge_chair':1024}; MID=('dining_chair_02','modern_arm_chair_01_pillow','modern_coffee_table_02_base','modern_wooden_cabinet','potted_plant_01_leaves','potted_plant_02_leaves','book_encyclopedia_set_01_cover','art1','art2')
 METAL=('brass_candleholders_0','brass_vase'); ROCK=('coast_rocks_05','rock_09','stone_fire_pit')
@@ -51,9 +51,11 @@ if cmd=='prep':
     phm=[m for m in phm if m.name in used]; print('ATLAS',len(phm)); arts=[bpy.data.materials[k] for k in ('art1','art2') if k in bpy.data.materials]; rect=atlas(phm+arts)
     props=B.mat('props'); leaf=B.mat('leaf'); 
     nt=leaf.node_tree; t=nt.nodes.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(TX+'props_'+(SITE+'_' if SITE else '')+'d.png'); nt.links.new(t.outputs[0],nt.nodes['Principled BSDF'].inputs['Base Color'])
-    im=bpy.data.materials['ph_coast_rocks_05']; d=[n.image for n in im.node_tree.nodes if n.type=='TEX_IMAGE']
-    for i in d: Image.open(bpy.path.abspath(i.filepath)).convert('RGB').resize((1024,1024)).save(TX+('rocks_d.png' if 'diff' in i.name else '_rn.png' if 'nor' in i.name else '_rr.png'))
-    a=np.asarray(Image.open(TX+'_rn.png')).copy(); a[...,2]=np.asarray(Image.open(TX+'_rr.png'))[...,1]; Image.fromarray(a).save(TX+'rocks_n.png'); rocks=B.mat('rocks')
+    rocks=None
+    if 'ph_coast_rocks_05' in bpy.data.materials:
+        im=bpy.data.materials['ph_coast_rocks_05']; d=[n.image for n in im.node_tree.nodes if n.type=='TEX_IMAGE']
+        for i in d: Image.open(bpy.path.abspath(i.filepath)).convert('RGB').resize((1024,1024)).save(TX+('rocks_d.png' if 'diff' in i.name else '_rn.png' if 'nor' in i.name else '_rr.png'))
+        a=np.asarray(Image.open(TX+'_rn.png')).copy(); a[...,2]=np.asarray(Image.open(TX+'_rr.png'))[...,1]; Image.fromarray(a).save(TX+'rocks_n.png'); rocks=B.mat('rocks')
     Z={'G':[],'B':[],'T':[],'V':[],'X':[],'R':[],'W':[]}
     for g,l in B.GROUP.items():
         if g=='occ': continue
@@ -76,11 +78,14 @@ if cmd=='prep':
             if SITE=='drive':
                 for i,m in enumerate(me.materials):
                     if m.name in ('chrome','mirror'): aux[lm==i]=1
+            c0=me.color_attributes.get('AUX0')
+            if c0: q0=np.empty(len(c0.data)*4,np.float32); c0.data.foreach_get('color_srgb',q0); aux=q0.reshape(-1,4)[:,0]; me.color_attributes.remove(c0)
             uvn.data.foreach_set('uv',uv.ravel()); uvn.name='UV'; setattr_col(o,aux)
             if flame:
                 bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.material_index in flame],context='FACES'); bm.to_mesh(me); bm.free()
             mm=me.materials[0].name
             if g=='special' and mm!='sheer': z0='X'
+            elif SITE=='ship': z0='V' if mm in ('srig','ssail') else 'G' if mm in ('plank','wool') else 'T'
             elif SITE=='drive': z0={'car':'T','road':'R','tile':'W','far':'V'}[g]
             elif mm in VERTM or g=='plant': z0='V'
             elif g=='ext' or SITE in ('hub','beach'): z0='T'
@@ -146,7 +151,7 @@ if cmd=='bake':
         for c in (True,False):
             vis(c); bpy.data.objects['Z_S'].hide_render=False; bpy.data.objects['Z_R'].hide_render=True; bpy.context.view_layer.update(); sel(o); bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=0,use_clear=True); a=np.empty(448*512*4,np.float32); im.pixels.foreach_get(a); L.append(oidn(a.reshape(512,448,4)[::-1,:,:3].copy()))
         bpy.data.objects['Z_R'].hide_render=False; bpy.data.objects['Z_S'].hide_render=True; S.cycles.samples=spp; w=np.array([.3,.59,.11],np.float32); r=np.clip((L[0]@w)/np.maximum(L[1]@w,1e-4),0,1); np.save(O+f'shd_{st}.npy',r.astype(np.float16)); print('BAKED',st,'S',r.shape,r.min().round(3),r.mean().round(3),flush=True)
-    for z in (sys.argv[5] if len(sys.argv)>5 else ('T' if SITE in ('hub','beach') else 'TRS' if SITE=='drive' else 'GBT')):
+    for z in (sys.argv[5] if len(sys.argv)>5 else ('T' if SITE in ('hub','beach') else 'TRS' if SITE=='drive' else 'GT' if SITE=='ship' else 'GBT')):
         if SITE=='drive':
             if z=='S': shadow(); continue
             vis(z=='T')
@@ -178,13 +183,14 @@ if cmd=='probe':
                 if q.name=='Z_S' or q.name.startswith('X_rlamp'): q.hide_render=True
         co.location=(p[0],-p[2],p[1]); S.render.resolution_x=w; S.render.resolution_y=w//2; c.samples=spp; c.use_denoising=w>100; S.render.filepath=O+'_p.exr'; bpy.ops.render.render(write_still=True); i=bpy.data.images.load(O+'_p.exr'); a=np.empty(w*(w//2)*4,np.float32); i.pixels.foreach_get(a); bpy.data.images.remove(i); return a.reshape(w//2,w,4)[::-1,:,:3].copy()
     t=time.time(); 
-    for k,p in ((('T',(0.,1.6 if SITE!='drive' else .95,0. if SITE!='drive' else 2.6)),) if SITE in ('hub','beach','drive') else (('G',(-1.,1.6,0.)),('B',(12.6,1.5,-2.4)),('T',(3.,1.9,-10.)))): np.save(O+f'rf_{st}_{k}.npy',shot(p,512,64,k).astype(np.float16))
+    for k,p in ((('T',(0.,1.6 if SITE!='drive' else .95,0. if SITE!='drive' else 2.6) if SITE!='ship' else (1.6,3.6,4.)),) if SITE in ('hub','beach','drive','ship') else (('G',(-1.,1.6,0.)),('B',(12.6,1.5,-2.4)),('T',(3.,1.9,-10.)))): np.save(O+f'rf_{st}_{k}.npy',shot(p,512,64,k).astype(np.float16))
     print('REFL',round(time.time()-t)); G=[]
     xs=[-7.6,-4.6,-1.4,2.2,5.2,7.8]; zs=[-5,-2,1.5,4.5,6.8]
     P=[(x,1.15,z) for z in zs for x in xs]+[(x,1.15,z) for z in (-4.8,-1.9) for x in (10.2,13,15.5)]+[(x,1.15,z) for z in (-15.,-9.,-7.) for x in (-10.8,-4,2,8,14)]+[(13,.9,.6)]
     if SITE=='hub': P=[(0.,1.2,0.)]
     elif SITE=='drive': P=[(x,1.05,2.72) for x in (-.4,.4)]+[(0.,1.5,2.6)]
     elif SITE=='beach': P=[(x,1.2,z) for x,z in ((0,1.),(2.7,1.),(1.3,-.6),(4.2,-.6),(2.7,-2.2),(-3.,1.),(-6.9,3.1),(-6.9,.9),(-3.,5.),(3.,5.5),(8.,0.),(8.,-3.4),(-1.,-4.),(12.,-2.),(-11.,-2.5),(16.6,-3.),(0.,12.),(-10.,11.),(10.,12.),(20.,3.))]
+    if SITE=='ship': P=[(x,y+1.2,z) for x,y,z in ((0,3.,14.6),(0,2.5,9.5),(1.8,2.3,6.5),(-1.8,2.3,6.5),(1.8,2.,2.8),(-1.8,2.,2.8),(2.4,0,-2.),(-2.4,0,-2.),(2.4,0,-5.6),(-2.4,0,-5.6),(0,1.7,-8.4),(1.9,1.7,-10.8),(-1.9,1.7,-10.8),(0,1.7,-12.6),(0,14.,1.55),(0,0,.6))]
     jj,ii=np.mgrid[0:16,0:32]; th=(jj+.5)/16*math.pi; f=((ii+.5)/32-.5)*2*math.pi; dx,dy,dz=np.sin(th)*np.sin(f),np.cos(th),-np.sin(th)*np.cos(f); w=np.sin(th)*(math.pi/16)*(2*math.pi/32)
     Y=np.stack([np.full_like(dx,.282095),.488603*dy,.488603*dz,.488603*dx,1.092548*dx*dy,1.092548*dy*dz,.315392*(3*dz*dz-1),1.092548*dx*dz,.546274*(dx*dx-dy*dy)],0)
     for p in P: a=np.minimum(shot(p,32,160,'s'),60); G.append([list(p)]+[[round(float(v),4) for v in np.tensordot(a*w[...,None],Y[k],((0,1),(0,1)))] for k in range(9)])

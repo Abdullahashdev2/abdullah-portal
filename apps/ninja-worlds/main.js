@@ -1835,11 +1835,14 @@ function pickMode(P) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'mpOpt' + (k === 0 ? ' main' : '');
     b.innerHTML = '<i></i><span><b></b><small></small></span>' + (m.rec ? '<em>⭐ ننصحك أول مرة</em>' : '');
     b.querySelector('i').textContent = m.ico; b.querySelector('b').textContent = m.t; b.querySelector('small').textContent = m.s;
-    b.onclick = () => { mpClose(); goWorld(m.to, 'hub'); };
+    b.onclick = () => { mpClose(!!m.url); if (m.url) goReal(m); else goWorld(m.to, 'hub'); };
     list.appendChild(b);
   });
   $('#modePick').classList.add('on'); navIdx = 0; menuNav(0);
 }
+/* 🌍 الوجه الحقيقي للعالم: صفحة ثانية من مدار. وأنت لابس النظارة ننتقل بدون ما تطلّعها */
+function goReal(m) { persist(); holdAudio(true); let sh = null; try { const p = window.parent; sh = p !== window && p.__vrShell && p.__vrShell.on ? p.__vrShell : null; } catch (e) { sh = null; } const c = VR.phone && VR.phoneApp && VR.phoneApp.core; if (c && c.on) c.travel(m.vr); else if (sh) sh.go(m.vr); else location.href = m.url; }
+addEventListener('pageshow', (e) => { if (e.persisted && !paused) holdAudio(false); }); addEventListener('vrshellclose', () => { if (!paused) holdAudio(false); });
 function mpClose(cancel) {
   $('#modePick').classList.remove('on'); paused = false; holdAudio(false);
   const P = mpPortal; mpPortal = null;
